@@ -25,6 +25,7 @@ internal static class Program
             TestThrowingOperations();
             TestNullOperations();
             TestLoadAndHandleRelease();
+            TestCompletionObservation();
             TestUnload();
             Console.WriteLine(
                 "PASS YooAssetPackageService: {0} checks; init/manifest/load/handle/unload verified against v3.0.7-shaped stubs.",
@@ -289,6 +290,51 @@ internal static class Program
         Expect<InvalidOperationException>(() => service.LoadAssetAsync<UObject>("Hero/Prefab"),
             "invalidated YooAsset package refuses loads");
         package.PackageValid = true;
+    }
+
+    private static void TestCompletionObservation()
+    {
+        YooAssetPackageService service = NewReadyService(out ResourcePackage package);
+        AssetHandle raw = new AssetHandle { IsValid = true, IsDone = false, Progress = 0.5f };
+        package.NextAssetHandle = raw;
+        IAssetHandle handle = service.LoadAssetAsync<UObject>("Stage/Pad");
+        int first = 0;
+        int second = 0;
+        IAssetHandle observed = null;
+        Action<IAssetHandle> firstHandler = sender => { first++; observed = sender; };
+        Action<IAssetHandle> secondHandler = sender => second++;
+        handle.Completed += firstHandler;
+        handle.Completed += secondHandler;
+        Check(first == 0 && second == 0, "in-flight completion does not fire early");
+        raw.Complete();
+        Check(first == 1 && second == 1 && ReferenceEquals(observed, handle),
+            "both subscribers receive the completed public handle once");
+        handle.Completed += secondHandler;
+        Check(second == 2, "late subscriber is invoked immediately exactly once");
+        handle.Completed -= secondHandler;
+        raw.Complete();
+        Check(second == 2, "unsubscribed completion observer is not called");
+
+        int releasedCallback = 0;
+        AssetHandle cancelledRaw = new AssetHandle { IsValid = true };
+        package.NextAssetHandle = cancelledRaw;
+        IAssetHandle cancelled = service.LoadAssetAsync<UObject>("Stage/Tower");
+        cancelled.Completed += sender => releasedCallback++;
+        cancelled.Release();
+        cancelledRaw.Complete();
+        cancelled.Completed += sender => releasedCallback++;
+        Check(releasedCallback == 0, "released handle suppresses native and late completion callbacks");
+        package.NextAssetHandle = null;
+
+        AssetHandle alreadyDone = new AssetHandle { IsValid = true };
+        alreadyDone.Complete();
+        package.NextAssetHandle = alreadyDone;
+        IAssetHandle lateHandle = service.LoadAssetAsync<UObject>("Stage/Ready");
+        int late = 0;
+        lateHandle.Completed += sender => late++;
+        Check(late == 1 && ReferenceEquals(lateHandle.AssetObject, null),
+            "already completed provider handle notifies on subscription");
+        lateHandle.Release();
     }
 
     private static void TestUnload()

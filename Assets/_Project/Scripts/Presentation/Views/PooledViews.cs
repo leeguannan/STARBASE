@@ -1,0 +1,78 @@
+using TMPro;
+using UnityEngine;
+
+namespace Starbase.Presentation.Views
+{
+    public enum VehicleVisualMode { Hidden, VabTransfer, Ascent, BoosterDescent }
+    public enum PopupTone { Yield, Recovered, Salvage, Alert, Information }
+
+    /// <summary>A prebuilt low-poly vehicle. Geometry is never constructed after pool warm-up.</summary>
+    public sealed class PooledVehicleView
+    {
+        public PooledVehicleView(Transform root, MeshRenderer flame, bool booster)
+        {
+            Root = root; Flame = flame; IsBooster = booster;
+        }
+        public Transform Root { get; private set; }
+        public MeshRenderer Flame { get; private set; }
+        public bool IsBooster { get; private set; }
+        public Vector3 FlameBaseScale;
+        public VehicleVisualMode Mode;
+        public object SimulationIdentity;
+        public float Age;
+        public float AscentStartAge;
+        public bool LaunchAccepted;
+        public Vector3 Origin;
+        public Vector3 Destination;
+        public void Hide()
+        {
+            Mode = VehicleVisualMode.Hidden;
+            SimulationIdentity = null;
+            LaunchAccepted = false;
+            Age = 0f;
+            Flame.enabled = false;
+            if (Root.gameObject.activeSelf) { Root.gameObject.SetActive(false); }
+        }
+    }
+
+    /// <summary>Pooled emissive puff used for cold oxygen venting and landing bursts.</summary>
+    public sealed class PooledEffectView
+    {
+        public PooledEffectView(GameObject root, MeshRenderer renderer)
+        {
+            Root = root; Renderer = renderer;
+        }
+        public GameObject Root { get; private set; }
+        public MeshRenderer Renderer { get; private set; }
+        public float Age;
+        public float Duration;
+        public Vector3 StartPosition;
+        public Vector3 Velocity;
+        public Vector3 StartScale;
+        public Vector3 EndScale;
+        public void Hide()
+        {
+            if (Root.activeSelf) { Root.SetActive(false); }
+        }
+    }
+
+    /// <summary>One preallocated TMP label used for payout and recovery feedback.</summary>
+    public sealed class PooledPopupView
+    {
+        public PooledPopupView(GameObject root, RectTransform rect, TextMeshProUGUI label)
+        {
+            Root = root; Rect = rect; Label = label;
+        }
+        public GameObject Root { get; private set; }
+        public RectTransform Rect { get; private set; }
+        public TextMeshProUGUI Label { get; private set; }
+        public float Age;
+        public float Duration;
+        public Vector2 StartAnchoredPosition;
+        public float Rise;
+        public static void Hide(PooledPopupView view)
+        {
+            if (view.Root.activeSelf) { view.Root.SetActive(false); }
+        }
+    }
+}

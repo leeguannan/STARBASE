@@ -195,11 +195,34 @@ namespace Starbase.Platform
         {
             private readonly AssetHandle _handle;
             private bool _released;
+            private Action<IAssetHandle> _completed;
 
             public YooAssetHandle(AssetHandle handle, string location)
             {
                 _handle = handle;
                 Location = location;
+                _handle.Completed += HandleNativeCompleted;
+            }
+
+            public event Action<IAssetHandle> Completed
+            {
+                add
+                {
+                    if (value == null || _released)
+                    {
+                        return;
+                    }
+
+                    _completed += value;
+                    if (_handle.IsDone)
+                    {
+                        value(this);
+                    }
+                }
+                remove
+                {
+                    _completed -= value;
+                }
             }
 
             public string Location { get; }
@@ -222,6 +245,20 @@ namespace Starbase.Platform
 
                 _released = true;
                 _handle.Release();
+            }
+
+            private void HandleNativeCompleted(AssetHandle handle)
+            {
+                if (_released)
+                {
+                    return;
+                }
+
+                Action<IAssetHandle> handler = _completed;
+                if (handler != null)
+                {
+                    handler(this);
+                }
             }
         }
     }
