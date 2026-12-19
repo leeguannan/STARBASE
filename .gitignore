@@ -1,0 +1,42 @@
+# ---- 系统文件 ----
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ---- 编辑器与 IDE ----
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+*.iml
+*.swp
+*.swo
+*~
+
+# ---- 环境变量与密钥 ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ---- 依赖 ----
+node_modules/
+.pnpm-store/
+
+# ---- 构建与产物 ----
+# dist/ 由 `pnpm build` 生成，不纳入版本控制
+dist/
+coverage/
+*.tsbuildinfo
+
+# ---- 微信开发者工具本地私有配置（含个人调试设置） ----
+project.private.config.json
+
+# ---- 日志与临时文件 ----
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.tmp/

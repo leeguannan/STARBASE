@@ -1,0 +1,66 @@
+{
+  "description": "STARBASE —— 微信小游戏项目配置",
+  "appid": "touristappid",
+  "projectname": "starbase",
+  "compileType": "game",
+  "miniprogramRoot": "./",
+  "libVersion": "3.5.5",
+  "setting": {
+    "es6": true,
+    "enhance": false,
+    "postcss": false,
+    "minified": false,
+    "urlCheck": false,
+    "coverView": true,
+    "autoAudits": false,
+    "showShadowRootInWxmlPanel": false,
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    },
+    "ignoreUploadUnusedFiles": false,
+    "compileWorklet": false,
+    "uglifyFileName": false,
+    "uploadWithSourceMap": true,
+    "packNpmManually": false,
+    "packNpmRelationList": [],
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "localPlugins": false,
+    "disableUseStrict": false,
+    "useCompilerPlugins": false,
+    "condition": false
+  },
+  "packOptions": {
+    "ignore": [
+      { "value": "node_modules", "type": "folder" },
+      { "value": ".git", "type": "folder" },
+      { "value": "src", "type": "folder" },
+      { "value": "tests", "type": "folder" },
+      { "value": "scripts", "type": "folder" },
+      { "value": "docs", "type": "folder" },
+      { "value": ".github", "type": "folder" },
+      { "value": ".vscode", "type": "folder" },
+      { "value": ".ts", "type": "suffix" },
+      { "value": ".md", "type": "suffix" },
+      { "value": "^package\\.json$", "type": "regexp" },
+      { "value": "^pnpm-lock\\.yaml$", "type": "regexp" },
+      { "value": "^pnpm-workspace\\.yaml$", "type": "regexp" },
+      { "value": "^tsconfig.*\\.json$", "type": "regexp" },
+      { "value": "^eslint\\.config\\..*$", "type": "regexp" },
+      { "value": "^\\.prettier.*$", "type": "regexp" },
+      { "value": "^\\.editorconfig$", "type": "regexp" },
+      { "value": "^\\.git.*$", "type": "regexp" }
+    ],
+    "include": []
+  },
+  "condition": {
+    "game": {
+      "list": []
+    }
+  },
+  "simulatorPluginLibVersion": {},
+  "isGameTourist": false,
+  "editorSetting": {}
+}
