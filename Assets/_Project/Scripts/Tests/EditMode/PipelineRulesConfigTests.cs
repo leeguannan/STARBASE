@@ -71,7 +71,7 @@ namespace Starbase.Tests.EditMode
 
         private static T Throws<T>(Action action) where T : Exception
         {
-            return Assert.Throws<T>(action);
+            return Assert.Throws<T>((TestDelegate)(() => { action(); }));
         }
 
         private static string FindConfigDirectory()

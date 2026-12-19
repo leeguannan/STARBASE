@@ -5,7 +5,8 @@
     "Starbase.Data",
     "Starbase.Simulation",
     "Starbase.Gameplay",
-    "Starbase.Platform"
+    "Starbase.Platform",
+    "Unity.TextMeshPro"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

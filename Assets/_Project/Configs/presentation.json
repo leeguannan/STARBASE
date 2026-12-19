@@ -45,13 +45,13 @@
     "panelHeight": 190.0,
     "bottomPanelHeight": 420.0,
     "factoryRowHeight": 92.0,
-    "buttonWidth": 300.0,
+    "buttonWidth": 360.0,
     "padding": 22.0,
     "titleFontSize": 44.0,
     "labelFontSize": 22.0,
     "valueFontSize": 44.0,
     "smallFontSize": 24.0,
-    "buttonFontSize": 34.0
+    "buttonFontSize": 32.0
   },
   "palette": {
     "background": "#071019",

@@ -6,11 +6,7 @@ Desktop.ini
 # ---- 编辑器与 IDE ----
 .idea/
 .vs/
-.vscode/*
-!.vscode/extensions.json
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
+.vscode/
 *.iml
 *.swp
 *.swo
@@ -27,6 +23,9 @@ Desktop.ini
 Library/
 Temp/
 Logs/
+UserSettings/
+/*.csproj
+/*.sln
 obj/
 bin/
 TestResults/
@@ -40,4 +39,5 @@ project.private.config.json
 
 # ---- 日志与临时文件 ----
 *.log
+!docs/evidence/*.log
 .tmp/

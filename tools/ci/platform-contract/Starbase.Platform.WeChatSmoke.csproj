@@ -6,7 +6,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <DefineConstants>$(DefineConstants);UNITY_WEBGL</DefineConstants>
+    <DefineConstants>$(DefineConstants);WEIXINMINIGAME</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="WeChatSmokeProgram.cs" />

@@ -7,7 +7,7 @@ namespace Starbase.Presentation.Views
     /// <summary>Shared opaque URP materials; no Standard shader or per-frame material copies.</summary>
     public sealed class StageMaterials
     {
-        private const string SimpleLitShader = "Universal Render Pipeline/SimpleLit";
+        private const string SimpleLitShader = "Universal Render Pipeline/Simple Lit";
         private const string UnlitShader = "Universal Render Pipeline/Unlit";
         public StageMaterials(PresentationPaletteConfig palette)
         {

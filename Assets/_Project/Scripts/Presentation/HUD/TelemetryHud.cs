@@ -70,7 +70,9 @@ namespace Starbase.Presentation.HUD
             CanvasScaler scaler = _canvasRoot.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2((float)h.ReferenceWidth, (float)h.ReferenceHeight);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            // Expand fits the complete 1080x1920 authored composition on both portrait devices
+            // and the wider Free Aspect Editor window without letting the top and bottom decks overlap.
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             scaler.matchWidthOrHeight = 0f;
             if (EventSystem.current == null)
             {

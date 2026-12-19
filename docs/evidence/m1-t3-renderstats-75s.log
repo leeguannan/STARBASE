@@ -1,0 +1,7 @@
+[STARBASE-PROBE] GameView portrait size selected: index=7
+[STARBASE-PROBE] Play Mode entered.
+[STARBASE-SOAK] elapsed=0.0 sim=0.02 assembled=0 launched=0 recovered=0 overflow=0 revenueEvents=0 managedBytes=513589248 monoUsedBytes=513589248 nativeBytes=220542041 reservedBytes=458843544 batches=0 drawCalls=0 frames=1 transforms=121 renderers=57
+[STARBASE-PROBE] bound=True simSeconds=2.88 pixels=1386x788 capture=/tmp/starbase-play.png
+[STARBASE-SOAK] elapsed=30.0 sim=29.88 assembled=2 launched=2 recovered=0 overflow=0 revenueEvents=7 managedBytes=520572928 monoUsedBytes=520572928 nativeBytes=189075117 reservedBytes=440123392 batches=33 drawCalls=33 frames=42986 transforms=121 renderers=57
+[STARBASE-SOAK] elapsed=60.0 sim=59.88 assembled=4 launched=4 recovered=3 overflow=0 revenueEvents=20 managedBytes=521252864 monoUsedBytes=521252864 nativeBytes=189850744 reservedBytes=440123392 batches=25 drawCalls=25 frames=43182 transforms=121 renderers=57
+[STARBASE-PROBE] GUI run finished: requestedSeconds=75 simSeconds=74.88 assembled=6 launched=6 recovered=4 overflow=0 revenueEvents=26 managedBytes=593031168 monoUsedBytes=593031168 batches=31 drawCalls=31 nativeBytes=196817625 reservedBytes=440123392.

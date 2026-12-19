@@ -159,7 +159,7 @@ namespace Starbase.Presentation.Views
             view.SimulationIdentity = e.Booster;
             view.Mode = VehicleVisualMode.BoosterDescent;
             view.Age = 0f;
-            view.Origin = new Vector3(_recoveryWorld.x + (float)_rules.Layout.FlightDriftX, top, _recoveryWorld.z);
+            view.Origin = new Vector3(_recoveryWorld.x + (float)_rules.Layout.FlightHorizontalDrift, top, _recoveryWorld.z);
             view.Destination = _recoveryWorld;
             view.Root.position = view.Origin;
             view.Flame.enabled = true;
@@ -224,7 +224,7 @@ namespace Starbase.Presentation.Views
             view.Age += dt;
             float t = Mathf.Clamp01(view.Age / duration);
             float flight = t * t;
-            Vector3 top = _padWorld + new Vector3((float)_rules.Layout.FlightDriftX, (float)_rules.Layout.FlightTopY, 0f);
+            Vector3 top = _padWorld + new Vector3((float)_rules.Layout.FlightHorizontalDrift, (float)_rules.Layout.FlightTopY, 0f);
             view.Root.position = Vector3.Lerp(_padWorld, top, flight);
             float pulse = 0.92f + 0.11f * Mathf.Sin(view.Age * (float)_rules.Timing.FlamePulseRadiansPerSec);
             view.Flame.transform.localScale = new Vector3(view.FlameBaseScale.x, view.FlameBaseScale.y * pulse, view.FlameBaseScale.z);

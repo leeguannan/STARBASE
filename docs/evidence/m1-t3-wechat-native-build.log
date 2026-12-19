@@ -1,0 +1,13 @@
+# Tuanjie native WeixinMiniGame validation build
+Build succeeded. BuildSettings licensing values: isNoWatermarkBuild=0, isEducationalBuild=0, isPrototypingBuild=0, hasPublishingRights=0, isPlayableAdsWatermarkEnabled=0, isTrial=0, licenseExpirationTime='1797860919' (UTC: 2026-12-21 13:48:39 GMT)
+[STARBASE-BUILD] target=MiniGame result=Succeeded errors=0 warnings=5 bytes=8501630 seconds=378.5
+# Player payload
+3439017 bytes  Build.data.br
+70018 bytes  Build.framework.js.br
+20794 bytes  Build.loader.js
+4942962 bytes  Build.wasm.br
+# SHA-256
+2400ea01f1014bf80bde91c480a28ca0d309c52d895219c4d5c80648110f2617  Build.data.br
+e77c0acfa34fd355450f4816605d35258d0701a74f0cbf27eec8d910bb31ae0a  Build.framework.js.br
+df54ec2daca97a8d87c20284a316f953c7afab08328432726ffd7bda51009e56  Build.loader.js
+88c3e950c24d749b57395511eb7a67ec92dd178a346356823685e5193535ebe1  Build.wasm.br

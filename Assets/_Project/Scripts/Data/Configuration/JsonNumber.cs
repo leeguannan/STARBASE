@@ -31,9 +31,12 @@ namespace Starbase.Data.Configuration
             {
                 throw new ConfigException("Invalid JSON number '" + Raw + "'.", exception);
             }
-            catch (OverflowException exception)
+            catch (OverflowException)
             {
-                throw new ConfigException("JSON number '" + Raw + "' overflows System.Double.", exception);
+                // Mono and .NET differ on whether an out-of-range decimal literal throws or
+                // produces an infinity. Normalize both runtimes to IEEE-754 overflow semantics;
+                // DTO validators reject non-finite doubles where a bounded value is required.
+                return Raw.Length > 0 && Raw[0] == '-' ? double.NegativeInfinity : double.PositiveInfinity;
             }
         }
 

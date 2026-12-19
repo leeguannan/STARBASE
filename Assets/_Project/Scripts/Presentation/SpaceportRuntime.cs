@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using Starbase.Data.Configuration;
 using Starbase.Presentation.HUD;
 using Starbase.Presentation.Views;
@@ -87,10 +88,46 @@ namespace Starbase.Presentation
 
         private static TMP_FontAsset ResolveTelemetryFont()
         {
-            TMP_FontAsset font = Resources.Load<TMP_FontAsset>("Fonts/JetBrainsMono SDF");
-            if (font == null) { font = TMP_Settings.defaultFontAsset; }
-            if (font == null) { throw new InvalidOperationException("TextMeshPro default font is unavailable. Install TMP Essential Resources and import the telemetry font as RGBA32 without ASTC."); }
+            TMP_FontAsset font = Resources.Load<TMP_FontAsset>("Fonts/StarbaseTelemetry");
+            if (font == null)
+            {
+                Font source = Resources.Load<Font>("Fonts/LiberationSans");
+                if (source == null) { throw new InvalidOperationException("The bundled LiberationSans font is missing under Resources/Fonts."); }
+                font = TMP_FontAsset.CreateFontAsset(source, 90, 9, UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,
+                    1024, 1024, AtlasPopulationMode.Dynamic, false);
+                if (font == null) { throw new InvalidOperationException("TextMeshPro could not create the telemetry font atlas."); }
+                font.name = "StarbaseTelemetryRuntime";
+            }
+            InstallRuntimeSettings(font);
             return font;
+        }
+
+        // No space-containing TMP Essential Resources folder is needed. Keep the tiny runtime settings
+        // object alive through the private singleton field that TMP_Settings itself owns.
+        private static void InstallRuntimeSettings(TMP_FontAsset font)
+        {
+            Type settingsType = typeof(TMP_Settings);
+            const BindingFlags PrivateStatic = BindingFlags.Static | BindingFlags.NonPublic;
+            FieldInfo singleton = settingsType.GetField("s_Instance", PrivateStatic);
+            if (singleton == null) { throw new MissingFieldException(settingsType.FullName, "s_Instance"); }
+            if (singleton.GetValue(null) != null) { return; }
+            TMP_Settings settings = ScriptableObject.CreateInstance<TMP_Settings>();
+            settings.hideFlags = HideFlags.HideAndDontSave;
+            const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+            SetField(settingsType, settings, "m_defaultFontAsset", font, PrivateInstance);
+            SetField(settingsType, settings, "m_defaultFontAssetPath", "Fonts/", PrivateInstance);
+            SetField(settingsType, settings, "m_defaultFontSize", 32f, PrivateInstance);
+            SetField(settingsType, settings, "m_enableWordWrapping", false, PrivateInstance);
+            SetField(settingsType, settings, "m_enableKerning", true, PrivateInstance);
+            SetField(settingsType, settings, "m_EnableRaycastTarget", false, PrivateInstance);
+            singleton.SetValue(null, settings);
+        }
+
+        private static void SetField(Type owner, object target, string name, object value, BindingFlags flags)
+        {
+            FieldInfo field = owner.GetField(name, flags);
+            if (field == null) { throw new MissingFieldException(owner.FullName, name); }
+            field.SetValue(target, value);
         }
 
         private void ThrowIfDisposed()
