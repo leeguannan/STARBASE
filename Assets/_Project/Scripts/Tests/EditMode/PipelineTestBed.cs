@@ -20,11 +20,14 @@ namespace Starbase.Tests.EditMode
             () => ConfigLoader.LoadMilestones(Read("milestones.json")));
         private static readonly Lazy<PipelineRules> RuleData = new Lazy<PipelineRules>(
             () => ConfigLoader.LoadPipelineRules(Read("pipeline.json")));
+        private static readonly Lazy<PresentationRules> PresentationData = new Lazy<PresentationRules>(
+            () => ConfigLoader.LoadPresentationRules(Read("presentation.json")));
 
         public static RocketTable Rockets { get { return RocketData.Value; } }
         public static FacilityTable Facilities { get { return FacilityData.Value; } }
         public static MilestoneTable Milestones { get { return MilestoneData.Value; } }
         public static PipelineRules Rules { get { return RuleData.Value; } }
+        public static PresentationRules Presentation { get { return PresentationData.Value; } }
 
         public static PipelineOrchestrator Create(
             BigDouble? initialCash = null,

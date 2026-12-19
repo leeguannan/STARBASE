@@ -19,6 +19,7 @@
     "avionicsReliabilityPerLevel": 0.015,
     "aerodynamicsReliabilityPerLevel": 0.01,
     "padSafetyReliabilityPerLevel": 0.01,
+    "fairingIncomePerLevel": 0.12,
     "crewedReliabilityThreshold": 0.85
   },
   "initialLevels": {
@@ -26,6 +27,7 @@
     "tank": 1,
     "aerodynamics": 1,
     "avionics": 1,
+    "fairing": 1,
     "padSafety": 1
   },
   "revenueDefaults": {
@@ -36,5 +38,14 @@
   "recovery": {
     "salvageValueShare": 0.25,
     "salvageScience": 5.0
+  },
+  "rocketModules": {
+    "upgrades": [
+      { "id": "engine", "baseUpgradeCost": 120, "costGrowthRate": 1.18, "maxLevel": 20 },
+      { "id": "tank", "baseUpgradeCost": 100, "costGrowthRate": 1.17, "maxLevel": 20 },
+      { "id": "fairing", "baseUpgradeCost": 160, "costGrowthRate": 1.20, "maxLevel": 20 },
+      { "id": "aerodynamics", "baseUpgradeCost": 180, "costGrowthRate": 1.19, "maxLevel": 20 },
+      { "id": "avionics", "baseUpgradeCost": 220, "costGrowthRate": 1.21, "maxLevel": 20 }
+    ]
   }
 }

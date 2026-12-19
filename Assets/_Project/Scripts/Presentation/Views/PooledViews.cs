@@ -18,6 +18,8 @@ namespace Starbase.Presentation.Views
         public Transform Root { get; private set; }
         public MeshRenderer Flame { get; private set; }
         public bool IsBooster { get; private set; }
+        public RocketRig Rig;
+        public MeshRenderer[] ThrustRenderers;
         public Vector3 FlameBaseScale;
         public VehicleVisualMode Mode;
         public object SimulationIdentity;
@@ -32,8 +34,13 @@ namespace Starbase.Presentation.Views
             SimulationIdentity = null;
             LaunchAccepted = false;
             Age = 0f;
-            Flame.enabled = false;
+            SetThrust(false);
             if (Root.gameObject.activeSelf) { Root.gameObject.SetActive(false); }
+        }
+        public void SetThrust(bool enabled)
+        {
+            if (ThrustRenderers == null) { Flame.enabled = enabled; return; }
+            for (int i = 0; i < ThrustRenderers.Length; i++) { ThrustRenderers[i].enabled = enabled; }
         }
     }
 
@@ -72,6 +79,7 @@ namespace Starbase.Presentation.Views
         public FixedTextBuffer Text;
         public float Age;
         public float Duration;
+        public bool IsNotice;
         public Vector2 StartAnchoredPosition;
         public float Rise;
         public void WriteCurrency(string prefix, BigDouble amount)

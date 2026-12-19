@@ -43,7 +43,7 @@
     "topMargin": 36.0,
     "bottomMargin": 42.0,
     "panelHeight": 190.0,
-    "bottomPanelHeight": 420.0,
+    "bottomPanelHeight": 790.0,
     "factoryRowHeight": 92.0,
     "buttonWidth": 360.0,
     "padding": 22.0,
@@ -74,5 +74,27 @@
     "hudMuted": "#8CA8B8",
     "hudButton": "#12465A",
     "hudButtonDisabled": "#273945"
+  },
+  "assembler": {
+    "twinEngineLevel": 2,
+    "tripleEngineLevel": 4,
+    "sideBoostersLevel": 2,
+    "gridFinsLevel": 2,
+    "titaniumGridFinsLevel": 3,
+    "commercialFairingLevel": 2,
+    "heavyFairingLevel": 4,
+    "antennaLevel": 2,
+    "sensorRingLevel": 3,
+    "tankStretchPerLevel": 0.035,
+    "maxTankStretch": 1.28,
+    "fairingStretchPerLevel": 0.04,
+    "maxFairingStretch": 1.24,
+    "methaloxStartTier": 4,
+    "tierHullWidths": [0.30, 0.38, 0.43, 0.50, 0.54],
+    "tierHullHeights": [0.72, 1.00, 1.16, 1.32, 1.44],
+    "methaloxCore": "#E0E7FF",
+    "methaloxOuter": "#5A72FF",
+    "titanium": "#AEBFD0",
+    "avionicsGlow": "#5CE1E6"
   }
 }

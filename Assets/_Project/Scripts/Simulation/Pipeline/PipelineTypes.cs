@@ -70,13 +70,15 @@ namespace Starbase.Simulation.Pipeline
             double automaticHeightKm,
             double reliability,
             bool crewManifestComplete,
-            bool canLaunchCrewed)
+            bool canLaunchCrewed,
+            double fairingIncomeMultiplier)
         {
             TheoreticalMaxHeightKm = theoreticalMaxHeightKm;
             AutomaticHeightKm = automaticHeightKm;
             Reliability = reliability;
             CrewManifestComplete = crewManifestComplete;
             CanLaunchCrewed = canLaunchCrewed;
+            FairingIncomeMultiplier = fairingIncomeMultiplier;
         }
 
         public double TheoreticalMaxHeightKm { get; private set; }
@@ -84,5 +86,7 @@ namespace Starbase.Simulation.Pipeline
         public double Reliability { get; private set; }
         public bool CrewManifestComplete { get; private set; }
         public bool CanLaunchCrewed { get; private set; }
+        /// <summary>Commercial payload multiplier contributed by Fairing upgrades above the initial level.</summary>
+        public double FairingIncomeMultiplier { get; private set; }
     }
 }

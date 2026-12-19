@@ -1,5 +1,6 @@
 using System;
 using Starbase.Data;
+using Starbase.Data.Configuration;
 
 namespace Starbase.Simulation.Pipeline
 {
@@ -137,5 +138,37 @@ namespace Starbase.Simulation.Pipeline
         public double VabRpm { get; private set; }
         public double PadRpm { get; private set; }
         public double RecoveryRpm { get; private set; }
+    }
+
+    /// <summary>Published after a successful module purchase; all fields are post-transaction values.</summary>
+    public sealed class RocketModuleUpgradedEventArgs : EventArgs
+    {
+        internal RocketModuleUpgradedEventArgs(RocketModuleKind module, double previousLevel, double newLevel,
+            BigDouble cost, BigDouble remainingCash, RocketPerformanceResult performance, double eventTimeSec)
+        {
+            Module = module; PreviousLevel = previousLevel; NewLevel = newLevel; Cost = cost;
+            RemainingCash = remainingCash; Performance = performance; EventTimeSec = eventTimeSec;
+        }
+        public RocketModuleKind Module { get; private set; }
+        public double PreviousLevel { get; private set; }
+        public double NewLevel { get; private set; }
+        public BigDouble Cost { get; private set; }
+        public BigDouble RemainingCash { get; private set; }
+        public RocketPerformanceResult Performance { get; private set; }
+        public double EventTimeSec { get; private set; }
+    }
+
+    /// <summary>Published when the production line switches to another generation.</summary>
+    public sealed class ActiveRocketTierChangedEventArgs : EventArgs
+    {
+        internal ActiveRocketTierChangedEventArgs(RocketConfig previous, RocketConfig current,
+            RocketPerformanceResult performance, double eventTimeSec)
+        {
+            Previous = previous; Current = current; Performance = performance; EventTimeSec = eventTimeSec;
+        }
+        public RocketConfig Previous { get; private set; }
+        public RocketConfig Current { get; private set; }
+        public RocketPerformanceResult Performance { get; private set; }
+        public double EventTimeSec { get; private set; }
     }
 }

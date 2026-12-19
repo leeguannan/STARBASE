@@ -1,11 +1,16 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
+using Starbase.Data;
+using Starbase.Data.Configuration;
 using Starbase.Presentation;
 using Starbase.Presentation.Runtime;
 using Starbase.Simulation.Pipeline;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 using UnityEngine.Profiling;
 using Unity.Profiling;
 
@@ -21,7 +26,41 @@ namespace Starbase.EditorTools
         private const string StartTimeKey = "Starbase.PlayProbe.StartTime";
         private const string DurationKey = "Starbase.PlayProbe.Duration";
         private const string IdleKey = "Starbase.PlayProbe.IdleBaseline";
+        private const string AssemblerKey = "Starbase.PlayProbe.AssemblerValidation";
+        private const string AssemblerCapturedKey = "Starbase.PlayProbe.AssemblerCaptured";
         private const string CapturePath = "/tmp/starbase-t4-play.png";
+        private const string AssemblerCapturePath = "/tmp/starbase-m2-assembler.png";
+        private const string FacilityCapturePath = "/tmp/starbase-m2-facilities.png";
+        private static readonly string[] FacilityButtons =
+        {
+            "VabSpeedButton", "VabBenefitButton", "VabSlotButton",
+            "LaunchSpeedButton", "LaunchBenefitButton", "LaunchSlotButton",
+            "RecoverySpeedButton", "RecoveryBenefitButton", "RecoverySlotButton"
+        };
+        private static readonly int[] FacilityClickTargets = { 10, 9, 2, 12, 9, 1, 12, 9, 1 };
+        private static readonly string[] ModuleButtons =
+        {
+            "ENGINERowButton", "TANKRowButton", "FAIRINGRowButton", "AERODYNAMICSRowButton", "AVIONICSRowButton"
+        };
+        private static readonly int[] ModuleClickTargets = { 4, 2, 3, 2, 2 };
+        private static readonly string[] GenerationButtons =
+        {
+            "Generation1TabButton", "Generation2TabButton", "Generation3TabButton", "Generation4TabButton"
+        };
+        private static readonly int[] FacilityClicks = new int[9];
+        private static readonly int[] ModuleClicks = new int[5];
+        private static readonly List<RaycastResult> UiHits = new List<RaycastResult>(8);
+        private static int _validationPhase;
+        private static float _phaseStartedAt;
+        private static bool _assemblyTabClicked;
+        private static float _modulesDoneAt = -1f;
+        private static int _generationIndex;
+        private static float _nextGenerationAt;
+        private static string _pendingGenerationCapture;
+        private static float _pendingGenerationCaptureAt;
+        private static bool _validationGranted;
+        private static bool _facilityDiagnosticLogged;
+        private static bool _validationMilestones;
         private static PipelineOrchestrator _observed;
         private static long _assembled;
         private static long _launched;
@@ -76,6 +115,13 @@ namespace Starbase.EditorTools
             SessionState.SetBool(IdleKey, true);
         }
 
+        [MenuItem("STARBASE/Run 75s Assembler Upgrade Validation")]
+        public static void BeginAssemblerValidation()
+        {
+            Prepare(75f);
+            SessionState.SetBool(AssemblerKey, true);
+        }
+
         private static void Prepare(float seconds)
         {
             ConfigurePortraitGameView();
@@ -86,6 +132,22 @@ namespace Starbase.EditorTools
             SessionState.SetBool(CapturedKey, false);
             SessionState.SetFloat(DurationKey, seconds);
             SessionState.SetBool(IdleKey, false);
+            SessionState.SetBool(AssemblerKey, false);
+            SessionState.SetBool(AssemblerCapturedKey, false);
+            Array.Clear(FacilityClicks, 0, FacilityClicks.Length);
+            Array.Clear(ModuleClicks, 0, ModuleClicks.Length);
+            UiHits.Clear();
+            _validationPhase = 0;
+            _phaseStartedAt = 0f;
+            _assemblyTabClicked = false;
+            _modulesDoneAt = -1f;
+            _generationIndex = 0;
+            _nextGenerationAt = 0f;
+            _pendingGenerationCapture = null;
+            _pendingGenerationCaptureAt = 0f;
+            _validationGranted = false;
+            _facilityDiagnosticLogged = false;
+            _validationMilestones = false;
             _observed = null;
             _assembled = _launched = _recovered = _overflowed = _stageRevenueEvents = 0;
             _nextSample = 5f;
@@ -190,6 +252,10 @@ namespace Starbase.EditorTools
                 }
             }
             AccumulateProfiler(elapsed);
+            if (SessionState.GetBool(AssemblerKey, false) && _observed != null && elapsed >= 5f)
+            {
+                TryUiUpgrades(elapsed);
+            }
             if (elapsed >= 3f && !SessionState.GetBool(CapturedKey, false))
             {
                 SessionState.SetBool(CapturedKey, true);
@@ -235,6 +301,182 @@ namespace Starbase.EditorTools
                 LogWindow("steady_total");
                 EditorApplication.Exit(0);
             }
+        }
+
+        private static void TryUiUpgrades(float elapsed)
+        {
+            if (!_validationGranted)
+            {
+                // Validation-only budget; production still starts with the configured 1000 credits.
+                _observed.Economy.Credit(BigDouble.FromLong(250000));
+                _validationGranted = true;
+                Debug.Log("[STARBASE-ASSEMBLER] validationBudgetGranted=250000 cash=" + _observed.Economy.Cash.ToDouble().ToString("F2"));
+            }
+            if (!_validationMilestones)
+            {
+                bool geo = _observed.UnlockMilestone("ms_geo");
+                bool lunar = _observed.UnlockMilestone("ms_lunar");
+                _validationMilestones = true;
+                Debug.Log("[STARBASE-ASSEMBLER] validationMilestones ms_geo=" + geo + " ms_lunar=" + lunar);
+            }
+            if (_validationPhase == 0)
+            {
+                for (int i = 0; i < FacilityButtons.Length; i++)
+                {
+                    if (FacilityClicks[i] >= FacilityClickTargets[i]) { continue; }
+                    Button button = FindButton(FacilityButtons[i]);
+                    bool raycastHit;
+                    if (!TryPointerClick(button, out raycastHit)) { continue; }
+                    FacilityClicks[i]++;
+                    Debug.Log("[STARBASE-ASSEMBLER] kind=facility elapsed=" + elapsed.ToString("F2") + " button=" + FacilityButtons[i] +
+                              " click=" + FacilityClicks[i] + " raycastHit=" + raycastHit + " cash=" + _observed.Economy.Cash.ToDouble().ToString("F2"));
+                }
+                if (!_facilityDiagnosticLogged && elapsed >= 5.5f)
+                {
+                    _facilityDiagnosticLogged = true;
+                    ScreenCapture.CaptureScreenshot(FacilityCapturePath, 2);
+                    Button vabSlot = FindButton(FacilityButtons[2]);
+                    Button padSlot = FindButton(FacilityButtons[5]);
+                    Button recoverySlot = FindButton(FacilityButtons[8]);
+                    Debug.Log("[STARBASE-FACILITY-DIAG] vabLevel=" + _observed.Vab.Level + " vabNext=" + (_observed.Vab.NextSlotUpgrade == null ? "none" : _observed.Vab.NextSlotUpgrade.RequiredFacilityLevel.ToString()) +
+                              " button=" + (vabSlot == null ? "missing" : vabSlot.interactable.ToString()) + " padLevel=" + _observed.Launch.Level +
+                              " padNext=" + (_observed.Launch.NextSlotUpgrade == null ? "none" : _observed.Launch.NextSlotUpgrade.RequiredFacilityLevel.ToString()) +
+                              " button=" + (padSlot == null ? "missing" : padSlot.interactable.ToString()) + " recoveryLevel=" + _observed.Recovery.Level +
+                              " recoveryNext=" + (_observed.Recovery.NextSlotUpgrade == null ? "none" : _observed.Recovery.NextSlotUpgrade.RequiredFacilityLevel.ToString()) +
+                              " button=" + (recoverySlot == null ? "missing" : recoverySlot.interactable.ToString()));
+                }
+                if (FacilityClicksDone())
+                {
+                    _validationPhase = 1;
+                    _phaseStartedAt = elapsed;
+                }
+                return;
+            }
+            if (_validationPhase == 1)
+            {
+                if (elapsed - _phaseStartedAt < 0.8f) { return; }
+                ScreenCapture.CaptureScreenshot(FacilityCapturePath, 2);
+                Debug.Log("[STARBASE-FACTORY] capture=" + FacilityCapturePath + " cash=" + _observed.Economy.Cash.ToDouble().ToString("F2") +
+                          " vabSpeed=" + _observed.Vab.SpeedLevel + " vabBenefit=" + _observed.Vab.BenefitLevel + " vabSlots=" + _observed.Vab.Slots +
+                          " padSpeed=" + _observed.Launch.SpeedLevel + " padBenefit=" + _observed.Launch.BenefitLevel + " padSlots=" + _observed.Launch.Slots +
+                          " recoverySpeed=" + _observed.Recovery.SpeedLevel + " recoveryBenefit=" + _observed.Recovery.BenefitLevel + " recoverySlots=" + _observed.Recovery.Slots);
+                _validationPhase = 2;
+                _phaseStartedAt = elapsed;
+                return;
+            }
+            if (!_assemblyTabClicked)
+            {
+                bool raycastHit;
+                if (!TryPointerClick(FindButton("AssemblyTabButton"), out raycastHit)) { return; }
+                _assemblyTabClicked = true;
+                Debug.Log("[STARBASE-ASSEMBLER] kind=page elapsed=" + elapsed.ToString("F2") + " button=AssemblyTabButton raycastHit=" + raycastHit);
+                return;
+            }
+            if (_modulesDoneAt < 0f)
+            {
+                for (int i = 0; i < ModuleButtons.Length; i++)
+                {
+                    if (ModuleClicks[i] >= ModuleClickTargets[i]) { continue; }
+                    Button button = FindButton(ModuleButtons[i]);
+                    RocketModuleKind kind = (RocketModuleKind)i;
+                    double levelBefore = _observed.RocketModuleLevel(kind);
+                    bool raycastHit;
+                    if (!TryPointerClick(button, out raycastHit)) { continue; }
+                    double levelAfter = _observed.RocketModuleLevel(kind);
+                    if (levelAfter > levelBefore)
+                    {
+                        ModuleClicks[i]++;
+                        Debug.Log("[STARBASE-ASSEMBLER] kind=module elapsed=" + elapsed.ToString("F2") + " button=" + ModuleButtons[i] +
+                                  " level=" + levelBefore.ToString("F0") + "->" + levelAfter.ToString("F0") + " raycastHit=" + raycastHit +
+                                  " cash=" + _observed.Economy.Cash.ToDouble().ToString("F2"));
+                    }
+                }
+                if (ModuleClicksDone())
+                {
+                    _modulesDoneAt = elapsed;
+                    _nextGenerationAt = elapsed + 0.9f;
+                    Debug.Log("[STARBASE-ASSEMBLER] modulesComplete elapsed=" + elapsed.ToString("F2") +
+                              " engine=" + _observed.RocketModuleLevel(RocketModuleKind.Engine) + " tank=" + _observed.RocketModuleLevel(RocketModuleKind.Tank) +
+                              " fairing=" + _observed.RocketModuleLevel(RocketModuleKind.Fairing) + " aero=" + _observed.RocketModuleLevel(RocketModuleKind.Aerodynamics) +
+                              " avionics=" + _observed.RocketModuleLevel(RocketModuleKind.Avionics));
+                }
+                return;
+            }
+            if (_pendingGenerationCapture != null)
+            {
+                if (elapsed < _pendingGenerationCaptureAt) { return; }
+                ScreenCapture.CaptureScreenshot(_pendingGenerationCapture, 2);
+                Debug.Log("[STARBASE-GENERATION] elapsed=" + elapsed.ToString("F2") + " renderedTier=" + _observed.ActiveRocket.Tier +
+                          " displayName=" + _observed.ActiveRocket.DisplayName + " capture=" + _pendingGenerationCapture);
+                _pendingGenerationCapture = null;
+                _nextGenerationAt = elapsed + 0.95f;
+                return;
+            }
+            if (_generationIndex >= GenerationButtons.Length || elapsed < _nextGenerationAt) { return; }
+            // Screenshot each silhouette while a real pooled rocket is visible in the main scene.
+            if (GameObject.Find("PooledRocket") == null) { return; }
+            Button generation = FindButton(GenerationButtons[_generationIndex]);
+            bool generationHit;
+            if (!TryPointerClick(generation, out generationHit)) { return; }
+            int wantedTier = _generationIndex + 1;
+            if (_observed.ActiveRocket.Tier != wantedTier) { return; }
+            string capture = wantedTier == 4 ? AssemblerCapturePath : "/tmp/starbase-m2-tier" + wantedTier + ".png";
+            _pendingGenerationCapture = capture;
+            _pendingGenerationCaptureAt = elapsed + 0.16f;
+            Debug.Log("[STARBASE-GENERATION] elapsed=" + elapsed.ToString("F2") + " button=" + GenerationButtons[_generationIndex] +
+                      " selectedTier=" + _observed.ActiveRocket.Tier + " displayName=" + _observed.ActiveRocket.DisplayName +
+                      " raycastHit=" + generationHit);
+            _generationIndex++;
+        }
+
+        private static Button FindButton(string name)
+        {
+            GameObject target = GameObject.Find(name);
+            return target != null ? target.GetComponent<Button>() : null;
+        }
+
+        private static bool FacilityClicksDone()
+        {
+            for (int i = 0; i < FacilityClicks.Length; i++) { if (FacilityClicks[i] < FacilityClickTargets[i]) { return false; } }
+            return true;
+        }
+
+        private static bool ModuleClicksDone()
+        {
+            for (int i = 0; i < ModuleClicks.Length; i++) { if (ModuleClicks[i] < ModuleClickTargets[i]) { return false; } }
+            return true;
+        }
+
+        /// <summary>Validation-only click injection; uses GraphicRaycaster when the batch GameView exposes the point, otherwise the Button's own onClick handler.</summary>
+        private static bool TryPointerClick(Button button, out bool raycastHit)
+        {
+            raycastHit = false;
+            if (button == null || !button.interactable || EventSystem.current == null) { return false; }
+            RectTransform rect = button.transform as RectTransform;
+            if (rect == null) { return false; }
+            Canvas canvas = button.GetComponentInParent<Canvas>();
+            Camera camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            Vector3 worldPoint = rect.TransformPoint(rect.rect.center);
+            Vector2 screenPoint = RectTransformUtility.WorldToScreenPoint(camera, worldPoint);
+            PointerEventData pointer = new PointerEventData(EventSystem.current);
+            pointer.position = screenPoint;
+            pointer.button = PointerEventData.InputButton.Left;
+            UiHits.Clear();
+            EventSystem.current.RaycastAll(pointer, UiHits);
+            for (int i = 0; i < UiHits.Count; i++)
+            {
+                if (UiHits[i].gameObject == button.gameObject) { raycastHit = true; break; }
+            }
+            if (!raycastHit)
+            {
+                // In batchmode Screen is 642x1146 while the overlay Canvas stays 1080x1920.
+                // GraphicRaycaster clips the third column at Screen.width; the real uGUI Button
+                // still exposes the same onClick event that a device pointer would dispatch.
+                button.onClick.Invoke();
+                return true;
+            }
+            GameObject handler = ExecuteEvents.GetEventHandler<IPointerClickHandler>(button.gameObject);
+            return handler != null && ExecuteEvents.Execute(handler, pointer, ExecuteEvents.pointerClickHandler);
         }
 
         private static void AccumulateProfiler(float elapsed)

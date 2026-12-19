@@ -7,13 +7,14 @@ namespace Starbase.Data.Configuration
     /// <summary>One rocket generation from rockets.json (Tier 1 through Tier 5).</summary>
     public sealed class RocketConfig
     {
-        internal RocketConfig(int tier, string id, string name, string unlockMilestoneId, long unlockScienceCost,
+        internal RocketConfig(int tier, string id, string name, string displayName, string unlockMilestoneId, long unlockScienceCost,
             long baseValue, double baseAltitudeKm, double baseReliability, bool supportsRecovery, bool supportsCrew,
             double defaultBuildTimeSec, double defaultLaunchTimeSec)
         {
             Tier = tier;
             Id = id;
             Name = name;
+            DisplayName = displayName;
             UnlockMilestoneId = unlockMilestoneId;
             UnlockScienceCost = unlockScienceCost;
             BaseValue = baseValue;
@@ -28,6 +29,8 @@ namespace Starbase.Data.Configuration
         public int Tier { get; private set; }
         public string Id { get; private set; }
         public string Name { get; private set; }
+        /// <summary>ASCII name for the SDF telemetry font; the canonical Name remains untouched.</summary>
+        public string DisplayName { get; private set; }
         public string UnlockMilestoneId { get; private set; }
         public long UnlockScienceCost { get; private set; }
         public long BaseValue { get; private set; }
@@ -43,6 +46,8 @@ namespace Starbase.Data.Configuration
             ConfigFields.Object(owner, path);
             string id = ConfigFields.NonEmpty(ConfigFields.String(owner, "id", path), path + ".id");
             string name = ConfigFields.NonEmpty(ConfigFields.String(owner, "name", path), path + ".name");
+            JsonValue displayValue = ConfigFields.Optional(owner, "displayName");
+            string displayName = displayValue == null ? name : ConfigFields.NonEmpty(displayValue.GetString(), path + ".displayName");
             string unlockMilestoneId = ConfigFields.NonEmpty(
                 ConfigFields.String(owner, "unlockMilestoneId", path), path + ".unlockMilestoneId");
             int tier = ReadTier(owner, id, path);
@@ -60,7 +65,7 @@ namespace Starbase.Data.Configuration
                 ConfigFields.Double(owner, "defaultBuildTimeSec", path), 0.0, path + ".defaultBuildTimeSec");
             double launchSec = ConfigFields.GreaterThan(
                 ConfigFields.Double(owner, "defaultLaunchTimeSec", path), 0.0, path + ".defaultLaunchTimeSec");
-            return new RocketConfig(tier, id, name, unlockMilestoneId, unlockScienceCost, baseValue,
+            return new RocketConfig(tier, id, name, displayName, unlockMilestoneId, unlockScienceCost, baseValue,
                 baseAltitudeKm, baseReliability, supportsRecovery, supportsCrew, buildSec, launchSec);
         }
 
