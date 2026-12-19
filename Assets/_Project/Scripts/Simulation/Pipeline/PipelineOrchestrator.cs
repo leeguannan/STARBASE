@@ -1,0 +1,455 @@
+using System;
+using System.Collections.Generic;
+using Starbase.Data;
+using Starbase.Data.Configuration;
+
+namespace Starbase.Simulation.Pipeline
+{
+    /// <summary>
+    /// Owns the three-facility pipeline, economy, event dispatch and bottleneck
+    /// diagnosis. No Unity APIs, file IO or worker threads are used here.
+    /// </summary>
+    public sealed class PipelineOrchestrator
+    {
+        // Large host deltas are sliced to keep event order and turnaround drift bounded.
+        private const double MaximumIntegrationStepSec = 0.05;
+        private const double IntegrationEpsilon = 1e-12;
+        private readonly PipelineRules _rules;
+        private readonly RocketTable _rockets;
+        private readonly MilestoneTable _milestones;
+        private readonly EconomyState _economy;
+        private readonly RocketPerformanceCalculator _performance;
+        private readonly List<string> _unlockedMilestones;
+        private RocketConfig _activeRocket;
+        private bool _suspendDiagnostics;
+        private double _elapsedSec;
+
+        public PipelineOrchestrator(
+            RocketTable rockets,
+            FacilityTable facilities,
+            PipelineRules rules,
+            MilestoneTable milestones = null,
+            EconomyState economy = null,
+            IRandomSource random = null,
+            BigDouble? initialCash = null)
+        {
+            _rockets = rockets ?? throw new ArgumentNullException(nameof(rockets));
+            if (facilities == null)
+            {
+                throw new ArgumentNullException(nameof(facilities));
+            }
+
+            _rules = rules ?? throw new ArgumentNullException(nameof(rules));
+            _milestones = milestones;
+            _economy = economy ?? new EconomyState(initialCash ?? BigDouble.FromLong(1000));
+            _performance = new RocketPerformanceCalculator(_rules);
+            _unlockedMilestones = new List<string>();
+
+            FacilityConfig vabConfig = FindFacility(facilities, FacilityType.Vab);
+            FacilityConfig launchConfig = FindFacility(facilities, FacilityType.LaunchComplex);
+            FacilityConfig recoveryConfig = FindFacility(facilities, FacilityType.RecoveryFacility);
+            Vab = new VabFacility(vabConfig, _economy, _rockets, _rules);
+            Launch = new LaunchComplex(launchConfig, _economy, _rockets, _rules);
+            Recovery = new RecoveryFacility(recoveryConfig, _economy, _rules, null, random);
+            Vab.BindStateChanged(RefreshBottleneck);
+            Launch.BindStateChanged(RefreshBottleneck);
+            Recovery.BindStateChanged(RefreshBottleneck);
+
+            EngineLevel = _rules.InitialEngineLevel;
+            TankLevel = _rules.InitialTankLevel;
+            AerodynamicsLevel = _rules.InitialAerodynamicsLevel;
+            AvionicsLevel = _rules.InitialAvionicsLevel;
+            PadSafetyLevel = _rules.InitialPadSafetyLevel;
+
+            Vab.OnRocketAssembled += HandleRocketAssembled;
+            Vab.CanStartAssembly = CanVabStartAssembly;
+            Launch.OnRocketLaunched += HandleRocketLaunched;
+            Launch.OnLaunchStageRevenue += HandleLaunchStageRevenue;
+            Launch.LaunchValueProvider = ComputeLaunchValue;
+            Launch.CoordinationMultiplierProvider = GetCoordinationMultiplier;
+            Recovery.OnBoosterRecovered += HandleBoosterRecovered;
+            Recovery.RecoverySuccessProbabilityProvider = ResolveRecoverySuccessProbability;
+
+            _activeRocket = _rockets.Tiers[0];
+            Vab.SelectRocket(_activeRocket);
+            Launch.SelectRocket(_activeRocket);
+            RefreshBottleneck(true);
+        }
+
+        public VabFacility Vab { get; private set; }
+        public LaunchComplex Launch { get; private set; }
+        public RecoveryFacility Recovery { get; private set; }
+        public EconomyState Economy { get { return _economy; } }
+        public PipelineRules Rules { get { return _rules; } }
+        public RocketTable Rockets { get { return _rockets; } }
+        public RocketConfig ActiveRocket { get { return _activeRocket; } }
+        public RocketPerformanceCalculator Performance { get { return _performance; } }
+        public double ElapsedSeconds { get { return _elapsedSec; } }
+        public double EngineLevel { get; private set; }
+        public double TankLevel { get; private set; }
+        public double AerodynamicsLevel { get; private set; }
+        public double AvionicsLevel { get; private set; }
+        public double PadSafetyLevel { get; private set; }
+        public bool HasCrewPod { get; private set; }
+        public bool HasEscapeTower { get; private set; }
+        public IReadOnlyList<string> UnlockedMilestones { get { return _unlockedMilestones.AsReadOnly(); } }
+
+        public BottleneckState CurrentBottleneck { get; private set; }
+        public double VabRpm { get; private set; }
+        public double PadRpm { get; private set; }
+        public double RecoveryRpm { get; private set; }
+        public bool IsBalancedBonusActive { get { return CurrentBottleneck == BottleneckState.BALANCED; } }
+        public double CurrentCoordinationMultiplier { get { return GetCoordinationMultiplier(); } }
+
+        /// <summary>Raised after a completed vehicle enters the launch transfer queue.</summary>
+        public event EventHandler<RocketAssembledEventArgs> OnRocketAssembled;
+
+        /// <summary>Raised when a pad accepts a vehicle and begins its launch clock.</summary>
+        public event EventHandler<RocketLaunchedEventArgs> OnRocketLaunched;
+
+        /// <summary>Raised after the corresponding cash has been credited to the economy.</summary>
+        public event EventHandler<LaunchStageRevenueEventArgs> OnLaunchStageRevenue;
+
+        /// <summary>Raised when an orbital booster is handed to the recovery queue.</summary>
+        public event EventHandler<BoosterLandingStartedEventArgs> OnBoosterLandingStarted;
+
+        /// <summary>Raised after recovery or RUD salvage has settled cash and science.</summary>
+        public event EventHandler<BoosterRecoveredEventArgs> OnBoosterRecovered;
+
+        /// <summary>Raised when diagnosis changes, including enablement of a new facility.</summary>
+        public event EventHandler<BottleneckChangedEventArgs> OnBottleneckChanged;
+
+        public void SelectRocket(int tier)
+        {
+            RocketConfig selected = null;
+            for (int i = 0; i < _rockets.Tiers.Count; i++)
+            {
+                if (_rockets.Tiers[i].Tier == tier)
+                {
+                    selected = _rockets.Tiers[i];
+                    break;
+                }
+            }
+
+            if (selected == null)
+            {
+                throw new ArgumentOutOfRangeException(nameof(tier), "Unknown rocket tier " + tier + ".");
+            }
+
+            _suspendDiagnostics = true;
+            try
+            {
+                _activeRocket = selected;
+                Vab.SelectRocket(selected);
+                Launch.SelectRocket(selected);
+            }
+            finally
+            {
+                _suspendDiagnostics = false;
+            }
+
+            RefreshBottleneck();
+        }
+
+        public bool UnlockRecovery()
+        {
+            return Recovery.Unlock();
+        }
+
+        /// <summary>Applies a permanently multiplying milestone and any gated feature.</summary>
+        public bool UnlockMilestone(string milestoneId)
+        {
+            if (_milestones == null)
+            {
+                throw new InvalidOperationException("No milestone table was supplied.");
+            }
+
+            MilestoneConfig config = null;
+            for (int i = 0; i < _milestones.Milestones.Count; i++)
+            {
+                if (string.Equals(_milestones.Milestones[i].Id, milestoneId, StringComparison.Ordinal))
+                {
+                    config = _milestones.Milestones[i];
+                    break;
+                }
+            }
+
+            if (config == null)
+            {
+                throw new ArgumentException("Unknown milestone '" + milestoneId + "'.", nameof(milestoneId));
+            }
+
+            if (_unlockedMilestones.Contains(milestoneId))
+            {
+                return false;
+            }
+
+            _suspendDiagnostics = true;
+            try
+            {
+                _unlockedMilestones.Add(milestoneId);
+                _economy.MultiplyMilestoneIncome(config.PermanentIncomeMultiplier);
+                _economy.CreditScience(config.ScienceReward);
+                if (string.Equals(config.UnlockFeature, "RECOVERY_FACILITY", StringComparison.Ordinal))
+                {
+                    Recovery.Unlock();
+                }
+            }
+            finally
+            {
+                _suspendDiagnostics = false;
+            }
+
+            RefreshBottleneck();
+            return true;
+        }
+
+        /// <summary>Updates component levels used by the height and reliability equations.</summary>
+        public void ConfigureRocketLevels(
+            double engine,
+            double tank,
+            double aerodynamics,
+            double avionics,
+            double padSafety)
+        {
+            EngineLevel = RequireLevel(engine, nameof(engine));
+            TankLevel = RequireLevel(tank, nameof(tank));
+            AerodynamicsLevel = RequireLevel(aerodynamics, nameof(aerodynamics));
+            AvionicsLevel = RequireLevel(avionics, nameof(avionics));
+            PadSafetyLevel = RequireLevel(padSafety, nameof(padSafety));
+        }
+
+        public void ConfigureCrewManifest(bool hasCrewPod, bool hasEscapeTower)
+        {
+            HasCrewPod = hasCrewPod;
+            HasEscapeTower = hasEscapeTower;
+        }
+
+        public RocketPerformanceResult EvaluateActiveRocketPerformance()
+        {
+            return EvaluatePerformance(_activeRocket, false);
+        }
+
+        public RocketPerformanceResult EvaluatePerformance(RocketConfig rocket, bool crewed)
+        {
+            if (rocket == null)
+            {
+                throw new ArgumentNullException(nameof(rocket));
+            }
+
+            RocketPerformanceResult result = _performance.Evaluate(
+                rocket,
+                EngineLevel,
+                TankLevel,
+                AerodynamicsLevel,
+                AvionicsLevel,
+                PadSafetyLevel,
+                HasCrewPod,
+                HasEscapeTower,
+                crewed);
+            if (crewed)
+            {
+                _performance.EnsureCrewedLaunchAllowed(result, rocket, true);
+            }
+
+            return result;
+        }
+
+        /// <summary>Advances every facility by the supplied host delta time.</summary>
+        public void Tick(double deltaTime)
+        {
+            if (double.IsNaN(deltaTime) || double.IsInfinity(deltaTime) || deltaTime < 0.0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(deltaTime), "Delta time must be finite and non-negative.");
+            }
+
+            double remaining = deltaTime;
+            while (remaining > IntegrationEpsilon)
+            {
+                double step = Math.Min(MaximumIntegrationStepSec, remaining);
+                Recovery.Tick(step);
+                Launch.Tick(step);
+                Vab.Tick(step);
+                _elapsedSec += step;
+                remaining -= step;
+            }
+
+            // Start work released at the end of the delta without advancing time twice.
+            Vab.Tick(0.0);
+            Launch.Tick(0.0);
+            Recovery.Tick(0.0);
+        }
+
+        private void HandleRocketAssembled(RocketInstance rocket, BigDouble assemblyCost, double completedAtSec)
+        {
+            rocket.BaseLaunchValue = ComputeLaunchValue(rocket);
+            rocket.SupportsRecoveryInUse = rocket.Definition.SupportsRecovery;
+            if (!Launch.TryEnqueue(rocket))
+            {
+                throw new InvalidOperationException("Launch transfer queue capacity invariant was violated.");
+            }
+
+            EventHandler<RocketAssembledEventArgs> handler = OnRocketAssembled;
+            if (handler != null)
+            {
+                handler(this, new RocketAssembledEventArgs(rocket, assemblyCost, completedAtSec));
+            }
+        }
+
+        private void HandleRocketLaunched(RocketInstance rocket, int padSlot, double launchedAtSec)
+        {
+            EventHandler<RocketLaunchedEventArgs> handler = OnRocketLaunched;
+            if (handler != null)
+            {
+                handler(this, new RocketLaunchedEventArgs(rocket, padSlot, launchedAtSec));
+            }
+        }
+
+        private void HandleLaunchStageRevenue(LaunchStageRevenueEventArgs args)
+        {
+            _economy.Credit(args.Amount);
+            EventHandler<LaunchStageRevenueEventArgs> handler = OnLaunchStageRevenue;
+            if (handler != null)
+            {
+                handler(this, args);
+            }
+
+            if (args.IsFinalStage && Recovery.IsUnlocked && args.Rocket.SupportsRecoveryInUse)
+            {
+                if (!Recovery.TryEnqueue(args.Rocket))
+                {
+                    throw new InvalidOperationException("Recovery queue capacity invariant was violated.");
+                }
+
+                EventHandler<BoosterLandingStartedEventArgs> landing = OnBoosterLandingStarted;
+                if (landing != null)
+                {
+                    landing(this, new BoosterLandingStartedEventArgs(args.Rocket, args.EventTimeSec));
+                }
+            }
+        }
+
+        private void HandleBoosterRecovered(BoosterRecoveredEventArgs args)
+        {
+            EventHandler<BoosterRecoveredEventArgs> handler = OnBoosterRecovered;
+            if (handler != null)
+            {
+                handler(this, args);
+            }
+        }
+
+        private bool CanVabStartAssembly()
+        {
+            return Launch.QueueCount + Vab.BusyBayCount < _rules.TransferQueueCapacity;
+        }
+
+        private BigDouble ComputeLaunchValue(RocketInstance rocket)
+        {
+            BigDouble value = BigDouble.FromLong(rocket.Definition.BaseValue)
+                * _rules.DefaultRocketBuildMultiplier
+                * rocket.QualityMultiplier
+                * Launch.BenefitMultiplier
+                * _economy.MilestoneMultiplier
+                * _rules.DefaultCrewMultiplier
+                * _rules.DefaultExternalBoostMultiplier;
+            if (!value.IsFinite || value.Sign < 0)
+            {
+                throw new InvalidOperationException("Launch valuation produced a non-finite amount.");
+            }
+
+            return value;
+        }
+
+        private double GetCoordinationMultiplier()
+        {
+            return CurrentBottleneck == BottleneckState.BALANCED ? _rules.BalancedBonusMultiplier : 1.0;
+        }
+
+        private double ResolveRecoverySuccessProbability(RocketInstance rocket)
+        {
+            return _performance.Evaluate(
+                rocket.Definition,
+                EngineLevel,
+                TankLevel,
+                AerodynamicsLevel,
+                AvionicsLevel,
+                PadSafetyLevel,
+                HasCrewPod,
+                HasEscapeTower,
+                false).Reliability;
+        }
+
+        private void RefreshBottleneck()
+        {
+            RefreshBottleneck(false);
+        }
+
+        private void RefreshBottleneck(bool forceNotification)
+        {
+            if (_suspendDiagnostics)
+            {
+                return;
+            }
+
+            double vabRpm = Vab.Rpm;
+            double padRpm = Launch.Rpm;
+            double recoveryRpm = Recovery.IsUnlocked ? Recovery.Rpm : 0.0;
+            double effectiveRpm = Math.Min(vabRpm, padRpm);
+            double threshold = _rules.BottleneckThresholdRatio;
+            BottleneckState next;
+            if (vabRpm < threshold * padRpm)
+            {
+                next = BottleneckState.BOTTLENECK_VAB;
+            }
+            else if (padRpm < threshold * vabRpm)
+            {
+                next = BottleneckState.BOTTLENECK_PAD;
+            }
+            else if (Recovery.IsUnlocked && recoveryRpm < threshold * effectiveRpm)
+            {
+                next = BottleneckState.BOTTLENECK_RECOVERY;
+            }
+            else
+            {
+                next = BottleneckState.BALANCED;
+            }
+
+            BottleneckState previous = CurrentBottleneck;
+            VabRpm = vabRpm;
+            PadRpm = padRpm;
+            RecoveryRpm = recoveryRpm;
+            CurrentBottleneck = next;
+            if (forceNotification || previous != next)
+            {
+                EventHandler<BottleneckChangedEventArgs> handler = OnBottleneckChanged;
+                if (handler != null)
+                {
+                    handler(this, new BottleneckChangedEventArgs(previous, next, vabRpm, padRpm, recoveryRpm));
+                }
+            }
+        }
+
+        private static FacilityConfig FindFacility(FacilityTable table, FacilityType type)
+        {
+            for (int i = 0; i < table.Facilities.Count; i++)
+            {
+                if (table.Facilities[i].FacilityType == type)
+                {
+                    return table.Facilities[i];
+                }
+            }
+
+            throw new ArgumentException("Facility table is missing " + type + ".", nameof(table));
+        }
+
+        private static double RequireLevel(double value, string parameterName)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value) || value < 0.0)
+            {
+                throw new ArgumentOutOfRangeException(parameterName, "Component level must be finite and non-negative.");
+            }
+
+            return value;
+        }
+    }
+}

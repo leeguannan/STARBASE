@@ -46,6 +46,13 @@ namespace Starbase.Data.Configuration
             return new RocketTable(version, Array.AsReadOnly(rockets));
         }
 
+        public static PipelineRules LoadPipelineRules(string json)
+        {
+            JsonValue root = ParseRoot(json, "pipeline.json");
+            int version = ReadSchemaVersion(root, "pipeline.json");
+            return PipelineRules.FromJson(root, version);
+        }
+
         public static FacilityTable LoadFacilities(string json)
         {
             JsonValue root = ParseRoot(json, "facilities.json");
