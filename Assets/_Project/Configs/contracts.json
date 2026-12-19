@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "contracts": [
+    {
+      "id": "contract_leo_constellation",
+      "name": "低轨通信星座组网",
+      "description": "在三分钟窗口内完成十次低轨通信卫星组网发射。",
+      "category": "SATELLITE_CONSTELLATION",
+      "unlockMilestoneId": "ms_leo",
+      "requiredRocketTier": 2,
+      "requiresHumanRating": false,
+      "requiresCrew": false,
+      "requiredPayloadTons": 0.0,
+      "requiredLaunchCount": 10,
+      "timeLimitSec": 180.0,
+      "rewardFunds": 25000,
+      "rewardReputation": 50.0,
+      "rewardScience": 25.0
+    },
+    {
+      "id": "contract_station_resupply",
+      "name": "空间站货运补给",
+      "description": "向轨道空间站运送单次不少于十五吨的补给与实验载荷。",
+      "category": "STATION_RESUPPLY",
+      "unlockMilestoneId": "ms_leo",
+      "requiredRocketTier": 3,
+      "requiresHumanRating": false,
+      "requiresCrew": false,
+      "requiredPayloadTons": 15.0,
+      "requiredLaunchCount": 1,
+      "timeLimitSec": 300.0,
+      "rewardFunds": 180000,
+      "rewardReputation": 120.0,
+      "rewardScience": 80.0
+    },
+    {
+      "id": "contract_space_tourism",
+      "name": "商业太空旅游",
+      "description": "由通过载人安全认证的乘组执行亚轨道观景飞行。",
+      "category": "SPACE_TOURISM",
+      "unlockMilestoneId": "ms_station",
+      "requiredRocketTier": 2,
+      "requiresHumanRating": true,
+      "requiresCrew": true,
+      "requiredPayloadTons": 0.0,
+      "requiredLaunchCount": 1,
+      "timeLimitSec": 600.0,
+      "rewardFunds": 600000,
+      "rewardReputation": 300.0,
+      "rewardScience": 50.0
+    },
+    {
+      "id": "contract_deep_space_probe",
+      "name": "深空探测器窗口发射",
+      "description": "抓住短暂的转移窗口，把两吨级深空探测器送入行星际轨道。",
+      "category": "DEEP_SPACE_PROBE",
+      "unlockMilestoneId": "ms_lunar",
+      "requiredRocketTier": 4,
+      "requiresHumanRating": false,
+      "requiresCrew": false,
+      "requiredPayloadTons": 2.0,
+      "requiredLaunchCount": 1,
+      "timeLimitSec": 120.0,
+      "rewardFunds": 1500000,
+      "rewardReputation": 200.0,
+      "rewardScience": 1200.0
+    }
+  ]
+}
