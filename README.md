@@ -132,15 +132,15 @@ STARBASE/
 
 ## 验证状态与边界
 
-| 检查项                            | 结果         | 说明                                                                        |
-| --------------------------------- | ------------ | --------------------------------------------------------------------------- |
-| `pnpm typecheck`                  | 通过         | 运行时与测试两套 tsconfig                                                   |
-| `pnpm lint` / `pnpm format:check` | 通过         | ESLint 9 + Prettier 3                                                       |
-| `pnpm test`                       | 通过         | 9 条单元测试，覆盖视口换算与帧间隔收敛                                      |
-| `pnpm build`                      | 通过         | 生成 `dist/main.js` 与 source map                                           |
-| `pnpm smoke`                      | 通过         | 在 Node 模拟宿主中验证启动、首帧/多帧渲染、DPR 收敛、横竖屏切换、前后台切换 |
-| 微信开发者工具真机编译、真机预览  | 未执行       | 需在开发者工具中导入并由真机扫码验证                                        |
-| GitHub Actions 首次运行           | 待推送后确认 | 工作流随初始化提交推送                                                      |
+| 检查项                            | 结果   | 说明                                                                                                       |
+| --------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
+| `pnpm typecheck`                  | 通过   | 运行时与测试两套 tsconfig                                                                                  |
+| `pnpm lint` / `pnpm format:check` | 通过   | ESLint 9 + Prettier 3                                                                                      |
+| `pnpm test`                       | 通过   | 9 条单元测试，覆盖视口换算与帧间隔收敛                                                                     |
+| `pnpm build`                      | 通过   | 生成 `dist/main.js` 与 source map                                                                          |
+| `pnpm smoke`                      | 通过   | 在 Node 模拟宿主中验证启动、首帧/多帧渲染、DPR 收敛、横竖屏切换、前后台切换                                |
+| 微信开发者工具真机编译、真机预览  | 未执行 | 需在开发者工具中导入并由真机扫码验证                                                                       |
+| GitHub Actions                    | 通过   | `main` 每次 push 与 PR 自动运行 `pnpm check`，见 [Actions](https://github.com/leeguannan/STARBASE/actions) |
 
 `pnpm smoke` 只能证明构建产物在约定的宿主 API 契约下行为正确，不能替代微信开发者工具与真机上的实际渲染验证。
 
