@@ -4,6 +4,7 @@
     {
       "id": "ms_stratosphere",
       "name": "平流层突破",
+      "displayName": "STRATOSPHERE",
       "targetAltitudeKm": 50,
       "permanentIncomeMultiplier": 1.5,
       "scienceReward": 30,
@@ -12,6 +13,7 @@
     {
       "id": "ms_karman",
       "name": "卡门线",
+      "displayName": "KARMAN LINE",
       "targetAltitudeKm": 100,
       "permanentIncomeMultiplier": 2.0,
       "scienceReward": 80,
@@ -20,6 +22,7 @@
     {
       "id": "ms_leo",
       "name": "近地轨道 LEO",
+      "displayName": "LOW EARTH ORBIT",
       "targetAltitudeKm": 400,
       "permanentIncomeMultiplier": 2.5,
       "scienceReward": 200,
@@ -28,6 +31,7 @@
     {
       "id": "ms_station",
       "name": "轨道空间站",
+      "displayName": "ORBITAL STATION",
       "targetAltitudeKm": 420,
       "permanentIncomeMultiplier": 3.0,
       "scienceReward": 500,
@@ -36,6 +40,7 @@
     {
       "id": "ms_geo",
       "name": "地球同步轨道 GEO",
+      "displayName": "GEOSTATIONARY",
       "targetAltitudeKm": 35786,
       "permanentIncomeMultiplier": 3.5,
       "scienceReward": 1000,
@@ -44,6 +49,7 @@
     {
       "id": "ms_lunar",
       "name": "地月转移 / 绕月",
+      "displayName": "LUNAR TRANSFER",
       "targetAltitudeKm": 384400,
       "permanentIncomeMultiplier": 4.0,
       "scienceReward": 2800,
@@ -52,7 +58,9 @@
     {
       "id": "ms_mars_transfer",
       "name": "火星转移轨道",
+      "displayName": "MARS TRANSFER",
       "targetType": "DEEP_SPACE",
+      "targetAltitudeKm": 55000000,
       "permanentIncomeMultiplier": 5.0,
       "scienceReward": 10000,
       "unlockFeature": "DEEP_SPACE_ARK_AND_PRESTIGE"

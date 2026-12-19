@@ -89,6 +89,11 @@ namespace Starbase.Presentation.Views
             Text.AppendCurrency(amount);
             Label.SetCharArray(Text.Raw, 0, Text.Length);
         }
+        public void WriteStagePayout(string stageId, BigDouble amount)
+        {
+            LaunchStageTelemetry.WritePayout(ref Text, stageId, amount);
+            Label.SetCharArray(Text.Raw, 0, Text.Length);
+        }
         public static void Hide(PooledPopupView view)
         {
             if (view.Root.activeSelf) { view.Root.SetActive(false); }

@@ -96,5 +96,13 @@
     "methaloxOuter": "#5A72FF",
     "titanium": "#AEBFD0",
     "avionicsGlow": "#5CE1E6"
+  },
+  "milestoneHud": {
+    "panelGap": 8.0,
+    "panelHeight": 116.0,
+    "progressBarHeight": 12.0,
+    "celebrateDurationSec": 2.4,
+    "bannerHeight": 78.0,
+    "celebrationQueueCapacity": 8
   }
 }

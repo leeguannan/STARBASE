@@ -107,6 +107,7 @@ namespace Starbase.Data.Configuration
 
             var milestones = new MilestoneConfig[rows.Count];
             var ids = new HashSet<string>(StringComparer.Ordinal);
+            double previousTargetKm = 0.0;
             for (int i = 0; i < rows.Count; i++)
             {
                 string path = "milestones.json.milestones[" + i + "]";
@@ -115,7 +116,12 @@ namespace Starbase.Data.Configuration
                 {
                     ConfigFields.Fail(path + ".id", "duplicate milestone id '" + milestone.Id + "'");
                 }
+                if (milestone.TargetAltitudeKm.Value <= previousTargetKm)
+                {
+                    ConfigFields.Fail(path + ".targetAltitudeKm", "milestones must be ordered by strictly increasing altitude");
+                }
 
+                previousTargetKm = milestone.TargetAltitudeKm.Value;
                 milestones[i] = milestone;
             }
 

@@ -184,7 +184,7 @@ namespace Starbase.Presentation.Views
             Vector3 position = view != null ? view.Root.position : _padWorld;
             if (_hud != null)
             {
-                _hud.SpawnCurrencyPopup(position + new Vector3(0f, 1.2f, 0f), "+", e.Amount, PopupTone.Yield);
+                _hud.SpawnStageCurrencyPopup(position + new Vector3(0f, 1.2f, 0f), e.StageId, e.Amount);
                 _hud.RequestRefresh();
             }
             SpawnBurst(position + new Vector3(0f, 0.55f, 0f), e.IsFinalStage ? _materials.FlameCore : _materials.Cyan, e.IsFinalStage ? 1.15f : 0.52f);

@@ -61,6 +61,8 @@ namespace Starbase.Simulation.Pipeline
         public double QualityMultiplier { get; private set; }
         public BigDouble BaseLaunchValue { get; internal set; }
         public bool SupportsRecoveryInUse { get; internal set; }
+        /// <summary>Automatic flight altitude captured when this vehicle left its assembly bay.</summary>
+        public double AutomaticHeightKm { get; internal set; }
     }
 
     public sealed class RocketPerformanceResult
