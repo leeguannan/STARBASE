@@ -35,7 +35,7 @@ namespace Starbase.Presentation
             ThrowIfDisposed();
             if (_rules != null) { throw new InvalidOperationException("SpaceportRuntime is already prepared."); }
             _rules = rules ?? throw new ArgumentNullException(nameof(rules));
-            _materials = new StageMaterials(rules.Palette);
+            _materials = new StageMaterials(rules.Palette, rules.Assembler);
             _world = new SpaceportWorldView(transform, rules, _materials);
             TMP_FontAsset font = ResolveTelemetryFont();
             _hud = new TelemetryHud(transform, _world.Camera, rules, font);

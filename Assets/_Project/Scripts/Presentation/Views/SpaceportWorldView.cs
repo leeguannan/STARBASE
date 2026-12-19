@@ -13,6 +13,7 @@ namespace Starbase.Presentation.Views
     {
         private readonly PresentationRules _rules;
         private readonly StageMaterials _materials;
+        private readonly RocketAssembler _assembler;
         private readonly Transform _stageRoot;
         private readonly Camera _camera;
         private readonly ObjectPool<PooledVehicleView> _rockets;
@@ -32,6 +33,7 @@ namespace Starbase.Presentation.Views
         {
             _rules = rules ?? throw new ArgumentNullException(nameof(rules));
             _materials = materials ?? throw new ArgumentNullException(nameof(materials));
+            _assembler = new RocketAssembler(rules.Assembler, materials);
             PresentationLayoutConfig layout = rules.Layout;
             _vabWorld = WorldPoint(layout.Vab, 0f);
             _padWorld = WorldPoint(layout.Pad, 0f);
@@ -64,6 +66,8 @@ namespace Starbase.Presentation.Views
             _orchestrator.OnBoosterRecovered += HandleBoosterRecovered;
             _orchestrator.OnBoosterRecoveryOverflowed += HandleRecoveryOverflow;
             _orchestrator.OnBottleneckChanged += HandleBottleneckChanged;
+            _orchestrator.OnRocketModuleUpgraded += HandleRocketModuleUpgraded;
+            _orchestrator.OnActiveRocketTierChanged += HandleActiveTierChanged;
             _hud.Bind(orchestrator);
         }
 
@@ -98,6 +102,8 @@ namespace Starbase.Presentation.Views
                 _orchestrator.OnBoosterRecovered -= HandleBoosterRecovered;
                 _orchestrator.OnBoosterRecoveryOverflowed -= HandleRecoveryOverflow;
                 _orchestrator.OnBottleneckChanged -= HandleBottleneckChanged;
+                _orchestrator.OnRocketModuleUpgraded -= HandleRocketModuleUpgraded;
+                _orchestrator.OnActiveRocketTierChanged -= HandleActiveTierChanged;
                 _orchestrator = null;
             }
             _hud = null;
@@ -113,9 +119,43 @@ namespace Starbase.Presentation.Views
             view.LaunchAccepted = false;
             view.Origin = _vabWorld;
             view.Destination = _padWorld;
-            view.Flame.enabled = false;
+            view.SetThrust(false);
             view.Root.position = _vabWorld;
+            ApplyRocketAppearance(view);
             if (_hud != null) { _hud.RequestRefresh(); }
+        }
+
+        private void HandleRocketModuleUpgraded(object sender, RocketModuleUpgradedEventArgs e)
+        {
+            for (int i = 0; i < _rockets.Capacity; i++)
+            {
+                if (!_rockets.IsInUse(i)) { continue; }
+                PooledVehicleView view = _rockets.GetAt(i);
+                ApplyRocketAppearance(view);
+            }
+            if (_hud != null) { _hud.RequestRefresh(); }
+        }
+
+        private void HandleActiveTierChanged(object sender, ActiveRocketTierChangedEventArgs e)
+        {
+            // The held vehicle previews the newly selected production generation immediately.
+            // Launched instances retain their own definition and revenue snapshot in the simulation.
+            for (int i = 0; i < _rockets.Capacity; i++)
+            {
+                if (_rockets.IsInUse(i)) { ApplyRocketAppearance(_rockets.GetAt(i)); }
+            }
+            if (_hud != null) { _hud.RequestRefresh(); }
+        }
+
+        private void ApplyRocketAppearance(PooledVehicleView view)
+        {
+            if (view == null || view.Rig == null || _orchestrator == null) { return; }
+            _assembler.Apply(view, _orchestrator.ActiveRocket.Tier, _orchestrator.RocketModuleLevel(RocketModuleKind.Engine),
+                _orchestrator.RocketModuleLevel(RocketModuleKind.Tank),
+                _orchestrator.RocketModuleLevel(RocketModuleKind.Fairing),
+                _orchestrator.RocketModuleLevel(RocketModuleKind.Aerodynamics),
+                _orchestrator.RocketModuleLevel(RocketModuleKind.Avionics));
+            view.SetThrust(view.Mode == VehicleVisualMode.Ascent);
         }
 
         private void HandleRocketLaunched(object sender, RocketLaunchedEventArgs e)
@@ -162,7 +202,7 @@ namespace Starbase.Presentation.Views
             view.Origin = new Vector3(_recoveryWorld.x + (float)_rules.Layout.FlightHorizontalDrift, top, _recoveryWorld.z);
             view.Destination = _recoveryWorld;
             view.Root.position = view.Origin;
-            view.Flame.enabled = true;
+            view.SetThrust(true);
         }
 
         private void HandleBoosterRecovered(object sender, BoosterRecoveredEventArgs e)
@@ -210,7 +250,7 @@ namespace Starbase.Presentation.Views
                 view.Age = 0f;
                 view.LaunchAccepted = false;
                 view.Root.position = _padWorld;
-                view.Flame.enabled = true;
+                view.SetThrust(true);
                 return;
             }
             float t = Mathf.Clamp01(view.Age / duration);
@@ -241,8 +281,9 @@ namespace Starbase.Presentation.Views
             position.x += Mathf.Sin(view.Age * (float)_rules.Timing.DescentSwayRadiansPerSec) * (float)_rules.Timing.DescentSwayAmplitude * (1f - t);
             view.Root.position = position;
             float flame = (float)_rules.Timing.LandingFlameCutoffProgress;
-            view.Flame.enabled = t < flame;
-            if (view.Flame.enabled)
+            bool thrust = t < flame;
+            view.SetThrust(thrust);
+            if (thrust)
             {
                 float pulse = 0.86f + 0.10f * Mathf.Sin(view.Age * (float)_rules.Timing.FlamePulseRadiansPerSec);
                 view.Flame.transform.localScale = new Vector3(view.FlameBaseScale.x, view.FlameBaseScale.y * pulse, view.FlameBaseScale.z);
@@ -423,7 +464,14 @@ namespace Starbase.Presentation.Views
 
         private PooledVehicleView CreateRocket()
         {
-            return CreateVehicle("PooledRocket", false);
+            GameObject root = new GameObject("PooledRocket");
+            root.transform.SetParent(_stageRoot, false);
+            RocketRig rig = _assembler.Build(root.transform);
+            PooledVehicleView view = new PooledVehicleView(root.transform, rig.OuterPlumeRenderer, false);
+            view.Rig = rig;
+            view.ThrustRenderers = rig.ThrustRenderers;
+            view.FlameBaseScale = rig.Flame.transform.localScale;
+            return view;
         }
 
         private PooledVehicleView CreateBooster()

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Starbase.Data.Configuration
 {
@@ -145,6 +146,49 @@ namespace Starbase.Data.Configuration
         public string HudButtonDisabled { get; private set; }
     }
 
+    /// <summary>Visual thresholds for the five socket-attached rocket modules and generation plumes.</summary>
+    public sealed class PresentationAssemblerConfig
+    {
+        internal PresentationAssemblerConfig(int twinEngineLevel, int tripleEngineLevel, int sideBoostersLevel,
+            int gridFinsLevel, int titaniumGridFinsLevel, int commercialFairingLevel, int heavyFairingLevel,
+            int antennaLevel, int sensorRingLevel, double tankStretchPerLevel, double maxTankStretch,
+            double fairingStretchPerLevel, double maxFairingStretch, int methaloxStartTier,
+            double[] tierHullWidths, double[] tierHullHeights, string methaloxCore, string methaloxOuter,
+            string titanium, string avionicsGlow)
+        {
+            TwinEngineLevel = twinEngineLevel; TripleEngineLevel = tripleEngineLevel; SideBoostersLevel = sideBoostersLevel;
+            GridFinsLevel = gridFinsLevel; TitaniumGridFinsLevel = titaniumGridFinsLevel;
+            CommercialFairingLevel = commercialFairingLevel; HeavyFairingLevel = heavyFairingLevel;
+            AntennaLevel = antennaLevel; SensorRingLevel = sensorRingLevel;
+            TankStretchPerLevel = tankStretchPerLevel; MaxTankStretch = maxTankStretch;
+            FairingStretchPerLevel = fairingStretchPerLevel; MaxFairingStretch = maxFairingStretch;
+            MethaloxStartTier = methaloxStartTier; TierHullWidths = tierHullWidths; TierHullHeights = tierHullHeights;
+            MethaloxCore = methaloxCore; MethaloxOuter = methaloxOuter; Titanium = titanium; AvionicsGlow = avionicsGlow;
+        }
+        public int TwinEngineLevel { get; private set; }
+        public int TripleEngineLevel { get; private set; }
+        public int SideBoostersLevel { get; private set; }
+        public int GridFinsLevel { get; private set; }
+        public int TitaniumGridFinsLevel { get; private set; }
+        public int CommercialFairingLevel { get; private set; }
+        public int HeavyFairingLevel { get; private set; }
+        public int AntennaLevel { get; private set; }
+        public int SensorRingLevel { get; private set; }
+        public double TankStretchPerLevel { get; private set; }
+        public double MaxTankStretch { get; private set; }
+        public double FairingStretchPerLevel { get; private set; }
+        public double MaxFairingStretch { get; private set; }
+        public int MethaloxStartTier { get; private set; }
+        public double[] TierHullWidths { get; private set; }
+        public double[] TierHullHeights { get; private set; }
+        public double HullWidthForTier(int tier) { return TierHullWidths[Math.Max(0, Math.Min(TierHullWidths.Length - 1, tier - 1))]; }
+        public double HullHeightForTier(int tier) { return TierHullHeights[Math.Max(0, Math.Min(TierHullHeights.Length - 1, tier - 1))]; }
+        public string MethaloxCore { get; private set; }
+        public string MethaloxOuter { get; private set; }
+        public string Titanium { get; private set; }
+        public string AvionicsGlow { get; private set; }
+    }
+
     public sealed class PresentationRules
     {
         internal PresentationRules(int schemaVersion, PresentationRuntimeConfig runtime, PresentationLayoutConfig layout, PresentationTimingConfig timing, PresentationPoolConfig pools, PresentationHudConfig hud, PresentationPaletteConfig palette)
@@ -159,6 +203,7 @@ namespace Starbase.Data.Configuration
         public PresentationPoolConfig Pools { get; private set; }
         public PresentationHudConfig Hud { get; private set; }
         public PresentationPaletteConfig Palette { get; private set; }
+        public PresentationAssemblerConfig Assembler { get; private set; }
 
         internal static PresentationRules FromJson(JsonValue root, int schemaVersion)
         {
@@ -169,6 +214,7 @@ namespace Starbase.Data.Configuration
             JsonValue pools = ConfigFields.Object(ConfigFields.Required(root, "pools", Path), "presentation.json.pools");
             JsonValue hud = ConfigFields.Object(ConfigFields.Required(root, "hud", Path), "presentation.json.hud");
             JsonValue palette = ConfigFields.Object(ConfigFields.Required(root, "palette", Path), "presentation.json.palette");
+            JsonValue assembler = ConfigFields.Object(ConfigFields.Required(root, "assembler", Path), "presentation.json.assembler");
 
             string unlock = ConfigFields.OptionalString(runtime, "autoUnlockMilestoneId", "presentation.json.runtime", "");
             if (unlock.Length > 0) { ConfigFields.NonEmpty(unlock, "presentation.json.runtime.autoUnlockMilestoneId"); }
@@ -223,7 +269,48 @@ namespace Starbase.Data.Configuration
             result.DirectionalLightIntensity = lightIntensity;
             result.DirectionalLightEulerX = lightX;
             result.DirectionalLightEulerY = lightY;
+            string ap = "presentation.json.assembler";
+            int twin = ConfigFields.AtLeast(ConfigFields.Int(assembler, "twinEngineLevel", ap), 1, ap + ".twinEngineLevel");
+            int triple = ConfigFields.AtLeast(ConfigFields.Int(assembler, "tripleEngineLevel", ap), twin, ap + ".tripleEngineLevel");
+            int sideBoosters = ConfigFields.AtLeast(ConfigFields.Int(assembler, "sideBoostersLevel", ap), 1, ap + ".sideBoostersLevel");
+            int gridFins = ConfigFields.AtLeast(ConfigFields.Int(assembler, "gridFinsLevel", ap), 1, ap + ".gridFinsLevel");
+            int titanium = ConfigFields.AtLeast(ConfigFields.Int(assembler, "titaniumGridFinsLevel", ap), gridFins, ap + ".titaniumGridFinsLevel");
+            int commercial = ConfigFields.AtLeast(ConfigFields.Int(assembler, "commercialFairingLevel", ap), 1, ap + ".commercialFairingLevel");
+            int heavy = ConfigFields.AtLeast(ConfigFields.Int(assembler, "heavyFairingLevel", ap), commercial, ap + ".heavyFairingLevel");
+            int antenna = ConfigFields.AtLeast(ConfigFields.Int(assembler, "antennaLevel", ap), 1, ap + ".antennaLevel");
+            int sensorRing = ConfigFields.AtLeast(ConfigFields.Int(assembler, "sensorRingLevel", ap), antenna, ap + ".sensorRingLevel");
+            double tankStretch = NonNegative(assembler, "tankStretchPerLevel", ap);
+            double maxTank = ConfigFields.AtLeast(ConfigFields.Double(assembler, "maxTankStretch", ap), 1.0, ap + ".maxTankStretch");
+            double fairingStretch = NonNegative(assembler, "fairingStretchPerLevel", ap);
+            double maxFairing = ConfigFields.AtLeast(ConfigFields.Double(assembler, "maxFairingStretch", ap), 1.0, ap + ".maxFairingStretch");
+            int methaloxTier = ConfigFields.AtLeast(ConfigFields.Int(assembler, "methaloxStartTier", ap), 1, ap + ".methaloxStartTier");
+            if (methaloxTier > 5) { ConfigFields.Fail(ap + ".methaloxStartTier", "must be between 1 and 5"); }
+            double[] tierWidths = ReadTierProfile(assembler, "tierHullWidths", ap, 0.15, 1.5);
+            double[] tierHeights = ReadTierProfile(assembler, "tierHullHeights", ap, 0.5, 3.0);
+            result.Assembler = new PresentationAssemblerConfig(twin, triple, sideBoosters, gridFins, titanium, commercial, heavy,
+                antenna, sensorRing, tankStretch, maxTank, fairingStretch, maxFairing,
+                methaloxTier, tierWidths, tierHeights,
+                ColorHex(assembler, "methaloxCore", ap), ColorHex(assembler, "methaloxOuter", ap),
+                ColorHex(assembler, "titanium", ap), ColorHex(assembler, "avionicsGlow", ap));
             return result;
+        }
+
+        private static double[] ReadTierProfile(JsonValue owner, string name, string path, double minimum, double maximum)
+        {
+            string fieldPath = path + "." + name;
+            IReadOnlyList<JsonValue> items = ConfigFields.Array(ConfigFields.Required(owner, name, path), fieldPath);
+            if (items.Count != 5) { ConfigFields.Fail(fieldPath, "must contain one value for each of the five rocket tiers"); }
+            double[] profile = new double[items.Count];
+            for (int i = 0; i < items.Count; i++)
+            {
+                double value;
+                try { value = items[i].GetDouble(); }
+                catch (ConfigException) { ConfigFields.Fail(fieldPath + "[" + i + "]", "must be a finite number"); return null; }
+                if (double.IsNaN(value) || double.IsInfinity(value) || value < minimum || value > maximum)
+                { ConfigFields.Fail(fieldPath + "[" + i + "]", "must be within [" + minimum + ", " + maximum + "]"); }
+                profile[i] = value;
+            }
+            return profile;
         }
 
         private static double PointValue(JsonValue owner, string name, string path)

@@ -48,7 +48,10 @@ namespace Starbase.Data.Configuration
             double crewMultiplier,
             double externalBoostMultiplier,
             double salvageValueShare,
-            double salvageScience)
+            double salvageScience,
+            double fairingIncomePerLevel,
+            double initialFairingLevel,
+            RocketModuleRules rocketModules)
         {
             SchemaVersion = schemaVersion;
             BottleneckThresholdRatio = bottleneckThresholdRatio;
@@ -74,6 +77,9 @@ namespace Starbase.Data.Configuration
             DefaultExternalBoostMultiplier = externalBoostMultiplier;
             SalvageValueShare = salvageValueShare;
             SalvageScience = salvageScience;
+            FairingIncomePerLevel = fairingIncomePerLevel;
+            InitialFairingLevel = initialFairingLevel;
+            RocketModules = rocketModules;
         }
 
         public int SchemaVersion { get; private set; }
@@ -100,6 +106,9 @@ namespace Starbase.Data.Configuration
         public double DefaultExternalBoostMultiplier { get; private set; }
         public double SalvageValueShare { get; private set; }
         public double SalvageScience { get; private set; }
+        public double FairingIncomePerLevel { get; private set; }
+        public double InitialFairingLevel { get; private set; }
+        public RocketModuleRules RocketModules { get; private set; }
 
         internal static PipelineRules FromJson(JsonValue root, int schemaVersion)
         {
@@ -177,6 +186,9 @@ namespace Starbase.Data.Configuration
             double padSafety = ConfigFields.AtLeast(
                 ConfigFields.Double(performance, "padSafetyReliabilityPerLevel", perfPath), 0.0,
                 perfPath + ".padSafetyReliabilityPerLevel");
+            double fairingIncome = ConfigFields.AtLeast(
+                ConfigFields.Double(performance, "fairingIncomePerLevel", perfPath), 0.0,
+                perfPath + ".fairingIncomePerLevel");
             double crewThreshold = ConfigFields.InRange(
                 ConfigFields.Double(performance, "crewedReliabilityThreshold", perfPath),
                 0.0, 1.0, perfPath + ".crewedReliabilityThreshold");
@@ -192,6 +204,8 @@ namespace Starbase.Data.Configuration
                 ConfigFields.Double(initial, "aerodynamics", initPath), 0.0, initPath + ".aerodynamics");
             double initialAvionics = ConfigFields.AtLeast(
                 ConfigFields.Double(initial, "avionics", initPath), 0.0, initPath + ".avionics");
+            double initialFairing = ConfigFields.AtLeast(
+                ConfigFields.Double(initial, "fairing", initPath), 0.0, initPath + ".fairing");
             double initialPadSafety = ConfigFields.AtLeast(
                 ConfigFields.Double(initial, "padSafety", initPath), 0.0, initPath + ".padSafety");
 
@@ -217,12 +231,16 @@ namespace Starbase.Data.Configuration
             double salvageScience = ConfigFields.AtLeast(
                 ConfigFields.Double(recovery, "salvageScience", recoveryPath), 0.0,
                 recoveryPath + ".salvageScience");
+            JsonValue modules = ConfigFields.Object(
+                ConfigFields.Required(root, "rocketModules", Path), Path + ".rocketModules");
+            RocketModuleRules rocketModules = RocketModuleRules.FromJson(
+                modules, initialEngine, initialTank, initialFairing, initialAero, initialAvionics);
 
             return new PipelineRules(schemaVersion, threshold, bonus, capacity, Array.AsReadOnly(stages),
                 engineHeight, tankHeight, aeroHeight, autoFactor, reliabilityCap, avionics, aeroReliability,
                 padSafety, crewThreshold, initialEngine, initialTank, initialAero, initialAvionics,
                 initialPadSafety, buildMultiplier, crewMultiplier, boostMultiplier, salvageShare,
-                salvageScience);
+                salvageScience, fairingIncome, initialFairing, rocketModules);
         }
     }
 }

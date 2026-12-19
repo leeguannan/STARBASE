@@ -60,6 +60,7 @@ namespace Starbase.Simulation.Pipeline
             AerodynamicsLevel = _rules.InitialAerodynamicsLevel;
             AvionicsLevel = _rules.InitialAvionicsLevel;
             PadSafetyLevel = _rules.InitialPadSafetyLevel;
+            FairingLevel = _rules.InitialFairingLevel;
 
             Vab.OnRocketAssembled += HandleRocketAssembled;
             Vab.CanStartAssembly = CanVabStartAssembly;
@@ -90,6 +91,7 @@ namespace Starbase.Simulation.Pipeline
         public double AerodynamicsLevel { get; private set; }
         public double AvionicsLevel { get; private set; }
         public double PadSafetyLevel { get; private set; }
+        public double FairingLevel { get; private set; }
         public bool HasCrewPod { get; private set; }
         public bool HasEscapeTower { get; private set; }
         public IReadOnlyList<string> UnlockedMilestones { get { return _unlockedMilestones.AsReadOnly(); } }
@@ -124,6 +126,12 @@ namespace Starbase.Simulation.Pipeline
         /// <summary>Raised when diagnosis changes, including enablement of a new facility.</summary>
         public event EventHandler<BottleneckChangedEventArgs> OnBottleneckChanged;
 
+        /// <summary>Raised after a module level and its cash cost have been committed.</summary>
+        public event EventHandler<RocketModuleUpgradedEventArgs> OnRocketModuleUpgraded;
+
+        /// <summary>Raised after the active production generation changes.</summary>
+        public event EventHandler<ActiveRocketTierChangedEventArgs> OnActiveRocketTierChanged;
+
         public void SelectRocket(int tier)
         {
             RocketConfig selected = null;
@@ -141,6 +149,7 @@ namespace Starbase.Simulation.Pipeline
                 throw new ArgumentOutOfRangeException(nameof(tier), "Unknown rocket tier " + tier + ".");
             }
 
+            RocketConfig previous = _activeRocket;
             _suspendDiagnostics = true;
             try
             {
@@ -154,6 +163,103 @@ namespace Starbase.Simulation.Pipeline
             }
 
             RefreshBottleneck();
+            if (!ReferenceEquals(previous, _activeRocket))
+            {
+                EventHandler<ActiveRocketTierChangedEventArgs> changed = OnActiveRocketTierChanged;
+                if (changed != null)
+                {
+                    changed(this, new ActiveRocketTierChangedEventArgs(previous, _activeRocket,
+                        EvaluateActiveRocketPerformance(), _elapsedSec));
+                }
+            }
+        }
+
+        /// <summary>Selects an unlocked production generation in the evolvable Tier 1–4 range.</summary>
+        public bool TrySelectRocket(int tier)
+        {
+            if (!IsRocketGenerationUnlocked(tier)) { return false; }
+            if (_activeRocket.Tier == tier) { return true; }
+            SelectRocket(tier);
+            return true;
+        }
+
+        public bool IsRocketGenerationUnlocked(int tier)
+        {
+            RocketConfig candidate = null;
+            for (int i = 0; i < _rockets.Tiers.Count; i++)
+            {
+                if (_rockets.Tiers[i].Tier == tier) { candidate = _rockets.Tiers[i]; break; }
+            }
+            if (candidate == null || tier < 1 || tier > 4) { return false; }
+            return tier == 1
+                || _unlockedMilestones.Contains(candidate.UnlockMilestoneId);
+        }
+
+        public double RocketModuleLevel(RocketModuleKind module)
+        {
+            switch (module)
+            {
+                case RocketModuleKind.Engine: return EngineLevel;
+                case RocketModuleKind.Tank: return TankLevel;
+                case RocketModuleKind.Fairing: return FairingLevel;
+                case RocketModuleKind.Aerodynamics: return AerodynamicsLevel;
+                case RocketModuleKind.Avionics: return AvionicsLevel;
+                default: throw new ArgumentOutOfRangeException(nameof(module));
+            }
+        }
+
+        private double InitialModuleLevel(RocketModuleKind module)
+        {
+            switch (module)
+            {
+                case RocketModuleKind.Engine: return _rules.InitialEngineLevel;
+                case RocketModuleKind.Tank: return _rules.InitialTankLevel;
+                case RocketModuleKind.Fairing: return _rules.InitialFairingLevel;
+                case RocketModuleKind.Aerodynamics: return _rules.InitialAerodynamicsLevel;
+                case RocketModuleKind.Avionics: return _rules.InitialAvionicsLevel;
+                default: throw new ArgumentOutOfRangeException(nameof(module));
+            }
+        }
+
+        public BigDouble RocketModuleUpgradeCost(RocketModuleKind module)
+        {
+            RocketModuleUpgradeConfig config = _rules.RocketModules.For(module);
+            double completed = Math.Max(0.0, Math.Floor(RocketModuleLevel(module) - InitialModuleLevel(module)));
+            return BigDouble.FromLong(config.BaseUpgradeCost) * BigDouble.FromDouble(config.CostGrowthRate).Pow(completed);
+        }
+
+        public bool RocketModuleAtMaxLevel(RocketModuleKind module)
+        {
+            return RocketModuleLevel(module) >= _rules.RocketModules.For(module).MaxLevel;
+        }
+
+        /// <summary>Atomically debits the next level; a failed purchase changes neither cash nor stats.</summary>
+        public bool TryUpgradeRocketModule(RocketModuleKind module)
+        {
+            RocketModuleUpgradeConfig config = _rules.RocketModules.For(module);
+            double previous = RocketModuleLevel(module);
+            if (previous >= config.MaxLevel) { return false; }
+            BigDouble cost = RocketModuleUpgradeCost(module);
+            if (!_economy.TryDebit(cost)) { return false; }
+            double next = previous + 1.0;
+            switch (module)
+            {
+                case RocketModuleKind.Engine: EngineLevel = next; break;
+                case RocketModuleKind.Tank: TankLevel = next; break;
+                case RocketModuleKind.Fairing: FairingLevel = next; break;
+                case RocketModuleKind.Aerodynamics: AerodynamicsLevel = next; break;
+                case RocketModuleKind.Avionics: AvionicsLevel = next; break;
+                default: throw new ArgumentOutOfRangeException(nameof(module));
+            }
+
+            RocketPerformanceResult performance = EvaluateActiveRocketPerformance();
+            EventHandler<RocketModuleUpgradedEventArgs> changed = OnRocketModuleUpgraded;
+            if (changed != null)
+            {
+                changed(this, new RocketModuleUpgradedEventArgs(module, previous, next, cost,
+                    _economy.Cash, performance, _elapsedSec));
+            }
+            return true;
         }
 
         public bool UnlockRecovery()
@@ -230,6 +336,11 @@ namespace Starbase.Simulation.Pipeline
             HasEscapeTower = hasEscapeTower;
         }
 
+        public void ConfigureFairingLevel(double fairing)
+        {
+            FairingLevel = RequireLevel(fairing, nameof(fairing));
+        }
+
         public RocketPerformanceResult EvaluateActiveRocketPerformance()
         {
             return EvaluatePerformance(_activeRocket, false);
@@ -251,7 +362,8 @@ namespace Starbase.Simulation.Pipeline
                 PadSafetyLevel,
                 HasCrewPod,
                 HasEscapeTower,
-                crewed);
+                crewed,
+                FairingLevel);
             if (crewed)
             {
                 _performance.EnsureCrewedLaunchAllowed(result, rocket, true);
@@ -368,7 +480,8 @@ namespace Starbase.Simulation.Pipeline
                 * Launch.BenefitMultiplier
                 * _economy.MilestoneMultiplier
                 * _rules.DefaultCrewMultiplier
-                * _rules.DefaultExternalBoostMultiplier;
+                * _rules.DefaultExternalBoostMultiplier
+                * EvaluatePerformance(rocket.Definition, false).FairingIncomeMultiplier;
             if (!value.IsFinite || value.Sign < 0)
             {
                 throw new InvalidOperationException("Launch valuation produced a non-finite amount.");

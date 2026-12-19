@@ -22,7 +22,8 @@ namespace Starbase.Simulation.Pipeline
             double padSafetyLevel = -1.0,
             bool hasCrewPod = false,
             bool hasEscapeTower = false,
-            bool crewed = false)
+            bool crewed = false,
+            double fairingLevel = -1.0)
         {
             if (rocket == null)
             {
@@ -34,6 +35,7 @@ namespace Starbase.Simulation.Pipeline
             double aero = ResolveLevel(aerodynamicsLevel, _rules.InitialAerodynamicsLevel, nameof(aerodynamicsLevel));
             double avionics = ResolveLevel(avionicsLevel, _rules.InitialAvionicsLevel, nameof(avionicsLevel));
             double padSafety = ResolveLevel(padSafetyLevel, _rules.InitialPadSafetyLevel, nameof(padSafetyLevel));
+            double fairing = ResolveLevel(fairingLevel, _rules.InitialFairingLevel, nameof(fairingLevel));
 
             double height = rocket.BaseAltitudeKm
                 * (1.0 + _rules.EngineHeightPerLevel * engine)
@@ -50,12 +52,14 @@ namespace Starbase.Simulation.Pipeline
             bool canLaunchCrewed = rocket.SupportsCrew
                 && reliability >= _rules.CrewedReliabilityThreshold
                 && manifest;
+            double fairingIncome = 1.0 + _rules.FairingIncomePerLevel * Math.Max(0.0, fairing - _rules.InitialFairingLevel);
 
             if (!double.IsNaN(height) && !double.IsInfinity(height) && height > 0.0
                 && !double.IsNaN(autoHeight) && !double.IsInfinity(autoHeight) && autoHeight > 0.0
-                && !double.IsNaN(reliability) && !double.IsInfinity(reliability) && reliability >= 0.0)
+                && !double.IsNaN(reliability) && !double.IsInfinity(reliability) && reliability >= 0.0
+                && !double.IsNaN(fairingIncome) && !double.IsInfinity(fairingIncome) && fairingIncome > 0.0)
             {
-                return new RocketPerformanceResult(height, autoHeight, reliability, manifest, canLaunchCrewed);
+                return new RocketPerformanceResult(height, autoHeight, reliability, manifest, canLaunchCrewed, fairingIncome);
             }
 
             throw new InvalidOperationException("Rocket performance inputs produced a non-finite result.");

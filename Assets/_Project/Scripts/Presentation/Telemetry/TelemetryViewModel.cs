@@ -14,11 +14,18 @@ namespace Starbase.Presentation.Telemetry
         private double _recoveryRpm;
         private BottleneckState _bottleneck;
         private string _rocketName;
+        private double _heightKm;
+        private double _reliability;
+        private double _fairingIncome;
         private FixedTextBuffer _fundsBuffer;
         private FixedTextBuffer _scienceBuffer;
         private FixedTextBuffer _vabBuffer;
         private FixedTextBuffer _padBuffer;
         private FixedTextBuffer _recoveryBuffer;
+        private FixedTextBuffer _rocketNameBuffer;
+        private FixedTextBuffer _heightBuffer;
+        private FixedTextBuffer _reliabilityBuffer;
+        private FixedTextBuffer _fairingBuffer;
 
         public TelemetryViewModel()
         {
@@ -27,11 +34,19 @@ namespace Starbase.Presentation.Telemetry
             _vabBuffer = new FixedTextBuffer(32);
             _padBuffer = new FixedTextBuffer(32);
             _recoveryBuffer = new FixedTextBuffer(32);
+            _rocketNameBuffer = new FixedTextBuffer(32);
+            _heightBuffer = new FixedTextBuffer(32);
+            _reliabilityBuffer = new FixedTextBuffer(16);
+            _fairingBuffer = new FixedTextBuffer(16);
             _fundsBuffer.Append("$0.00");
             _scienceBuffer.Append("0.0 RP");
             _vabBuffer.Append("0.00 RPM");
             _padBuffer.Append("0.00 RPM");
             _recoveryBuffer.Append("0.00 RPM");
+            _rocketNameBuffer.Append("--");
+            _heightBuffer.Append("0.0 KM");
+            _reliabilityBuffer.Append("0.0%");
+            _fairingBuffer.Append("1.00x");
             _bottleneck = BottleneckState.BALANCED;
             BottleneckText = BottleneckLabel(_bottleneck);
             RocketName = "--";
@@ -55,8 +70,20 @@ namespace Starbase.Presentation.Telemetry
         public int PadRpmLength { get { return _padBuffer.Length; } }
         public char[] RecoveryRpmCharacters { get { return _recoveryBuffer.Raw; } }
         public int RecoveryRpmLength { get { return _recoveryBuffer.Length; } }
+        public string HeightText { get { return _heightBuffer.ToString(); } }
+        public string ReliabilityText { get { return _reliabilityBuffer.ToString(); } }
+        public string FairingIncomeText { get { return _fairingBuffer.ToString(); } }
+        public char[] RocketNameCharacters { get { return _rocketNameBuffer.Raw; } }
+        public int RocketNameLength { get { return _rocketNameBuffer.Length; } }
+        public char[] HeightCharacters { get { return _heightBuffer.Raw; } }
+        public int HeightLength { get { return _heightBuffer.Length; } }
+        public char[] ReliabilityCharacters { get { return _reliabilityBuffer.Raw; } }
+        public int ReliabilityLength { get { return _reliabilityBuffer.Length; } }
+        public char[] FairingIncomeCharacters { get { return _fairingBuffer.Raw; } }
+        public int FairingIncomeLength { get { return _fairingBuffer.Length; } }
         public string BottleneckText { get; private set; }
         public string RocketName { get; private set; }
+        public string RocketDisplayName { get; private set; }
         public BottleneckState Bottleneck { get { return _bottleneck; } }
         public bool IsDirty { get; private set; }
         public int Revision { get; private set; }
@@ -92,11 +119,39 @@ namespace Starbase.Presentation.Telemetry
                 BottleneckText = BottleneckLabel(bottleneck);
                 changed = true;
             }
-            string rocketName = orchestrator.ActiveRocket.Name;
+            string rocketName = orchestrator.ActiveRocket.DisplayName;
             if (!string.Equals(rocketName, _rocketName, StringComparison.Ordinal))
             {
                 _rocketName = rocketName;
-                RocketName = rocketName;
+                RocketName = orchestrator.ActiveRocket.Name;
+                RocketDisplayName = rocketName;
+                _rocketNameBuffer.Clear();
+                _rocketNameBuffer.Append(rocketName);
+                changed = true;
+            }
+            RocketPerformanceResult performance = orchestrator.EvaluateActiveRocketPerformance();
+            if (!performance.TheoreticalMaxHeightKm.Equals(_heightKm))
+            {
+                _heightKm = performance.TheoreticalMaxHeightKm;
+                _heightBuffer.Clear();
+                _heightBuffer.AppendFixed(_heightKm, 1);
+                _heightBuffer.Append(" KM");
+                changed = true;
+            }
+            if (!performance.Reliability.Equals(_reliability))
+            {
+                _reliability = performance.Reliability;
+                _reliabilityBuffer.Clear();
+                _reliabilityBuffer.AppendFixed(_reliability * 100.0, 1);
+                _reliabilityBuffer.Append('%');
+                changed = true;
+            }
+            if (!performance.FairingIncomeMultiplier.Equals(_fairingIncome))
+            {
+                _fairingIncome = performance.FairingIncomeMultiplier;
+                _fairingBuffer.Clear();
+                _fairingBuffer.AppendFixed(_fairingIncome, 2);
+                _fairingBuffer.Append('x');
                 changed = true;
             }
             if (changed)
