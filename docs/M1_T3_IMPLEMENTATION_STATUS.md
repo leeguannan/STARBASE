@@ -2,6 +2,7 @@
 
 > 验收主机：Apple Silicon macOS；团结引擎 Tuanjie 2022.3.62t20；Unity Personal 临时许可证有效。
 > 本轮把 PR #5 的纯源码增量推进为**由真实编辑器生成、编译、测试、运行并原生构建**的工程。以下数字均取自本机实跑记录。
+> 真机交付提交：`c7b1b65`；GitHub Actions `Simulation CI`（run `50496306089`）在该提交上为 **SUCCESS**。PR #5 为 OPEN / MERGEABLE。
 
 ## 1. 已交付
 
@@ -64,7 +65,7 @@ python3 tools/ci/patch_wechat_sdk.py
 "$TJ" -projectPath "$PWD" -executeMethod Starbase.EditorTools.StarbasePlayProbe.BeginSoak -logFile /tmp/starbase-soak.log
 ```
 
-本轮结果为：dotnet EditMode **134/134 PASS**；平台桩 **Editor 27 / WeChat-shaped 92 / YooAsset-shaped 86 PASS**；Python CI **6/6 PASS**（架构、费用/利润、管线规则、JSON schema 及新增 SDK 兼容脚本测试）；架构扫描 **PASS，6 asmdefs、41 runtime C# files、0 redline**；GitHub Actions 及最终 PR 状态以提交后的检查为准。
+本轮结果为：dotnet EditMode **134/134 PASS**；平台桩 **Editor 27 / WeChat-shaped 92 / YooAsset-shaped 86 PASS**；Python CI **6/6 PASS**（架构、费用/利润、管线规则、JSON schema 及新增 SDK 兼容脚本测试）；架构扫描 **PASS，6 asmdefs、41 runtime C# files、0 redline**；GitHub Actions 对真机交付提交的检查为 **SUCCESS**。
 
 ## 4. 仍受外部工具链阻断的验收项
 
