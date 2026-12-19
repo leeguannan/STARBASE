@@ -1,0 +1,12 @@
+<linker>
+  <!--
+    Preserve the managed entry points reached from JavaScript and from YooAsset's
+    name-based file-system factory. Do not whitelist whole UnityEngine modules:
+    that would defeat high managed stripping and inflate the first package.
+  -->
+  <assembly fullname="Starbase.Platform" preserve="all" />
+  <assembly fullname="Wx" preserve="all" />
+  <assembly fullname="wx-runtime" preserve="all" />
+  <assembly fullname="YooAsset" preserve="all" />
+  <assembly fullname="YooAsset.MiniGame" preserve="all" />
+</linker>

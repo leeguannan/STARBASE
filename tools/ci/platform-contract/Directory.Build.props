@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- All harnesses live beside each other but must never share compile outputs. -->
+    <BaseIntermediateOutputPath>obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin/$(MSBuildProjectName)/</BaseOutputPath>
+  </PropertyGroup>
+</Project>
