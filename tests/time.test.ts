@@ -14,7 +14,7 @@ test('clampFrameDelta 将过长帧间隔截断到上限', () => {
   assert.equal(clampFrameDelta(100.01, 100), 100);
 });
 
-test('clampFrameDelta 拒绝负数与非有限值', () => {
+test('clampFrameDelta 对负数与非有限值返回 0', () => {
   assert.equal(clampFrameDelta(-16), 0);
   assert.equal(clampFrameDelta(Number.NaN), 0);
   assert.equal(clampFrameDelta(Number.POSITIVE_INFINITY), 0);

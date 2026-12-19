@@ -3,7 +3,7 @@
  * 在 Node 中模拟最小的小游戏宿主（wx / Canvas 2D / requestAnimationFrame），
  * 直接执行构建产物 dist/main.js，验证启动、首帧、多帧、窗口变化与前后台切换。
  *
- * 这是对打包产物与生命周期逻辑的冒烟测试，不替代微信开发者工具与真机验证。
+ * 这是对打包产物与生命周期逻辑的冒烟测试；微信开发者工具与真机上的实际渲染验证仍需在导入后单独执行。
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

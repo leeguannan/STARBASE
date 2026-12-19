@@ -113,7 +113,7 @@ STARBASE/
 
 - **入口链路**：`game.js` → `require('./dist/main.js')` → `src/main.ts` 创建 `Game` 并挂载 `BootScene`。
 - **主循环**：`Game` 通过 `requestAnimationFrame` 驱动 `Scene.update(frame)` 与 `Scene.render(ctx, viewport)`；`deltaSeconds` 与 `elapsedSeconds` 均为秒。
-- **帧间隔保护**：单帧最大推进 `100ms`，首帧、切回前台或卡顿后不会出现时间瞬移；负数与非有限值按 `0` 处理。
+- **帧间隔保护**：单帧最大推进 `100ms`，首帧、切回前台或卡顿后的异常间隔均按上限收敛，避免时间瞬移；负数与非有限值按 `0` 处理。
 - **画布适配**：绘制统一使用逻辑像素坐标；`Game` 按 `wx.getWindowInfo()` 的窗口尺寸与 `pixelRatio`（上限 `2`）设置主画布物理尺寸，并用 `setTransform` 缩放到逻辑坐标系。窗口尺寸变化时自动重算并重绘。
 - **前后台**：`wx.onHide` 时暂停循环并取消待执行帧；`wx.onShow` 时重置计时基准、重新适配视口并恢复单帧调度，不补算后台时间。
 - **打包边界**：`project.config.json#packOptions.ignore` 已排除 `node_modules`、`src`、`tests`、`scripts`、`docs`、`.github` 以及工程配置文件；上传包仅包含入口、运行时配置与 `dist/` 构建产物。新增非运行时目录时请同步维护该列表。
@@ -142,7 +142,7 @@ STARBASE/
 | 微信开发者工具真机编译、真机预览  | 未执行 | 需在开发者工具中导入并由真机扫码验证                                                                       |
 | GitHub Actions                    | 通过   | `main` 每次 push 与 PR 自动运行 `pnpm check`，见 [Actions](https://github.com/leeguannan/STARBASE/actions) |
 
-`pnpm smoke` 只能证明构建产物在约定的宿主 API 契约下行为正确，不能替代微信开发者工具与真机上的实际渲染验证。
+`pnpm smoke` 用于验证构建产物在约定的宿主 API 契约下行为正确；微信开发者工具与真机上的实际渲染验证仍需在导入后单独完成。
 
 ## 许可证
 

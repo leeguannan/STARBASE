@@ -67,23 +67,23 @@ export interface Scene {
 
 仅用于验证运行链路：深色渐变背景、径向光晕、确定性随机星空（mulberry32，种子 `0x53544152`）、两条旋转轨道弧与卫星、`STARBASE` 标题与中文副标题、底部版本号。所有布局按逻辑视口相对计算，支持横竖屏与窗口变化重建星点。**正式开发内容到位后可直接移除或替换。**
 
-## 4. 架构内容建议落位
+## 4. 架构内容可选落位
 
-以下只是目录建议，最终以架构师方案为准；确定后请同步更新 `README.md` 与本文件。
+以下只是目录约定参考，最终以架构师方案为准；确定后请同步更新 `README.md` 与本文件。
 
-| 内容                                      | 建议位置                              | 备注                                                                    |
+| 内容                                      | 可选位置                              | 备注                                                                    |
 | ----------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------- |
 | 玩法场景、UI 场景、过场                   | `src/scenes/`                         | 实现 `Scene`，在 `src/main.ts` 挂载                                     |
 | 实体 / 组件 / 系统                        | `src/entities/`、`src/systems/` 等    | 由架构方案决定划分                                                      |
 | 数值、关卡、配置表                        | `src/data/` 或 `src/config/`          | 与 `src/config.ts` 的工程级配置区分                                     |
 | 平台 API 封装（存储、音频、震动、分享等） | `src/platform/`                       | 统一收敛 `wx.*` 调用，便于降级与测试                                    |
-| 资源（图片、图集、音频、字体）            | 建议 `assets/` 按类型或场景分包       | 如新增目录且不参与上传，请同步 `project.config.json#packOptions.ignore` |
+| 资源（图片、图集、音频、字体）            | 可选用 `assets/` 按类型或场景分包     | 如新增目录且不参与上传，请同步 `project.config.json#packOptions.ignore` |
 | 工具脚本                                  | `scripts/`                            | 仅 Node 环境使用，不进入运行时包                                        |
 | 单元/集成测试                             | `tests/` 或与源码同目录的 `*.test.ts` | `pnpm test` 当前匹配 `tests/**/*.test.ts`，同目录方案需同步脚本         |
 
 ## 5. 运行时边界（写代码前请知悉）
 
-1. **只有小游戏运行时全局**：`src/` 的 `tsconfig.json` 仅加载 `minigame-api-typings`，不提供 Node 类型与 DOM 类型；`process`、`fs`、`Buffer`、`window`、`document` 等不可用。`@types/node` 只用于 `tests/` 与 `scripts/`。
+1. **只有小游戏运行时全局**：`src/` 的 `tsconfig.json` 仅加载 `minigame-api-typings`，只含小游戏运行时类型，不含 Node 类型与 DOM 类型；`process`、`fs`、`Buffer`、`window`、`document` 等均不可用。`@types/node` 只用于 `tests/` 与 `scripts/`。
 2. **打包为 CommonJS 单文件**：esbuild 输出 `dist/main.js`（`format: 'cjs'`、`target: 'es2018'`、`sourcemap: true`），不输出 ESM；源码内部使用 ESM 写法与 `.ts` 显式扩展名，由打包器解析。
 3. **不要依赖 npm 运行时包直接存在于小游戏侧**：如引入运行时依赖，由 esbuild 打进 `dist/main.js`，或由架构师明确决定是否启用小游戏 npm 构建；注意主包体积预算。
 4. **入口与配置**：`game.js` 只 require 构建产物；`game.json` 当前为竖屏、隐藏状态栏、四类网络超时 `10000ms`。横竖屏、分包、开放数据域、`workers` 等属于架构决策，确定后再改。
@@ -102,16 +102,16 @@ export interface Scene {
   - 启动创建画布并按 DPR 上限设置物理尺寸（390×844@3x → 780×1688，缩放 `2x`）；
   - 首帧绘制标题、中文副标题、版本号、渐变与轨道；后续帧轨道随累计时间推进；
   - `onWindowResize` 后画布变为 844×390@2x → 1688×780 并立即重绘；
-  - `onHide` 清除帧回调且重复调用无副作用；`onShow` 恢复单帧调度、重复调用不会产生双循环、恢复首帧不补算时间。
+  - `onHide` 清除帧回调且重复调用无副作用；`onShow` 恢复单帧调度、重复调用仍保持单帧循环、恢复首帧不补算时间。
 - `pnpm check`：以上全部按顺序执行，是提交前与 CI 的统一门禁。
 
 ### 尚未覆盖
 
 - 未在微信开发者工具中做过自动化编译（本机开发者工具 CLI 服务端口处于关闭状态），也未做过真机预览与性能采集。
-- 首次导入开发者工具后，建议确认：首屏渲染正确、旋转/分屏时无拉伸、切后台再回来动画连续、控制台无报错。
+- 首次导入开发者工具后，可逐项确认：首屏渲染正确、旋转/分屏时无拉伸、切后台再回来动画连续、控制台无报错。
 
 ## 7. 分支与提交
 
-- `main` 为可发布主干；功能分支建议 `feat/<topic>`，修复 `fix/<topic>`。
+- `main` 为可发布主干；功能分支命名为 `feat/<topic>`，修复分支命名为 `fix/<topic>`。
 - 提交信息遵循 Conventional Commits，例如 `feat(boot): replace placeholder with star map scene`、`docs(handoff): record render pipeline decision`。
 - 涉及架构、接口、配置或包结构的改动，请同步更新 `README.md`、本文件以及受影响的 `project.config.json` 规则。
