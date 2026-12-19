@@ -1,0 +1,19 @@
+{
+  "name": "Starbase.Presentation",
+  "rootNamespace": "Starbase.Presentation",
+  "references": [
+    "Starbase.Data",
+    "Starbase.Simulation",
+    "Starbase.Gameplay",
+    "Starbase.Platform"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
