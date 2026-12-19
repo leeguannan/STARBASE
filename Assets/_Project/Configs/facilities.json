@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "facilities": [
+    {
+      "id": "vab",
+      "name": "总装建造厂",
+      "facilityType": "VAB",
+      "unlockMilestoneId": "ms_start",
+      "initialLevel": 1,
+      "maxLevel": 100,
+      "initialSlots": 1,
+      "speed": {
+        "baseCycleTimeSec": 8.0,
+        "minCycleTimeSec": 1.2,
+        "reductionPerLevel": 0.18,
+        "baseUpgradeCost": 150,
+        "upgradeCostGrowthRate": 1.18
+      },
+      "benefit": {
+        "benefitType": "ADDITIVE",
+        "baseValue": 1.0,
+        "perLevel": 0.15,
+        "baseUpgradeCost": 300,
+        "upgradeCostGrowthRate": 1.28
+      },
+      "slotUpgrades": [
+        {
+          "addedSlots": 1,
+          "requiredFacilityLevel": 5,
+          "cost": 2500
+        },
+        {
+          "addedSlots": 1,
+          "requiredFacilityLevel": 12,
+          "cost": 18000
+        }
+      ]
+    },
+    {
+      "id": "launch_complex",
+      "name": "发射综合体",
+      "facilityType": "LAUNCH_COMPLEX",
+      "unlockMilestoneId": "ms_start",
+      "initialLevel": 1,
+      "maxLevel": 100,
+      "initialSlots": 1,
+      "speed": {
+        "baseCycleTimeSec": 10.0,
+        "minCycleTimeSec": 1.5,
+        "reductionPerLevel": 0.16,
+        "baseUpgradeCost": 200,
+        "upgradeCostGrowthRate": 1.18
+      },
+      "benefit": {
+        "benefitType": "MULTIPLICATIVE",
+        "baseValue": 1.0,
+        "perLevel": 1.22,
+        "baseUpgradeCost": 500,
+        "upgradeCostGrowthRate": 1.28
+      },
+      "slotUpgrades": [
+        {
+          "addedSlots": 1,
+          "requiredFacilityLevel": 8,
+          "cost": 12000
+        }
+      ]
+    },
+    {
+      "id": "recovery_facility",
+      "name": "回收整备厂",
+      "facilityType": "RECOVERY_FACILITY",
+      "unlockMilestoneId": "ms_karman",
+      "initialLevel": 1,
+      "maxLevel": 100,
+      "initialSlots": 1,
+      "speed": {
+        "baseCycleTimeSec": 12.0,
+        "minCycleTimeSec": 2.0,
+        "reductionPerLevel": 0.17,
+        "baseUpgradeCost": 260,
+        "upgradeCostGrowthRate": 1.18
+      },
+      "benefit": {
+        "benefitType": "ADDITIVE",
+        "baseValue": 0.30,
+        "perLevel": 0.03,
+        "cap": 0.90,
+        "baseUpgradeCost": 400,
+        "upgradeCostGrowthRate": 1.28
+      },
+      "slotUpgrades": [
+        {
+          "addedSlots": 1,
+          "requiredFacilityLevel": 10,
+          "cost": 30000
+        }
+      ]
+    }
+  ]
+}

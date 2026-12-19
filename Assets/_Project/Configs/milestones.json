@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "milestones": [
+    {
+      "id": "ms_stratosphere",
+      "name": "平流层突破",
+      "targetAltitudeKm": 50,
+      "permanentIncomeMultiplier": 1.5,
+      "scienceReward": 30,
+      "unlockFeature": "MANUAL_FLIGHT_REWARD_BOOST"
+    },
+    {
+      "id": "ms_karman",
+      "name": "卡门线",
+      "targetAltitudeKm": 100,
+      "permanentIncomeMultiplier": 2.0,
+      "scienceReward": 80,
+      "unlockFeature": "RECOVERY_FACILITY"
+    },
+    {
+      "id": "ms_leo",
+      "name": "近地轨道 LEO",
+      "targetAltitudeKm": 400,
+      "permanentIncomeMultiplier": 2.5,
+      "scienceReward": 200,
+      "unlockFeature": "CREWED_PROGRAM_AND_CONTRACTS"
+    },
+    {
+      "id": "ms_station",
+      "name": "轨道空间站",
+      "targetAltitudeKm": 420,
+      "permanentIncomeMultiplier": 3.0,
+      "scienceReward": 500,
+      "unlockFeature": "CREWED_PROGRAM_AND_STATION"
+    },
+    {
+      "id": "ms_geo",
+      "name": "地球同步轨道 GEO",
+      "targetAltitudeKm": 35786,
+      "permanentIncomeMultiplier": 3.5,
+      "scienceReward": 1000,
+      "unlockFeature": "HEAVY_ROCKET_AND_LAND_RECOVERY"
+    },
+    {
+      "id": "ms_lunar",
+      "name": "地月转移 / 绕月",
+      "targetAltitudeKm": 384400,
+      "permanentIncomeMultiplier": 4.0,
+      "scienceReward": 2800,
+      "unlockFeature": "STARSHIP_AND_LUNAR_PROGRAM"
+    },
+    {
+      "id": "ms_mars_transfer",
+      "name": "火星转移轨道",
+      "targetType": "DEEP_SPACE",
+      "permanentIncomeMultiplier": 5.0,
+      "scienceReward": 10000,
+      "unlockFeature": "DEEP_SPACE_ARK_AND_PRESTIGE"
+    }
+  ]
+}
