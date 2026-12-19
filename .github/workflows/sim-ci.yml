@@ -1,0 +1,45 @@
+name: Simulation CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sim-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulation-gates:
+    name: Architecture guard + pure C# EditMode tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Architecture redline static scan
+        run: python3 tools/ci/check_architecture.py
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore simulation test project
+        run: >-
+          dotnet restore
+          tools/ci/dotnet/Starbase.Tests.EditMode/Starbase.Tests.EditMode.csproj
+
+      - name: Run pure C# layer unit tests
+        run: >-
+          dotnet test
+          tools/ci/dotnet/Starbase.Tests.EditMode/Starbase.Tests.EditMode.csproj
+          --configuration Release
+          --no-restore
+          --logger "console;verbosity=normal"

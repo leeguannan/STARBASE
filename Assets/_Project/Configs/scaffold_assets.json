@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "purpose": "M0-T1 seed for the APFS asset path casing gate. Runtime configs reference project assets with exact project-relative paths beginning with Assets/.",
+  "referencedAssets": [
+    "Assets/_Project/Scripts/Data/Starbase.Data.asmdef",
+    "Assets/_Project/Scripts/Simulation/Starbase.Simulation.asmdef",
+    "Assets/_Project/Scripts/Platform/Starbase.Platform.asmdef",
+    "Assets/_Project/Scripts/Gameplay/Starbase.Gameplay.asmdef",
+    "Assets/_Project/Scripts/Presentation/Starbase.Presentation.asmdef",
+    "Assets/_Project/Scripts/Tests/EditMode/Starbase.Tests.EditMode.asmdef"
+  ]
+}

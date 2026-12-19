@@ -5,6 +5,7 @@ Desktop.ini
 
 # ---- 编辑器与 IDE ----
 .idea/
+.vs/
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
@@ -31,6 +32,18 @@ node_modules/
 dist/
 coverage/
 *.tsbuildinfo
+
+# ---- Unity 与 .NET 本地生成物 ----
+Library/
+Temp/
+Logs/
+obj/
+bin/
+TestResults/
+*.trx
+*.csproj.user
+__pycache__/
+*.pyc
 
 # ---- 微信开发者工具本地私有配置（含个人调试设置） ----
 project.private.config.json
