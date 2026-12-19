@@ -47,6 +47,12 @@ namespace Starbase.Presentation.HUD
         private double _refreshTimer;
         private bool _forceRefresh;
         private PipelineOrchestrator _boundOrchestrator;
+        private FixedTextBuffer _vabLine;
+        private FixedTextBuffer _padLine;
+        private FixedTextBuffer _recoveryLine;
+        private FixedTextBuffer _vabCostLine;
+        private FixedTextBuffer _padCostLine;
+        private FixedTextBuffer _recoveryCostLine;
 
         public TelemetryHud(Transform parent, Camera camera, PresentationRules rules, TMP_FontAsset font)
         {
@@ -158,6 +164,15 @@ namespace Starbase.Presentation.HUD
                 () => CreatePopup(font),
                 null,
                 PooledPopupView.Hide);
+            _vabLine = new FixedTextBuffer(48);
+            _padLine = new FixedTextBuffer(48);
+            _recoveryLine = new FixedTextBuffer(48);
+            _vabCostLine = new FixedTextBuffer(48);
+            _padCostLine = new FixedTextBuffer(48);
+            _recoveryCostLine = new FixedTextBuffer(48);
+            _vabLine.Append("VAB   ");
+            _padLine.Append("PAD   ");
+            _recoveryLine.Append("RECOVERY   ");
         }
 
         public TelemetryViewModel Telemetry { get { return _telemetry; } }
@@ -193,8 +208,25 @@ namespace Starbase.Presentation.HUD
         public void SpawnPopup(Vector3 worldPosition, string text, PopupTone tone)
         {
             if (string.IsNullOrEmpty(text)) { return; }
-            PooledPopupView popup = _popups.Acquire();
+            PooledPopupView popup = AcquirePopup(worldPosition, tone);
             if (popup == null) { return; }
+            popup.Label.text = text;
+            popup.Root.SetActive(true);
+        }
+
+        /// <summary>Presents an event payout without formatting a temporary currency string.</summary>
+        public void SpawnCurrencyPopup(Vector3 worldPosition, string prefix, BigDouble amount, PopupTone tone)
+        {
+            PooledPopupView popup = AcquirePopup(worldPosition, tone);
+            if (popup == null) { return; }
+            popup.WriteCurrency(prefix, amount);
+            popup.Root.SetActive(true);
+        }
+
+        private PooledPopupView AcquirePopup(Vector3 worldPosition, PopupTone tone)
+        {
+            PooledPopupView popup = _popups.Acquire();
+            if (popup == null) { return null; }
             Vector3 screen = _camera.WorldToScreenPoint(worldPosition);
             Vector2 local;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(_popupLayer, new Vector2(screen.x, screen.y), null, out local);
@@ -203,9 +235,8 @@ namespace Starbase.Presentation.HUD
             popup.Rise = (float)_rules.Timing.PopupRise;
             popup.StartAnchoredPosition = local;
             popup.Rect.anchoredPosition = local;
-            popup.Label.text = text;
             popup.Label.color = ToneColor(tone);
-            popup.Root.SetActive(true);
+            return popup;
         }
 
         public void Dispose()
@@ -237,24 +268,42 @@ namespace Starbase.Presentation.HUD
         {
             _telemetry.MarkApplied();
             TelemetryViewModel t = _telemetry;
-            _fundsValue.text = t.FundsText;
-            _scienceValue.text = t.ScienceText;
+            _fundsValue.SetCharArray(t.FundsCharacters, 0, t.FundsLength);
+            _scienceValue.SetCharArray(t.ScienceCharacters, 0, t.ScienceLength);
             _bottleneckValue.text = t.BottleneckText;
             _bottleneckValue.color = t.Bottleneck == BottleneckState.BALANCED ? _green : (t.Bottleneck == BottleneckState.BOTTLENECK_RECOVERY ? _red : _amber);
-            _vabRpmValue.text = "VAB   " + t.VabRpmText;
-            _padRpmValue.text = "PAD   " + t.PadRpmText;
-            _recoveryRpmValue.text = "RECOVERY   " + t.RecoveryRpmText;
+            WriteRateLine(_vabRpmValue, ref _vabLine, t, "VAB   ", true);
+            WriteRateLine(_padRpmValue, ref _padLine, t, "PAD   ", false);
+            WriteRateLine(_recoveryRpmValue, ref _recoveryLine, t, "RECOVERY   ", false);
             if (orchestrator == null) { return; }
             if (!_costCacheValid || !_vabCostCache.Equals(orchestrator.Vab.SpeedUpgradeCost))
-            { _vabCostCache = orchestrator.Vab.SpeedUpgradeCost; _vabButtonLabel.text = "UPGRADE  " + _vabCostCache.Format(); _costCacheValid = true; }
+            { _vabCostCache = orchestrator.Vab.SpeedUpgradeCost; WriteCost(_vabButtonLabel, ref _vabCostLine, _vabCostCache); _costCacheValid = true; }
             if (!_padCostCache.Equals(orchestrator.Launch.SpeedUpgradeCost))
-            { _padCostCache = orchestrator.Launch.SpeedUpgradeCost; _padButtonLabel.text = "UPGRADE  " + _padCostCache.Format(); }
+            { _padCostCache = orchestrator.Launch.SpeedUpgradeCost; WriteCost(_padButtonLabel, ref _padCostLine, _padCostCache); }
             if (!_recoveryCostCache.Equals(orchestrator.Recovery.SpeedUpgradeCost))
-            { _recoveryCostCache = orchestrator.Recovery.SpeedUpgradeCost; _recoveryButtonLabel.text = "UPGRADE  " + _recoveryCostCache.Format(); }
+            { _recoveryCostCache = orchestrator.Recovery.SpeedUpgradeCost; WriteCost(_recoveryButtonLabel, ref _recoveryCostLine, _recoveryCostCache); }
             BigDouble cash = orchestrator.Economy.Cash;
             _vabButton.interactable = orchestrator.Vab.SpeedLevel < orchestrator.Vab.MaxLevel && cash >= orchestrator.Vab.SpeedUpgradeCost;
             _padButton.interactable = orchestrator.Launch.SpeedLevel < orchestrator.Launch.MaxLevel && cash >= orchestrator.Launch.SpeedUpgradeCost;
             _recoveryButton.interactable = orchestrator.Recovery.SpeedLevel < orchestrator.Recovery.MaxLevel && cash >= orchestrator.Recovery.SpeedUpgradeCost;
+        }
+
+        private static void WriteRateLine(TextMeshProUGUI label, ref FixedTextBuffer line, TelemetryViewModel t, string prefix, bool vab)
+        {
+            line.Clear();
+            line.Append(prefix);
+            if (vab) { t.CopyVabRpm(ref line); }
+            else if (prefix[0] == 'P') { t.CopyPadRpm(ref line); }
+            else { t.CopyRecoveryRpm(ref line); }
+            label.SetCharArray(line.Raw, 0, line.Length);
+        }
+
+        private static void WriteCost(TextMeshProUGUI label, ref FixedTextBuffer line, BigDouble cost)
+        {
+            line.Clear();
+            line.Append("UPGRADE  ");
+            line.AppendCurrency(cost);
+            label.SetCharArray(line.Raw, 0, line.Length);
         }
 
         private void UpdatePopups(float deltaTime)

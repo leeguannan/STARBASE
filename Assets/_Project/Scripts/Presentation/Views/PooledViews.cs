@@ -1,3 +1,5 @@
+using Starbase.Data;
+using Starbase.Presentation.Telemetry;
 using TMPro;
 using UnityEngine;
 
@@ -62,14 +64,23 @@ namespace Starbase.Presentation.Views
         public PooledPopupView(GameObject root, RectTransform rect, TextMeshProUGUI label)
         {
             Root = root; Rect = rect; Label = label;
+            Text = new FixedTextBuffer(128);
         }
         public GameObject Root { get; private set; }
         public RectTransform Rect { get; private set; }
         public TextMeshProUGUI Label { get; private set; }
+        public FixedTextBuffer Text;
         public float Age;
         public float Duration;
         public Vector2 StartAnchoredPosition;
         public float Rise;
+        public void WriteCurrency(string prefix, BigDouble amount)
+        {
+            Text.Clear();
+            Text.Append(prefix);
+            Text.AppendCurrency(amount);
+            Label.SetCharArray(Text.Raw, 0, Text.Length);
+        }
         public static void Hide(PooledPopupView view)
         {
             if (view.Root.activeSelf) { view.Root.SetActive(false); }

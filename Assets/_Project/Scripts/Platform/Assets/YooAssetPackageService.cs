@@ -71,6 +71,12 @@ namespace Starbase.Platform
                     _package = YooAssets.CreatePackage(_packageName);
                 }
 
+                if (_package.InitializeStatus == EOperationStatus.Succeeded)
+                {
+                    BeginManifestLoad();
+                    return;
+                }
+
                 InitializePackageOperation operation = _package.InitializePackageAsync(_initializeOptions);
                 if (operation == null)
                 {
@@ -139,6 +145,11 @@ namespace Starbase.Platform
                 return;
             }
 
+            BeginManifestLoad();
+        }
+
+        private void BeginManifestLoad()
+        {
             try
             {
                 LoadPackageManifestOperation manifestOperation =
@@ -166,6 +177,8 @@ namespace Starbase.Platform
         {
             _initializing = false;
             _initialized = result.Succeeded;
+            // YooAsset keeps its initialization operation after a manifest failure. The next
+            // attempt checks InitializeStatus and resumes from the manifest without reinitializing.
 
             Action<AssetOperationResult>[] callbacks = _initializeCallbacks.ToArray();
             _initializeCallbacks.Clear();

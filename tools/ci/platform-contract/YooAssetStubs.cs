@@ -130,6 +130,7 @@ namespace YooAsset
 
         public string PackageName { get; }
         public bool PackageValid { get; set; } = true;
+        public EOperationStatus InitializeStatus => LastInitializeOperation == null ? EOperationStatus.None : LastInitializeOperation.Status;
         public int InitializeCalls { get; private set; }
         public int ManifestCalls { get; private set; }
         public int LoadCalls { get; private set; }

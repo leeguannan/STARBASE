@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import check_architecture as guard
 
@@ -51,6 +53,22 @@ class WeChatSdkLayerRedlineTests(unittest.TestCase):
             "Probe.cs", "Gameplay", "using WeChatWASM;\nvar x = WeChatWASM.WX.env;"
         )
         self.assertEqual([finding.split(":")[1] for finding in findings], ["1", "2"])
+
+    def test_vendored_sdk_assemblies_are_outside_layer_ownership(self):
+        with TemporaryDirectory() as directory:
+            original = guard.ROOT
+            try:
+                guard.ROOT = Path(directory)
+                vendor = guard.ROOT / "Assets" / "WX-WASM-SDK-V3" / "Runtime"
+                vendor.mkdir(parents=True)
+                (vendor / "WxWasmSDKRuntime.asmdef").write_text(
+                    '{"name":"Wx","references":["UnityEngine.UI"]}', encoding="utf-8"
+                )
+                errors = []
+                self.assertEqual(guard.check_assemblies(errors), 0)
+                self.assertFalse(any("Unexpected assembly" in error for error in errors))
+            finally:
+                guard.ROOT = original
 
 
 if __name__ == "__main__":

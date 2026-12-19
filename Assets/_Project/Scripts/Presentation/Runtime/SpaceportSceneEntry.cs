@@ -1,5 +1,6 @@
 using System;
 using Starbase.Data.Configuration;
+using Starbase.Platform;
 using Starbase.Presentation.Boot;
 using Starbase.Simulation.Pipeline;
 using UnityEngine;
@@ -7,9 +8,9 @@ using UnityEngine;
 namespace Starbase.Presentation.Runtime
 {
     /// <summary>
-    /// Scene composition for the embedded M1 milestone. The installer wires the five immutable
-    /// TextAssets; no file IO occurs at runtime. The asynchronous YooAsset path lives in
-    /// AsynchronousBootstrap and can replace this entry when remote packages are published.
+    /// Scene composition root. A real YooAsset package supplies the five immutable config
+    /// documents; simulation and presentation are constructed only after all assets arrive.
+    /// The serialized TextAssets remain as editor authoring references, not runtime input.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class SpaceportSceneEntry : MonoBehaviour
@@ -21,9 +22,13 @@ namespace Starbase.Presentation.Runtime
         [SerializeField] private TextAsset _pipeline;
         [SerializeField] private TextAsset _presentation;
         private PipelineOrchestrator _orchestrator;
+        private AsynchronousBootstrap _bootstrap;
         private bool _started;
 
-        public PipelineOrchestrator Orchestrator { get { return _orchestrator; } }
+        public PipelineOrchestrator Orchestrator { get { return _bootstrap != null ? _bootstrap.Orchestrator : _orchestrator; } }
+        public bool IsReady { get { return _bootstrap != null && _bootstrap.IsReady; } }
+        public bool BootFailed { get; private set; }
+        public string LastError { get; private set; }
 
         private void Start()
         {
@@ -32,21 +37,31 @@ namespace Starbase.Presentation.Runtime
             try
             {
                 if (_runtime == null) { throw new InvalidOperationException("SpaceportRuntime is not assigned."); }
-                if (_rockets == null || _facilities == null || _milestones == null || _pipeline == null || _presentation == null)
-                {
-                    throw new InvalidOperationException("All five scene config assets must be assigned.");
-                }
-                var documents = new GameConfigDocuments(_rockets.text, _facilities.text, _milestones.text, _pipeline.text, _presentation.text);
-                PresentationRules rules;
-                _orchestrator = GameBootFactory.CreateOrchestrator(documents, out rules);
-                _runtime.Prepare(rules);
-                _runtime.Bind(_orchestrator);
+                _bootstrap = gameObject.AddComponent<AsynchronousBootstrap>();
+                _bootstrap.OnBootCompleted += HandleBootCompleted;
+                _bootstrap.OnBootFailed += HandleBootFailed;
+                _bootstrap.Begin(YooAssetRuntime.CreateForCurrentPlatform(), _runtime);
             }
             catch (Exception exception)
             {
+                BootFailed = true;
+                LastError = exception.Message;
                 Debug.LogException(exception, this);
                 enabled = false;
             }
+        }
+
+        private void HandleBootCompleted(PipelineOrchestrator orchestrator)
+        {
+            _orchestrator = orchestrator;
+            BootFailed = false;
+            LastError = null;
+        }
+
+        private void HandleBootFailed(string message)
+        {
+            BootFailed = true;
+            LastError = message;
         }
     }
 }

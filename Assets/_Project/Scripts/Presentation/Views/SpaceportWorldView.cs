@@ -144,7 +144,7 @@ namespace Starbase.Presentation.Views
             Vector3 position = view != null ? view.Root.position : _padWorld;
             if (_hud != null)
             {
-                _hud.SpawnPopup(position + new Vector3(0f, 1.2f, 0f), "+" + e.Amount.Format(), PopupTone.Yield);
+                _hud.SpawnCurrencyPopup(position + new Vector3(0f, 1.2f, 0f), "+", e.Amount, PopupTone.Yield);
                 _hud.RequestRefresh();
             }
             SpawnBurst(position + new Vector3(0f, 0.55f, 0f), e.IsFinalStage ? _materials.FlameCore : _materials.Cyan, e.IsFinalStage ? 1.15f : 0.52f);
@@ -175,8 +175,8 @@ namespace Starbase.Presentation.Views
             }
             if (_hud != null)
             {
-                string text = e.Outcome == RecoveryOutcome.Recovered ? "+" + e.CashReward.Format() : "RUD // +" + e.CashReward.Format();
-                _hud.SpawnPopup(_recoveryWorld + new Vector3(0f, 1.7f, 0f), text, e.Outcome == RecoveryOutcome.Recovered ? PopupTone.Recovered : PopupTone.Salvage);
+                bool recovered = e.Outcome == RecoveryOutcome.Recovered;
+                _hud.SpawnCurrencyPopup(_recoveryWorld + new Vector3(0f, 1.7f, 0f), recovered ? "+" : "RUD // +", e.CashReward, recovered ? PopupTone.Recovered : PopupTone.Salvage);
                 _hud.RequestRefresh();
             }
         }

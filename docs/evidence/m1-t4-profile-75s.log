@@ -1,0 +1,12 @@
+[STARBASE-PROBE] GameView portrait size selected: index=7
+[STARBASE-PROBE] Play Mode entered.
+[STARBASE-SOAK] elapsed=0.2 sim=0.00 assembled=0 launched=0 recovered=0 overflow=0 revenueEvents=0 managedBytes=706293760 monoUsedBytes=706293760 nativeBytes=199233461 reservedBytes=453455224 batches=0 drawCalls=0 frames=4 transforms=118 renderers=57
+[STARBASE-PROFILE] window30s frames=0 gcAllocBytes=0 gcAllocMeanBytesPerFrame=-1 gcAllocMaxBytes=0 mainThreadNs=0 mainThreadMeanNs=-1 mainThreadMaxNs=0 steadyFrames=0 steadyGcAllocBytes=0 steadyGcAllocMeanBytesPerFrame=-1
+[STARBASE-PROBE] bound=True simSeconds=2.95 pixels=642x1146 capture=/tmp/starbase-t4-play.png
+[STARBASE-PROFILE] gcValid=True mainThreadValid=True
+[STARBASE-SOAK] elapsed=30.2 sim=30.11 assembled=2 launched=2 recovered=0 overflow=0 revenueEvents=8 managedBytes=740220928 monoUsedBytes=740220928 nativeBytes=176959670 reservedBytes=441892864 batches=34 drawCalls=34 frames=40716 transforms=118 renderers=57
+[STARBASE-PROFILE] window30s frames=36946 gcAllocBytes=238326571 gcAllocMeanBytesPerFrame=6450 gcAllocMaxBytes=10893 mainThreadNs=26974038553 mainThreadMeanNs=730093 mainThreadMaxNs=9303375 steadyFrames=36946 steadyGcAllocBytes=238326571 steadyGcAllocMeanBytesPerFrame=6450
+[STARBASE-SOAK] elapsed=60.2 sim=60.11 assembled=5 launched=5 recovered=3 overflow=0 revenueEvents=20 managedBytes=739254272 monoUsedBytes=739254272 nativeBytes=176569117 reservedBytes=441892864 batches=36 drawCalls=36 frames=39575 transforms=118 renderers=57
+[STARBASE-PROFILE] window30s frames=39575 gcAllocBytes=255402155 gcAllocMeanBytesPerFrame=6453 gcAllocMaxBytes=17611 mainThreadNs=29975325641 mainThreadMeanNs=757430 mainThreadMaxNs=151910291 steadyFrames=76521 steadyGcAllocBytes=493728726 steadyGcAllocMeanBytesPerFrame=6452
+[STARBASE-PROBE] GUI run finished: requestedSeconds=75 simSeconds=74.95 assembled=6 launched=6 recovered=4 overflow=0 revenueEvents=26 managedBytes=766246912 monoUsedBytes=766246912 batches=31 drawCalls=31 nativeBytes=174343748 reservedBytes=441892864.
+[STARBASE-PROFILE] steady_total frames=19582 gcAllocBytes=126355198 gcAllocMeanBytesPerFrame=6452 gcAllocMaxBytes=15554 mainThreadNs=14827783732 mainThreadMeanNs=757214 mainThreadMaxNs=109616250 steadyFrames=96103 steadyGcAllocBytes=620083924 steadyGcAllocMeanBytesPerFrame=6452

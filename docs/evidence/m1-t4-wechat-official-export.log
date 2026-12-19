@@ -1,0 +1,21 @@
+# M1-T4 official WXConvertCore.DoExport evidence
+Host: Apple Silicon macOS; Tuanjie 2022.3.62t20
+Invocation: Starbase.EditorTools.StarbaseBuildValidator.ExportWeChatMiniGame
+Output: /tmp/starbase-wechat-export
+[STARBASE-WX] Starting official WXConvertCore.DoExport with WebGL2 and output /tmp/starbase-wechat-export
+Build succeeded. BuildSettings licensing values: isNoWatermarkBuild=0, isEducationalBuild=0, isPrototypingBuild=0, hasPublishingRights=0, isPlayableAdsWatermarkEnabled=0, isTrial=0, licenseExpirationTime='1797866352' (UTC: 2026-12-21 15:19:12 GMT)
+preprocessSymbols failed. symFile1:/Users/gary/Workspace/STARBASE/Library/Bee/artifacts/WebGL/build/debug_WebGL_wasm/build.js.symbols, exportSymbolJsonPath/tmp/starbase-wechat-export/webgl/Build/webgl.symbols.json, ex:System.IO.DirectoryNotFoundException: Could not find a part of the path "/Users/gary/Workspace/STARBASE/Library/Bee/artifacts/WebGL/build/debug_WebGL_wasm/build.j
+[STARBASE-WX] Official export result=SUCCEED
+
+SHA-256 of player artifacts:
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  minigame/data-package/game.js
+fbe51da8ad629a2a4089b8457f86741afbea259550f08efcde399b46a82efc81  minigame/game.js
+d4552d505bf504a5b589def0aca27269cfb83bd9f807e27a2ccef5933f6b2207  minigame/game.json
+15cf87e56bb5803893c413646cba8b0097a897f47bb0e994d13876c17c321128  minigame/wasmcode/45bfed7fd534f39f.wasm.br
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  minigame/wasmcode/game.js
+7c895a4622f458da6629580fe646365df758a28c3166b4b65e6c989d389511ec  minigame/webgl.wasm.symbols.unityweb.br
+15cf87e56bb5803893c413646cba8b0097a897f47bb0e994d13876c17c321128  webgl/45bfed7fd534f39f.wasm.br
+3666575f897d1de5a9550169ec33494ffe8355fd0ff36172c3f86e8077817fc0  webgl/StreamingAssets/yoo/Spaceport/Spaceport_v1.bytes
+99f67575abe4e967b15ec60f4c027c10be59f46ff17e099aa06d3584be4d1d69  webgl/StreamingAssets/yoo/Spaceport/f998282173b519fea0c6fee1c32a4e37.bundle
+865c28ee6a29ceb72d049255097a338918cc95e1b575a978bb29bc9bb28579cb  webgl/index.html
+7c895a4622f458da6629580fe646365df758a28c3166b4b65e6c989d389511ec  webgl/webgl.wasm.symbols.unityweb.br
