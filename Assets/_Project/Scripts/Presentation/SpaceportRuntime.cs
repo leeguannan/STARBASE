@@ -1,0 +1,138 @@
+using System;
+using System.Reflection;
+using Starbase.Data.Configuration;
+using Starbase.Presentation.HUD;
+using Starbase.Presentation.Views;
+using Starbase.Simulation.Pipeline;
+using TMPro;
+using UnityEngine;
+
+namespace Starbase.Presentation
+{
+    /// <summary>
+    /// Owns the presentation composition. The pure simulation is always ticked first; all visual work is
+    /// event driven and uses prebuilt pools. No asset or gameplay authority lives in this component.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class SpaceportRuntime : MonoBehaviour, IDisposable
+    {
+        private PresentationRules _rules;
+        private StageMaterials _materials;
+        private SpaceportWorldView _world;
+        private TelemetryHud _hud;
+        private PipelineOrchestrator _boundOrchestrator;
+        private bool _updating;
+        private bool _disposed;
+
+        public bool IsBound { get { return _boundOrchestrator != null; } }
+        public TelemetryHud Hud { get { return _hud; } }
+        public SpaceportWorldView World { get { return _world; } }
+        public Camera StageCamera { get { return _world != null ? _world.Camera : null; } }
+
+        /// <summary>Builds the stage, shared URP materials and HUD before gameplay becomes visible.</summary>
+        public void Prepare(PresentationRules rules)
+        {
+            ThrowIfDisposed();
+            if (_rules != null) { throw new InvalidOperationException("SpaceportRuntime is already prepared."); }
+            _rules = rules ?? throw new ArgumentNullException(nameof(rules));
+            _materials = new StageMaterials(rules.Palette);
+            _world = new SpaceportWorldView(transform, rules, _materials);
+            TMP_FontAsset font = ResolveTelemetryFont();
+            _hud = new TelemetryHud(transform, _world.Camera, rules, font);
+        }
+
+        public void Bind(PipelineOrchestrator orchestrator)
+        {
+            ThrowIfDisposed();
+            if (orchestrator == null) { throw new ArgumentNullException(nameof(orchestrator)); }
+            if (_rules == null) { throw new InvalidOperationException("Call Prepare before Bind."); }
+            if (_boundOrchestrator != null)
+            {
+                if (ReferenceEquals(_boundOrchestrator, orchestrator)) { return; }
+                throw new InvalidOperationException("SpaceportRuntime is already bound to another simulation instance.");
+            }
+            _world.Bind(orchestrator, _hud);
+            _boundOrchestrator = orchestrator;
+            _hud.RequestRefresh();
+        }
+
+        public void Tick(float deltaTime, PipelineOrchestrator orchestrator)
+        {
+            if (_disposed || orchestrator == null || !ReferenceEquals(orchestrator, _boundOrchestrator)) { return; }
+            float dt = deltaTime > 0f && !float.IsNaN(deltaTime) && !float.IsInfinity(deltaTime) ? deltaTime : 0f;
+            orchestrator.Tick(dt);
+            _world.Tick(dt);
+            _hud.Tick(dt, orchestrator);
+        }
+
+        private void Update()
+        {
+            if (_disposed || _boundOrchestrator == null || _updating) { return; }
+            _updating = true;
+            try { Tick(Time.deltaTime, _boundOrchestrator); }
+            finally { _updating = false; }
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) { return; }
+            _disposed = true;
+            _boundOrchestrator = null;
+            if (_hud != null) { _hud.Dispose(); _hud = null; }
+            if (_world != null) { _world.Dispose(); _world = null; }
+            if (_materials != null) { _materials.Dispose(); _materials = null; }
+            _rules = null;
+        }
+
+        private void OnDestroy() { Dispose(); }
+
+        private static TMP_FontAsset ResolveTelemetryFont()
+        {
+            TMP_FontAsset font = Resources.Load<TMP_FontAsset>("Fonts/StarbaseTelemetry");
+            if (font == null)
+            {
+                Font source = Resources.Load<Font>("Fonts/LiberationSans");
+                if (source == null) { throw new InvalidOperationException("The bundled LiberationSans font is missing under Resources/Fonts."); }
+                font = TMP_FontAsset.CreateFontAsset(source, 90, 9, UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,
+                    1024, 1024, AtlasPopulationMode.Dynamic, false);
+                if (font == null) { throw new InvalidOperationException("TextMeshPro could not create the telemetry font atlas."); }
+                font.name = "StarbaseTelemetryRuntime";
+            }
+            InstallRuntimeSettings(font);
+            return font;
+        }
+
+        // No space-containing TMP Essential Resources folder is needed. Keep the tiny runtime settings
+        // object alive through the private singleton field that TMP_Settings itself owns.
+        private static void InstallRuntimeSettings(TMP_FontAsset font)
+        {
+            Type settingsType = typeof(TMP_Settings);
+            const BindingFlags PrivateStatic = BindingFlags.Static | BindingFlags.NonPublic;
+            FieldInfo singleton = settingsType.GetField("s_Instance", PrivateStatic);
+            if (singleton == null) { throw new MissingFieldException(settingsType.FullName, "s_Instance"); }
+            if (singleton.GetValue(null) != null) { return; }
+            TMP_Settings settings = ScriptableObject.CreateInstance<TMP_Settings>();
+            settings.hideFlags = HideFlags.HideAndDontSave;
+            const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+            SetField(settingsType, settings, "m_defaultFontAsset", font, PrivateInstance);
+            SetField(settingsType, settings, "m_defaultFontAssetPath", "Fonts/", PrivateInstance);
+            SetField(settingsType, settings, "m_defaultFontSize", 32f, PrivateInstance);
+            SetField(settingsType, settings, "m_enableWordWrapping", false, PrivateInstance);
+            SetField(settingsType, settings, "m_enableKerning", true, PrivateInstance);
+            SetField(settingsType, settings, "m_EnableRaycastTarget", false, PrivateInstance);
+            singleton.SetValue(null, settings);
+        }
+
+        private static void SetField(Type owner, object target, string name, object value, BindingFlags flags)
+        {
+            FieldInfo field = owner.GetField(name, flags);
+            if (field == null) { throw new MissingFieldException(owner.FullName, name); }
+            field.SetValue(target, value);
+        }
+
+        private void ThrowIfDisposed()
+        {
+            if (_disposed) { throw new ObjectDisposedException(GetType().Name); }
+        }
+    }
+}

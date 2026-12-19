@@ -1,4 +1,4 @@
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if WEIXINMINIGAME && !UNITY_EDITOR
 using System;
 using System.Collections.Generic;
 using WeChatWASM;
@@ -7,7 +7,7 @@ namespace Starbase.Platform
 {
     /// <summary>
     /// WeChat Mini Game host backed by the official Tuanjie/Unity transform SDK.
-    /// This file is compiled only into the WebGL player, never in the Editor or CI.
+    /// This file is compiled only into the WeChat Mini Game player, never in the Editor or CI.
     /// </summary>
     public sealed class WeChatPlatformService : IPlatformService
     {

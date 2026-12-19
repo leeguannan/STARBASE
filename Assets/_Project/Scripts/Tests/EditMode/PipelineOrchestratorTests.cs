@@ -484,7 +484,7 @@ namespace Starbase.Tests.EditMode
 
         private static T Throws<T>(Action code) where T : Exception
         {
-            return Assert.Throws<T>(code);
+            return Assert.Throws<T>((TestDelegate)(() => { code(); }));
         }
 
         private sealed class RecoveryProbe

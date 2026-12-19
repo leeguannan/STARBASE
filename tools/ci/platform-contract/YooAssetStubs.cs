@@ -59,11 +59,54 @@ namespace YooAsset
 
     public sealed class AssetHandle
     {
+        private Action<AssetHandle> _completed;
         public bool IsDone { get; set; }
         public bool IsValid { get; set; }
         public float Progress { get; set; }
         public UnityEngine.Object AssetObject { get; set; }
         public int ReleaseCalls { get; private set; }
+
+        // Mirrors YooAsset 3.0.7: late subscribers are called immediately.
+        public event Action<AssetHandle> Completed
+        {
+            add
+            {
+                if (!IsValid)
+                {
+                    throw new InvalidOperationException("asset handle is invalid");
+                }
+
+                if (IsDone)
+                {
+                    value(this);
+                }
+                else
+                {
+                    _completed += value;
+                }
+            }
+            remove
+            {
+                if (!IsValid)
+                {
+                    throw new InvalidOperationException("asset handle is invalid");
+                }
+
+                _completed -= value;
+            }
+        }
+
+        public void Complete()
+        {
+            IsDone = true;
+            Progress = 1f;
+            Action<AssetHandle> handlers = _completed;
+            _completed = null;
+            if (handlers != null)
+            {
+                handlers(this);
+            }
+        }
 
         public TAsset GetAssetObject<TAsset>() where TAsset : UnityEngine.Object
         {
@@ -74,6 +117,7 @@ namespace YooAsset
         {
             ReleaseCalls++;
             IsValid = false;
+            _completed = null;
         }
     }
 

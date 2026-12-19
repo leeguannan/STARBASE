@@ -9,4 +9,8 @@
   <assembly fullname="wx-runtime" preserve="all" />
   <assembly fullname="YooAsset" preserve="all" />
   <assembly fullname="YooAsset.MiniGame" preserve="all" />
+  <!-- Runtime-created settings use the same private singleton fields as TMP's Resources loader. -->
+  <assembly fullname="Unity.TextMeshPro">
+    <type fullname="TMPro.TMP_Settings" preserve="all" />
+  </assembly>
 </linker>

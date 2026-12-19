@@ -47,6 +47,7 @@ EXPECTED_ASSEMBLIES = {
             "Starbase.Simulation",
             "Starbase.Gameplay",
             "Starbase.Platform",
+            "Unity.TextMeshPro",
         },
         "pure": False,
     },
@@ -58,6 +59,7 @@ TEST_REQUIRED_REFERENCES = {"Starbase.Data", "Starbase.Simulation"}
 TEST_ALLOWED_REFERENCES = TEST_REQUIRED_REFERENCES | {
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",
+    "Starbase.Presentation",
 }
 
 LAYER_DIRECTORIES = ("Data", "Simulation", "Platform", "Gameplay", "Presentation")
