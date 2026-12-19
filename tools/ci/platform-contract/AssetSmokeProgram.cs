@@ -158,8 +158,8 @@ internal static class Program
             "missing manifest refuses asset loads");
 
         service.Initialize(results.Add);
-        Check(package.InitializeCalls == 3 && results.Count == 3, "second retry starts cleanly");
-        package.LastInitializeOperation.Complete(EOperationStatus.Succeeded);
+        Check(package.InitializeCalls == 2 && package.ManifestCalls == 2 && results.Count == 3,
+            "retry after manifest failure reuses the initialized package and reloads only its manifest");
         package.LastManifestOperation.Complete(EOperationStatus.Succeeded);
         Check(service.IsInitialized && results.Count == 4 && results[3].Succeeded,
             "retry after both failures can become ready");

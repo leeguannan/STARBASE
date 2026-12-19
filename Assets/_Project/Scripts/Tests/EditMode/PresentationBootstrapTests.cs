@@ -82,12 +82,13 @@ namespace Starbase.Tests.EditMode
             PipelineOrchestrator orchestrator = GameBootFactory.CreateOrchestrator(Documents(), out presentation);
             TelemetryViewModel telemetry = new TelemetryViewModel();
             Assert.That(telemetry.IsDirty, Is.True);
+            Assert.That(telemetry.BottleneckText, Is.EqualTo("BALANCED / 1.10x"));
             Assert.That(telemetry.Refresh(orchestrator), Is.True);
             telemetry.MarkApplied();
             int revision = telemetry.Revision;
             Assert.That(telemetry.IsDirty, Is.False);
             Assert.That(telemetry.FundsText, Is.EqualTo("$1.00K"));
-            Assert.That(telemetry.BottleneckText, Is.Not.Empty);
+            Assert.That(telemetry.BottleneckText, Is.EqualTo(TelemetryViewModel.BottleneckLabel(orchestrator.CurrentBottleneck)));
             Assert.That(telemetry.Refresh(orchestrator), Is.False);
             Assert.That(telemetry.Revision, Is.EqualTo(revision));
             Assert.That(telemetry.IsDirty, Is.False);

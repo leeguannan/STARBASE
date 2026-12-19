@@ -17,6 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = ROOT / "Assets" / "_Project"
+# Vendored upstream assemblies are outside the six-layer ownership model.
+THIRD_PARTY_ASSEMBLY_ROOTS = ("Assets/WX-WASM-SDK-V3/",)
 SCRIPTS = PROJECT / "Scripts"
 
 EXPECTED_ASSEMBLIES = {
@@ -111,6 +113,8 @@ def check_assemblies(errors):
 
     for path in sorted(assets.rglob("*.asmdef")):
         relative = path.relative_to(ROOT).as_posix()
+        if relative.startswith(THIRD_PARTY_ASSEMBLY_ROOTS):
+            continue
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:

@@ -16,7 +16,7 @@ namespace Starbase.Presentation.Runtime
     [DisallowMultipleComponent]
     public sealed class AsynchronousBootstrap : MonoBehaviour
     {
-        private static readonly string[] ConfigNames = { "rockets.json", "facilities.json", "milestones.json", "pipeline.json", "presentation.json" };
+        private static readonly string[] ConfigNames = { "rockets", "facilities", "milestones", "pipeline", "presentation" };
         [SerializeField] private SpaceportRuntime _runtime;
         private readonly List<IAssetHandle> _handles = new List<IAssetHandle>(ConfigNames.Length);
         private readonly string[] _texts = new string[ConfigNames.Length];

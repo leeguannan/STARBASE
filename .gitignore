@@ -41,3 +41,11 @@ project.private.config.json
 *.log
 !docs/evidence/*.log
 .tmp/
+
+# ---- 可由已提交的配置/真实导出重建的本地产物 ----
+/Bundles/
+/Assets/StreamingAssets/
+/Assets/StreamingAssets.meta
+/TextToolDatas/
+/Assets/WX-WASM-SDK-V3/Editor/MiniGameConfig.asset
+/Assets/WX-WASM-SDK-V3/Editor/MiniGameConfig.asset.meta

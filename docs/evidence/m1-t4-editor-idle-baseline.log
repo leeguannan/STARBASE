@@ -1,0 +1,9 @@
+[STARBASE-PROBE] GameView portrait size selected: index=7
+[STARBASE-PROBE] Play Mode entered.
+[STARBASE-PROFILE] Baseline stops the STARBASE runtime after binding; Editor and probe remain active.
+[STARBASE-SOAK] elapsed=0.2 sim=0.00 assembled=0 launched=0 recovered=0 overflow=0 revenueEvents=0 managedBytes=693977088 monoUsedBytes=693977088 nativeBytes=200190831 reservedBytes=471075192 batches=0 drawCalls=0 frames=4 transforms=118 renderers=57
+[STARBASE-PROFILE] window30s frames=0 gcAllocBytes=0 gcAllocMeanBytesPerFrame=-1 gcAllocMaxBytes=0 mainThreadNs=0 mainThreadMeanNs=-1 mainThreadMaxNs=0 steadyFrames=0 steadyGcAllocBytes=0 steadyGcAllocMeanBytesPerFrame=-1
+[STARBASE-PROBE] bound=False simSeconds=0.00 pixels=642x1146 capture=/tmp/starbase-t4-play.png
+[STARBASE-PROFILE] gcValid=True mainThreadValid=True
+[STARBASE-PROBE] GUI run finished: requestedSeconds=15 simSeconds=0.00 assembled=0 launched=0 recovered=0 overflow=0 revenueEvents=0 managedBytes=750641152 monoUsedBytes=750641152 batches=21 drawCalls=21 nativeBytes=171578557 reservedBytes=441892864.
+[STARBASE-PROFILE] steady_total frames=16413 gcAllocBytes=104407608 gcAllocMeanBytesPerFrame=6361 gcAllocMaxBytes=7915 mainThreadNs=11831662760 mainThreadMeanNs=720871 mainThreadMaxNs=9028208 steadyFrames=16413 steadyGcAllocBytes=104407608 steadyGcAllocMeanBytesPerFrame=6361
