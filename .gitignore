@@ -23,16 +23,6 @@ Desktop.ini
 *.pem
 *.key
 
-# ---- 依赖 ----
-node_modules/
-.pnpm-store/
-
-# ---- 构建与产物 ----
-# dist/ 由 `pnpm build` 生成，不纳入版本控制
-dist/
-coverage/
-*.tsbuildinfo
-
 # ---- Unity 与 .NET 本地生成物 ----
 Library/
 Temp/
@@ -50,6 +40,4 @@ project.private.config.json
 
 # ---- 日志与临时文件 ----
 *.log
-npm-debug.log*
-pnpm-debug.log*
 .tmp/

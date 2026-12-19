@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "bottleneckThresholdRatio": 0.85,
+  "balancedBonusMultiplier": 1.10,
+  "transferQueueCapacity": 128,
+  "launchStages": [
+    { "id": "ignition", "offsetSec": 2, "revenueShare": 0.10 },
+    { "id": "mach_1", "offsetSec": 4, "revenueShare": 0.15 },
+    { "id": "max_q", "offsetSec": 6, "revenueShare": 0.20 },
+    { "id": "staging", "offsetSec": 8, "revenueShare": 0.25 },
+    { "id": "orbit_insertion", "offsetSec": 10, "revenueShare": 0.30 }
+  ],
+  "rocketPerformance": {
+    "engineHeightPerLevel": 0.25,
+    "tankHeightPerLevel": 0.20,
+    "aerodynamicsHeightPerLevel": 0.10,
+    "automaticHeightFactor": 0.80,
+    "reliabilityCap": 0.995,
+    "avionicsReliabilityPerLevel": 0.015,
+    "aerodynamicsReliabilityPerLevel": 0.01,
+    "padSafetyReliabilityPerLevel": 0.01,
+    "crewedReliabilityThreshold": 0.85
+  },
+  "initialLevels": {
+    "engine": 1,
+    "tank": 1,
+    "aerodynamics": 1,
+    "avionics": 1,
+    "padSafety": 1
+  },
+  "revenueDefaults": {
+    "rocketBuildMultiplier": 1.0,
+    "crewMultiplier": 1.0,
+    "externalBoostMultiplier": 1.0
+  },
+  "recovery": {
+    "salvageValueShare": 0.25,
+    "salvageScience": 5.0
+  }
+}
