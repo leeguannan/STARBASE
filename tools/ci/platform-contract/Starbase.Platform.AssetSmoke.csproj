@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="AssetSmokeProgram.cs" />
+    <Compile Include="UnityStubs.cs" />
+    <Compile Include="YooAssetStubs.cs" />
+    <Compile Include="../../../Assets/_Project/Scripts/Platform/Assets/AssetOperationResult.cs" Link="Platform/Assets/AssetOperationResult.cs" />
+    <Compile Include="../../../Assets/_Project/Scripts/Platform/Assets/IAssetHandle.cs" Link="Platform/Assets/IAssetHandle.cs" />
+    <Compile Include="../../../Assets/_Project/Scripts/Platform/Assets/IAssetService.cs" Link="Platform/Assets/IAssetService.cs" />
+    <Compile Include="../../../Assets/_Project/Scripts/Platform/Assets/YooAssetPackageService.cs" Link="Platform/Assets/YooAssetPackageService.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);UNITY_EDITOR</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="EditorSmokeProgram.cs" />
+    <Compile Include="UnityStubs.cs" />
+    <Compile Include="../../../Assets/_Project/Scripts/Platform/HapticStyle.cs" Link="Platform/HapticStyle.cs" />
+    <Compile Include="../../../Assets/_Project/Scripts/Platform/IPlatformService.cs" Link="Platform/IPlatformService.cs" />
+    <Compile Include="../../../Assets/_Project/Scripts/Platform/EditorMockPlatformService.cs" Link="Platform/EditorMockPlatformService.cs" />
+  </ItemGroup>
+</Project>

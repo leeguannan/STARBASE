@@ -26,6 +26,9 @@ jobs:
       - name: Architecture redline static scan
         run: python3 tools/ci/check_architecture.py
 
+      - name: Architecture guard regression probes
+        run: python3 -m unittest discover -s tools/ci -p "test_*.py"
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
@@ -43,3 +46,6 @@ jobs:
           --configuration Release
           --no-restore
           --logger "console;verbosity=normal"
+
+      - name: Platform contract smoke tests
+        run: bash tools/ci/test_platform_contracts.sh

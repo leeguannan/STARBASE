@@ -1,7 +1,9 @@
 {
   "name": "Starbase.Platform",
   "rootNamespace": "Starbase.Platform",
-  "references": [],
+  "references": [
+    "YooAsset"
+  ],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

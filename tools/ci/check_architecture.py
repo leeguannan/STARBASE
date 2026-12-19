@@ -2,8 +2,9 @@
 """STARBASE M0 architecture guard.
 
 Validates the five-layer assembly graph and scans production C# sources for the
-three M0 redlines: UnityEngine/UnityEditor in pure layers, synchronous
-System.IO.File access, and System.Threading.Thread.
+M0 redlines: UnityEngine/UnityEditor in pure layers, synchronous
+System.IO.File access, System.Threading.Thread, and WeChatWASM references
+outside the Platform layer.
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ EXPECTED_ASSEMBLIES = {
     },
     "Starbase.Platform": {
         "path": "Assets/_Project/Scripts/Platform/Starbase.Platform.asmdef",
-        "references": set(),
+        "references": {"YooAsset"},
         "pure": False,
     },
     "Starbase.Gameplay": {
@@ -63,6 +64,8 @@ LAYER_DIRECTORIES = ("Data", "Simulation", "Platform", "Gameplay", "Presentation
 PURE_LAYERS = {"Data", "Simulation"}
 
 ENGINE_REFERENCE = re.compile(r"\bUnity(?:Engine|Editor)\b")
+WECHAT_WASM_REFERENCE = re.compile(r"\bWeChatWASM\b")
+WECHAT_SDK_LAYER = "Platform"
 QUALIFIED_FILE = re.compile(r"\b(?:global\s*::\s*)?System\s*\.\s*IO\s*\.\s*File\b")
 QUALIFIED_THREAD = re.compile(
     r"\b(?:global\s*::\s*)?System\s*\.\s*Threading\s*\.\s*Thread\b"
@@ -298,6 +301,16 @@ def scan_source(relative: str, layer: str, source: str):
                 match.start(),
                 "pure-layer-engine-reference",
                 "{} may not reference {}; keep Data/Simulation engine-free".format(
+                    layer, match.group(0)
+                ),
+            )
+
+    if layer != WECHAT_SDK_LAYER:
+        for match in WECHAT_WASM_REFERENCE.finditer(code):
+            add(
+                match.start(),
+                "wechat-sdk-layer",
+                "{} may not reference {}; only Platform may depend on the WeChat SDK".format(
                     layer, match.group(0)
                 ),
             )
