@@ -95,6 +95,27 @@ namespace Starbase.Simulation.Pipeline
         public double CompletedAtSec { get; private set; }
     }
 
+    /// <summary>
+    /// Reports a booster abandoned at orbital insertion because the recovery
+    /// queue was full. Overflowed boosters receive neither recovery nor salvage.
+    /// </summary>
+    public sealed class BoosterRecoveryOverflowedEventArgs : EventArgs
+    {
+        internal BoosterRecoveryOverflowedEventArgs(
+            RocketInstance booster,
+            double eventTimeSec,
+            long overflowCount)
+        {
+            Booster = booster;
+            EventTimeSec = eventTimeSec;
+            OverflowCount = overflowCount;
+        }
+
+        public RocketInstance Booster { get; private set; }
+        public double EventTimeSec { get; private set; }
+        public long OverflowCount { get; private set; }
+    }
+
     public sealed class BottleneckChangedEventArgs : EventArgs
     {
         internal BottleneckChangedEventArgs(

@@ -281,13 +281,13 @@ namespace Starbase.Tests.EditMode
         }
 
         [Test]
-        public void Tier2Recovery_OnSuccess_PaysReuseTimesSuccessProbability_AtFinalStage()
+        public void Tier2Recovery_OnSuccess_PaysReuseValue_WithoutDoubleDiscount()
         {
             RecoveryProbe run = RunTier2(0.0);
             PipelineOrchestrator pipeline = run.Pipeline;
             double missionValue = 1200.0 * 1.10;
             double successProbability = 0.815;
-            double expectedRecovery = missionValue * 0.30 * successProbability;
+            double expectedRecovery = missionValue * 0.30;
 
             Assert.That(run.Assembled, Has.Count.EqualTo(1));
             Assert.That(run.Launched, Has.Count.EqualTo(1));
@@ -310,6 +310,9 @@ namespace Starbase.Tests.EditMode
             Assert.That(recovery.Outcome, Is.EqualTo(RecoveryOutcome.Recovered));
             Assert.That(recovery.ScienceReward, Is.Zero);
             Assert.That(recovery.CashReward.ToDouble(), Is.EqualTo(expectedRecovery).Within(1e-9));
+            Assert.That(recovery.CashReward.ToDouble() * successProbability,
+                Is.EqualTo(missionValue * 0.30 * successProbability).Within(1e-9),
+                "A successful payout carries no second probability discount.");
             Assert.That(recovery.CompletedAtSec, Is.EqualTo(34.0).Within(1e-8));
             Assert.That(pipeline.Recovery.RemainingSeconds(0), Is.Zero);
             Assert.That(pipeline.Recovery.BusyBayCount, Is.Zero);
@@ -365,9 +368,9 @@ namespace Starbase.Tests.EditMode
             Assert.That(run.CashBefore, Is.EqualTo(10000.0 - 400.0 - 512.0).Within(1e-8));
             BoosterRecoveredEventArgs recovery = run.Recovered[0];
             Assert.That(recovery.Outcome, Is.EqualTo(RecoveryOutcome.Recovered));
-            Assert.That(recovery.CashReward.ToDouble(), Is.EqualTo(missionValue * 0.36 * 0.815).Within(1e-9));
+            Assert.That(recovery.CashReward.ToDouble(), Is.EqualTo(missionValue * 0.36).Within(1e-9));
             Assert.That(PipelineTestBed.AssertMoney(run.Pipeline.Economy.Cash),
-                Is.EqualTo(run.CashBefore + missionValue + missionValue * 0.36 * 0.815).Within(1e-8));
+                Is.EqualTo(run.CashBefore + missionValue + missionValue * 0.36).Within(1e-8));
         }
 
         [Test]
@@ -381,7 +384,8 @@ namespace Starbase.Tests.EditMode
             BoosterRecoveredEventArgs recovery = run.Recovered[0];
             Assert.That(recovery.Outcome, Is.EqualTo(RecoveryOutcome.Recovered));
             Assert.That(recovery.CashReward.ToDouble(),
-                Is.EqualTo(1320.0 * 0.30 * upgradedReliability).Within(1e-9));
+                Is.EqualTo(1320.0 * 0.30).Within(1e-9),
+                "Different reliability values must not re-scale the payout on a successful landing.");
             Assert.That(run.Pipeline.Economy.Science, Is.Zero);
         }
 

@@ -183,10 +183,10 @@ namespace Starbase.Simulation.Pipeline
             if (roll < successProbability)
             {
                 outcome = RecoveryOutcome.Recovered;
-                // V_recovery = V_launch * R_reuse * P_success. The roll decides
-                // whether the successful branch occurs; the paid amount is the
-                // probability-weighted recovery value defined by docs/03.
-                reward = booster.BaseLaunchValue * reuseRatio * successProbability;
+                // The roll already selects this branch with probability P_success.
+                // Paying V_launch * R_reuse here makes the expected recovery
+                // payout V_launch * R_reuse * P_success without a second discount.
+                reward = booster.BaseLaunchValue * reuseRatio;
                 science = 0.0;
             }
             else

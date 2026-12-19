@@ -98,6 +98,8 @@ namespace Starbase.Simulation.Pipeline
         public double VabRpm { get; private set; }
         public double PadRpm { get; private set; }
         public double RecoveryRpm { get; private set; }
+        /// <summary>Total boosters abandoned because the recovery queue was full.</summary>
+        public long RecoveryOverflowCount { get; private set; }
         public bool IsBalancedBonusActive { get { return CurrentBottleneck == BottleneckState.BALANCED; } }
         public double CurrentCoordinationMultiplier { get { return GetCoordinationMultiplier(); } }
 
@@ -115,6 +117,9 @@ namespace Starbase.Simulation.Pipeline
 
         /// <summary>Raised after recovery or RUD salvage has settled cash and science.</summary>
         public event EventHandler<BoosterRecoveredEventArgs> OnBoosterRecovered;
+
+        /// <summary>Raised when a completed booster cannot enter the full recovery queue.</summary>
+        public event EventHandler<BoosterRecoveryOverflowedEventArgs> OnBoosterRecoveryOverflowed;
 
         /// <summary>Raised when diagnosis changes, including enablement of a new facility.</summary>
         public event EventHandler<BottleneckChangedEventArgs> OnBottleneckChanged;
@@ -318,7 +323,19 @@ namespace Starbase.Simulation.Pipeline
             {
                 if (!Recovery.TryEnqueue(args.Rocket))
                 {
-                    throw new InvalidOperationException("Recovery queue capacity invariant was violated.");
+                    // Recovery is best-effort: a full queue abandons this booster
+                    // without disturbing the queue or stopping assembly and launch.
+                    RecoveryOverflowCount++;
+                    EventHandler<BoosterRecoveryOverflowedEventArgs> overflow = OnBoosterRecoveryOverflowed;
+                    if (overflow != null)
+                    {
+                        overflow(this, new BoosterRecoveryOverflowedEventArgs(
+                            args.Rocket,
+                            args.EventTimeSec,
+                            RecoveryOverflowCount));
+                    }
+
+                    return;
                 }
 
                 EventHandler<BoosterLandingStartedEventArgs> landing = OnBoosterLandingStarted;
