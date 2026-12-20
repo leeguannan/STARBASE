@@ -19,7 +19,7 @@ namespace Starbase.Data.Persistence
                 throw new SaveFormatException("Only the current schema can be written.");
             }
             if (save.Economy == null || save.Vab == null || save.Launch == null || save.Recovery == null ||
-                save.Modules == null || save.Milestones == null || save.Offline == null)
+                save.Modules == null || save.Milestones == null || save.Offline == null || save.PrecisionRecovery == null)
             {
                 throw new SaveFormatException("Save data contains a missing required section.");
             }
@@ -62,7 +62,9 @@ namespace Starbase.Data.Persistence
                 b.Append(",\"baseCashExponent\":").Append(Long(p.BaseCashExponent));
                 b.Append(",\"rewardMultiplier\":").Append(Number(p.RewardMultiplier)).Append('}');
             }
-            b.Append("}}");
+            b.Append("},\"precisionRecovery\":{\"storedCharges\":").Append(Int(save.PrecisionRecovery.StoredCharges));
+            b.Append(",\"launchProgress\":").Append(Int(save.PrecisionRecovery.LaunchProgress));
+            b.Append(",\"comboCount\":").Append(Int(save.PrecisionRecovery.ComboCount)).Append("}}");
             return b.ToString();
         }
 
@@ -131,6 +133,21 @@ namespace Starbase.Data.Persistence
                         RewardMultiplier = Number(pending, "rewardMultiplier", "offline.pending")
                     };
                 }
+            }
+            JsonValue recovery;
+            if (root.TryGetProperty("precisionRecovery", out recovery) && recovery.Kind != JsonValueKind.Null)
+            {
+                recovery = Object(root, "precisionRecovery", "save");
+                data.PrecisionRecovery = new SavePrecisionRecoveryData
+                {
+                    StoredCharges = Integer(recovery, "storedCharges", "precisionRecovery"),
+                    LaunchProgress = Integer(recovery, "launchProgress", "precisionRecovery"),
+                    ComboCount = Integer(recovery, "comboCount", "precisionRecovery")
+                };
+            }
+            else if (version >= 2)
+            {
+                throw new SaveFormatException("save.precisionRecovery is required.");
             }
             try { return Migrations.Migrate(data); }
             catch (SaveFormatException) { throw; }

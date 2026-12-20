@@ -117,7 +117,7 @@ namespace Starbase.Tests.EditMode
             int savedLaunchBenefit = pipeline.Launch.BenefitLevel;
             int savedRecoveryBenefit = pipeline.Recovery.BenefitLevel;
             string payload = fake.Store[manager.SaveKey];
-            Assert.That(payload, Does.StartWith("{\"schemaVersion\":1"));
+            Assert.That(payload, Does.StartWith("{\"schemaVersion\":" + SaveMigrationPipeline.CurrentVersion.ToString()));
             manager.Dispose();
 
             now += 3600L;
@@ -352,7 +352,8 @@ namespace Starbase.Tests.EditMode
         {
             var pipeline = PipelineTestBed.Create(BigDouble.FromLong(1000), new FixedRandomSource(0.5));
             string json = SaveSerializer.Serialize(pipeline.ExportSaveSnapshot(ClockStart));
-            string legacy = json.Replace("\"schemaVersion\":1", "\"schemaVersion\":0");
+            string current = "\"schemaVersion\":" + SaveMigrationPipeline.CurrentVersion.ToString();
+            string legacy = json.Replace(current, "\"schemaVersion\":0");
             int offlineIndex = legacy.IndexOf(",\"offline\":", StringComparison.Ordinal);
             Assert.That(offlineIndex, Is.GreaterThan(0));
             legacy = legacy.Substring(0, offlineIndex) + "}";
@@ -364,7 +365,7 @@ namespace Starbase.Tests.EditMode
             Assert.That(migrated.LastSavedUnixSec, Is.EqualTo(ClockStart));
             Assert.That(migrated.Economy.CashMantissa, Is.EqualTo(pipeline.Economy.Cash.Mantissa));
             Assert.That(migrated.Economy.CashExponent, Is.EqualTo(pipeline.Economy.Cash.Exponent));
-            string future = json.Replace("\"schemaVersion\":1", "\"schemaVersion\":2");
+            string future = json.Replace(current, "\"schemaVersion\":" + (SaveMigrationPipeline.CurrentVersion + 1).ToString());
             Assert.Throws<SaveFormatException>((TestDelegate)(() => SaveSerializer.Deserialize(future)));
             Assert.Throws<SaveFormatException>((TestDelegate)(() => SaveSerializer.Deserialize(json.Substring(0, json.Length / 2))));
             Assert.Throws<SaveFormatException>((TestDelegate)(() => SaveSerializer.Deserialize("{}")));

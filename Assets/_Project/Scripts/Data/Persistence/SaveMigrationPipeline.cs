@@ -19,7 +19,7 @@ namespace Starbase.Data.Persistence
     /// <summary>Ordered, in-memory schema upgrades; no I/O and no implicit economy rewards.</summary>
     public sealed class SaveMigrationPipeline
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
         private readonly ISaveMigration[] _migrations;
 
         public SaveMigrationPipeline(IEnumerable<ISaveMigration> migrations)
@@ -40,7 +40,7 @@ namespace Starbase.Data.Persistence
 
         public static SaveMigrationPipeline CreateDefault()
         {
-            return new SaveMigrationPipeline(new ISaveMigration[] { new LegacyV0ToV1Migration() });
+            return new SaveMigrationPipeline(new ISaveMigration[] { new LegacyV0ToV1Migration(), new V1ToV2PrecisionRecoveryMigration() });
         }
 
         public SaveData Migrate(SaveData save)
@@ -83,6 +83,17 @@ namespace Starbase.Data.Persistence
                 // v0 predates background production. It restores progression only.
                 if (save.Offline == null) { save.Offline = new SaveOfflineLedgerData(); }
                 save.SchemaVersion = 1;
+            }
+        }
+
+        private sealed class V1ToV2PrecisionRecoveryMigration : ISaveMigration
+        {
+            public int FromVersion { get { return 1; } }
+            public int ToVersion { get { return 2; } }
+            public void Apply(SaveData save)
+            {
+                if (save.PrecisionRecovery == null) { save.PrecisionRecovery = new SavePrecisionRecoveryData(); }
+                save.SchemaVersion = 2;
             }
         }
     }

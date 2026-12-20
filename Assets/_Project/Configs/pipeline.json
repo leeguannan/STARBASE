@@ -54,6 +54,52 @@
     "baseIncomeShare": 0.6,
     "rewardedMultiplier": 2.0
   },
+  "precisionRecovery": {
+    "charge": {
+      "launchesPerCharge": 5,
+      "maximumCharges": 3,
+      "initialCharges": 0
+    },
+    "descent": {
+      "integrationStepSec": 0.01,
+      "initialAltitudeMeters": 5000.0,
+      "initialDownwardVelocityMps": 180.0,
+      "gravityMps2": 9.81,
+      "terminalVelocityMps": 180.0,
+      "burnGateAltitudeMeters": 2200.0,
+      "initialLateralOffsetMeters": 18.0,
+      "initialLateralVelocityMps": 5.0,
+      "windAccelerationMps2": 5.2,
+      "windPeriodSec": 5.4,
+      "windSecondaryRatio": 0.28,
+      "windSecondaryPeriodSec": 2.15,
+      "finAuthorityMps2": 8.0,
+      "lateralDampingPerSec": 0.08,
+      "fuelCapacity": 160.0,
+      "fuelBurnPerSec": 20.0,
+      "thrustAccelerationMps2": 32.0,
+      "splashdownOffsetMeters": 30.0
+    },
+    "grading": {
+      "gradeSMaxOffsetMeters": 1.5,
+      "gradeSMaxSpeedMps": 3.0,
+      "gradeAMaxOffsetMeters": 4.0,
+      "gradeAMaxSpeedMps": 7.0,
+      "avionicsBaseTolerance": 0.8,
+      "avionicsPerLevelBonus": 0.2,
+      "maximumAvionicsTolerance": 1.6
+    },
+    "rewards": {
+      "gradeSCashMultiplier": 4.0,
+      "gradeACashMultiplier": 2.2,
+      "rudCashMultiplier": 0.5,
+      "gradeSScience": 15.0,
+      "gradeAScience": 6.0,
+      "rudScience": 20.0,
+      "comboStepBonus": 0.15,
+      "maximumComboBonus": 0.60
+    }
+  },
   "manualFlight": {
     "integrationStepSec": 0.01,
     "ignition": {

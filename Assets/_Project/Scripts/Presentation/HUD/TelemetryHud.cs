@@ -57,6 +57,11 @@ namespace Starbase.Presentation.HUD
         private readonly TextMeshProUGUI _zoneToggleLabel;
         private readonly Button _manualFlightButton;
         private readonly TextMeshProUGUI _manualFlightLabel;
+        private readonly Button _recoveryButton;
+        private readonly TextMeshProUGUI _recoveryButtonLabel;
+        private readonly TextMeshProUGUI _recoveryEnergyLabel;
+        private readonly RectTransform[] _recoveryFillRects = new RectTransform[8];
+        private int _recoveryCellCount;
         private sealed class MilestoneCelebrationSlot
         {
             public FixedTextBuffer Text = new FixedTextBuffer(128);
@@ -123,9 +128,14 @@ namespace Starbase.Presentation.HUD
         private bool _zoneUiCacheValid;
         private int _zoneStateCache = -1;
         private FixedTextBuffer _zoneLine;
+        private FixedTextBuffer _recoveryChargeLine;
+        private int _recoveryChargesCache = -1;
+        private int _recoveryProgressCache = -1;
 
         /// <summary>Raised by the authored HUD entry; the presentation runtime owns the flight session.</summary>
         public event Action ManualFlightRequested;
+        /// <summary>Raised by the energy-cell entry; the runtime opens the precision descent session.</summary>
+        public event Action RecoveryRequested;
 
         public TelemetryHud(Transform parent, Camera camera, PresentationRules rules, TMP_FontAsset font)
         {
@@ -325,6 +335,33 @@ namespace Starbase.Presentation.HUD
                 "UPGRADES UPDATE THE ACTIVE GENERATION: THRUST / PROPELLANT / PAYLOAD / CONTROL SURFACES / GUIDANCE");
             AnchorAt(assemblyLegend.rectTransform, pad, moduleStart + moduleRowHeight * RocketModuleRules.ModuleCount + 4f, 964f, 28f);
 
+            // Booster recovery bank: one authored cell per spendable charge, with a live partial fill.
+            Image recoveryStrip = MakePanel(bottom.transform, "RecoveryEnergyStrip", _palette.HudButtonDisabled);
+            AnchorAt(recoveryStrip.rectTransform, pad, 688f, 964f, 86f);
+            Color stripColor = recoveryStrip.color; stripColor.a = 0.42f; recoveryStrip.color = stripColor;
+            _recoveryEnergyLabel = MakeText(recoveryStrip.transform, "RecoveryEnergyLabel", font, (float)h.SmallFontSize - 5f, _amber, TextAlignmentOptions.Left, "RECOVERY CELLS");
+            AnchorAt(_recoveryEnergyLabel.rectTransform, 352f, 8f, 540f, 28f);
+            _recoveryChargeLine = new FixedTextBuffer(96);
+            _recoveryCellCount = _recoveryFillRects.Length;
+            for (int i = 0; i < _recoveryCellCount && i < _recoveryFillRects.Length; i++)
+            {
+                Image cell = MakePanel(recoveryStrip.transform, "RecoveryEnergyCell" + (i + 1), _palette.HudButton);
+                AnchorAt(cell.rectTransform, 352f + i * 50f, 42f, 42f, 26f);
+                Image charge = MakePanel(cell.transform, "ChargeFill", _palette.Amber);
+                RectTransform fill = charge.rectTransform;
+                fill.anchorMin = new Vector2(0f, 0f); fill.anchorMax = new Vector2(0f, 1f);
+                fill.offsetMin = Vector2.zero; fill.offsetMax = Vector2.zero;
+                _recoveryFillRects[i] = fill;
+            }
+            _recoveryButton = CreateActionButton(recoveryStrip.transform, font, "LaunchRecoveryButton", 20f, 12f, 316f, 58f,
+                (float)h.SmallFontSize + 3f, "LAUNCH RECOVERY", out _recoveryButtonLabel);
+            ColorBlock recoveryColors = _recoveryButton.colors;
+            recoveryColors.normalColor = _amber;
+            recoveryColors.highlightedColor = _orange;
+            recoveryColors.selectedColor = _amber;
+            recoveryColors.pressedColor = _orange;
+            _recoveryButton.colors = recoveryColors;
+
             GameObject popupLayer = new GameObject("PooledYieldLayer", typeof(RectTransform));
             popupLayer.transform.SetParent(_canvasRoot.transform, false);
             _popupLayer = popupLayer.GetComponent<RectTransform>();
@@ -356,6 +393,7 @@ namespace Starbase.Presentation.HUD
             _facilitiesTabButton.onClick.AddListener(ShowFacilitiesPage);
             _assemblyTabButton.onClick.AddListener(ShowAssemblyPage);
             _manualFlightButton.onClick.AddListener(RequestManualFlight);
+            _recoveryButton.onClick.AddListener(RequestRecovery);
             _facilityButtons[0].onClick.AddListener(UpgradeVabSpeed);
             _facilityButtons[1].onClick.AddListener(UpgradeVabBenefit);
             _facilityButtons[2].onClick.AddListener(UpgradeVabSlot);
@@ -380,7 +418,7 @@ namespace Starbase.Presentation.HUD
 
         public void RequestRefresh() { _forceRefresh = true; }
 
-        /// <summary>Temporarily folds the factory HUD away for the immersive ascent overlay.</summary>
+        /// <summary>Temporarily folds the factory HUD away for an immersive flight overlay.</summary>
         public void SetManualFlightFocused(bool focused)
         {
             if (_canvas.enabled == !focused) { return; }
@@ -393,10 +431,18 @@ namespace Starbase.Presentation.HUD
         public bool IsManuallyFolded { get { return !_canvas.enabled; } }
 
         public Button ManualFlightButton { get { return _manualFlightButton; } }
+        public Button RecoveryButton { get { return _recoveryButton; } }
+        public bool RecoveryEntryEnabled { get { return _recoveryButton.interactable; } }
 
         private void RequestManualFlight()
         {
             Action handler = ManualFlightRequested;
+            if (handler != null) { handler(); }
+        }
+
+        private void RequestRecovery()
+        {
+            Action handler = RecoveryRequested;
             if (handler != null) { handler(); }
         }
 
@@ -439,6 +485,7 @@ namespace Starbase.Presentation.HUD
             UpdateCelebrations(safeDelta);
             RefreshOfflineModal();
             RefreshZoneControl();
+            RefreshRecoveryControl(orchestrator);
         }
 
         public void SpawnPopup(Vector3 worldPosition, string text, PopupTone tone)
@@ -506,6 +553,7 @@ namespace Starbase.Presentation.HUD
                 _facilitiesTabButton.onClick.RemoveListener(ShowFacilitiesPage);
                 _assemblyTabButton.onClick.RemoveListener(ShowAssemblyPage);
                 _manualFlightButton.onClick.RemoveListener(RequestManualFlight);
+                _recoveryButton.onClick.RemoveListener(RequestRecovery);
                 _facilityButtons[0].onClick.RemoveListener(UpgradeVabSpeed);
                 _facilityButtons[1].onClick.RemoveListener(UpgradeVabBenefit);
                 _facilityButtons[2].onClick.RemoveListener(UpgradeVabSlot);
@@ -540,6 +588,7 @@ namespace Starbase.Presentation.HUD
             }
             if (_canvasRoot != null) { UnityEngine.Object.Destroy(_canvasRoot); }
             ManualFlightRequested = null;
+            RecoveryRequested = null;
         }
 
         private void ToggleZone()
@@ -566,6 +615,46 @@ namespace Starbase.Presentation.HUD
             colors.disabledColor = _hudDisabled;
             _zoneToggleButton.colors = colors;
             _zoneToggleLabel.color = target == StageZone.Flight ? _dark : Color.white;
+        }
+
+        private void RefreshRecoveryControl(PipelineOrchestrator orchestrator)
+        {
+            if (orchestrator == null) { return; }
+            int charges = orchestrator.RecoveryCharges;
+            int progress = orchestrator.RecoveryLaunchProgress;
+            if (charges == _recoveryChargesCache && progress == _recoveryProgressCache) { return; }
+            _recoveryChargesCache = charges;
+            _recoveryProgressCache = progress;
+            int maximum = Math.Max(1, orchestrator.RecoveryMaximumCharges);
+            int perCharge = Math.Max(1, orchestrator.RecoveryLaunchesPerCharge);
+            for (int i = 0; i < _recoveryCellCount; i++)
+            {
+                double fillAmount = i < charges ? 1.0 : (i == charges ? (double)progress / perCharge : 0.0);
+                RectTransform fill = _recoveryFillRects[i];
+                Vector2 anchorMax = fill.anchorMax;
+                anchorMax.x = (float)fillAmount;
+                fill.anchorMax = anchorMax;
+                fill.offsetMax = Vector2.zero;
+            }
+            _recoveryChargeLine.Clear();
+            _recoveryChargeLine.Append("CHARGE ");
+            _recoveryChargeLine.AppendInt(charges);
+            _recoveryChargeLine.Append('/');
+            _recoveryChargeLine.AppendInt(maximum);
+            if (charges < maximum)
+            {
+                _recoveryChargeLine.Append("  //  NEXT IN ");
+                _recoveryChargeLine.AppendInt(Math.Max(0, perCharge - progress));
+                _recoveryChargeLine.Append(" LAUNCHES");
+            }
+            else
+            {
+                _recoveryChargeLine.Append("  //  READY TO LAUNCH");
+            }
+            _recoveryEnergyLabel.SetCharArray(_recoveryChargeLine.Raw, 0, _recoveryChargeLine.Length);
+            bool available = orchestrator.CanBeginRecovery;
+            _recoveryButton.interactable = available;
+            _recoveryButtonLabel.color = available ? _dark : _muted;
         }
 
         private void ClaimOfflineDirect()

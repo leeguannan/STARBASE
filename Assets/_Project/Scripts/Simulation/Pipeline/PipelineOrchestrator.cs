@@ -5,6 +5,7 @@ using Starbase.Data;
 using Starbase.Data.Configuration;
 using Starbase.Data.Persistence;
 using Starbase.Simulation.Flight;
+using Starbase.Simulation.Recovery;
 
 namespace Starbase.Simulation.Pipeline
 {
@@ -34,6 +35,13 @@ namespace Starbase.Simulation.Pipeline
         private long _openManualFlightAttemptId;
         private readonly Dictionary<long, ManualFlightSettlement> _manualFlightSettlements =
             new Dictionary<long, ManualFlightSettlement>();
+        private long _nextRecoveryAttemptSequence;
+        private long _openRecoveryAttemptId;
+        private int _recoveryCharges;
+        private int _recoveryLaunchProgress;
+        private int _recoveryComboCount;
+        private readonly Dictionary<long, RecoverySettlement> _recoverySettlements =
+            new Dictionary<long, RecoverySettlement>();
 
         public PipelineOrchestrator(
             RocketTable rockets,
@@ -84,6 +92,8 @@ namespace Starbase.Simulation.Pipeline
             Recovery.RecoverySuccessProbabilityProvider = ResolveRecoverySuccessProbability;
 
             _activeRocket = _rockets.Tiers[0];
+            _recoveryCharges = Math.Max(0, Math.Min(_rules.PrecisionRecovery.Charge.MaximumCharges,
+                _rules.PrecisionRecovery.Charge.InitialCharges));
             Vab.SelectRocket(_activeRocket);
             Launch.SelectRocket(_activeRocket);
             RefreshBottleneck(true);
@@ -155,6 +165,108 @@ namespace Starbase.Simulation.Pipeline
 
         /// <summary>Raised after committed progression changes and before the next autosave.</summary>
         public event Action OnPersistentStateChanged;
+
+        public int RecoveryCharges { get { return _recoveryCharges; } }
+        public int RecoveryMaximumCharges { get { return _rules.PrecisionRecovery.Charge.MaximumCharges; } }
+        public int RecoveryLaunchesPerCharge { get { return _rules.PrecisionRecovery.Charge.LaunchesPerCharge; } }
+        public int RecoveryLaunchProgress { get { return _recoveryLaunchProgress; } }
+        public int RecoveryLaunchesToNextCharge { get { return Math.Max(0, RecoveryLaunchesPerCharge - _recoveryLaunchProgress); } }
+        public int RecoveryComboCount { get { return _recoveryComboCount; } }
+        public bool CanBeginRecovery { get { return _openRecoveryAttemptId == 0L && Recovery.IsUnlocked && _recoveryCharges > 0; } }
+
+        /// <summary>Begins a recovery attempt and consumes exactly one stored energy cell.</summary>
+        public long BeginRecoveryAttempt()
+        {
+            if (_openRecoveryAttemptId != 0L)
+            {
+                throw new InvalidOperationException("A precision recovery attempt is already open.");
+            }
+            if (!Recovery.IsUnlocked)
+            {
+                throw new InvalidOperationException("The recovery facility is locked.");
+            }
+            if (_recoveryCharges <= 0)
+            {
+                throw new InvalidOperationException("No precision recovery charge is stored.");
+            }
+            _recoveryCharges--;
+            _openRecoveryAttemptId = ++_nextRecoveryAttemptSequence;
+            NotifyPersistentStateChanged();
+            return _openRecoveryAttemptId;
+        }
+
+        /// <summary>
+        /// Grades measured touchdown telemetry and posts one idempotent ledger entry.
+        /// Replaying an attempt id returns the original receipt, including after RUD.
+        /// </summary>
+        public RecoverySettlement CommitRecovery(long attemptId, double lateralOffsetMeters,
+            double touchdownSpeedMps, RecoveryFailureReason failureReason = RecoveryFailureReason.None)
+        {
+            RecoverySettlement existing;
+            if (_recoverySettlements.TryGetValue(attemptId, out existing))
+            {
+                if (existing == null) { throw new InvalidOperationException("The precision recovery settlement is already being committed."); }
+                return existing;
+            }
+            if (attemptId == 0L || attemptId != _openRecoveryAttemptId)
+            {
+                throw new InvalidOperationException("The precision recovery attempt is not open.");
+            }
+            RecoveryGradingRules gradeRules = _rules.PrecisionRecovery.Grading;
+            RecoveryRewardRules rewardRules = _rules.PrecisionRecovery.Rewards;
+            double sOffsetLimit = gradeRules.GradeSMaxOffsetMetersFor(AvionicsLevel);
+            double sSpeedLimit = gradeRules.GradeSMaxSpeedMpsFor(AvionicsLevel);
+            double aOffsetLimit = gradeRules.GradeAMaxOffsetMetersFor(AvionicsLevel);
+            double aSpeedLimit = gradeRules.GradeAMaxSpeedMpsFor(AvionicsLevel);
+            if (double.IsNaN(lateralOffsetMeters) || double.IsInfinity(lateralOffsetMeters) || lateralOffsetMeters < 0.0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(lateralOffsetMeters), "Landing offset must be finite and non-negative.");
+            }
+            if (double.IsNaN(touchdownSpeedMps) || double.IsInfinity(touchdownSpeedMps) || touchdownSpeedMps < 0.0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(touchdownSpeedMps), "Touchdown speed must be finite and non-negative.");
+            }
+            RecoveryFailureReason reason = failureReason;
+            RecoveryGrade grade;
+            if (reason == RecoveryFailureReason.None && lateralOffsetMeters > _rules.PrecisionRecovery.Descent.SplashdownOffsetMeters)
+            {
+                reason = RecoveryFailureReason.Splashdown;
+            }
+            if (reason == RecoveryFailureReason.None && touchdownSpeedMps > aSpeedLimit)
+            {
+                reason = RecoveryFailureReason.Overspeed;
+            }
+            if (reason != RecoveryFailureReason.None) { grade = RecoveryGrade.Rud; }
+            else if (lateralOffsetMeters <= sOffsetLimit && touchdownSpeedMps <= sSpeedLimit) { grade = RecoveryGrade.S; }
+            else if (lateralOffsetMeters <= aOffsetLimit && touchdownSpeedMps <= aSpeedLimit) { grade = RecoveryGrade.A; }
+            else { grade = RecoveryGrade.Rud; }
+
+            int nextCombo = grade == RecoveryGrade.S ? _recoveryComboCount + 1 : 0;
+            double comboBonus = grade == RecoveryGrade.S
+                ? Math.Min(rewardRules.MaximumComboBonus, rewardRules.ComboStepBonus * Math.Max(0, nextCombo - 1)) : 0.0;
+            double cashMultiplier = grade == RecoveryGrade.S ? rewardRules.GradeSCashMultiplier + comboBonus
+                : (grade == RecoveryGrade.A ? rewardRules.GradeACashMultiplier : rewardRules.RudCashMultiplier);
+            double science = grade == RecoveryGrade.S ? rewardRules.GradeSScience
+                : (grade == RecoveryGrade.A ? rewardRules.GradeAScience : rewardRules.RudScience);
+            BigDouble baseValue = EstimateOfflineLaunchValue() * BigDouble.FromDouble(Recovery.ReuseCashRatio);
+            BigDouble reward = baseValue * BigDouble.FromDouble(cashMultiplier);
+            if (!baseValue.IsFinite || baseValue.Sign < 0 || !reward.IsFinite || reward.Sign < 0
+                || double.IsNaN(science) || double.IsInfinity(science) || science < 0.0)
+            {
+                throw new InvalidOperationException("Precision recovery settlement produced an invalid reward.");
+            }
+            // Reserve before any observable mutation so re-entrant commits cannot consume the same id twice.
+            _recoverySettlements.Add(attemptId, null);
+            _openRecoveryAttemptId = 0L;
+            _recoveryComboCount = nextCombo;
+            _economy.Credit(reward);
+            _economy.CreditScience(science);
+            RecoverySettlement result = new RecoverySettlement(attemptId, lateralOffsetMeters, touchdownSpeedMps,
+                grade, reason, baseValue, nextCombo, comboBonus, cashMultiplier, reward, science, gradeRules.ToleranceForAvionics(AvionicsLevel));
+            _recoverySettlements[attemptId] = result;
+            NotifyPersistentStateChanged();
+            return result;
+        }
 
         /// <summary>Raised only after a pending offline offer is actually credited.</summary>
         public event EventHandler<OfflineEarningsClaimedEventArgs> OnOfflineEarningsClaimed;
@@ -497,6 +609,10 @@ namespace Starbase.Simulation.Pipeline
                 {
                     NextOfferSequence = _nextOfflineOfferSequence,
                     LastClaimedOfferId = _lastClaimedOfflineOfferId
+                },
+                PrecisionRecovery = new SavePrecisionRecoveryData
+                {
+                    StoredCharges = _recoveryCharges, LaunchProgress = _recoveryLaunchProgress, ComboCount = _recoveryComboCount
                 }
             };
             if (_pendingOfflineOffer != null)
@@ -552,6 +668,11 @@ namespace Starbase.Simulation.Pipeline
             SaveOfflineLedgerData ledger = snapshot.Offline;
             if (ledger.NextOfferSequence < 1L || ledger.LastClaimedOfferId == null)
             { throw new SaveFormatException("Saved offline ledger is invalid."); }
+            SavePrecisionRecoveryData savedRecovery = snapshot.PrecisionRecovery ?? new SavePrecisionRecoveryData();
+            if (savedRecovery.StoredCharges < 0 || savedRecovery.StoredCharges > _rules.PrecisionRecovery.Charge.MaximumCharges
+                || savedRecovery.LaunchProgress < 0 || savedRecovery.LaunchProgress >= _rules.PrecisionRecovery.Charge.LaunchesPerCharge
+                || savedRecovery.ComboCount < 0)
+            { throw new SaveFormatException("Saved precision recovery state is outside configured ranges."); }
             OfflineEarningsOffer pending = null;
             if (ledger.Pending != null)
             {
@@ -574,6 +695,9 @@ namespace Starbase.Simulation.Pipeline
                 Vab.Restore(snapshot.Vab.SpeedLevel, snapshot.Vab.BenefitLevel, snapshot.Vab.Slots);
                 Launch.Restore(snapshot.Launch.SpeedLevel, snapshot.Launch.BenefitLevel, snapshot.Launch.Slots);
                 Recovery.Restore(snapshot.Recovery.SpeedLevel, snapshot.Recovery.BenefitLevel, snapshot.Recovery.Slots);
+                _recoveryCharges = savedRecovery.StoredCharges;
+                _recoveryLaunchProgress = savedRecovery.LaunchProgress;
+                _recoveryComboCount = savedRecovery.ComboCount;
                 EngineLevel = snapshot.Modules.Engine;
                 TankLevel = snapshot.Modules.Tank;
                 FairingLevel = snapshot.Modules.Fairing;
@@ -701,10 +825,23 @@ namespace Starbase.Simulation.Pipeline
 
         private void HandleRocketLaunched(RocketInstance rocket, int padSlot, double launchedAtSec)
         {
+            RegisterAutomaticLaunch();
             EventHandler<RocketLaunchedEventArgs> handler = OnRocketLaunched;
             if (handler != null)
             {
                 handler(this, new RocketLaunchedEventArgs(rocket, padSlot, launchedAtSec));
+            }
+            NotifyPersistentStateChanged();
+        }
+
+        private void RegisterAutomaticLaunch()
+        {
+            if (_recoveryCharges >= _rules.PrecisionRecovery.Charge.MaximumCharges) { return; }
+            _recoveryLaunchProgress++;
+            if (_recoveryLaunchProgress >= _rules.PrecisionRecovery.Charge.LaunchesPerCharge)
+            {
+                _recoveryLaunchProgress = 0;
+                _recoveryCharges++;
             }
         }
 

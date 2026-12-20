@@ -7,6 +7,7 @@ using Starbase.Presentation.HUD;
 using Starbase.Presentation.Views;
 using Starbase.Simulation.Flight;
 using Starbase.Simulation.Pipeline;
+using Starbase.Simulation.Recovery;
 using TMPro;
 using UnityEngine;
 
@@ -26,6 +27,7 @@ namespace Starbase.Presentation
         private FlightZoneView _flightZone;
         private TelemetryHud _hud;
         private ManualFlightOverlay _manualFlightOverlay;
+        private PrecisionRecoveryOverlay _recoveryOverlay;
         private IPlatformService _platform;
         private PipelineOrchestrator _boundOrchestrator;
         private SaveManager _saveManager;
@@ -38,6 +40,9 @@ namespace Starbase.Presentation
         public ManualFlightOverlay ManualFlightOverlay { get { return _manualFlightOverlay; } }
         public ManualFlightController ManualFlight { get { return _manualFlightOverlay != null ? _manualFlightOverlay.Controller : null; } }
         public bool IsManualFlightFocused { get { return _manualFlightOverlay != null && _manualFlightOverlay.IsFocused; } }
+        public PrecisionRecoveryOverlay RecoveryOverlay { get { return _recoveryOverlay; } }
+        public PrecisionRecoveryController Recovery { get { return _recoveryOverlay != null ? _recoveryOverlay.Controller : null; } }
+        public bool IsRecoveryFocused { get { return _recoveryOverlay != null && _recoveryOverlay.IsFocused; } }
         public SpaceportWorldView World { get { return _world; } }
         public ZoneCameraDirector ZoneDirector { get { return _zoneDirector; } }
         public FlightZoneView FlightZone { get { return _flightZone; } }
@@ -57,6 +62,7 @@ namespace Starbase.Presentation
             TMP_FontAsset font = ResolveTelemetryFont();
             _hud = new TelemetryHud(transform, _world.Camera, rules, font);
             _manualFlightOverlay = new ManualFlightOverlay(transform, _zoneDirector, rules, font);
+            _recoveryOverlay = new PrecisionRecoveryOverlay(transform, _zoneDirector, rules, font);
         }
 
         public void Bind(PipelineOrchestrator orchestrator, SaveManager saveManager = null, IPlatformService platform = null)
@@ -78,7 +84,10 @@ namespace Starbase.Presentation
             if (_saveManager != null) { _hud.BindSaveManager(_saveManager); }
             _manualFlightOverlay.Bind(orchestrator, _hud);
             _manualFlightOverlay.Controller.OnCue += HandleManualFlightCue;
+            _recoveryOverlay.Bind(orchestrator, _hud);
+            _recoveryOverlay.Controller.OnCue += HandleRecoveryCue;
             _hud.ManualFlightRequested += HandleHudManualFlightRequested;
+            _hud.RecoveryRequested += HandleHudRecoveryRequested;
             _boundOrchestrator = orchestrator;
             _hud.RequestRefresh();
         }
@@ -88,6 +97,7 @@ namespace Starbase.Presentation
         {
             ThrowIfDisposed();
             if (_boundOrchestrator == null || _manualFlightOverlay == null) { return false; }
+            if (IsRecoveryFocused) { return false; }
             return _manualFlightOverlay.StartFlight();
         }
 
@@ -97,12 +107,26 @@ namespace Starbase.Presentation
             if (_manualFlightOverlay != null) { _manualFlightOverlay.RequestReturn(); }
         }
 
+        /// <summary>Spends one recovery charge, opens a guided descent and folds the factory HUD away.</summary>
+        public bool StartPrecisionRecovery()
+        {
+            ThrowIfDisposed();
+            if (_boundOrchestrator == null || _recoveryOverlay == null || IsManualFlightFocused) { return false; }
+            return _recoveryOverlay.StartRecovery();
+        }
+
+        public void ReturnFromPrecisionRecovery()
+        {
+            if (_recoveryOverlay != null) { _recoveryOverlay.RequestReturn(); }
+        }
+
         public void Tick(float deltaTime, PipelineOrchestrator orchestrator)
         {
             if (_disposed || orchestrator == null || !ReferenceEquals(orchestrator, _boundOrchestrator)) { return; }
             float dt = deltaTime > 0f && !float.IsNaN(deltaTime) && !float.IsInfinity(deltaTime) ? deltaTime : 0f;
             orchestrator.Tick(dt);
             _manualFlightOverlay.Tick(dt, orchestrator);
+            _recoveryOverlay.Tick(dt, orchestrator);
             if (dt > 0f) { _zoneDirector.Tick(dt); }
             UpdateZonePresentation(dt, orchestrator);
             _world.Tick(dt);
@@ -136,12 +160,22 @@ namespace Starbase.Presentation
                 _saveManager = null;
             }
             _boundOrchestrator = null;
-            if (_hud != null) { _hud.ManualFlightRequested -= HandleHudManualFlightRequested; }
+            if (_hud != null)
+            {
+                _hud.ManualFlightRequested -= HandleHudManualFlightRequested;
+                _hud.RecoveryRequested -= HandleHudRecoveryRequested;
+            }
             if (_manualFlightOverlay != null)
             {
                 if (_manualFlightOverlay.Controller != null) { _manualFlightOverlay.Controller.OnCue -= HandleManualFlightCue; }
                 _manualFlightOverlay.Dispose();
                 _manualFlightOverlay = null;
+            }
+            if (_recoveryOverlay != null)
+            {
+                if (_recoveryOverlay.Controller != null) { _recoveryOverlay.Controller.OnCue -= HandleRecoveryCue; }
+                _recoveryOverlay.Dispose();
+                _recoveryOverlay = null;
             }
             if (_flightZone != null) { _flightZone.Dispose(); _flightZone = null; }
             if (_hud != null) { _hud.Dispose(); _hud = null; }
@@ -169,13 +203,35 @@ namespace Starbase.Presentation
             StartManualFlight();
         }
 
+        private void HandleHudRecoveryRequested()
+        {
+            StartPrecisionRecovery();
+        }
+
+        private void HandleRecoveryCue(RecoveryCue cue)
+        {
+            if (_recoveryOverlay != null) { _recoveryOverlay.HandleCue(cue); }
+            if (_platform == null) { return; }
+            switch (cue)
+            {
+                case RecoveryCue.ReentryStarted: _platform.VibrateShort(HapticStyle.Light); break;
+                case RecoveryCue.BurnGateReached: _platform.VibrateShort(HapticStyle.Medium); break;
+                case RecoveryCue.FuelEmpty: _platform.VibrateShort(HapticStyle.Heavy); break;
+                case RecoveryCue.GradeS: _platform.VibrateShort(HapticStyle.Heavy); break;
+                case RecoveryCue.GradeA: _platform.VibrateShort(HapticStyle.Medium); break;
+                case RecoveryCue.Rud: _platform.VibrateShort(HapticStyle.Heavy); break;
+            }
+        }
+
         private void UpdateZonePresentation(float deltaTime, PipelineOrchestrator orchestrator)
         {
             _world.SetStageVisible(_zoneDirector.IsBaseStageVisible);
             bool manual = _manualFlightOverlay != null && _manualFlightOverlay.IsFocused;
-            _flightZone.SetManualFlightEffects(manual,
-                manual ? _manualFlightOverlay.ThrottleVisual : 1.0,
-                manual ? _manualFlightOverlay.ShakeVisual : 0.0);
+            bool recovery = _recoveryOverlay != null && _recoveryOverlay.IsFocused;
+            bool guided = manual || recovery;
+            _flightZone.SetManualFlightEffects(guided,
+                manual ? _manualFlightOverlay.ThrottleVisual : (recovery ? _recoveryOverlay.ThrottleVisual : 1.0),
+                manual ? _manualFlightOverlay.ShakeVisual : (recovery ? _recoveryOverlay.ShakeVisual : 0.0));
             _flightZone.Tick(deltaTime, orchestrator);
             ZoneCameraPose pose = _zoneDirector.CurrentPose;
             Transform view = _world.Camera.transform;
