@@ -1,0 +1,11 @@
+[STARBASE-BUNDLE-AUDIT] main=1498062 total=8032052 limits=4194304/31457280 files=165 failures=0
+[STARBASE-BUNDLE-AUDIT] wasm raw=29305937 brotli=6505582 gzip=8859759 deployed=6533990
+[STARBASE-BUNDLE-AUDIT] frameworkJs raw=601473 brotli=99640 gzip=122820 deployed=-
+[STARBASE-BUNDLE-AUDIT] data raw=8241642 brotli=3561604 gzip=4303610 deployed=-
+[STARBASE-BUNDLE-AUDIT] yooAssetBundle raw=29456 brotli=6668 gzip=8059 deployed=-
+[STARBASE-BUNDLE-AUDIT] yooAssetVersion raw=500 brotli=261 gzip=305 deployed=-
+[STARBASE-BUNDLE-AUDIT] PASS firstPackageWithinLimit
+[STARBASE-BUNDLE-AUDIT] PASS totalPackageWithinLimit
+[STARBASE-BUNDLE-AUDIT] PASS unityDataUncompressedRawCopy
+[STARBASE-BUNDLE-AUDIT] PASS projectSettingsDisabled
+[STARBASE-BUNDLE-AUDIT] PASS yooAssetSourceMatchesExport

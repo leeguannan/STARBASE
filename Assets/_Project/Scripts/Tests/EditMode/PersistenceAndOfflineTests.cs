@@ -348,6 +348,28 @@ namespace Starbase.Tests.EditMode
         }
 
         [Test]
+        public void Restore_FreshOrchestratorValidatesSelectedGenerationAgainstSnapshotMilestones()
+        {
+            var source = PipelineTestBed.Create(BigDouble.FromLong(50000), new FixedRandomSource(0.5));
+            Assert.That(source.UnlockMilestone("ms_karman"), Is.True);
+            Assert.That(source.TrySelectRocket(2), Is.True);
+            SaveData snapshot = source.ExportSaveSnapshot(ClockStart);
+
+            var replica = PipelineTestBed.Create(BigDouble.FromLong(1000), new FixedRandomSource(0.5));
+            Assert.That(replica.Milestones.IsUnlocked("ms_karman"), Is.False);
+            Assert.DoesNotThrow((TestDelegate)(() => replica.RestoreSaveSnapshot(snapshot)));
+            Assert.That(replica.ActiveRocket.Tier, Is.EqualTo(2));
+            Assert.That(replica.Milestones.IsUnlocked("ms_karman"), Is.True);
+
+            SaveData tampered = source.ExportSaveSnapshot(ClockStart);
+            tampered.Milestones.UnlockedMilestoneIds.Remove("ms_karman");
+            var victim = PipelineTestBed.Create(BigDouble.FromLong(1000), new FixedRandomSource(0.5));
+            Assert.Throws<SaveFormatException>((TestDelegate)(() => victim.RestoreSaveSnapshot(tampered)));
+            Assert.That(victim.ActiveRocket.Tier, Is.EqualTo(1));
+            Assert.That(victim.Milestones.IsUnlocked("ms_karman"), Is.False);
+        }
+
+        [Test]
         public void SaveFormat_LegacyV0MigratesWithoutWindfall_FutureVersionAndTruncatedJsonFailExplicitly()
         {
             var pipeline = PipelineTestBed.Create(BigDouble.FromLong(1000), new FixedRandomSource(0.5));

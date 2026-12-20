@@ -1,0 +1,74 @@
+{
+  "assetAudit": {
+    "root": "Assets/_Project",
+    "platform": "WebGL",
+    "uiFormat": "ASTC_6x6",
+    "sceneFormat": "ASTC_8x8",
+    "maxTextureSize": 1024,
+    "compressionQuality": 50,
+    "requireUnreadable": true,
+    "requireMipmapsDisabled": true,
+    "uiPathTokens": ["/Art/UI/", "/UI/", "/Atlases/", "/Atlas/"],
+    "uiNameTokens": ["_ui", "ui_", "atlas"],
+    "exemptFontAssets": ["Assets/_Project/Resources/Fonts/StarbaseTelemetry.asset"],
+    "exemptDirectoryTokens": ["/Resources/Fonts/"]
+  },
+  "shaderStripping": {
+    "enabled": true,
+    "logPrefix": "[STARBASE-SHADER-STRIP]",
+    "protectedShaders": [
+      "Starbase/StageAtmosphere",
+      "Universal Render Pipeline/Unlit",
+      "Universal Render Pipeline/Simple Lit",
+      "Universal Render Pipeline/Lit",
+      "TextMeshPro/Mobile/Distance Field",
+      "TextMeshPro/Distance Field"
+    ],
+    "strippedExactKeywords": [
+      "FOG_LINEAR", "FOG_EXP", "FOG_EXP2",
+      "LIGHTMAP_ON", "DIRLIGHTMAP_COMBINED", "DIRLIGHTMAP_SEPARATE", "DYNAMICLIGHTMAP_ON",
+      "LIGHTMAP_SHADOW_MIXING", "SHADOWS_SHADOWMASK",
+      "_LIGHTMAP_ON", "_MIXED_LIGHTING_SUBTRACTIVE",
+      "SHADOWS_POINT", "SHADOWS_DEPTH",
+      "_ADDITIONAL_LIGHT_SHADOWS", "_ADDITIONAL_LIGHTS", "_ADDITIONAL_LIGHTS_VERTEX",
+      "_LIGHT_COOKIES", "_CLUSTERED_RENDERING", "_FORWARD_PLUS",
+      "_SCREEN_SPACE_OCCLUSION", "_DBUFFER_MRT1", "_DBUFFER_MRT2", "_DBUFFER_MRT3",
+      "APP_1be"
+    ],
+    "strippedKeywordPrefixes": ["FOG_", "LIGHTMAP_", "DIRLIGHTMAP_", "DYNAMICLIGHTMAP_", "_ADDITIONAL_LIGHT"],
+    "keptMainLightKeywordTokens": ["_MAIN_LIGHT", "MAIN_LIGHT_SHADOWS"],
+    "keptTextKeywordTokens": ["DISTANCE", "SDF", "TEXT", "OUTLINE", "UNDERLAY", "BEVEL"]
+  },
+  "variantLock": {
+    "assetPath": "Assets/_Project/Shaders/StarbaseLockedVariants.shadervariants",
+    "includeSceneMaterials": true,
+    "includeResourceMaterials": true,
+    "runtimeVariants": [
+      {"shader": "Universal Render Pipeline/Unlit", "keywords": []},
+      {"shader": "Universal Render Pipeline/Simple Lit", "keywords": []},
+      {"shader": "Universal Render Pipeline/Lit", "keywords": []},
+      {"shader": "Starbase/StageAtmosphere", "keywords": []},
+      {"shader": "TextMeshPro/Mobile/Distance Field", "keywords": []}
+    ]
+  },
+  "bundleAudit": {
+    "firstPackageLimitBytes": 4194304,
+    "totalPackageLimitBytes": 31457280,
+    "ignoredDevSuffixes": [".symbols.unityweb", ".symbols.unityweb.br"],
+    "declaredSubpackages": ["wasmcode", "data-package"],
+    "requiredRawArtifacts": ["minigame/game.json", "minigame/game.js", "minigame/framework.js", "webgl/Build/webgl.wasm", "webgl/Build/webgl.framework.js", "webgl/Build/webgl.data"],
+    "yooAssetSource": "Assets/StreamingAssets/yoo/Spaceport",
+    "yooAssetExport": "webgl/StreamingAssets/yoo/Spaceport",
+    "requiredYooArtifacts": ["Spaceport_v1.bytes", "Spaceport_v1.hash", "Spaceport.version", "c58e4f4feccb30ac5df48a3248b62824.bundle"]
+  },
+  "releaseGate": {
+    "firstPackageLimitBytes": 4194304,
+    "heapTargetBytes": 262144000,
+    "targetBatches": 50,
+    "redlineBatches": 60,
+    "soakMinimumFrames": 3600,
+    "soakMinimumSeconds": 120,
+    "soakWarmupSeconds": 30,
+    "soakMaxHeapSlopeBytesPerSecond": 131072
+  }
+}

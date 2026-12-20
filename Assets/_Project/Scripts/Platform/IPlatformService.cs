@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Starbase.Platform
 {
@@ -53,5 +54,15 @@ namespace Starbase.Platform
 
         /// <summary>Raised when the application returns to the foreground.</summary>
         event Action OnAppShow;
+    }
+
+    /// <summary>
+    /// Optional host capability that binds rewarded placement keys to vendor ad unit IDs.
+    /// The composition root supplies the mapping from the external monetization configuration;
+    /// gameplay continues to address only the stable placement keys.
+    /// </summary>
+    public interface IRewardedPlacementConfigurator
+    {
+        void ConfigureAdUnits(IDictionary<string, string> placementToUnitId);
     }
 }
