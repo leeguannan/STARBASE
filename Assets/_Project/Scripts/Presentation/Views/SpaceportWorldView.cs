@@ -53,6 +53,17 @@ namespace Starbase.Presentation.Views
         }
 
         public Camera Camera { get { return _camera; } }
+        public bool IsStageVisible { get { return _stageRoot != null && _stageRoot.gameObject.activeSelf; } }
+        public RocketAssembler Assembler { get { return _assembler; } }
+
+        /// <summary>Base geometry stays resident; only draw participation changes during flight.</summary>
+        public void SetStageVisible(bool visible)
+        {
+            if (_stageRoot != null && _stageRoot.gameObject.activeSelf != visible)
+            {
+                _stageRoot.gameObject.SetActive(visible);
+            }
+        }
 
         public void Bind(PipelineOrchestrator orchestrator, TelemetryHud hud)
         {

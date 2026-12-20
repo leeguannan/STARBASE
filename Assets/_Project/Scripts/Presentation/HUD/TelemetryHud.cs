@@ -52,6 +52,8 @@ namespace Starbase.Presentation.HUD
         private readonly Button _offlineRewardedButton;
         private readonly TextMeshProUGUI _offlineDirectLabel;
         private readonly TextMeshProUGUI _offlineRewardedLabel;
+        private readonly Button _zoneToggleButton;
+        private readonly TextMeshProUGUI _zoneToggleLabel;
         private sealed class MilestoneCelebrationSlot
         {
             public FixedTextBuffer Text = new FixedTextBuffer(128);
@@ -114,6 +116,10 @@ namespace Starbase.Presentation.HUD
         private int _offlineStateCache;
         private int _offlineRevisionCache;
         private string _offlineOfferIdCache = "";
+        private ZoneCameraDirector _zoneDirector;
+        private bool _zoneUiCacheValid;
+        private int _zoneStateCache = -1;
+        private FixedTextBuffer _zoneLine;
 
         public TelemetryHud(Transform parent, Camera camera, PresentationRules rules, TMP_FontAsset font)
         {
@@ -231,13 +237,13 @@ namespace Starbase.Presentation.HUD
             bottomRail.rectTransform.offsetMin = new Vector2(0f, -3f); bottomRail.rectTransform.offsetMax = Vector2.zero;
 
             float tabHeight = 52f;
-            float tabWidth = 342f;
+            float tabWidth = ((float)h.ReferenceWidth - 2f * (float)h.SideMargin - 2f * pad - 20f) / 3f;
             _facilitiesTabButton = CreateActionButton(bottom.transform, font, "FacilitiesTabButton", pad, 18f, tabWidth, tabHeight,
                 (float)h.SmallFontSize + 2f, "FACTORY UPGRADES", out _facilitiesTabLabel);
-            _assemblyTabButton = CreateActionButton(bottom.transform, font, "AssemblyTabButton", pad + tabWidth + 10f, 18f, tabWidth, tabHeight,
+            _zoneToggleButton = CreateActionButton(bottom.transform, font, "FlightZoneToggleButton", pad + tabWidth + 10f, 18f, tabWidth, tabHeight,
+                (float)h.SmallFontSize + 2f, "FLIGHT ZONE", out _zoneToggleLabel);
+            _assemblyTabButton = CreateActionButton(bottom.transform, font, "AssemblyTabButton", pad + 2f * (tabWidth + 10f), 18f, tabWidth, tabHeight,
                 (float)h.SmallFontSize + 2f, "ROCKET ASSEMBLER", out _assemblyTabLabel);
-            TextMeshProUGUI drawerHint = MakeText(bottom.transform, "DrawerHint", font, (float)h.SmallFontSize - 4f, _muted, TextAlignmentOptions.Right, "UPGRADE DRAWER  //  SELECT PAGE");
-            AnchorAt(drawerHint.rectTransform, pad + 2f * tabWidth + 24f, 18f, 238f, tabHeight);
 
             RectTransform facilities = CreatePage(bottom.transform, "FacilitiesPage");
             _facilitiesPage = facilities.gameObject;
@@ -320,6 +326,7 @@ namespace Starbase.Presentation.HUD
             _recoveryLine = new FixedTextBuffer(48);
             _facilitySummaryLine = new FixedTextBuffer(128);
             _offlineLine = new FixedTextBuffer(128);
+            _zoneLine = new FixedTextBuffer(32);
             _vabLine.Append("VAB   ");
             _padLine.Append("PAD   ");
             _recoveryLine.Append("RECOVERY   ");
@@ -368,6 +375,16 @@ namespace Starbase.Presentation.HUD
             _offlineUiCacheValid = false;
         }
 
+        /// <summary>Connects the authored zone switch to the engine-free camera director.</summary>
+        public void BindZoneDirector(ZoneCameraDirector director)
+        {
+            if (director == null) { throw new ArgumentNullException(nameof(director)); }
+            if (_zoneDirector != null) { throw new InvalidOperationException("The HUD already has a zone director."); }
+            _zoneDirector = director;
+            _zoneToggleButton.onClick.AddListener(ToggleZone);
+            _zoneUiCacheValid = false;
+        }
+
         public void Tick(float deltaTime, PipelineOrchestrator orchestrator)
         {
             float safeDelta = deltaTime > 0f ? deltaTime : 0f;
@@ -385,6 +402,7 @@ namespace Starbase.Presentation.HUD
             UpdatePopups(safeDelta);
             UpdateCelebrations(safeDelta);
             RefreshOfflineModal();
+            RefreshZoneControl();
         }
 
         public void SpawnPopup(Vector3 worldPosition, string text, PopupTone tone)
@@ -478,7 +496,38 @@ namespace Starbase.Presentation.HUD
                 _offlineRewardedButton.onClick.RemoveListener(ClaimOfflineRewarded);
                 _saveManager = null;
             }
+            if (_zoneDirector != null)
+            {
+                _zoneToggleButton.onClick.RemoveListener(ToggleZone);
+                _zoneDirector = null;
+            }
             if (_canvasRoot != null) { UnityEngine.Object.Destroy(_canvasRoot); }
+        }
+
+        private void ToggleZone()
+        {
+            if (_zoneDirector != null && _zoneDirector.Toggle()) { _zoneUiCacheValid = false; }
+        }
+
+        private void RefreshZoneControl()
+        {
+            if (_zoneDirector == null) { return; }
+            StageZone target = _zoneDirector.TargetZone;
+            int state = ((int)target << 1) | (_zoneDirector.IsTransitioning ? 1 : 0);
+            if (_zoneUiCacheValid && state == _zoneStateCache) { return; }
+            _zoneUiCacheValid = true;
+            _zoneStateCache = state;
+            FlightZoneTelemetry.WriteToggle(ref _zoneLine, target);
+            _zoneToggleLabel.SetCharArray(_zoneLine.Raw, 0, _zoneLine.Length);
+            ColorBlock colors = _zoneToggleButton.colors;
+            Color normal = target == StageZone.Flight ? _amber : _hudButton;
+            colors.normalColor = normal;
+            colors.highlightedColor = _cyan;
+            colors.pressedColor = _orange;
+            colors.selectedColor = normal;
+            colors.disabledColor = _hudDisabled;
+            _zoneToggleButton.colors = colors;
+            _zoneToggleLabel.color = target == StageZone.Flight ? _dark : Color.white;
         }
 
         private void ClaimOfflineDirect()

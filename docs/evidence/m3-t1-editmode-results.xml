@@ -1,0 +1,610 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="174" result="Passed" total="174" passed="174" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:56Z" duration="3.1831847">
+  <test-suite type="TestSuite" id="1202" name="STARBASE" fullname="STARBASE" runstate="Runnable" testcasecount="174" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:56Z" duration="3.183185" total="174" passed="174" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties />
+    <test-suite type="Assembly" id="1399" name="Starbase.Tests.EditMode.dll" fullname="/Users/gary/Workspace/STARBASE/Library/ScriptAssemblies/Starbase.Tests.EditMode.dll" runstate="Runnable" testcasecount="174" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:56Z" duration="3.175241" total="174" passed="174" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="88076" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+      </properties>
+      <test-suite type="TestSuite" id="1400" name="Starbase" fullname="Starbase" runstate="Runnable" testcasecount="174" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:56Z" duration="3.175060" total="174" passed="174" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1401" name="Tests" fullname="Starbase.Tests" runstate="Runnable" testcasecount="174" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:56Z" duration="3.175011" total="174" passed="174" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1402" name="EditMode" fullname="Starbase.Tests.EditMode" runstate="Runnable" testcasecount="174" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:56Z" duration="3.174914" total="174" passed="174" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1203" name="AssetCaseSensitivityTests" fullname="Starbase.Tests.EditMode.AssetCaseSensitivityTests" classname="Starbase.Tests.EditMode.AssetCaseSensitivityTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.085901" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1204" name="ConfigAssetReferences_MatchDiskPathsWithExactCasing" fullname="Starbase.Tests.EditMode.AssetCaseSensitivityTests.ConfigAssetReferences_MatchDiskPathsWithExactCasing" methodname="ConfigAssetReferences_MatchDiskPathsWithExactCasing" classname="Starbase.Tests.EditMode.AssetCaseSensitivityTests" runstate="Runnable" seed="1029796768" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.011398" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1206" name="ProjectEntryNames_HaveNoCaseInsensitiveCollisions" fullname="Starbase.Tests.EditMode.AssetCaseSensitivityTests.ProjectEntryNames_HaveNoCaseInsensitiveCollisions" methodname="ProjectEntryNames_HaveNoCaseInsensitiveCollisions" classname="Starbase.Tests.EditMode.AssetCaseSensitivityTests" runstate="Runnable" seed="663577046" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.040903" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1205" name="ProjectEntryNames_UseAsciiWithoutWhitespace" fullname="Starbase.Tests.EditMode.AssetCaseSensitivityTests.ProjectEntryNames_UseAsciiWithoutWhitespace" methodname="ProjectEntryNames_UseAsciiWithoutWhitespace" classname="Starbase.Tests.EditMode.AssetCaseSensitivityTests" runstate="Runnable" seed="602726441" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.027646" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1207" name="BigDoubleTests" fullname="Starbase.Tests.EditMode.BigDoubleTests" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" testcasecount="32" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.019927" total="32" passed="32" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1235" name="Abs_HandlesFiniteSignedAndSpecialValues" fullname="Starbase.Tests.EditMode.BigDoubleTests.Abs_HandlesFiniteSignedAndSpecialValues" methodname="Abs_HandlesFiniteSignedAndSpecialValues" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="1624655286" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.003169" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1220" name="Addition_CombinesSameScaleAndCrossMagnitudeOperands" fullname="Starbase.Tests.EditMode.BigDoubleTests.Addition_CombinesSameScaleAndCrossMagnitudeOperands" methodname="Addition_CombinesSameScaleAndCrossMagnitudeOperands" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="1207071403" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000321" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1221" name="Addition_HandlesOneE308AndBeyondWithoutDoubleOverflow" fullname="Starbase.Tests.EditMode.BigDoubleTests.Addition_HandlesOneE308AndBeyondWithoutDoubleOverflow" methodname="Addition_HandlesOneE308AndBeyondWithoutDoubleOverflow" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="229970391" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000142" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1233" name="Comparisons_OrderInfinitiesAndKeepNaNDeterministic" fullname="Starbase.Tests.EditMode.BigDoubleTests.Comparisons_OrderInfinitiesAndKeepNaNDeterministic" methodname="Comparisons_OrderInfinitiesAndKeepNaNDeterministic" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="1051378294" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000505" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1232" name="Comparisons_OrderNegativeZeroAndPositiveMagnitudes" fullname="Starbase.Tests.EditMode.BigDoubleTests.Comparisons_OrderNegativeZeroAndPositiveMagnitudes" methodname="Comparisons_OrderNegativeZeroAndPositiveMagnitudes" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="351922469" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000163" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1225" name="Division_NormalizesAndPreservesSigns" fullname="Starbase.Tests.EditMode.BigDoubleTests.Division_NormalizesAndPreservesSigns" methodname="Division_NormalizesAndPreservesSigns" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="1907297700" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000308" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1226" name="DivisionByZero_ReturnsInfinitiesAndNaNInsteadOfThrowing" fullname="Starbase.Tests.EditMode.BigDoubleTests.DivisionByZero_ReturnsInfinitiesAndNaNInsteadOfThrowing" methodname="DivisionByZero_ReturnsInfinitiesAndNaNInsteadOfThrowing" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="426643897" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000165" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1234" name="EqualityAndHashing_AgreeWithCanonicalRepresentation" fullname="Starbase.Tests.EditMode.BigDoubleTests.EqualityAndHashing_AgreeWithCanonicalRepresentation" methodname="EqualityAndHashing_AgreeWithCanonicalRepresentation" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="199978545" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000693" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1239" name="Format_ContinuesAlphabeticSuffixesThroughZZAndFallsBackToScientific" fullname="Starbase.Tests.EditMode.BigDoubleTests.Format_ContinuesAlphabeticSuffixesThroughZZAndFallsBackToScientific" methodname="Format_ContinuesAlphabeticSuffixesThroughZZAndFallsBackToScientific" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="1098717544" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000725" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1240" name="Format_IsIndependentOfCurrentCulture" fullname="Starbase.Tests.EditMode.BigDoubleTests.Format_IsIndependentOfCurrentCulture" methodname="Format_IsIndependentOfCurrentCulture" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="419169005" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.001143" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1236" name="Format_ProducesRequiredEngineeringCurrencyExamples" fullname="Starbase.Tests.EditMode.BigDoubleTests.Format_ProducesRequiredEngineeringCurrencyExamples" methodname="Format_ProducesRequiredEngineeringCurrencyExamples" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="399370460" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000186" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1237" name="Format_RoundsCurrencyAndCarriesIntoNextSuffix" fullname="Starbase.Tests.EditMode.BigDoubleTests.Format_RoundsCurrencyAndCarriesIntoNextSuffix" methodname="Format_RoundsCurrencyAndCarriesIntoNextSuffix" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="1366481855" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000186" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1238" name="Format_TinyValuesRoundToZeroWithoutNegativeZero" fullname="Starbase.Tests.EditMode.BigDoubleTests.Format_TinyValuesRoundToZeroWithoutNegativeZero" methodname="Format_TinyValuesRoundToZeroWithoutNegativeZero" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="1044135500" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000154" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1217" name="FromDouble_NormalizesToDecimalScientificForm" fullname="Starbase.Tests.EditMode.BigDoubleTests.FromDouble_NormalizesToDecimalScientificForm" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.005854" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1210" name="FromDouble_NormalizesToDecimalScientificForm(0.00123d,1.23d,-3L)" fullname="Starbase.Tests.EditMode.BigDoubleTests.FromDouble_NormalizesToDecimalScientificForm(0.00123d,1.23d,-3L)" methodname="FromDouble_NormalizesToDecimalScientificForm" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="932968791" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000245" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1211" name="FromDouble_NormalizesToDecimalScientificForm(9.99d,9.99d,0L)" fullname="Starbase.Tests.EditMode.BigDoubleTests.FromDouble_NormalizesToDecimalScientificForm(9.99d,9.99d,0L)" methodname="FromDouble_NormalizesToDecimalScientificForm" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="174939341" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000066" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1212" name="FromDouble_NormalizesToDecimalScientificForm(10.0d,1.0d,1L)" fullname="Starbase.Tests.EditMode.BigDoubleTests.FromDouble_NormalizesToDecimalScientificForm(10.0d,1.0d,1L)" methodname="FromDouble_NormalizesToDecimalScientificForm" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="1297990717" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000044" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1213" name="FromDouble_NormalizesToDecimalScientificForm(100.0d,1.0d,2L)" fullname="Starbase.Tests.EditMode.BigDoubleTests.FromDouble_NormalizesToDecimalScientificForm(100.0d,1.0d,2L)" methodname="FromDouble_NormalizesToDecimalScientificForm" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="1704518080" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000067" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1214" name="FromDouble_NormalizesToDecimalScientificForm(-0.0005d,-5.0d,-4L)" fullname="Starbase.Tests.EditMode.BigDoubleTests.FromDouble_NormalizesToDecimalScientificForm(-0.0005d,-5.0d,-4L)" methodname="FromDouble_NormalizesToDecimalScientificForm" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="1065268219" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000105" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1215" name="FromDouble_NormalizesToDecimalScientificForm(1E+308.0d,1.0d,308L)" fullname="Starbase.Tests.EditMode.BigDoubleTests.FromDouble_NormalizesToDecimalScientificForm(1E+308.0d,1.0d,308L)" methodname="FromDouble_NormalizesToDecimalScientificForm" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="1381614138" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000061" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1216" name="FromDouble_NormalizesToDecimalScientificForm(double.MaxValue,1.79769313486232d,308L)" fullname="Starbase.Tests.EditMode.BigDoubleTests.FromDouble_NormalizesToDecimalScientificForm(double.MaxValue,1.79769313486232d,308L)" methodname="FromDouble_NormalizesToDecimalScientificForm" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="1082307721" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000055" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="1218" name="FromIntegralTypes_PreserveSignAndMagnitude" fullname="Starbase.Tests.EditMode.BigDoubleTests.FromIntegralTypes_PreserveSignAndMagnitude" methodname="FromIntegralTypes_PreserveSignAndMagnitude" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="653622207" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000183" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1219" name="ImplicitConversionAndToDouble_RoundTripRepresentableValues" fullname="Starbase.Tests.EditMode.BigDoubleTests.ImplicitConversionAndToDouble_RoundTripRepresentableValues" methodname="ImplicitConversionAndToDouble_RoundTripRepresentableValues" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="1928526973" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000305" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1227" name="InfinityArithmetic_ProducesFiniteExtensionOrInvalidSentinel" fullname="Starbase.Tests.EditMode.BigDoubleTests.InfinityArithmetic_ProducesFiniteExtensionOrInvalidSentinel" methodname="InfinityArithmetic_ProducesFiniteExtensionOrInvalidSentinel" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="578202840" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000482" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1224" name="Multiplication_ExtendsBeyondDoubleRangeAndBackWithDivision" fullname="Starbase.Tests.EditMode.BigDoubleTests.Multiplication_ExtendsBeyondDoubleRangeAndBackWithDivision" methodname="Multiplication_ExtendsBeyondDoubleRangeAndBackWithDivision" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="2077768948" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000260" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1223" name="Multiplication_HandlesNormalizationAndSignedZeros" fullname="Starbase.Tests.EditMode.BigDoubleTests.Multiplication_HandlesNormalizationAndSignedZeros" methodname="Multiplication_HandlesNormalizationAndSignedZeros" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="2063148693" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000220" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1209" name="NonFiniteSentinels_AreCanonicalAndFormattedExplicitly" fullname="Starbase.Tests.EditMode.BigDoubleTests.NonFiniteSentinels_AreCanonicalAndFormattedExplicitly" methodname="NonFiniteSentinels_AreCanonicalAndFormattedExplicitly" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="542149425" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000283" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1229" name="Pow_FractionalExponentAndUnitBasesRespectRealDomain" fullname="Starbase.Tests.EditMode.BigDoubleTests.Pow_FractionalExponentAndUnitBasesRespectRealDomain" methodname="Pow_FractionalExponentAndUnitBasesRespectRealDomain" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="1330517409" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000268" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1230" name="Pow_HandlesZeroOneNaNInfinityAndOverflow" fullname="Starbase.Tests.EditMode.BigDoubleTests.Pow_HandlesZeroOneNaNInfinityAndOverflow" methodname="Pow_HandlesZeroOneNaNInfinityAndOverflow" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="1566616498" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000444" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1228" name="Pow_IntegerExponentUsesExactRepeatedSquaringPath" fullname="Starbase.Tests.EditMode.BigDoubleTests.Pow_IntegerExponentUsesExactRepeatedSquaringPath" methodname="Pow_IntegerExponentUsesExactRepeatedSquaringPath" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="853746402" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000267" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1231" name="Pow_SupportsLargeDecimalExponentsBeyondDoubleThroughToDoubleSaturation" fullname="Starbase.Tests.EditMode.BigDoubleTests.Pow_SupportsLargeDecimalExponentsBeyondDoubleThroughToDoubleSaturation" methodname="Pow_SupportsLargeDecimalExponentsBeyondDoubleThroughToDoubleSaturation" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="1965422084" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000135" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1222" name="Subtraction_HandlesSignsAndCancellation" fullname="Starbase.Tests.EditMode.BigDoubleTests.Subtraction_HandlesSignsAndCancellation" methodname="Subtraction_HandlesSignsAndCancellation" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="2106160121" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000189" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1208" name="Zero_IsCanonicalAndSafeForEveryOperator" fullname="Starbase.Tests.EditMode.BigDoubleTests.Zero_IsCanonicalAndSafeForEveryOperator" methodname="Zero_IsCanonicalAndSafeForEveryOperator" classname="Starbase.Tests.EditMode.BigDoubleTests" runstate="Runnable" seed="1617276664" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000302" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1241" name="ConfigSchemaTests" fullname="Starbase.Tests.EditMode.ConfigSchemaTests" classname="Starbase.Tests.EditMode.ConfigSchemaTests" runstate="Runnable" testcasecount="14" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.026336" total="14" passed="14" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1246" name="Astronauts_FourClasses_MatchRoleSpecializationAndCosts" fullname="Starbase.Tests.EditMode.ConfigSchemaTests.Astronauts_FourClasses_MatchRoleSpecializationAndCosts" methodname="Astronauts_FourClasses_MatchRoleSpecializationAndCosts" classname="Starbase.Tests.EditMode.ConfigSchemaTests" runstate="Runnable" seed="1937819841" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.004917" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1254" name="Astronauts_InvalidStatsGrowthCostsRolesAndDuplicates_ReportOffendingPath" fullname="Starbase.Tests.EditMode.ConfigSchemaTests.Astronauts_InvalidStatsGrowthCostsRolesAndDuplicates_ReportOffendingPath" methodname="Astronauts_InvalidStatsGrowthCostsRolesAndDuplicates_ReportOffendingPath" classname="Starbase.Tests.EditMode.ConfigSchemaTests" runstate="Runnable" seed="1501601090" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.001334" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1245" name="Contracts_FourMissionTemplates_MatchWindowsRequirementsAndRewards" fullname="Starbase.Tests.EditMode.ConfigSchemaTests.Contracts_FourMissionTemplates_MatchWindowsRequirementsAndRewards" methodname="Contracts_FourMissionTemplates_MatchWindowsRequirementsAndRewards" classname="Starbase.Tests.EditMode.ConfigSchemaTests" runstate="Runnable" seed="934861149" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.001068" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1253" name="Contracts_InvalidRequirementsTypesRewardsAndDuplicates_ReportOffendingPath" fullname="Starbase.Tests.EditMode.ConfigSchemaTests.Contracts_InvalidRequirementsTypesRewardsAndDuplicates_ReportOffendingPath" methodname="Contracts_InvalidRequirementsTypesRewardsAndDuplicates_ReportOffendingPath" classname="Starbase.Tests.EditMode.ConfigSchemaTests" runstate="Runnable" seed="809184583" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000719" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1247" name="CrossReferences_EveryUnlockAndProgramRequirement_ResolvesInTables" fullname="Starbase.Tests.EditMode.ConfigSchemaTests.CrossReferences_EveryUnlockAndProgramRequirement_ResolvesInTables" methodname="CrossReferences_EveryUnlockAndProgramRequirement_ResolvesInTables" classname="Starbase.Tests.EditMode.ConfigSchemaTests" runstate="Runnable" seed="788686662" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.004546" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1243" name="Facilities_AllThreeTypes_MatchCurvesSlotsAndCaps" fullname="Starbase.Tests.EditMode.ConfigSchemaTests.Facilities_AllThreeTypes_MatchCurvesSlotsAndCaps" methodname="Facilities_AllThreeTypes_MatchCurvesSlotsAndCaps" classname="Starbase.Tests.EditMode.ConfigSchemaTests" runstate="Runnable" seed="1671942410" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.001323" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1251" name="Facilities_InvalidCurvesGrowthCapsSlotsAndDuplicates_ReportOffendingPath" fullname="Starbase.Tests.EditMode.ConfigSchemaTests.Facilities_InvalidCurvesGrowthCapsSlotsAndDuplicates_ReportOffendingPath" methodname="Facilities_InvalidCurvesGrowthCapsSlotsAndDuplicates_ReportOffendingPath" classname="Starbase.Tests.EditMode.ConfigSchemaTests" runstate="Runnable" seed="812800471" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000814" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1249" name="Json_BigDoubleCostsBeyondDoubleRange_RemainExactWhileNonFiniteIsRejected" fullname="Starbase.Tests.EditMode.ConfigSchemaTests.Json_BigDoubleCostsBeyondDoubleRange_RemainExactWhileNonFiniteIsRejected" methodname="Json_BigDoubleCostsBeyondDoubleRange_RemainExactWhileNonFiniteIsRejected" classname="Starbase.Tests.EditMode.ConfigSchemaTests" runstate="Runnable" seed="1759730189" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000333" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1255" name="Loaders_NullNonObjectWrongVersionAndEmptyTables_AreRejected" fullname="Starbase.Tests.EditMode.ConfigSchemaTests.Loaders_NullNonObjectWrongVersionAndEmptyTables_AreRejected" methodname="Loaders_NullNonObjectWrongVersionAndEmptyTables_AreRejected" classname="Starbase.Tests.EditMode.ConfigSchemaTests" runstate="Runnable" seed="276378723" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000696" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1252" name="Milestones_InvalidTargetsRewardsAndDuplicates_ReportOffendingPath" fullname="Starbase.Tests.EditMode.ConfigSchemaTests.Milestones_InvalidTargetsRewardsAndDuplicates_ReportOffendingPath" methodname="Milestones_InvalidTargetsRewardsAndDuplicates_ReportOffendingPath" classname="Starbase.Tests.EditMode.ConfigSchemaTests" runstate="Runnable" seed="44321188" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000479" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1244" name="Milestones_SevenAltitudesAndDeepSpace_MatchRewardsAndFeatures" fullname="Starbase.Tests.EditMode.ConfigSchemaTests.Milestones_SevenAltitudesAndDeepSpace_MatchRewardsAndFeatures" methodname="Milestones_SevenAltitudesAndDeepSpace_MatchRewardsAndFeatures" classname="Starbase.Tests.EditMode.ConfigSchemaTests" runstate="Runnable" seed="967487130" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000490" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1242" name="Rockets_AllFiveTiers_MatchDesignTable" fullname="Starbase.Tests.EditMode.ConfigSchemaTests.Rockets_AllFiveTiers_MatchDesignTable" methodname="Rockets_AllFiveTiers_MatchDesignTable" classname="Starbase.Tests.EditMode.ConfigSchemaTests" runstate="Runnable" seed="2056127741" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000528" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1250" name="Rockets_InvalidFieldsDuplicatesAndMissingTier_ReportOffendingPath" fullname="Starbase.Tests.EditMode.ConfigSchemaTests.Rockets_InvalidFieldsDuplicatesAndMissingTier_ReportOffendingPath" methodname="Rockets_InvalidFieldsDuplicatesAndMissingTier_ReportOffendingPath" classname="Starbase.Tests.EditMode.ConfigSchemaTests" runstate="Runnable" seed="333398483" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000687" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1248" name="SchemaVersion_DefaultsToOneAndRocketTierCanBeInferredFromId" fullname="Starbase.Tests.EditMode.ConfigSchemaTests.SchemaVersion_DefaultsToOneAndRocketTierCanBeInferredFromId" methodname="SchemaVersion_DefaultsToOneAndRocketTierCanBeInferredFromId" classname="Starbase.Tests.EditMode.ConfigSchemaTests" runstate="Runnable" seed="343258848" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000117" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1256" name="FixedTextBufferTests" fullname="Starbase.Tests.EditMode.FixedTextBufferTests" classname="Starbase.Tests.EditMode.FixedTextBufferTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.002328" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1258" name="AppendCurrency_HandlesSuffixRangeAndOverflowFallback" fullname="Starbase.Tests.EditMode.FixedTextBufferTests.AppendCurrency_HandlesSuffixRangeAndOverflowFallback" methodname="AppendCurrency_HandlesSuffixRangeAndOverflowFallback" classname="Starbase.Tests.EditMode.FixedTextBufferTests" runstate="Runnable" seed="1810239814" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000938" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1257" name="AppendCurrency_PreservesLegacyFormattingAcrossEngineeringSuffixes" fullname="Starbase.Tests.EditMode.FixedTextBufferTests.AppendCurrency_PreservesLegacyFormattingAcrossEngineeringSuffixes" methodname="AppendCurrency_PreservesLegacyFormattingAcrossEngineeringSuffixes" classname="Starbase.Tests.EditMode.FixedTextBufferTests" runstate="Runnable" seed="1538729372" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000227" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1259" name="AppendFixed_MatchesInvariantTelemetryPrecision" fullname="Starbase.Tests.EditMode.FixedTextBufferTests.AppendFixed_MatchesInvariantTelemetryPrecision" methodname="AppendFixed_MatchesInvariantTelemetryPrecision" classname="Starbase.Tests.EditMode.FixedTextBufferTests" runstate="Runnable" seed="1706728419" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000292" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1260" name="Buffer_ReusesStorageAndGuardsBounds" fullname="Starbase.Tests.EditMode.FixedTextBufferTests.Buffer_ReusesStorageAndGuardsBounds" methodname="Buffer_ReusesStorageAndGuardsBounds" classname="Starbase.Tests.EditMode.FixedTextBufferTests" runstate="Runnable" seed="1404091309" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000382" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1261" name="FlightZoneTests" fullname="Starbase.Tests.EditMode.FlightZoneTests" classname="Starbase.Tests.EditMode.FlightZoneTests" runstate="Runnable" testcasecount="9" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.018471" total="9" passed="9" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1267" name="AltitudeFollower_TracksNormalizedHeightWithBoundedMicroShake" fullname="Starbase.Tests.EditMode.FlightZoneTests.AltitudeFollower_TracksNormalizedHeightWithBoundedMicroShake" methodname="AltitudeFollower_TracksNormalizedHeightWithBoundedMicroShake" classname="Starbase.Tests.EditMode.FlightZoneTests" runstate="Runnable" seed="564951013" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.003696" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1264" name="BaseStartup_MatchesAuthoredCameraExactly_WithoutShakeOrBackdrop" fullname="Starbase.Tests.EditMode.FlightZoneTests.BaseStartup_MatchesAuthoredCameraExactly_WithoutShakeOrBackdrop" methodname="BaseStartup_MatchesAuthoredCameraExactly_WithoutShakeOrBackdrop" classname="Starbase.Tests.EditMode.FlightZoneTests" runstate="Runnable" seed="1009700106" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000493" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1266" name="CommandDebounce_RejectsBounceButAcceptsIntentAfterCooldown" fullname="Starbase.Tests.EditMode.FlightZoneTests.CommandDebounce_RejectsBounceButAcceptsIntentAfterCooldown" methodname="CommandDebounce_RejectsBounceButAcceptsIntentAfterCooldown" classname="Starbase.Tests.EditMode.FlightZoneTests" runstate="Runnable" seed="1095203693" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000464" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1270" name="FlightTelemetry_UsesOnlyFixedBufferAsciiCaptions" fullname="Starbase.Tests.EditMode.FlightZoneTests.FlightTelemetry_UsesOnlyFixedBufferAsciiCaptions" methodname="FlightTelemetry_UsesOnlyFixedBufferAsciiCaptions" classname="Starbase.Tests.EditMode.FlightZoneTests" runstate="Runnable" seed="1765633045" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000235" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1262" name="FlightZoneRules_AreExternallyAuthoredAndRejectUnsafeAnchors" fullname="Starbase.Tests.EditMode.FlightZoneTests.FlightZoneRules_AreExternallyAuthoredAndRejectUnsafeAnchors" methodname="FlightZoneRules_AreExternallyAuthoredAndRejectUnsafeAnchors" classname="Starbase.Tests.EditMode.FlightZoneTests" runstate="Runnable" seed="802176432" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000933" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1263" name="Normalization_UsesFourEvenAltitudeBands_WithEndpointClamp" fullname="Starbase.Tests.EditMode.FlightZoneTests.Normalization_UsesFourEvenAltitudeBands_WithEndpointClamp" methodname="Normalization_UsesFourEvenAltitudeBands_WithEndpointClamp" classname="Starbase.Tests.EditMode.FlightZoneTests" runstate="Runnable" seed="600850710" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000483" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1265" name="RequestFlight_InterpolatesSmoothly_ThenSettlesAtIndependentCoordinates" fullname="Starbase.Tests.EditMode.FlightZoneTests.RequestFlight_InterpolatesSmoothly_ThenSettlesAtIndependentCoordinates" methodname="RequestFlight_InterpolatesSmoothly_ThenSettlesAtIndependentCoordinates" classname="Starbase.Tests.EditMode.FlightZoneTests" runstate="Runnable" seed="1856017005" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000574" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1268" name="ReturnToBase_RestoresExactPoseAndVisibilityWithNoResidualShake" fullname="Starbase.Tests.EditMode.FlightZoneTests.ReturnToBase_RestoresExactPoseAndVisibilityWithNoResidualShake" methodname="ReturnToBase_RestoresExactPoseAndVisibilityWithNoResidualShake" classname="Starbase.Tests.EditMode.FlightZoneTests" runstate="Runnable" seed="1276458703" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000431" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1269" name="SimulationAndAutoSave_TickContinuouslyDuringFlight_AndMatchBaseControl" fullname="Starbase.Tests.EditMode.FlightZoneTests.SimulationAndAutoSave_TickContinuouslyDuringFlight_AndMatchBaseControl" methodname="SimulationAndAutoSave_TickContinuouslyDuringFlight_AndMatchBaseControl" classname="Starbase.Tests.EditMode.FlightZoneTests" runstate="Runnable" seed="961112364" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.010563" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1271" name="JsonParserTests" fullname="Starbase.Tests.EditMode.JsonParserTests" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" testcasecount="39" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.005843" total="39" passed="39" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1311" name="JsonValue_WrongKindMissingPropertyAndOutOfRangeAccess_AreDiagnostic" fullname="Starbase.Tests.EditMode.JsonParserTests.JsonValue_WrongKindMissingPropertyAndOutOfRangeAccess_AreDiagnostic" methodname="JsonValue_WrongKindMissingPropertyAndOutOfRangeAccess_AreDiagnostic" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="1450595301" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000669" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1272" name="Parse_AllJsonKindsAndEscapes_ProducesTypedDom" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_AllJsonKindsAndEscapes_ProducesTypedDom" methodname="Parse_AllJsonKindsAndEscapes_ProducesTypedDom" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="1836396281" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000732" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1309" name="Parse_MalformedDocument_ThrowsPathAwareConfigException" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" testcasecount="33" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.002656" total="33" passed="33" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1276" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="1991447959" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000172" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1277" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;   &quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;   &quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="195987371" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000036" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1278" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;{&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;{&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="648189411" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000041" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1279" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;}&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;}&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="716583158" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000034" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1280" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[1,2&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[1,2&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="1142338476" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000035" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1281" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[]]&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[]]&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="681604556" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000037" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1282" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[1,]&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[1,]&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="812697304" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000033" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1283" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;{\&quot;a\&quot;:1,}&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;{\&quot;a\&quot;:1,}&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="1160638711" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000035" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1284" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;{\&quot;a\&quot;:1,\&quot;a\&quot;:2}&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;{\&quot;a\&quot;:1,\&quot;a\&quot;:2}&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="272159200" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000034" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1285" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;{\&quot;a\&quot;:01}&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;{\&quot;a\&quot;:01}&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="578882859" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000036" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1286" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;{\&quot;a\&quot;:.5}&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;{\&quot;a\&quot;:.5}&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="1379201459" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000033" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1287" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[+1]&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[+1]&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="1337211184" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000033" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1288" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[1.]&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[1.]&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="1650928127" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000036" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1289" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[1e]&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[1e]&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="518848522" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000035" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1290" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[1e+]&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[1e+]&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="653033941" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000035" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1291" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[--1]&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[--1]&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="1400659614" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000035" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1292" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[true false]&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[true false]&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="1985782290" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000033" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1293" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[tru]&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[tru]&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="1735593467" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000034" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1294" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[NaN]&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[NaN]&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="394813211" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000032" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1295" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[Infinity]&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[Infinity]&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="803835652" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000034" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1296" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;{\&quot;a\&quot; 1}&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;{\&quot;a\&quot; 1}&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="2096938808" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000034" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1297" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;{\&quot;a\&quot;:}&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;{\&quot;a\&quot;:}&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="1135218481" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000033" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1298" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;{\&quot;a\&quot;:1} trailing&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;{\&quot;a\&quot;:1} trailing&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="1643578472" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000032" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1299" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;// comment\n{}&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;// comment\n{}&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="363130089" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000031" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1300" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;/* comment */{}&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;/* comment */{}&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="634180999" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000032" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1301" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[\&quot;unterminated]&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[\&quot;unterminated]&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="1993987204" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000034" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1302" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[\&quot;line\nbreak\&quot;]&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[\&quot;line\nbreak\&quot;]&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="1598944926" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000035" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1303" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[\&quot;bad \\x escape\&quot;]&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[\&quot;bad \\x escape\&quot;]&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="505807769" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000035" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1304" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[\&quot;\\u12G4\&quot;]&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[\&quot;\\u12G4\&quot;]&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="968552688" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000036" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1305" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[\&quot;\\u123\&quot;]&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[\&quot;\\u123\&quot;]&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="378849685" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000035" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1306" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[\&quot;\\uD800\&quot;]&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[\&quot;\\uD800\&quot;]&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="564512967" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000036" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1307" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[\&quot;\\uDC00\&quot;]&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[\&quot;\\uDC00\&quot;]&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="2032644332" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000037" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1308" name="Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[\&quot;\\uD800\\u0041\&quot;]&quot;)" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_MalformedDocument_ThrowsPathAwareConfigException(&quot;[\&quot;\\uD800\\u0041\&quot;]&quot;)" methodname="Parse_MalformedDocument_ThrowsPathAwareConfigException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="1051469816" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000035" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="1310" name="Parse_NestingAtDepthLimit_SucceedsAndDeeperInputFails" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_NestingAtDepthLimit_SucceedsAndDeeperInputFails" methodname="Parse_NestingAtDepthLimit_SucceedsAndDeeperInputFails" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="328793316" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000372" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1275" name="Parse_NullInput_ThrowsArgumentNullException" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_NullInput_ThrowsArgumentNullException" methodname="Parse_NullInput_ThrowsArgumentNullException" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="1959628365" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000143" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1274" name="Parse_PreservesNumberLexemeForLosslessBigDoubleConversion" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_PreservesNumberLexemeForLosslessBigDoubleConversion" methodname="Parse_PreservesNumberLexemeForLosslessBigDoubleConversion" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="37973120" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000403" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1273" name="Parse_WhitespaceAndUnicodeEscapes_AreAccepted" fullname="Starbase.Tests.EditMode.JsonParserTests.Parse_WhitespaceAndUnicodeEscapes_AreAccepted" methodname="Parse_WhitespaceAndUnicodeEscapes_AreAccepted" classname="Starbase.Tests.EditMode.JsonParserTests" runstate="Runnable" seed="1301201536" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000101" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1312" name="MilestonePresentationTests" fullname="Starbase.Tests.EditMode.MilestonePresentationTests" classname="Starbase.Tests.EditMode.MilestonePresentationTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.004960" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1315" name="CelebrationQueue_IsFifoBoundedAndSurvivesRingWrap" fullname="Starbase.Tests.EditMode.MilestonePresentationTests.CelebrationQueue_IsFifoBoundedAndSurvivesRingWrap" methodname="CelebrationQueue_IsFifoBoundedAndSurvivesRingWrap" classname="Starbase.Tests.EditMode.MilestonePresentationTests" runstate="Runnable" seed="1542144801" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000489" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1314" name="StagePayoutAndMilestoneBanner_UseConfiguredLabelsAndFixedBuffers" fullname="Starbase.Tests.EditMode.MilestonePresentationTests.StagePayoutAndMilestoneBanner_UseConfiguredLabelsAndFixedBuffers" methodname="StagePayoutAndMilestoneBanner_UseConfiguredLabelsAndFixedBuffers" classname="Starbase.Tests.EditMode.MilestonePresentationTests" runstate="Runnable" seed="1679511404" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000437" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1316" name="Telemetry_TracksPeakNextTargetTotalMultiplierAndCompletion" fullname="Starbase.Tests.EditMode.MilestonePresentationTests.Telemetry_TracksPeakNextTargetTotalMultiplierAndCompletion" methodname="Telemetry_TracksPeakNextTargetTotalMultiplierAndCompletion" classname="Starbase.Tests.EditMode.MilestonePresentationTests" runstate="Runnable" seed="1601240235" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.002468" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1313" name="UnlockEvent_PublishesDisplayNameRewardFeatureCatalogueAndImmutableSnapshots" fullname="Starbase.Tests.EditMode.MilestonePresentationTests.UnlockEvent_PublishesDisplayNameRewardFeatureCatalogueAndImmutableSnapshots" methodname="UnlockEvent_PublishesDisplayNameRewardFeatureCatalogueAndImmutableSnapshots" classname="Starbase.Tests.EditMode.MilestonePresentationTests" runstate="Runnable" seed="1575895778" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.001161" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1317" name="MilestoneTrackerTests" fullname="Starbase.Tests.EditMode.MilestoneTrackerTests" classname="Starbase.Tests.EditMode.MilestoneTrackerTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.003413" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1320" name="ExplicitGrant_IsIdempotent_DoesNotFabricateAltitude_AndRejectsBadInput" fullname="Starbase.Tests.EditMode.MilestoneTrackerTests.ExplicitGrant_IsIdempotent_DoesNotFabricateAltitude_AndRejectsBadInput" methodname="ExplicitGrant_IsIdempotent_DoesNotFabricateAltitude_AndRejectsBadInput" classname="Starbase.Tests.EditMode.MilestoneTrackerTests" runstate="Runnable" seed="642255176" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000871" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1321" name="Production_RocketKeepsAutomaticHeightSnapshot_AndReportsEachStageAsItOccurs" fullname="Starbase.Tests.EditMode.MilestoneTrackerTests.Production_RocketKeepsAutomaticHeightSnapshot_AndReportsEachStageAsItOccurs" methodname="Production_RocketKeepsAutomaticHeightSnapshot_AndReportsEachStageAsItOccurs" classname="Starbase.Tests.EditMode.MilestoneTrackerTests" runstate="Runnable" seed="1452905061" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.001140" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1319" name="ReportAltitude_ReachesEveryConfiguredMilestone_AtCumulativeDeepSpaceReward" fullname="Starbase.Tests.EditMode.MilestoneTrackerTests.ReportAltitude_ReachesEveryConfiguredMilestone_AtCumulativeDeepSpaceReward" methodname="ReportAltitude_ReachesEveryConfiguredMilestone_AtCumulativeDeepSpaceReward" classname="Starbase.Tests.EditMode.MilestoneTrackerTests" runstate="Runnable" seed="1844654868" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000342" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1318" name="ReportAltitude_UnlocksInOrder_CommitsBeforeEvents_AndNeverRegressesOrPaysTwice" fullname="Starbase.Tests.EditMode.MilestoneTrackerTests.ReportAltitude_UnlocksInOrder_CommitsBeforeEvents_AndNeverRegressesOrPaysTwice" methodname="ReportAltitude_UnlocksInOrder_CommitsBeforeEvents_AndNeverRegressesOrPaysTwice" classname="Starbase.Tests.EditMode.MilestoneTrackerTests" runstate="Runnable" seed="205998548" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000612" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1322" name="PersistenceAndOfflineTests" fullname="Starbase.Tests.EditMode.PersistenceAndOfflineTests" classname="Starbase.Tests.EditMode.PersistenceAndOfflineTests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.008381" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1324" name="OfflineOffer_IsIdempotentPaysOnceAndRejectsWrongOrReplayedClaims" fullname="Starbase.Tests.EditMode.PersistenceAndOfflineTests.OfflineOffer_IsIdempotentPaysOnceAndRejectsWrongOrReplayedClaims" methodname="OfflineOffer_IsIdempotentPaysOnceAndRejectsWrongOrReplayedClaims" classname="Starbase.Tests.EditMode.PersistenceAndOfflineTests" runstate="Runnable" seed="1087736661" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.001092" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1323" name="OfflineRules_AreLoadedFromRealConfig_AndProductionIsBoundedAndUnpaidUntilClaim" fullname="Starbase.Tests.EditMode.PersistenceAndOfflineTests.OfflineRules_AreLoadedFromRealConfig_AndProductionIsBoundedAndUnpaidUntilClaim" methodname="OfflineRules_AreLoadedFromRealConfig_AndProductionIsBoundedAndUnpaidUntilClaim" classname="Starbase.Tests.EditMode.PersistenceAndOfflineTests" runstate="Runnable" seed="1117811234" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000623" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1333" name="OfflineTelemetry_UsesFixedBuffersConfiguredPercentagesAndExplicitAdStates" fullname="Starbase.Tests.EditMode.PersistenceAndOfflineTests.OfflineTelemetry_UsesFixedBuffersConfiguredPercentagesAndExplicitAdStates" methodname="OfflineTelemetry_UsesFixedBuffersConfiguredPercentagesAndExplicitAdStates" classname="Starbase.Tests.EditMode.PersistenceAndOfflineTests" runstate="Runnable" seed="680720355" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000381" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1332" name="SaveFormat_LegacyV0MigratesWithoutWindfall_FutureVersionAndTruncatedJsonFailExplicitly" fullname="Starbase.Tests.EditMode.PersistenceAndOfflineTests.SaveFormat_LegacyV0MigratesWithoutWindfall_FutureVersionAndTruncatedJsonFailExplicitly" methodname="SaveFormat_LegacyV0MigratesWithoutWindfall_FutureVersionAndTruncatedJsonFailExplicitly" classname="Starbase.Tests.EditMode.PersistenceAndOfflineTests" runstate="Runnable" seed="1413480758" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000495" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1327" name="SaveManager_EventSaveIsImmediateThenThrottled_AutoSaveIsCadencedAndHideFlushes" fullname="Starbase.Tests.EditMode.PersistenceAndOfflineTests.SaveManager_EventSaveIsImmediateThenThrottled_AutoSaveIsCadencedAndHideFlushes" methodname="SaveManager_EventSaveIsImmediateThenThrottled_AutoSaveIsCadencedAndHideFlushes" classname="Starbase.Tests.EditMode.PersistenceAndOfflineTests" runstate="Runnable" seed="1337444278" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000717" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1328" name="SaveManager_FailedWritesStayDirty_RetryWithoutLosingProgress_AndReportError" fullname="Starbase.Tests.EditMode.PersistenceAndOfflineTests.SaveManager_FailedWritesStayDirty_RetryWithoutLosingProgress_AndReportError" methodname="SaveManager_FailedWritesStayDirty_RetryWithoutLosingProgress_AndReportError" classname="Starbase.Tests.EditMode.PersistenceAndOfflineTests" runstate="Runnable" seed="1157333887" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000308" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1325" name="SaveManager_LoadsRestoresFullProgress_AndAccruesTheSavedAbsenceWithoutDoubleCredit" fullname="Starbase.Tests.EditMode.PersistenceAndOfflineTests.SaveManager_LoadsRestoresFullProgress_AndAccruesTheSavedAbsenceWithoutDoubleCredit" methodname="SaveManager_LoadsRestoresFullProgress_AndAccruesTheSavedAbsenceWithoutDoubleCredit" classname="Starbase.Tests.EditMode.PersistenceAndOfflineTests" runstate="Runnable" seed="1458268369" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.002183" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1326" name="SaveManager_PersistsPendingLedger_MergesTheRemainingAbsenceAndKeepsSingleIdentity" fullname="Starbase.Tests.EditMode.PersistenceAndOfflineTests.SaveManager_PersistsPendingLedger_MergesTheRemainingAbsenceAndKeepsSingleIdentity" methodname="SaveManager_PersistsPendingLedger_MergesTheRemainingAbsenceAndKeepsSingleIdentity" classname="Starbase.Tests.EditMode.PersistenceAndOfflineTests" runstate="Runnable" seed="2120784157" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000340" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1330" name="SaveManager_PlatformAdFailureLeavesOfferClaimableDirectly" fullname="Starbase.Tests.EditMode.PersistenceAndOfflineTests.SaveManager_PlatformAdFailureLeavesOfferClaimableDirectly" methodname="SaveManager_PlatformAdFailureLeavesOfferClaimableDirectly" classname="Starbase.Tests.EditMode.PersistenceAndOfflineTests" runstate="Runnable" seed="1298825790" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000329" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1331" name="SaveManager_RejectedPayloadIsQuarantinedAndStartsClean_ThenSubsequentSaveIsValid" fullname="Starbase.Tests.EditMode.PersistenceAndOfflineTests.SaveManager_RejectedPayloadIsQuarantinedAndStartsClean_ThenSubsequentSaveIsValid" methodname="SaveManager_RejectedPayloadIsQuarantinedAndStartsClean_ThenSubsequentSaveIsValid" classname="Starbase.Tests.EditMode.PersistenceAndOfflineTests" runstate="Runnable" seed="1587459177" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000502" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1329" name="SaveManager_RewardedCallbackGrantsExactlyOnce_DeclineKeepsOffer_DuplicateCallbacksAreIgnored" fullname="Starbase.Tests.EditMode.PersistenceAndOfflineTests.SaveManager_RewardedCallbackGrantsExactlyOnce_DeclineKeepsOffer_DuplicateCallbacksAreIgnored" methodname="SaveManager_RewardedCallbackGrantsExactlyOnce_DeclineKeepsOffer_DuplicateCallbacksAreIgnored" classname="Starbase.Tests.EditMode.PersistenceAndOfflineTests" runstate="Runnable" seed="740072842" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000669" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1334" name="PipelineFacilityTests" fullname="Starbase.Tests.EditMode.PipelineFacilityTests" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" testcasecount="21" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.005883" total="21" passed="21" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="ParameterizedMethod" id="1343" name="BenefitUpgrade_UsesExponentialCostCurve_AndRaisesMultiplier" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.BenefitUpgrade_UsesExponentialCostCurve_AndRaisesMultiplier" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000649" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1340" name="BenefitUpgrade_UsesExponentialCostCurve_AndRaisesMultiplier(Vab,300.0d)" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.BenefitUpgrade_UsesExponentialCostCurve_AndRaisesMultiplier(Vab,300.0d)" methodname="BenefitUpgrade_UsesExponentialCostCurve_AndRaisesMultiplier" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="1143073000" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000368" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1341" name="BenefitUpgrade_UsesExponentialCostCurve_AndRaisesMultiplier(LaunchPad,500.0d)" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.BenefitUpgrade_UsesExponentialCostCurve_AndRaisesMultiplier(LaunchPad,500.0d)" methodname="BenefitUpgrade_UsesExponentialCostCurve_AndRaisesMultiplier" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="1832439165" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000050" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1342" name="BenefitUpgrade_UsesExponentialCostCurve_AndRaisesMultiplier(Recovery,400.0d)" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.BenefitUpgrade_UsesExponentialCostCurve_AndRaisesMultiplier(Recovery,400.0d)" methodname="BenefitUpgrade_UsesExponentialCostCurve_AndRaisesMultiplier" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="1854636413" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000044" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="1359" name="Economy_KeepsCashArbitraryPrecision_AndRejectsScienceOverflow" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.Economy_KeepsCashArbitraryPrecision_AndRejectsScienceOverflow" methodname="Economy_KeepsCashArbitraryPrecision_AndRejectsScienceOverflow" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="949170494" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000327" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1358" name="Economy_RejectsNegativeOpeningCashAndNegativeTransactions" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.Economy_RejectsNegativeOpeningCashAndNegativeTransactions" methodname="Economy_RejectsNegativeOpeningCashAndNegativeTransactions" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="1074583144" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000326" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1344" name="FacilityBenefitCurves_MatchConfiguredQualityPayloadAndReuseValues" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.FacilityBenefitCurves_MatchConfiguredQualityPayloadAndReuseValues" methodname="FacilityBenefitCurves_MatchConfiguredQualityPayloadAndReuseValues" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="1013552536" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000281" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1350" name="InsufficientFunds_DoesNotMutateFacilityOrCash" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.InsufficientFunds_DoesNotMutateFacilityOrCash" methodname="InsufficientFunds_DoesNotMutateFacilityOrCash" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="1378580990" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000292" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1356" name="InvalidDeltaTime_IsRejected" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.InvalidDeltaTime_IsRejected" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000526" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1353" name="InvalidDeltaTime_IsRejected(-0.1d)" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.InvalidDeltaTime_IsRejected(-0.1d)" methodname="InvalidDeltaTime_IsRejected" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="852175701" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000196" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1354" name="InvalidDeltaTime_IsRejected(double.NaN)" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.InvalidDeltaTime_IsRejected(double.NaN)" methodname="InvalidDeltaTime_IsRejected" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="1290405167" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000052" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1355" name="InvalidDeltaTime_IsRejected(double.PositiveInfinity)" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.InvalidDeltaTime_IsRejected(double.PositiveInfinity)" methodname="InvalidDeltaTime_IsRejected" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="1617339147" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000050" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="1357" name="MaxLevel_StopsUpgradesWithoutCharging" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.MaxLevel_StopsUpgradesWithoutCharging" methodname="MaxLevel_StopsUpgradesWithoutCharging" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="104172427" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000232" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1335" name="NominalThroughput_MatchesConfiguredRpmFormulas" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.NominalThroughput_MatchesConfiguredRpmFormulas" methodname="NominalThroughput_MatchesConfiguredRpmFormulas" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="1651653267" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000246" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1348" name="SlotExpansion_RequiresLevel_DebitsFixedCost_AndRaisesThroughput" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.SlotExpansion_RequiresLevel_DebitsFixedCost_AndRaisesThroughput" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000580" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1345" name="SlotExpansion_RequiresLevel_DebitsFixedCost_AndRaisesThroughput(Vab,5,2500.0d,8.0d,0.18d)" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.SlotExpansion_RequiresLevel_DebitsFixedCost_AndRaisesThroughput(Vab,5,2500.0d,8.0d,0.18d)" methodname="SlotExpansion_RequiresLevel_DebitsFixedCost_AndRaisesThroughput" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="585455051" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000285" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1346" name="SlotExpansion_RequiresLevel_DebitsFixedCost_AndRaisesThroughput(LaunchPad,8,12000.0d,10.0d,0.16d)" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.SlotExpansion_RequiresLevel_DebitsFixedCost_AndRaisesThroughput(LaunchPad,8,12000.0d,10.0d,0.16d)" methodname="SlotExpansion_RequiresLevel_DebitsFixedCost_AndRaisesThroughput" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="121263093" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000048" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1347" name="SlotExpansion_RequiresLevel_DebitsFixedCost_AndRaisesThroughput(Recovery,10,30000.0d,12.0d,0.17d)" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.SlotExpansion_RequiresLevel_DebitsFixedCost_AndRaisesThroughput(Recovery,10,30000.0d,12.0d,0.17d)" methodname="SlotExpansion_RequiresLevel_DebitsFixedCost_AndRaisesThroughput" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="980037933" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000043" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="1351" name="SpeedCurve_ClampsAtMinimumCycleTime" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.SpeedCurve_ClampsAtMinimumCycleTime" methodname="SpeedCurve_ClampsAtMinimumCycleTime" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="1059873030" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000166" asserts="0">
+                <properties />
+              </test-case>
+              <test-suite type="ParameterizedMethod" id="1339" name="SpeedUpgrade_DebitsCostAndAcceleratesNextCycle" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.SpeedUpgrade_DebitsCostAndAcceleratesNextCycle" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000499" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1336" name="SpeedUpgrade_DebitsCostAndAcceleratesNextCycle(Vab,150.0d,8.0d,0.18d,1.0d)" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.SpeedUpgrade_DebitsCostAndAcceleratesNextCycle(Vab,150.0d,8.0d,0.18d,1.0d)" methodname="SpeedUpgrade_DebitsCostAndAcceleratesNextCycle" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="668767937" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000246" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1337" name="SpeedUpgrade_DebitsCostAndAcceleratesNextCycle(LaunchPad,200.0d,10.0d,0.16d,1.0d)" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.SpeedUpgrade_DebitsCostAndAcceleratesNextCycle(LaunchPad,200.0d,10.0d,0.16d,1.0d)" methodname="SpeedUpgrade_DebitsCostAndAcceleratesNextCycle" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="1066053246" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000041" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1338" name="SpeedUpgrade_DebitsCostAndAcceleratesNextCycle(Recovery,260.0d,12.0d,0.17d,1.0d)" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.SpeedUpgrade_DebitsCostAndAcceleratesNextCycle(Recovery,260.0d,12.0d,0.17d,1.0d)" methodname="SpeedUpgrade_DebitsCostAndAcceleratesNextCycle" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="640357179" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000039" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="1352" name="VabAndLaunch_ObserveTickClockAndDebitNothingForAssembly" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.VabAndLaunch_ObserveTickClockAndDebitNothingForAssembly" methodname="VabAndLaunch_ObserveTickClockAndDebitNothingForAssembly" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="1604383157" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000365" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1349" name="VabSecondSlot_StartsParallelAssembly_AndBothBaysComplete" fullname="Starbase.Tests.EditMode.PipelineFacilityTests.VabSecondSlot_StartsParallelAssembly_AndBothBaysComplete" methodname="VabSecondSlot_StartsParallelAssembly_AndBothBaysComplete" classname="Starbase.Tests.EditMode.PipelineFacilityTests" runstate="Runnable" seed="246004495" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:53Z" duration="0.000287" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1360" name="PipelineLongRunTests" fullname="Starbase.Tests.EditMode.PipelineLongRunTests" classname="Starbase.Tests.EditMode.PipelineLongRunTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:56Z" duration="2.969448" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="ParameterizedMethod" id="1365" name="IdleSimulation_GrowsCashMonotonically_WithoutNonFiniteValues" fullname="Starbase.Tests.EditMode.PipelineLongRunTests.IdleSimulation_GrowsCashMonotonically_WithoutNonFiniteValues" classname="Starbase.Tests.EditMode.PipelineLongRunTests" runstate="Runnable" testcasecount="4" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:56Z" duration="2.828940" total="4" passed="4" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1361" name="IdleSimulation_GrowsCashMonotonically_WithoutNonFiniteValues(3600.0d,0.1d,300.0d)" fullname="Starbase.Tests.EditMode.PipelineLongRunTests.IdleSimulation_GrowsCashMonotonically_WithoutNonFiniteValues(3600.0d,0.1d,300.0d)" methodname="IdleSimulation_GrowsCashMonotonically_WithoutNonFiniteValues" classname="Starbase.Tests.EditMode.PipelineLongRunTests" runstate="Runnable" seed="1552847290" result="Passed" start-time="2026-12-20 02:55:53Z" end-time="2026-12-20 02:55:54Z" duration="0.577255" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1362" name="IdleSimulation_GrowsCashMonotonically_WithoutNonFiniteValues(3600.0d,1.0d,300.0d)" fullname="Starbase.Tests.EditMode.PipelineLongRunTests.IdleSimulation_GrowsCashMonotonically_WithoutNonFiniteValues(3600.0d,1.0d,300.0d)" methodname="IdleSimulation_GrowsCashMonotonically_WithoutNonFiniteValues" classname="Starbase.Tests.EditMode.PipelineLongRunTests" runstate="Runnable" seed="2133502187" result="Passed" start-time="2026-12-20 02:55:54Z" end-time="2026-12-20 02:55:54Z" duration="0.074963" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1363" name="IdleSimulation_GrowsCashMonotonically_WithoutNonFiniteValues(86400.0d,1.0d,3600.0d)" fullname="Starbase.Tests.EditMode.PipelineLongRunTests.IdleSimulation_GrowsCashMonotonically_WithoutNonFiniteValues(86400.0d,1.0d,3600.0d)" methodname="IdleSimulation_GrowsCashMonotonically_WithoutNonFiniteValues" classname="Starbase.Tests.EditMode.PipelineLongRunTests" runstate="Runnable" seed="1063639715" result="Passed" start-time="2026-12-20 02:55:54Z" end-time="2026-12-20 02:55:55Z" duration="1.629205" asserts="0">
+                  <properties />
+                </test-case>
+                <test-case id="1364" name="IdleSimulation_GrowsCashMonotonically_WithoutNonFiniteValues(86400.0d,5.0d,3600.0d)" fullname="Starbase.Tests.EditMode.PipelineLongRunTests.IdleSimulation_GrowsCashMonotonically_WithoutNonFiniteValues(86400.0d,5.0d,3600.0d)" methodname="IdleSimulation_GrowsCashMonotonically_WithoutNonFiniteValues" classname="Starbase.Tests.EditMode.PipelineLongRunTests" runstate="Runnable" seed="1331847033" result="Passed" start-time="2026-12-20 02:55:55Z" end-time="2026-12-20 02:55:56Z" duration="0.546947" asserts="0">
+                  <properties />
+                </test-case>
+              </test-suite>
+              <test-case id="1366" name="SustainedRecoveryBottleneck_OverflowsSafely_AndKeepsProducingForOneHour" fullname="Starbase.Tests.EditMode.PipelineLongRunTests.SustainedRecoveryBottleneck_OverflowsSafely_AndKeepsProducingForOneHour" methodname="SustainedRecoveryBottleneck_OverflowsSafely_AndKeepsProducingForOneHour" classname="Starbase.Tests.EditMode.PipelineLongRunTests" runstate="Runnable" seed="187990275" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.140181" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1367" name="PipelineOrchestratorTests" fullname="Starbase.Tests.EditMode.PipelineOrchestratorTests" classname="Starbase.Tests.EditMode.PipelineOrchestratorTests" runstate="Runnable" testcasecount="11" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.012760" total="11" passed="11" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1369" name="BalancedCoordination_AppliesOnceToMissionValueAndEveryStage" fullname="Starbase.Tests.EditMode.PipelineOrchestratorTests.BalancedCoordination_AppliesOnceToMissionValueAndEveryStage" methodname="BalancedCoordination_AppliesOnceToMissionValueAndEveryStage" classname="Starbase.Tests.EditMode.PipelineOrchestratorTests" runstate="Runnable" seed="1222486328" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.001393" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1370" name="BottleneckDiagnosis_CoversPadVabRecoveryBalanced_AndOnlyBalancedGetsBonus" fullname="Starbase.Tests.EditMode.PipelineOrchestratorTests.BottleneckDiagnosis_CoversPadVabRecoveryBalanced_AndOnlyBalancedGetsBonus" methodname="BottleneckDiagnosis_CoversPadVabRecoveryBalanced_AndOnlyBalancedGetsBonus" classname="Starbase.Tests.EditMode.PipelineOrchestratorTests" runstate="Runnable" seed="339463853" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000799" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1368" name="FullCycle_EmitsTypedEventsInOrder_AndPaysFiveExactShares" fullname="Starbase.Tests.EditMode.PipelineOrchestratorTests.FullCycle_EmitsTypedEventsInOrder_AndPaysFiveExactShares" methodname="FullCycle_EmitsTypedEventsInOrder_AndPaysFiveExactShares" classname="Starbase.Tests.EditMode.PipelineOrchestratorTests" runstate="Runnable" seed="1894630782" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.001461" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1371" name="MilestoneUnlock_IsIdempotent_GrantsScienceMultiplierAndRecovery_Once" fullname="Starbase.Tests.EditMode.PipelineOrchestratorTests.MilestoneUnlock_IsIdempotent_GrantsScienceMultiplierAndRecovery_Once" methodname="MilestoneUnlock_IsIdempotent_GrantsScienceMultiplierAndRecovery_Once" classname="Starbase.Tests.EditMode.PipelineOrchestratorTests" runstate="Runnable" seed="880814275" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.001511" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1372" name="RocketPerformance_MatchesHeightAndReliabilityEquations_AndEnforcesCrewGate" fullname="Starbase.Tests.EditMode.PipelineOrchestratorTests.RocketPerformance_MatchesHeightAndReliabilityEquations_AndEnforcesCrewGate" methodname="RocketPerformance_MatchesHeightAndReliabilityEquations_AndEnforcesCrewGate" classname="Starbase.Tests.EditMode.PipelineOrchestratorTests" runstate="Runnable" seed="1554725320" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000786" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1378" name="Tier1_SupportsRecoveryFalse_DoesNotEnterLandingLaneWhenUnlocked" fullname="Starbase.Tests.EditMode.PipelineOrchestratorTests.Tier1_SupportsRecoveryFalse_DoesNotEnterLandingLaneWhenUnlocked" methodname="Tier1_SupportsRecoveryFalse_DoesNotEnterLandingLaneWhenUnlocked" classname="Starbase.Tests.EditMode.PipelineOrchestratorTests" runstate="Runnable" seed="1045975895" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000368" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1377" name="Tier2LockedRecovery_DoesNotEnqueueOrPayBooster" fullname="Starbase.Tests.EditMode.PipelineOrchestratorTests.Tier2LockedRecovery_DoesNotEnqueueOrPayBooster" methodname="Tier2LockedRecovery_DoesNotEnqueueOrPayBooster" classname="Starbase.Tests.EditMode.PipelineOrchestratorTests" runstate="Runnable" seed="634657123" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000303" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1374" name="Tier2Recovery_OnRud_PaysSalvageShareAndScience" fullname="Starbase.Tests.EditMode.PipelineOrchestratorTests.Tier2Recovery_OnRud_PaysSalvageShareAndScience" methodname="Tier2Recovery_OnRud_PaysSalvageShareAndScience" classname="Starbase.Tests.EditMode.PipelineOrchestratorTests" runstate="Runnable" seed="1465050335" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000979" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1373" name="Tier2Recovery_OnSuccess_PaysReuseValue_WithoutDoubleDiscount" fullname="Starbase.Tests.EditMode.PipelineOrchestratorTests.Tier2Recovery_OnSuccess_PaysReuseValue_WithoutDoubleDiscount" methodname="Tier2Recovery_OnSuccess_PaysReuseValue_WithoutDoubleDiscount" classname="Starbase.Tests.EditMode.PipelineOrchestratorTests" runstate="Runnable" seed="1379251688" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000772" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1376" name="Tier2Recovery_UsesAvionicsReliabilityAsSuccessProbability" fullname="Starbase.Tests.EditMode.PipelineOrchestratorTests.Tier2Recovery_UsesAvionicsReliabilityAsSuccessProbability" methodname="Tier2Recovery_UsesAvionicsReliabilityAsSuccessProbability" classname="Starbase.Tests.EditMode.PipelineOrchestratorTests" runstate="Runnable" seed="1923787741" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000214" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1375" name="Tier2Recovery_UsesUpgradedReuseRatio" fullname="Starbase.Tests.EditMode.PipelineOrchestratorTests.Tier2Recovery_UsesUpgradedReuseRatio" methodname="Tier2Recovery_UsesUpgradedReuseRatio" classname="Starbase.Tests.EditMode.PipelineOrchestratorTests" runstate="Runnable" seed="460860446" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000248" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1379" name="PipelineRulesConfigTests" fullname="Starbase.Tests.EditMode.PipelineRulesConfigTests" classname="Starbase.Tests.EditMode.PipelineRulesConfigTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.001886" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1380" name="ExternalPipelineConfig_LoadsEveryEconomyCoefficient" fullname="Starbase.Tests.EditMode.PipelineRulesConfigTests.ExternalPipelineConfig_LoadsEveryEconomyCoefficient" methodname="ExternalPipelineConfig_LoadsEveryEconomyCoefficient" classname="Starbase.Tests.EditMode.PipelineRulesConfigTests" runstate="Runnable" seed="1282303911" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000656" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1381" name="InvalidRevenueShares_AreRejectedAtLoadTime" fullname="Starbase.Tests.EditMode.PipelineRulesConfigTests.InvalidRevenueShares_AreRejectedAtLoadTime" methodname="InvalidRevenueShares_AreRejectedAtLoadTime" classname="Starbase.Tests.EditMode.PipelineRulesConfigTests" runstate="Runnable" seed="13527193" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000511" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1382" name="UnknownOrMissingConfiguration_IsDiagnostic" fullname="Starbase.Tests.EditMode.PipelineRulesConfigTests.UnknownOrMissingConfiguration_IsDiagnostic" methodname="UnknownOrMissingConfiguration_IsDiagnostic" classname="Starbase.Tests.EditMode.PipelineRulesConfigTests" runstate="Runnable" seed="2050878989" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000253" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1383" name="PresentationBootstrapTests" fullname="Starbase.Tests.EditMode.PresentationBootstrapTests" classname="Starbase.Tests.EditMode.PresentationBootstrapTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.004162" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1385" name="BootFactory_ComposesConfiguredEconomyAndRecoveryState" fullname="Starbase.Tests.EditMode.PresentationBootstrapTests.BootFactory_ComposesConfiguredEconomyAndRecoveryState" methodname="BootFactory_ComposesConfiguredEconomyAndRecoveryState" classname="Starbase.Tests.EditMode.PresentationBootstrapTests" runstate="Runnable" seed="589805151" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000946" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1386" name="BootFactory_RejectsUnknownStartupMilestone" fullname="Starbase.Tests.EditMode.PresentationBootstrapTests.BootFactory_RejectsUnknownStartupMilestone" methodname="BootFactory_RejectsUnknownStartupMilestone" classname="Starbase.Tests.EditMode.PresentationBootstrapTests" runstate="Runnable" seed="1478584177" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000787" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1388" name="ObjectPool_PrewarmsReusesAndIsExhaustionSafe" fullname="Starbase.Tests.EditMode.PresentationBootstrapTests.ObjectPool_PrewarmsReusesAndIsExhaustionSafe" methodname="ObjectPool_PrewarmsReusesAndIsExhaustionSafe" classname="Starbase.Tests.EditMode.PresentationBootstrapTests" runstate="Runnable" seed="1341407213" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000448" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1389" name="ObjectPool_RejectsForeignItemsAndInvalidRequests" fullname="Starbase.Tests.EditMode.PresentationBootstrapTests.ObjectPool_RejectsForeignItemsAndInvalidRequests" methodname="ObjectPool_RejectsForeignItemsAndInvalidRequests" classname="Starbase.Tests.EditMode.PresentationBootstrapTests" runstate="Runnable" seed="21672026" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000323" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1384" name="PresentationRules_LoadArtDirectionFromJson" fullname="Starbase.Tests.EditMode.PresentationBootstrapTests.PresentationRules_LoadArtDirectionFromJson" methodname="PresentationRules_LoadArtDirectionFromJson" classname="Starbase.Tests.EditMode.PresentationBootstrapTests" runstate="Runnable" seed="1449967373" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000384" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1387" name="Telemetry_DirtyFlagCollapsesUnchangedFramesAndPublishesIncome" fullname="Starbase.Tests.EditMode.PresentationBootstrapTests.Telemetry_DirtyFlagCollapsesUnchangedFramesAndPublishesIncome" methodname="Telemetry_DirtyFlagCollapsesUnchangedFramesAndPublishesIncome" classname="Starbase.Tests.EditMode.PresentationBootstrapTests" runstate="Runnable" seed="2015439269" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000794" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+            <test-suite type="TestFixture" id="1390" name="RocketModuleUpgradeTests" fullname="Starbase.Tests.EditMode.RocketModuleUpgradeTests" classname="Starbase.Tests.EditMode.RocketModuleUpgradeTests" runstate="Runnable" testcasecount="8" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.003612" total="8" passed="8" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1393" name="EachTrack_PurchaseDebitsExactCost_AdvancesOnlyItsOwnLevel_AndPublishesOneEvent" fullname="Starbase.Tests.EditMode.RocketModuleUpgradeTests.EachTrack_PurchaseDebitsExactCost_AdvancesOnlyItsOwnLevel_AndPublishesOneEvent" methodname="EachTrack_PurchaseDebitsExactCost_AdvancesOnlyItsOwnLevel_AndPublishesOneEvent" classname="Starbase.Tests.EditMode.RocketModuleUpgradeTests" runstate="Runnable" seed="1233100570" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000783" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1397" name="GenerationSwitch_RequiresUnlockedTierInRange_AndEmitsOnlyOnChange" fullname="Starbase.Tests.EditMode.RocketModuleUpgradeTests.GenerationSwitch_RequiresUnlockedTierInRange_AndEmitsOnlyOnChange" methodname="GenerationSwitch_RequiresUnlockedTierInRange_AndEmitsOnlyOnChange" classname="Starbase.Tests.EditMode.RocketModuleUpgradeTests" runstate="Runnable" seed="523385403" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000437" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1396" name="InsufficientFunds_AndExactMaxLevel_FailAtomicallyWithoutEvent" fullname="Starbase.Tests.EditMode.RocketModuleUpgradeTests.InsufficientFunds_AndExactMaxLevel_FailAtomicallyWithoutEvent" methodname="InsufficientFunds_AndExactMaxLevel_FailAtomicallyWithoutEvent" classname="Starbase.Tests.EditMode.RocketModuleUpgradeTests" runstate="Runnable" seed="1555217694" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000437" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1395" name="Performance_FiveTracksDriveTheirOwnOutputs" fullname="Starbase.Tests.EditMode.RocketModuleUpgradeTests.Performance_FiveTracksDriveTheirOwnOutputs" methodname="Performance_FiveTracksDriveTheirOwnOutputs" classname="Starbase.Tests.EditMode.RocketModuleUpgradeTests" runstate="Runnable" seed="765376771" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000257" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1391" name="RealPipelineConfig_DefinesFiveOrderedTracksWithPositiveInitialLevels" fullname="Starbase.Tests.EditMode.RocketModuleUpgradeTests.RealPipelineConfig_DefinesFiveOrderedTracksWithPositiveInitialLevels" methodname="RealPipelineConfig_DefinesFiveOrderedTracksWithPositiveInitialLevels" classname="Starbase.Tests.EditMode.RocketModuleUpgradeTests" runstate="Runnable" seed="1640671643" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000218" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1392" name="RealPresentationConfig_DefinesDistinctFiveTierHullProfilesAndThresholds" fullname="Starbase.Tests.EditMode.RocketModuleUpgradeTests.RealPresentationConfig_DefinesDistinctFiveTierHullProfilesAndThresholds" methodname="RealPresentationConfig_DefinesDistinctFiveTierHullProfilesAndThresholds" classname="Starbase.Tests.EditMode.RocketModuleUpgradeTests" runstate="Runnable" seed="842553345" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000293" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1398" name="Telemetry_ProjectsRocketMetricsWithoutTemporaryStrings" fullname="Starbase.Tests.EditMode.RocketModuleUpgradeTests.Telemetry_ProjectsRocketMetricsWithoutTemporaryStrings" methodname="Telemetry_ProjectsRocketMetricsWithoutTemporaryStrings" classname="Starbase.Tests.EditMode.RocketModuleUpgradeTests" runstate="Runnable" seed="146975402" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000337" asserts="0">
+                <properties />
+              </test-case>
+              <test-case id="1394" name="UpgradeCosts_FollowDocumentedBaseAndGrowthSequence_ForEveryTrack" fullname="Starbase.Tests.EditMode.RocketModuleUpgradeTests.UpgradeCosts_FollowDocumentedBaseAndGrowthSequence_ForEveryTrack" methodname="UpgradeCosts_FollowDocumentedBaseAndGrowthSequence_ForEveryTrack" classname="Starbase.Tests.EditMode.RocketModuleUpgradeTests" runstate="Runnable" seed="1867217328" result="Passed" start-time="2026-12-20 02:55:56Z" end-time="2026-12-20 02:55:56Z" duration="0.000182" asserts="0">
+                <properties />
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

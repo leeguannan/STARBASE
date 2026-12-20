@@ -18,6 +18,7 @@
     <Compile Include="../../../../Assets/_Project/Scripts/Presentation/Telemetry/*.cs" Link="Presentation/Telemetry/%(Filename)%(Extension)" />
     <Compile Include="../../../../Assets/_Project/Scripts/Presentation/Boot/GameBootFactory.cs" Link="Presentation/Boot/GameBootFactory.cs" />
     <Compile Include="../../../../Assets/_Project/Scripts/Gameplay/SaveManager.cs" Link="Gameplay/SaveManager.cs" />
+    <Compile Include="../../../../Assets/_Project/Scripts/Gameplay/Camera/*.cs" Link="Gameplay/Camera/%(Filename)%(Extension)" />
     <Compile Include="../../../../Assets/_Project/Scripts/Platform/IPlatformService.cs" Link="Platform/IPlatformService.cs" />
     <Compile Include="../../../../Assets/_Project/Scripts/Platform/HapticStyle.cs" Link="Platform/HapticStyle.cs" />
   </ItemGroup>

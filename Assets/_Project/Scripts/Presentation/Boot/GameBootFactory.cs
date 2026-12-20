@@ -26,7 +26,7 @@ namespace Starbase.Presentation.Boot
     /// <summary>Pure C# composition root: document text in, wired simulation and presentation rules out.</summary>
     public static class GameBootFactory
     {
-        public static PipelineOrchestrator CreateOrchestrator(GameConfigDocuments documents, out PresentationRules presentationRules)
+        public static PipelineOrchestrator CreateOrchestrator(GameConfigDocuments documents, out PresentationRules presentationRules, IRandomSource random = null)
         {
             if (documents == null) { throw new ArgumentNullException(nameof(documents)); }
             presentationRules = ConfigLoader.LoadPresentationRules(documents.PresentationJson);
@@ -40,7 +40,7 @@ namespace Starbase.Presentation.Boot
                 throw new ConfigException("presentation.json.runtime.autoUnlockMilestoneId references unknown milestone '" + unlocked + "'.");
             }
             EconomyState economy = new EconomyState(BigDouble.FromLong(presentationRules.Runtime.StartingFunds));
-            PipelineOrchestrator orchestrator = new PipelineOrchestrator(rockets, facilities, pipeline, milestones, economy);
+            PipelineOrchestrator orchestrator = new PipelineOrchestrator(rockets, facilities, pipeline, milestones, economy, random);
             if (unlocked.Length > 0) { orchestrator.UnlockMilestone(unlocked); }
             orchestrator.SelectRocket(presentationRules.Runtime.StartRocketTier);
             return orchestrator;

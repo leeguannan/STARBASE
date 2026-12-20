@@ -20,6 +20,8 @@ namespace Starbase.Presentation
         private PresentationRules _rules;
         private StageMaterials _materials;
         private SpaceportWorldView _world;
+        private ZoneCameraDirector _zoneDirector;
+        private FlightZoneView _flightZone;
         private TelemetryHud _hud;
         private PipelineOrchestrator _boundOrchestrator;
         private SaveManager _saveManager;
@@ -27,8 +29,11 @@ namespace Starbase.Presentation
         private bool _disposed;
 
         public bool IsBound { get { return _boundOrchestrator != null; } }
+        public PresentationRules Rules { get { return _rules; } }
         public TelemetryHud Hud { get { return _hud; } }
         public SpaceportWorldView World { get { return _world; } }
+        public ZoneCameraDirector ZoneDirector { get { return _zoneDirector; } }
+        public FlightZoneView FlightZone { get { return _flightZone; } }
         public SaveManager SaveManager { get { return _saveManager; } }
         public Camera StageCamera { get { return _world != null ? _world.Camera : null; } }
 
@@ -38,8 +43,10 @@ namespace Starbase.Presentation
             ThrowIfDisposed();
             if (_rules != null) { throw new InvalidOperationException("SpaceportRuntime is already prepared."); }
             _rules = rules ?? throw new ArgumentNullException(nameof(rules));
-            _materials = new StageMaterials(rules.Palette, rules.Assembler);
+            _materials = new StageMaterials(rules.Palette, rules.Assembler, rules.FlightZone);
             _world = new SpaceportWorldView(transform, rules, _materials);
+            _zoneDirector = new ZoneCameraDirector(rules);
+            _flightZone = new FlightZoneView(transform, rules, _materials, _world.Assembler, _zoneDirector, _world.Camera);
             TMP_FontAsset font = ResolveTelemetryFont();
             _hud = new TelemetryHud(transform, _world.Camera, rules, font);
         }
@@ -56,7 +63,9 @@ namespace Starbase.Presentation
             }
             if (_saveManager != null) { throw new InvalidOperationException("SpaceportRuntime already owns a SaveManager."); }
             _saveManager = saveManager;
+            _flightZone.Bind(orchestrator);
             _world.Bind(orchestrator, _hud);
+            _hud.BindZoneDirector(_zoneDirector);
             if (_saveManager != null) { _hud.BindSaveManager(_saveManager); }
             _boundOrchestrator = orchestrator;
             _hud.RequestRefresh();
@@ -67,6 +76,8 @@ namespace Starbase.Presentation
             if (_disposed || orchestrator == null || !ReferenceEquals(orchestrator, _boundOrchestrator)) { return; }
             float dt = deltaTime > 0f && !float.IsNaN(deltaTime) && !float.IsInfinity(deltaTime) ? deltaTime : 0f;
             orchestrator.Tick(dt);
+            if (dt > 0f) { _zoneDirector.Tick(dt); }
+            UpdateZonePresentation(dt, orchestrator);
             _world.Tick(dt);
             _hud.Tick(dt, orchestrator);
             if (_saveManager != null) { _saveManager.Tick(dt); }
@@ -98,10 +109,22 @@ namespace Starbase.Presentation
                 _saveManager = null;
             }
             _boundOrchestrator = null;
+            if (_flightZone != null) { _flightZone.Dispose(); _flightZone = null; }
             if (_hud != null) { _hud.Dispose(); _hud = null; }
             if (_world != null) { _world.Dispose(); _world = null; }
             if (_materials != null) { _materials.Dispose(); _materials = null; }
             _rules = null;
+        }
+
+        private void UpdateZonePresentation(float deltaTime, PipelineOrchestrator orchestrator)
+        {
+            _world.SetStageVisible(_zoneDirector.IsBaseStageVisible);
+            _flightZone.Tick(deltaTime, orchestrator);
+            ZoneCameraPose pose = _zoneDirector.CurrentPose;
+            Transform view = _world.Camera.transform;
+            view.position = new Vector3((float)pose.X, (float)pose.Y, (float)pose.Z);
+            view.rotation = Quaternion.Euler((float)pose.TiltDeg, 0f, 0f);
+            _world.Camera.orthographicSize = (float)pose.OrthographicSize;
         }
 
         private void OnDestroy() { Dispose(); }
