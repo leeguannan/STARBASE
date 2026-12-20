@@ -34,30 +34,100 @@ namespace Starbase.Presentation.HUD
         private float _toastRemainingSec;
         private bool _ageLabelBound;
 
+        private const float StripHeight = 188f;
+        private const float StripInset = 20f;
+        private Image _monetizationStrip;
+
+        /// <summary>Authored portrait strip directly below MilestoneProgressPanel; exposed for geometry probes.</summary>
+        public GameObject MonetizationStrip { get { return _monetizationStrip != null ? _monetizationStrip.gameObject : null; } }
+        public Button OverclockButton { get { return _overclockButton; } }
+        public Button HapticsButton { get { return _hapticsButton; } }
+        public TextMeshProUGUI AgeRatingText { get { return _ageRatingLabel; } }
+        public TextMeshProUGUI OverclockStatusText { get { return _overclockStatusValue; } }
+        public GameObject AdFallbackToast { get { return _toastRoot; } }
+        public TextMeshProUGUI AdFallbackToastText { get { return _toastText; } }
+
+        public Button GetDrawerTabButton(int index)
+        {
+            switch (index)
+            {
+                case 0: return _manualFlightButton;
+                case 1: return _crewTabButton;
+                case 2: return _contractsTabButton;
+                case 3: return _humanRatingTabButton;
+                case 4: return _assemblyTabButton;
+                case 5: return _facilitiesTabButton;
+                case 6: return _zoneToggleButton;
+                case 7: return _stationTabButton;
+                default: return null;
+            }
+        }
+
+        public TextMeshProUGUI GetDrawerTabLabel(int index)
+        {
+            switch (index)
+            {
+                case 0: return _manualFlightLabel;
+                case 1: return _crewTabLabel;
+                case 2: return _contractsTabLabel;
+                case 3: return _humanRatingTabLabel;
+                case 4: return _assemblyTabLabel;
+                case 5: return _facilitiesTabLabel;
+                case 6: return _zoneToggleLabel;
+                case 7: return _stationTabLabel;
+                default: return null;
+            }
+        }
+
         private void InitializeMonetizationUi(TMP_FontAsset font)
         {
             Transform root = _offlineModal.transform.parent;
             _overclockLine = new FixedTextBuffer(64);
             _hapticsLine = new FixedTextBuffer(48);
             _toastLine = new FixedTextBuffer(160);
-            _ageRatingLabel = MakeText(root, "AgeRatingLabel", font, 24f, _amber, TextAlignmentOptions.MidlineLeft, "CADPA 12+");
-            AnchorAt(_ageRatingLabel.rectTransform, 44f, 116f, 560f, 38f);
+            PresentationHudConfig h = _rules.Hud;
+            PresentationMilestoneHudConfig milestone = _rules.MilestoneHud;
+            float sideMargin = (float)h.SideMargin;
+            float ribbonHeight = (float)h.PanelHeight * 0.38f;
+            float ribbonBottom = (float)h.TopMargin + (float)h.PanelHeight + 10f + ribbonHeight;
+            float milestoneTop = ribbonBottom + (float)milestone.PanelGap;
+            float milestoneBottom = milestoneTop + (float)milestone.PanelHeight;
+            float stripTop = milestoneBottom + (float)milestone.PanelGap;
+            float stripWidth = (float)h.ReferenceWidth - 2f * sideMargin;
+            _monetizationStrip = MakePanel(root, "MonetizationStrip", _palette.HudPanel);
+            AnchorAt(_monetizationStrip.rectTransform, sideMargin, stripTop, stripWidth, StripHeight);
+            Image stripRail = MakePanel(_monetizationStrip.transform, "MonetizationRail", _palette.Amber);
+            AnchorAt(stripRail.rectTransform, 0f, 0f, 5f, StripHeight);
+
+            float innerWidth = stripWidth - 2f * StripInset;
+            _ageRatingLabel = MakeText(_monetizationStrip.transform, "AgeRatingLabel", font, 26f, _amber, TextAlignmentOptions.MidlineLeft, "CADPA 12+");
+            AnchorAt(_ageRatingLabel.rectTransform, StripInset, 10f, innerWidth, 38f);
             _ageRatingLabel.characterSpacing = 1.5f;
-            _overclockStatusValue = MakeText(root, "OverclockStatusValue", font, 26f, _cyan, TextAlignmentOptions.MidlineLeft, "");
-            AnchorAt(_overclockStatusValue.rectTransform, 44f, 156f, 580f, 44f);
+            _ageRatingLabel.overflowMode = TextOverflowModes.Overflow;
+            _overclockStatusValue = MakeText(_monetizationStrip.transform, "OverclockStatusValue", font, 27f, _cyan, TextAlignmentOptions.MidlineLeft, "");
+            AnchorAt(_overclockStatusValue.rectTransform, StripInset, 52f, innerWidth, 40f);
             _overclockStatusValue.enableWordWrapping = false;
-            _overclockButton = CreateActionButton(root, font, "OverclockButton", 650f, 148f, 390f, 76f, 22f,
-                "OVERCLOCK 2x · OPTIONAL", out _overclockLabel);
+            _overclockStatusValue.fontStyle = FontStyles.Bold;
+            _overclockStatusValue.overflowMode = TextOverflowModes.Overflow;
+            float buttonTop = 100f;
+            float buttonHeight = 76f;
+            float hapticsWidth = 292f;
+            float buttonGap = 16f;
+            float overclockWidth = innerWidth - hapticsWidth - buttonGap;
+            _overclockButton = CreateActionButton(_monetizationStrip.transform, font, "OverclockButton", StripInset, buttonTop, overclockWidth, buttonHeight, 26f,
+                "OVERCLOCK 15M 2x · WATCH AD (OPTIONAL)", out _overclockLabel);
             _overclockButton.interactable = false;
-            _hapticsButton = CreateActionButton(root, font, "HapticsToggleButton", 790f, 234f, 250f, 56f, 20f,
+            _hapticsButton = CreateActionButton(_monetizationStrip.transform, font, "HapticsToggleButton", StripInset + overclockWidth + buttonGap, buttonTop, hapticsWidth, buttonHeight, 24f,
                 "VIBRATION: ON", out _hapticsLabel);
             _hapticsButton.interactable = false;
+
             GameObject toastGo = new GameObject("AdFallbackToast", typeof(RectTransform));
             toastGo.transform.SetParent(root, false);
             Image toastBack = toastGo.AddComponent<Image>();
             toastBack.color = _dark;
             toastBack.raycastTarget = false;
-            AnchorAt(toastBack.rectTransform, 70f, 1120f, 940f, 88f);
+            float deckTop = (float)h.ReferenceHeight - (float)h.BottomMargin - ((float)h.BottomPanelHeight + DeckTabExtraHeight);
+            AnchorAt(toastBack.rectTransform, 70f, deckTop - 104f, 940f, 88f);
             _toastRoot = toastBack.gameObject;
             _toastText = MakeText(toastBack.transform, "AdFallbackToastText", font, 24f, _hudText, TextAlignmentOptions.Center, "");
             _toastText.enableWordWrapping = false;
@@ -128,7 +198,7 @@ namespace Starbase.Presentation.HUD
             if (!_ageLabelBound)
             {
                 _ageLabelBound = true;
-                _ageRatingLabel.text = orchestrator.Rules.Monetization.AgeRatingLabel + "  ·  AGES 12+";
+                _ageRatingLabel.text = orchestrator.Rules.Monetization.AgeRatingLabel;
             }
             double remaining = orchestrator.OverclockRemainingSec;
             bool active = orchestrator.IsOverclockActive;

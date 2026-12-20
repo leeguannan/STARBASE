@@ -91,6 +91,8 @@ namespace Starbase.Presentation.HUD
         private SaveManager _saveManager;
         private Button _bonusButton;
         private Button _shareButton;
+        public Button OptionalDoubleRewardButton { get { return _bonusButton; } }
+        public Button ShareRecordButton { get { return _shareButton; } }
         private TextMeshProUGUI _bonusLabel;
         private TextMeshProUGUI _shareLabel;
         private FixedTextBuffer _bonusLine;
