@@ -9,6 +9,7 @@ using Starbase.Platform;
 using Starbase.Presentation;
 using Starbase.Presentation.Runtime;
 using Starbase.Presentation.Telemetry;
+using Starbase.Presentation.Views;
 using Starbase.Simulation.Pipeline;
 using TMPro;
 using UnityEditor;
@@ -39,6 +40,15 @@ namespace Starbase.EditorTools
         private const string OfflineOfferCapturePath = "/tmp/starbase-m2t3-offline-offer.png";
         private const string OfflineSettledCapturePath = "/tmp/starbase-m2t3-offline-settled.png";
         private const string OfflineRestartCapturePath = "/tmp/starbase-m2t3-offline-restart.png";
+        private const string FlightZoneKey = "Starbase.PlayProbe.FlightZoneValidation";
+        private const string FlightBaseCapturePath = "/tmp/starbase-m3t1-base.png";
+        private const string FlightReturnCapturePath = "/tmp/starbase-m3t1-return-base.png";
+        private static readonly string[] FlightCapturePaths =
+        {
+            "/tmp/starbase-m3t1-flight-0km.png", "/tmp/starbase-m3t1-flight-50km.png",
+            "/tmp/starbase-m3t1-flight-100km.png", "/tmp/starbase-m3t1-flight-400km.png"
+        };
+        private static readonly double[] FlightAltitudesKm = { 0.0, 50.0, 100.0, 400.0 };
         private const string SaveKey = "starbase.progression.v1";
         private const string CapturePath = "/tmp/starbase-t4-play.png";
         private const string AssemblerCapturePath = "/tmp/starbase-m2-assembler.png";
@@ -114,6 +124,31 @@ namespace Starbase.EditorTools
         private static float _offlineBoundAt = -1f;
         private static string _offlineOfferId = "";
         private static double _offlineCashBefore;
+        private static int _flightPhase;
+        private static float _flightNextAt;
+        private static float _flightEnteredAt;
+        private static float _flightStableFrom;
+        private static float _flightGraceUntil;
+        private static int _flightAltitudeIndex;
+        private static bool _flightComplete;
+        private static bool _flightMilestoneSent;
+        private static bool _flightBaseRecaptureIssued;
+        private static double _flightCashAtEntry;
+        private static double _flightScienceAtEntry;
+        private static double _flightSimAtEntry;
+        private static int _flightSavesAtEntry;
+        private static long _flightLaunchedAtEntry;
+        private static long _flightRevenueAtEntry;
+        private static int _flightFrames;
+        private static int _flightMaxBatches;
+        private static int _flightMaxDrawCalls;
+        private static int _flightSteadyPeakBatches;
+        private static int _flightSteadyPeakDrawCalls;
+        private static long _flightGcFrames;
+        private static long _flightGcBytes;
+        private static long _flightGcMax;
+        private static int _flightInitialSceneCount;
+        private static string _flightInitialSceneName = "";
 
         static StarbasePlayProbe() { EditorApplication.update += Tick; }
 
@@ -179,6 +214,15 @@ namespace Starbase.EditorTools
             SessionState.SetString(OfflineValidationKey, "verify");
         }
 
+        [MenuItem("STARBASE/Run M3-T1 Flight Zone Validation")]
+        public static void BeginFlightZoneValidation()
+        {
+            PlayerPrefs.DeleteKey(SaveKey);
+            PlayerPrefs.Save();
+            Prepare(55f);
+            SessionState.SetBool(FlightZoneKey, true);
+        }
+
         private static void Prepare(float seconds)
         {
             ConfigurePortraitGameView();
@@ -193,6 +237,7 @@ namespace Starbase.EditorTools
             SessionState.SetBool(MilestoneKey, false);
             SessionState.SetBool(AssemblerCapturedKey, false);
             SessionState.SetString(OfflineValidationKey, "");
+            SessionState.SetBool(FlightZoneKey, false);
             Array.Clear(FacilityClicks, 0, FacilityClicks.Length);
             Array.Clear(ModuleClicks, 0, ModuleClicks.Length);
             UiHits.Clear();
@@ -236,6 +281,24 @@ namespace Starbase.EditorTools
             _offlineBoundAt = -1f;
             _offlineOfferId = "";
             _offlineCashBefore = 0.0;
+            _flightPhase = 0;
+            _flightNextAt = 0f;
+            _flightEnteredAt = 0f;
+            _flightStableFrom = 0f;
+            _flightGraceUntil = 0f;
+            _flightAltitudeIndex = 0;
+            _flightComplete = false;
+            _flightMilestoneSent = false;
+            _flightBaseRecaptureIssued = false;
+            _flightCashAtEntry = _flightScienceAtEntry = _flightSimAtEntry = 0.0;
+            _flightSavesAtEntry = 0;
+            _flightLaunchedAtEntry = _flightRevenueAtEntry = 0;
+            _flightFrames = 0;
+            _flightMaxBatches = _flightMaxDrawCalls = 0;
+            _flightSteadyPeakBatches = _flightSteadyPeakDrawCalls = 0;
+            _flightGcFrames = _flightGcBytes = _flightGcMax = 0;
+            _flightInitialSceneCount = 0;
+            _flightInitialSceneName = "";
             EditorSceneManager.OpenScene("Assets/_Project/Scenes/00_Bootstrap.unity");
             EditorApplication.EnterPlaymode();
         }
@@ -374,6 +437,10 @@ namespace Starbase.EditorTools
             {
                 UpdateOfflineValidation(runtime, offlineMode, elapsed);
             }
+            if (_observed != null && runtime != null && SessionState.GetBool(FlightZoneKey, false))
+            {
+                UpdateFlightZoneValidation(runtime, elapsed);
+            }
             AccumulateProfiler(elapsed);
             if (SessionState.GetBool(MilestoneKey, false) && _observed != null && elapsed >= 5f)
             {
@@ -444,6 +511,11 @@ namespace Starbase.EditorTools
             }
             if (elapsed >= duration)
             {
+                if (SessionState.GetBool(FlightZoneKey, false) && !_flightComplete)
+                {
+                    FailFlightZone("GUI validation timed out in phase " + _flightPhase + " at " + elapsed.ToString("F2") + "s.");
+                    return;
+                }
                 SessionState.SetBool(ActiveKey, false);
                 RenderStats(out _batches, out _drawCalls);
                 if (SessionState.GetBool(MilestoneKey, false))
@@ -465,6 +537,292 @@ namespace Starbase.EditorTools
                 LogWindow("steady_total");
                 EditorApplication.Exit(0);
             }
+        }
+
+        private static void FailFlightZone(string reason)
+        {
+            SessionState.SetBool(ActiveKey, false);
+            _flightPhase = 99;
+            Debug.LogError("[STARBASE-M3-T1] FAIL " + reason);
+            EditorApplication.Exit(1);
+        }
+
+        private static void UpdateFlightZoneValidation(SpaceportRuntime runtime, float elapsed)
+        {
+            ZoneCameraDirector director = runtime.ZoneDirector;
+            FlightZoneView view = runtime.FlightZone;
+            Camera stageCamera = runtime.StageCamera;
+            if (director == null || view == null || stageCamera == null || runtime.SaveManager == null)
+            {
+                FailFlightZone("Composition root did not expose the camera director, flight view, stage camera and save manager.");
+                return;
+            }
+            if (_flightPhase >= 3 && _flightPhase <= 6 && director.TargetZone == StageZone.Flight)
+            {
+                int batches;
+                int drawCalls;
+                RenderStats(out batches, out drawCalls);
+                _flightFrames++;
+                if (batches > _flightMaxBatches) { _flightMaxBatches = batches; }
+                if (drawCalls > _flightMaxDrawCalls) { _flightMaxDrawCalls = drawCalls; }
+                if (elapsed >= _flightStableFrom && elapsed >= _flightGraceUntil)
+                {
+                    if (batches > _flightSteadyPeakBatches) { _flightSteadyPeakBatches = batches; }
+                    if (drawCalls > _flightSteadyPeakDrawCalls) { _flightSteadyPeakDrawCalls = drawCalls; }
+                }
+                if (_gcAllocRecorder.Valid)
+                {
+                    long gc = _gcAllocRecorder.LastValue;
+                    if (gc >= 0) { _flightGcFrames++; _flightGcBytes += gc; _flightGcMax = Math.Max(_flightGcMax, gc); }
+                }
+            }
+            if (_flightPhase == 0)
+            {
+                if (!runtime.IsBound || !runtime.SaveManager.IsStarted || elapsed < 3f) { return; }
+                ZoneCameraPose pose = director.CurrentPose;
+                bool baseState = director.IsAtBase && runtime.World.IsStageVisible && !view.IsVisible && director.TargetZone == StageZone.Base;
+                Debug.Log("[STARBASE-M3-T1] base pose x=" + pose.X.ToString("F3") + " y=" + pose.Y.ToString("F3") + " z=" + pose.Z.ToString("F3") +
+                          " tilt=" + pose.TiltDeg.ToString("F3") + " ortho=" + pose.OrthographicSize.ToString("F3") + " target=" + director.TargetZone +
+                          " baseVisible=" + runtime.World.IsStageVisible + " flightVisible=" + view.IsVisible + " label=" + ProbeText("FlightZoneToggleButtonText") +
+                          " scene=" + UnityEngine.SceneManagement.SceneManager.GetActiveScene().name + " loadedScenes=" + UnityEngine.SceneManagement.SceneManager.sceneCount + " stateOk=" + baseState);
+                if (!baseState || ProbeText("FlightZoneToggleButtonText") != "FLIGHT ZONE")
+                {
+                    FailFlightZone("Base pose, visibility, caption or single-scene invariant failed.");
+                    return;
+                }
+                _flightInitialSceneCount = UnityEngine.SceneManagement.SceneManager.sceneCount;
+                _flightInitialSceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+                ScreenCapture.CaptureScreenshot(FlightBaseCapturePath, 2);
+                Debug.Log("[STARBASE-M3-T1] capture=" + FlightBaseCapturePath + " sim=" + _observed.ElapsedSeconds.ToString("F3"));
+                _flightPhase = 1;
+                _flightNextAt = elapsed + 0.8f;
+                return;
+            }
+            if (_flightPhase == 1)
+            {
+                if (elapsed < _flightNextAt) { return; }
+                if (!_flightBaseRecaptureIssued)
+                {
+                    _flightBaseRecaptureIssued = true;
+                    ScreenCapture.CaptureScreenshot(FlightBaseCapturePath, 2);
+                    _flightNextAt = elapsed + 0.4f;
+                    return;
+                }
+                Button toggle = FindButton("FlightZoneToggleButton");
+                bool raycastHit;
+                bool accepted = TryPointerClick(toggle, out raycastHit);
+                string hits = "";
+                for (int i = 0; i < UiHits.Count; i++) { hits += UiHits[i].gameObject.name + ","; }
+                RectTransform rect = toggle != null ? toggle.transform as RectTransform : null;
+                Vector2 screenPoint = rect != null ? RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center)) : Vector2.zero;
+                Debug.Log("[STARBASE-M3-T1] click=FLIGHT_ZONE accepted=" + accepted + " raycastHit=" + raycastHit + " target=" + director.TargetZone +
+                          " screen=" + Screen.width + "x" + Screen.height + " pointer=" + screenPoint.ToString("F1") + " rect=" + (rect != null ? rect.rect.ToString() : "missing") + " hits=" + hits);
+                if (!accepted || !raycastHit || director.TargetZone != StageZone.Flight)
+                {
+                    FailFlightZone("Real pointer click did not request the flight zone.");
+                    return;
+                }
+                _flightPhase = 2;
+                _flightNextAt = elapsed + 0.18f;
+                return;
+            }
+            if (_flightPhase == 2)
+            {
+                if (elapsed < _flightNextAt) { return; }
+                ZoneCameraPose pose = director.CurrentPose;
+                Debug.Log("[STARBASE-M3-T1] transit progress=" + director.TransitionProgress.ToString("F3") + " eased=" + director.EasedProgress.ToString("F3") +
+                          " target=" + director.TargetZone + " transitioning=" + director.IsTransitioning + " cameraZ=" + stageCamera.transform.position.z.ToString("F3") +
+                          " ortho=" + stageCamera.orthographicSize.ToString("F3") + " baseVisible=" + runtime.World.IsStageVisible + " flightVisible=" + view.IsVisible +
+                          " label=" + ProbeText("FlightZoneToggleButtonText") + " sim=" + _observed.ElapsedSeconds.ToString("F3"));
+                if (!director.IsAtFlight && !director.IsTransitioning) { FailFlightZone("Camera left the authored path before reaching flight."); return; }
+                _flightPhase = 3;
+                return;
+            }
+            if (_flightPhase == 3)
+            {
+                if (!director.IsAtFlight) { return; }
+                PresentationRules rules = runtime.Rules;
+                ZoneCameraPose pose = director.CurrentPose;
+                bool cabin = view.IsVisible && !runtime.World.IsStageVisible && view.Rig != null && view.ActiveRendererCount > 0 && ProbeText("FlightZoneToggleButtonText") == "BASE";
+                bool sameScene = UnityEngine.SceneManagement.SceneManager.sceneCount == _flightInitialSceneCount &&
+                                 UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == _flightInitialSceneName;
+                Debug.Log("[STARBASE-M3-T1] entered flight visible=" + view.IsVisible + " baseVisible=" + runtime.World.IsStageVisible + " camera=" + stageCamera.transform.position.ToString("F3") +
+                          " ortho=" + stageCamera.orthographicSize.ToString("F3") + " poseZ=" + pose.Z.ToString("F3") + " vehicleRenderers=" + view.ActiveRendererCount +
+                          " plume=" + view.Rig.OuterPlumeRenderer.enabled + " label=" + ProbeText("FlightZoneToggleButtonText") + " sameScene=" + sameScene + " stateOk=" + cabin);
+                if (!cabin || !sameScene || Math.Abs(stageCamera.orthographicSize - rules.FlightZone.Camera.OrthographicSize) > 1e-3f || Math.Abs(stageCamera.transform.position.z - (rules.FlightZone.Origin.Z + rules.FlightZone.Camera.Z)) > 0.04f)
+                {
+                    FailFlightZone("Flight zone did not settle on its independent camera or vehicle presentation.");
+                    return;
+                }
+                _flightEnteredAt = elapsed;
+                _flightStableFrom = elapsed + 1.0f;
+                _flightGraceUntil = elapsed + 1.0f;
+                _flightCashAtEntry = _observed.Economy.Cash.ToDouble();
+                _flightScienceAtEntry = _observed.Economy.Science;
+                _flightSimAtEntry = _observed.ElapsedSeconds;
+                _flightSavesAtEntry = runtime.SaveManager.SaveCount;
+                _flightLaunchedAtEntry = _launched;
+                _flightRevenueAtEntry = _stageRevenueEvents;
+                _flightFrames = _flightMaxBatches = _flightMaxDrawCalls = _flightSteadyPeakBatches = _flightSteadyPeakDrawCalls = 0;
+                _flightGcFrames = _flightGcBytes = _flightGcMax = 0;
+                bool accepted = director.SetAltitudeKm(FlightAltitudesKm[0]);
+                _flightAltitudeIndex = 0;
+                _flightPhase = 4;
+                _flightNextAt = elapsed + 1.25f;
+                Debug.Log("[STARBASE-M3-T1] flight ledger entry sim=" + _flightSimAtEntry.ToString("F3") + " cash=" + _flightCashAtEntry.ToString("F2") +
+                          " science=" + _flightScienceAtEntry.ToString("F2") + " saves=" + _flightSavesAtEntry + " launches=" + _launched + " stageEvents=" + _stageRevenueEvents +
+                          " altitudeHookAccepted=" + accepted);
+                return;
+            }
+            if (_flightPhase == 4)
+            {
+                if (elapsed < _flightNextAt) { return; }
+                PresentationRules rules = runtime.Rules;
+                double altitude = FlightAltitudesKm[_flightAltitudeIndex];
+                double expected = ZoneCameraDirector.NormalizeAltitude(altitude, rules.FlightZone.AltitudeStopsKm);
+                double normalized = director.AltitudeNormalized;
+                double smoothed = director.SmoothedAltitudeNormalized;
+                GameObject atmosphere = GameObject.Find("AtmosphereBackdrop");
+                Renderer atmosphereRenderer = atmosphere != null ? atmosphere.GetComponent<Renderer>() : null;
+                float shaderAltitude = atmosphereRenderer != null && atmosphereRenderer.sharedMaterial != null ? atmosphereRenderer.sharedMaterial.GetFloat("_AltitudeNormalized") : -1f;
+                int batches;
+                int drawCalls;
+                RenderStats(out batches, out drawCalls);
+                Debug.Log("[STARBASE-M3-T1] altitudeCapture km=" + altitude.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + " normalized=" + normalized.ToString("F4") +
+                          " smoothed=" + smoothed.ToString("F4") + " shaderAltitude=" + shaderAltitude.ToString("F4") + " vehicleOffsetY=" + director.VehicleOffsetY.ToString("F4") +
+                          " camera=" + stageCamera.transform.position.ToString("F4") + " ortho=" + stageCamera.orthographicSize.ToString("F3") +
+                          " batches=" + batches + " drawCalls=" + drawCalls + " sim=" + _observed.ElapsedSeconds.ToString("F3") +
+                          " cash=" + _observed.Economy.Cash.ToDouble().ToString("F2") + " capture=" + FlightCapturePaths[_flightAltitudeIndex]);
+                if (Math.Abs(normalized - expected) > 1e-6 || Math.Abs(smoothed - expected) > 0.01 || atmosphereRenderer == null || atmosphereRenderer.sharedMaterial == null ||
+                    atmosphereRenderer.sharedMaterial.shader.name != "Starbase/StageAtmosphere" || Math.Abs(shaderAltitude - smoothed) > 1e-4 || !atmosphereRenderer.enabled || view.ActiveRendererCount <= 0)
+                {
+                    FailFlightZone("Atmosphere material or altitude mapping did not match at " + altitude + " km.");
+                    return;
+                }
+                _flightGraceUntil = elapsed + 0.65f;
+                ScreenCapture.CaptureScreenshot(FlightCapturePaths[_flightAltitudeIndex], 2);
+                _flightPhase = 5;
+                _flightNextAt = elapsed + 0.85f;
+                return;
+            }
+            if (_flightPhase == 5)
+            {
+                if (elapsed < _flightNextAt) { return; }
+                if (_flightAltitudeIndex < FlightAltitudesKm.Length - 1)
+                {
+                    _flightAltitudeIndex++;
+                    bool accepted = director.SetAltitudeKm(FlightAltitudesKm[_flightAltitudeIndex]);
+                    Debug.Log("[STARBASE-M3-T1] altitudeHook km=" + FlightAltitudesKm[_flightAltitudeIndex].ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + " accepted=" + accepted);
+                    if (!accepted) { FailFlightZone("Live altitude hook rejected a configured sample."); return; }
+                    _flightPhase = 4;
+                    _flightNextAt = elapsed + 0.8f;
+                    return;
+                }
+                _flightPhase = 6;
+                return;
+            }
+            if (_flightPhase == 6)
+            {
+                double cashNow = _observed.Economy.Cash.ToDouble();
+                if (!_flightMilestoneSent && elapsed >= _flightEnteredAt + 1.0f)
+                {
+                    _flightMilestoneSent = true;
+                    _observed.ReportAltitude(1000.0);
+                    _flightNextAt = elapsed + 2.3f;
+                    Debug.Log("[STARBASE-M3-T1] inFlightProgress altitudeKm=1000 sent at sim=" + _observed.ElapsedSeconds.ToString("F3") + " cash=" + cashNow.ToString("F2"));
+                    return;
+                }
+                if (!_flightMilestoneSent || elapsed < _flightNextAt) { return; }
+                bool cashAdvanced = cashNow > _flightCashAtEntry;
+                bool savesAdvanced = runtime.SaveManager.SaveCount > _flightSavesAtEntry;
+                if (!cashAdvanced || !savesAdvanced)
+                {
+                    if (elapsed > _flightEnteredAt + 44f)
+                    {
+                        FailFlightZone("No in-flight ledger/save progress: cashAdvanced=" + cashAdvanced + " savesAdvanced=" + savesAdvanced + " elapsed=" + elapsed.ToString("F2"));
+                    }
+                    return;
+                }
+                string raw = PlayerPrefs.GetString(SaveKey, "");
+                if (string.IsNullOrEmpty(raw)) { FailFlightZone("Flight progress did not reach the platform save store."); return; }
+                SaveData stored;
+                try { stored = SaveSerializer.Deserialize(raw); }
+                catch (Exception exception) { FailFlightZone("Stored snapshot is unreadable: " + exception.Message); return; }
+                double storedCash = BigDouble.FromComponents(stored.Economy.CashMantissa, stored.Economy.CashExponent).ToDouble();
+                if (storedCash <= _flightCashAtEntry || !ContainsMilestone(_observed.Milestones.UnlockedMilestoneIds, "ms_leo"))
+                {
+                    if (elapsed <= _flightEnteredAt + 44f) { return; }
+                    FailFlightZone("Snapshot did not include the new flight progress: oldCash=" + _flightCashAtEntry.ToString("F2") +
+                                   " newCash=" + cashNow.ToString("F2") + " storedCash=" + storedCash.ToString("F2") +
+                                   " saves=" + runtime.SaveManager.SaveCount + " leo=" + ContainsMilestone(_observed.Milestones.UnlockedMilestoneIds, "ms_leo"));
+                    return;
+                }
+                Debug.Log("[STARBASE-M3-T1] inFlightLedger oldCash=" + _flightCashAtEntry.ToString("F2") + " newCash=" + cashNow.ToString("F2") +
+                          " oldScience=" + _flightScienceAtEntry.ToString("F2") + " newScience=" + _observed.Economy.Science.ToString("F2") +
+                          " oldSim=" + _flightSimAtEntry.ToString("F3") + " newSim=" + _observed.ElapsedSeconds.ToString("F3") +
+                          " oldSaves=" + _flightSavesAtEntry + " newSaves=" + runtime.SaveManager.SaveCount + " storedCash=" + storedCash.ToString("F2") +
+                          " lastSavedUnix=" + runtime.SaveManager.LastSavedUnixSec + " launchesDelta=" + (_launched - _flightLaunchedAtEntry) +
+                          " revenueEventsDelta=" + (_stageRevenueEvents - _flightRevenueAtEntry) + " flightVisible=" + view.IsVisible + " simDelta=" + (_observed.ElapsedSeconds - _flightSimAtEntry).ToString("F3"));
+                Button toggle = FindButton("FlightZoneToggleButton");
+                bool raycastHit;
+                bool accepted = TryPointerClick(toggle, out raycastHit);
+                Debug.Log("[STARBASE-M3-T1] click=BASE accepted=" + accepted + " raycastHit=" + raycastHit + " target=" + director.TargetZone + " label=" + ProbeText("FlightZoneToggleButtonText"));
+                if (!accepted || !raycastHit || director.TargetZone != StageZone.Base)
+                {
+                    FailFlightZone("Real pointer click did not request the base.");
+                    return;
+                }
+                _flightPhase = 7;
+                _flightNextAt = elapsed + 0.18f;
+                return;
+            }
+            if (_flightPhase == 7)
+            {
+                if (elapsed < _flightNextAt) { return; }
+                if (!director.IsAtBase) { return; }
+                ZoneCameraPose pose = director.CurrentPose;
+                PresentationCameraConfig b = runtime.Rules.Layout.Camera;
+                string funds = ProbeText("FundsValue");
+                bool returned = director.IsAtBase && runtime.World.IsStageVisible && !view.IsVisible && runtime.StageCamera.orthographicSize == (float)b.OrthographicSize &&
+                                ProbeText("FlightZoneToggleButtonText") == "FLIGHT ZONE" && funds != "$0.00" &&
+                                UnityEngine.SceneManagement.SceneManager.sceneCount == _flightInitialSceneCount &&
+                                UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == _flightInitialSceneName;
+                Debug.Log("[STARBASE-M3-T1] returned base pose=" + pose.X.ToString("F3") + "," + pose.Y.ToString("F3") + "," + pose.Z.ToString("F3") + " ortho=" + pose.OrthographicSize.ToString("F3") +
+                          " camera=" + stageCamera.transform.position.ToString("F3") + " baseVisible=" + runtime.World.IsStageVisible + " flightVisible=" + view.IsVisible +
+                          " label=" + ProbeText("FlightZoneToggleButtonText") + " hudFunds=" + funds + " ledgerCash=" + _observed.Economy.Cash.ToDouble().ToString("F2") +
+                          " sim=" + _observed.ElapsedSeconds.ToString("F3") + " stateOk=" + returned);
+                if (!returned || Math.Abs(pose.X - b.X) > 1e-9 || Math.Abs(pose.Y - b.Y) > 1e-9 || Math.Abs(pose.Z - b.Z) > 1e-9 || Math.Abs(pose.OrthographicSize - b.OrthographicSize) > 1e-9)
+                {
+                    FailFlightZone("Base camera, HUD caption, funds readout or visibility did not realign after return.");
+                    return;
+                }
+                ScreenCapture.CaptureScreenshot(FlightReturnCapturePath, 2);
+                Debug.Log("[STARBASE-M3-T1] capture=" + FlightReturnCapturePath);
+                _flightPhase = 8;
+                _flightNextAt = elapsed + 0.9f;
+                return;
+            }
+            if (_flightPhase == 8)
+            {
+                if (elapsed < _flightNextAt) { return; }
+                double gcMean = _flightGcFrames > 0 ? (double)_flightGcBytes / _flightGcFrames : -1.0;
+                Debug.Log("[STARBASE-M3-T1] complete direct=" + runtime.World.IsStageVisible + " flightVisible=" + view.IsVisible + " bases=" + _observed.Milestones.UnlockedCount +
+                          " cash=" + _observed.Economy.Cash.ToDouble().ToString("F2") + " sim=" + _observed.ElapsedSeconds.ToString("F3") +
+                          " saves=" + runtime.SaveManager.SaveCount + " launches=" + _launched + " revenueEvents=" + _stageRevenueEvents +
+                          " flightSamples=" + _flightFrames + " peakBatches=" + _flightMaxBatches + " peakDrawCalls=" + _flightMaxDrawCalls +
+                          " steadyPeakBatches=" + _flightSteadyPeakBatches + " steadyPeakDrawCalls=" + _flightSteadyPeakDrawCalls +
+                          " flightGcFrames=" + _flightGcFrames + " flightGcMeanBytes=" + gcMean.ToString("F1") + " flightGcMaxBytes=" + _flightGcMax +
+                          " loadedScenes=" + UnityEngine.SceneManagement.SceneManager.sceneCount + ".");
+                _flightComplete = true;
+                SessionState.SetBool(ActiveKey, false);
+                EditorApplication.Exit(0);
+            }
+        }
+
+        private static bool ContainsMilestone(IReadOnlyList<string> ids, string id)
+        {
+            for (int i = 0; i < ids.Count; i++) { if (ids[i] == id) { return true; } }
+            return false;
         }
 
         private static void UpdateOfflineValidation(SpaceportRuntime runtime, string mode, float elapsed)

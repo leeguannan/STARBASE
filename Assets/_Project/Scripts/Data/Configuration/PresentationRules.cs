@@ -226,6 +226,54 @@ namespace Starbase.Data.Configuration
         public string RewardedPlacementId { get; private set; }
     }
 
+    /// <summary>Authored camera, altitude and atmosphere parameters for the isolated flight zone.</summary>
+    public sealed class PresentationFlightZoneConfig
+    {
+        internal PresentationFlightZoneConfig() { }
+        public PresentationPointConfig Origin { get; internal set; }
+        public PresentationCameraConfig Camera { get; internal set; }
+        public double TransitionDurationSec { get; internal set; }
+        public double CommandDebounceSec { get; internal set; }
+        public double BaseRevealProgress { get; internal set; }
+        public double[] AltitudeStopsKm { get; internal set; }
+        public double AltitudeFollowTravel { get; internal set; }
+        public double AltitudeFollowResponseSec { get; internal set; }
+        public double ShakeAmplitude { get; internal set; }
+        public double ShakeFrequencyPrimaryHz { get; internal set; }
+        public double ShakeFrequencySecondaryHz { get; internal set; }
+        public double ShakeSecondaryRatio { get; internal set; }
+        public double ThrustPulseAmplitude { get; internal set; }
+        public double ThrustPulseHz { get; internal set; }
+        public double AtmosphereDistance { get; internal set; }
+        public double AtmosphereMargin { get; internal set; }
+        public double StarVisibilityStart { get; internal set; }
+        public double StarVisibilityFull { get; internal set; }
+        public double StarDensity { get; internal set; }
+        public double StarSeed { get; internal set; }
+        public double StarSize { get; internal set; }
+        public double StarBrightness { get; internal set; }
+        public double LimbRevealStart { get; internal set; }
+        public double LimbRevealEnd { get; internal set; }
+        public double LimbArcBase { get; internal set; }
+        public double LimbArcBulge { get; internal set; }
+        public double LimbGlowWidth { get; internal set; }
+        public double LimbCoreWidth { get; internal set; }
+        public double LimbStrength { get; internal set; }
+        public double PlanetShade { get; internal set; }
+        public string SeaTop { get; internal set; }
+        public string SeaHorizon { get; internal set; }
+        public string StratosphereTop { get; internal set; }
+        public string StratosphereHorizon { get; internal set; }
+        public string NearSpaceTop { get; internal set; }
+        public string NearSpaceHorizon { get; internal set; }
+        public string DeepSpaceTop { get; internal set; }
+        public string DeepSpaceHorizon { get; internal set; }
+        public string LimbCore { get; internal set; }
+        public string LimbGlow { get; internal set; }
+        public string LimbPlanet { get; internal set; }
+        public string Star { get; internal set; }
+    }
+
     public sealed class PresentationRules
     {
         internal PresentationRules(int schemaVersion, PresentationRuntimeConfig runtime, PresentationLayoutConfig layout, PresentationTimingConfig timing, PresentationPoolConfig pools, PresentationHudConfig hud, PresentationPaletteConfig palette)
@@ -243,6 +291,7 @@ namespace Starbase.Data.Configuration
         public PresentationAssemblerConfig Assembler { get; private set; }
         public PresentationMilestoneHudConfig MilestoneHud { get; private set; }
         public PresentationPersistenceConfig Persistence { get; private set; }
+        public PresentationFlightZoneConfig FlightZone { get; private set; }
 
         internal static PresentationRules FromJson(JsonValue root, int schemaVersion)
         {
@@ -348,7 +397,84 @@ namespace Starbase.Data.Configuration
             double eventSaveThrottle = ConfigFields.InRange(ConfigFields.Double(persistence, "eventSaveThrottleSec", pp), 0.0, 60.0, pp + ".eventSaveThrottleSec");
             string placementId = ConfigFields.NonEmpty(ConfigFields.String(persistence, "rewardedPlacementId", pp), pp + ".rewardedPlacementId");
             result.Persistence = new PresentationPersistenceConfig(saveKey, autoSaveInterval, eventSaveThrottle, placementId);
+            JsonValue flight = ConfigFields.Object(ConfigFields.Required(root, "flightZone", Path), Path + ".flightZone");
+            string fp = Path + ".flightZone";
+            PresentationPointConfig origin = ReadPoint(flight, "origin", fp);
+            JsonValue flightCamera = ConfigFields.Object(ConfigFields.Required(flight, "camera", fp), fp + ".camera");
+            PresentationCameraConfig fc = new PresentationCameraConfig(
+                PointValue(flightCamera, "x", fp + ".camera"), PointValue(flightCamera, "y", fp + ".camera"), PointValue(flightCamera, "z", fp + ".camera"),
+                ConfigFields.InRange(ConfigFields.Double(flightCamera, "tiltDeg", fp + ".camera"), 0.0, 45.0, fp + ".camera.tiltDeg"),
+                ConfigFields.GreaterThan(ConfigFields.Double(flightCamera, "orthographicSize", fp + ".camera"), 0.1, fp + ".camera.orthographicSize"));
+            IReadOnlyList<JsonValue> stopValues = ConfigFields.Array(ConfigFields.Required(flight, "altitudeStopsKm", fp), fp + ".altitudeStopsKm");
+            if (stopValues.Count != 4) { ConfigFields.Fail(fp + ".altitudeStopsKm", "must contain exactly four altitude anchors"); }
+            double[] stops = new double[4];
+            for (int i = 0; i < stops.Length; i++)
+            {
+                double stop;
+                try { stop = stopValues[i].GetDouble(); }
+                catch (ConfigException) { ConfigFields.Fail(fp + ".altitudeStopsKm[" + i + "]", "must be a finite number"); return null; }
+                if (double.IsNaN(stop) || double.IsInfinity(stop) || stop < 0.0 || stop > 100000.0 || (i == 0 && stop != 0.0) || (i > 0 && stop <= stops[i - 1]))
+                { ConfigFields.Fail(fp + ".altitudeStopsKm[" + i + "]", "must start at zero and increase strictly"); }
+                stops[i] = stop;
+            }
+            var fz = new PresentationFlightZoneConfig();
+            fz.Origin = origin;
+            fz.Camera = fc;
+            fz.AltitudeStopsKm = stops;
+            fz.TransitionDurationSec = ConfigFields.InRange(ConfigFields.Double(flight, "transitionDurationSec", fp), 0.1, 5.0, fp + ".transitionDurationSec");
+            fz.CommandDebounceSec = ConfigFields.InRange(ConfigFields.Double(flight, "commandDebounceSec", fp), 0.0, 2.0, fp + ".commandDebounceSec");
+            fz.BaseRevealProgress = ConfigFields.InRange(ConfigFields.Double(flight, "baseRevealProgress", fp), 0.0, 0.9, fp + ".baseRevealProgress");
+            fz.AltitudeFollowTravel = NonNegative(flight, "altitudeFollowTravel", fp);
+            fz.AltitudeFollowResponseSec = ConfigFields.InRange(ConfigFields.Double(flight, "altitudeFollowResponseSec", fp), 0.001, 10.0, fp + ".altitudeFollowResponseSec");
+            fz.ShakeAmplitude = ConfigFields.InRange(ConfigFields.Double(flight, "shakeAmplitude", fp), 0.0, 0.5, fp + ".shakeAmplitude");
+            fz.ShakeFrequencyPrimaryHz = ConfigFields.InRange(ConfigFields.Double(flight, "shakeFrequencyPrimaryHz", fp), 0.1, 60.0, fp + ".shakeFrequencyPrimaryHz");
+            fz.ShakeFrequencySecondaryHz = ConfigFields.InRange(ConfigFields.Double(flight, "shakeFrequencySecondaryHz", fp), 0.1, 80.0, fp + ".shakeFrequencySecondaryHz");
+            fz.ShakeSecondaryRatio = ConfigFields.InRange(ConfigFields.Double(flight, "shakeSecondaryRatio", fp), 0.0, 1.0, fp + ".shakeSecondaryRatio");
+            fz.ThrustPulseAmplitude = ConfigFields.InRange(ConfigFields.Double(flight, "thrustPulseAmplitude", fp), 0.0, 0.8, fp + ".thrustPulseAmplitude");
+            fz.ThrustPulseHz = ConfigFields.InRange(ConfigFields.Double(flight, "thrustPulseHz", fp), 0.1, 120.0, fp + ".thrustPulseHz");
+            fz.AtmosphereDistance = ConfigFields.GreaterThan(ConfigFields.Double(flight, "atmosphereDistance", fp), 0.1, fp + ".atmosphereDistance");
+            fz.AtmosphereMargin = ConfigFields.InRange(ConfigFields.Double(flight, "atmosphereMargin", fp), 1.0, 2.0, fp + ".atmosphereMargin");
+            fz.StarVisibilityStart = ConfigFields.InRange(ConfigFields.Double(flight, "starVisibilityStart", fp), 0.0, 0.99, fp + ".starVisibilityStart");
+            fz.StarVisibilityFull = ConfigFields.InRange(ConfigFields.Double(flight, "starVisibilityFull", fp), fz.StarVisibilityStart + 0.001, 1.0, fp + ".starVisibilityFull");
+            fz.StarDensity = ConfigFields.InRange(ConfigFields.Double(flight, "starDensity", fp), 4.0, 96.0, fp + ".starDensity");
+            fz.StarSeed = ConfigFields.InRange(ConfigFields.Double(flight, "starSeed", fp), 0.0, 100.0, fp + ".starSeed");
+            fz.StarSize = ConfigFields.InRange(ConfigFields.Double(flight, "starSize", fp), 0.005, 0.5, fp + ".starSize");
+            fz.StarBrightness = ConfigFields.InRange(ConfigFields.Double(flight, "starBrightness", fp), 0.0, 3.0, fp + ".starBrightness");
+            fz.LimbRevealStart = ConfigFields.InRange(ConfigFields.Double(flight, "limbRevealStart", fp), 0.0, 0.99, fp + ".limbRevealStart");
+            fz.LimbRevealEnd = ConfigFields.InRange(ConfigFields.Double(flight, "limbRevealEnd", fp), fz.LimbRevealStart + 0.001, 1.0, fp + ".limbRevealEnd");
+            fz.LimbArcBase = ConfigFields.InRange(ConfigFields.Double(flight, "limbArcBase", fp), 0.05, 0.45, fp + ".limbArcBase");
+            fz.LimbArcBulge = ConfigFields.InRange(ConfigFields.Double(flight, "limbArcBulge", fp), 0.0, 0.3, fp + ".limbArcBulge");
+            fz.LimbGlowWidth = ConfigFields.InRange(ConfigFields.Double(flight, "limbGlowWidth", fp), 0.01, 0.4, fp + ".limbGlowWidth");
+            fz.LimbCoreWidth = ConfigFields.InRange(ConfigFields.Double(flight, "limbCoreWidth", fp), 0.002, 0.2, fp + ".limbCoreWidth");
+            fz.LimbStrength = ConfigFields.InRange(ConfigFields.Double(flight, "limbStrength", fp), 0.0, 3.0, fp + ".limbStrength");
+            fz.PlanetShade = ConfigFields.InRange(ConfigFields.Double(flight, "planetShade", fp), 0.0, 1.0, fp + ".planetShade");
+            fz.SeaTop = FlightHex(flight, "seaTop", fp);
+            fz.SeaHorizon = FlightHex(flight, "seaHorizon", fp);
+            fz.StratosphereTop = FlightHex(flight, "stratosphereTop", fp);
+            fz.StratosphereHorizon = FlightHex(flight, "stratosphereHorizon", fp);
+            fz.NearSpaceTop = FlightHex(flight, "nearSpaceTop", fp);
+            fz.NearSpaceHorizon = FlightHex(flight, "nearSpaceHorizon", fp);
+            fz.DeepSpaceTop = FlightHex(flight, "deepSpaceTop", fp);
+            fz.DeepSpaceHorizon = FlightHex(flight, "deepSpaceHorizon", fp);
+            fz.LimbCore = FlightHex(flight, "limbCore", fp);
+            fz.LimbGlow = FlightHex(flight, "limbGlow", fp);
+            fz.LimbPlanet = FlightHex(flight, "limbPlanet", fp);
+            fz.Star = FlightHex(flight, "star", fp);
+            result.FlightZone = fz;
             return result;
+        }
+
+        private static string FlightHex(JsonValue owner, string name, string path)
+        {
+            string value = ConfigFields.String(owner, name, path + ".colors");
+            if (value.Length != 7 && value.Length != 9) { ConfigFields.Fail(path + "." + name, "expected #RRGGBB or #RRGGBBAA"); }
+            if (value.Length == 0 || value[0] != '#') { ConfigFields.Fail(path + "." + name, "expected a leading #"); }
+            for (int i = 1; i < value.Length; i++)
+            {
+                char c = value[i];
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) { ConfigFields.Fail(path + "." + name, "contains a non-hex character"); }
+            }
+            return value;
         }
 
         private static double[] ReadTierProfile(JsonValue owner, string name, string path, double minimum, double maximum)

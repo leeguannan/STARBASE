@@ -618,6 +618,7 @@ namespace Starbase.Simulation.Pipeline
             }
 
             ReportFlightProgress(args);
+            NotifyPersistentStateChanged();
 
             if (args.IsFinalStage && Recovery.IsUnlocked && args.Rocket.SupportsRecoveryInUse)
             {
@@ -653,6 +654,7 @@ namespace Starbase.Simulation.Pipeline
             {
                 handler(this, args);
             }
+            NotifyPersistentStateChanged();
         }
 
         private void ReportFlightProgress(LaunchStageRevenueEventArgs args)

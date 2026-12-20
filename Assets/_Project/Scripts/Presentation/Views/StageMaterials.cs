@@ -9,7 +9,8 @@ namespace Starbase.Presentation.Views
     {
         private const string SimpleLitShader = "Universal Render Pipeline/Simple Lit";
         private const string UnlitShader = "Universal Render Pipeline/Unlit";
-        public StageMaterials(PresentationPaletteConfig palette, PresentationAssemblerConfig assembler)
+        private const string AtmosphereShader = "Starbase/StageAtmosphere";
+        public StageMaterials(PresentationPaletteConfig palette, PresentationAssemblerConfig assembler, PresentationFlightZoneConfig flightZone)
         {
             Background = Make(SimpleLitShader, palette.Background, "_BaseColor", false);
             Water = Make(SimpleLitShader, palette.Water, "_BaseColor", false);
@@ -29,6 +30,7 @@ namespace Starbase.Presentation.Views
             MethaloxOuter = Make(UnlitShader, assembler.MethaloxOuter, "_BaseColor", true);
             Titanium = Make(SimpleLitShader, assembler.Titanium, "_BaseColor", false);
             AvionicsGlow = Make(UnlitShader, assembler.AvionicsGlow, "_BaseColor", true);
+            Atmosphere = MakeAtmosphere(flightZone ?? throw new ArgumentNullException(nameof(flightZone)));
         }
         public Material Background { get; private set; }
         public Material Water { get; private set; }
@@ -48,6 +50,7 @@ namespace Starbase.Presentation.Views
         public Material MethaloxOuter { get; private set; }
         public Material Titanium { get; private set; }
         public Material AvionicsGlow { get; private set; }
+        public Material Atmosphere { get; private set; }
 
         public static Color ParseColor(string hex, string field)
         {
@@ -61,7 +64,7 @@ namespace Starbase.Presentation.Views
 
         public void Dispose()
         {
-            Material[] materials = { Background, Water, Land, Concrete, Hull, DarkSteel, Orange, Amber, Cyan, Green, Red, Mist, FlameCore, FlameOuter, MethaloxCore, MethaloxOuter, Titanium, AvionicsGlow };
+            Material[] materials = { Background, Water, Land, Concrete, Hull, DarkSteel, Orange, Amber, Cyan, Green, Red, Mist, FlameCore, FlameOuter, MethaloxCore, MethaloxOuter, Titanium, AvionicsGlow, Atmosphere };
             for (int i = 0; i < materials.Length; i++) { if (materials[i] != null) { UnityEngine.Object.Destroy(materials[i]); } }
         }
 
@@ -80,6 +83,47 @@ namespace Starbase.Presentation.Views
             // meshes; enabling instancing keeps repeated stage, plume and hull draws batched.
             material.enableInstancing = true;
             return material;
+        }
+
+        private static Material MakeAtmosphere(PresentationFlightZoneConfig zone)
+        {
+            Shader shader = Shader.Find(AtmosphereShader);
+            if (shader == null) { throw new InvalidOperationException("Flight-zone shader is unavailable: " + AtmosphereShader); }
+            Material material = new Material(shader);
+            material.SetFloat("_AltitudeNormalized", 0f);
+            SetAtmosphereColor(material, "_SeaTop", zone.SeaTop);
+            SetAtmosphereColor(material, "_SeaHorizon", zone.SeaHorizon);
+            SetAtmosphereColor(material, "_StratosphereTop", zone.StratosphereTop);
+            SetAtmosphereColor(material, "_StratosphereHorizon", zone.StratosphereHorizon);
+            SetAtmosphereColor(material, "_NearSpaceTop", zone.NearSpaceTop);
+            SetAtmosphereColor(material, "_NearSpaceHorizon", zone.NearSpaceHorizon);
+            SetAtmosphereColor(material, "_DeepSpaceTop", zone.DeepSpaceTop);
+            SetAtmosphereColor(material, "_DeepSpaceHorizon", zone.DeepSpaceHorizon);
+            SetAtmosphereColor(material, "_LimbCore", zone.LimbCore);
+            SetAtmosphereColor(material, "_LimbGlow", zone.LimbGlow);
+            SetAtmosphereColor(material, "_LimbPlanet", zone.LimbPlanet);
+            SetAtmosphereColor(material, "_StarColor", zone.Star);
+            material.SetFloat("_StarDensity", (float)zone.StarDensity);
+            material.SetFloat("_StarSeed", (float)zone.StarSeed);
+            material.SetFloat("_StarSize", (float)zone.StarSize);
+            material.SetFloat("_StarBrightness", (float)zone.StarBrightness);
+            material.SetFloat("_StarVisibilityStart", (float)zone.StarVisibilityStart);
+            material.SetFloat("_StarVisibilityFull", (float)zone.StarVisibilityFull);
+            material.SetFloat("_LimbRevealStart", (float)zone.LimbRevealStart);
+            material.SetFloat("_LimbRevealEnd", (float)zone.LimbRevealEnd);
+            material.SetFloat("_LimbArcBase", (float)zone.LimbArcBase);
+            material.SetFloat("_LimbArcBulge", (float)zone.LimbArcBulge);
+            material.SetFloat("_LimbGlowWidth", (float)zone.LimbGlowWidth);
+            material.SetFloat("_LimbCoreWidth", (float)zone.LimbCoreWidth);
+            material.SetFloat("_LimbStrength", (float)zone.LimbStrength);
+            material.SetFloat("_PlanetShade", (float)zone.PlanetShade);
+            material.enableInstancing = false;
+            return material;
+        }
+
+        private static void SetAtmosphereColor(Material material, string property, string hex)
+        {
+            material.SetColor(property, ParseColor(hex, property));
         }
     }
 }
