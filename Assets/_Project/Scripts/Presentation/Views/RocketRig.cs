@@ -33,6 +33,10 @@ namespace Starbase.Presentation.Views
         public GameObject BoosterStarboard;
         public MeshRenderer PortPlume;
         public MeshRenderer StarboardPlume;
+        public GameObject CrewPod;
+        public GameObject CrewPortholeRing;
+        public GameObject LaunchAbortTower;
+        public GameObject LaunchAbortTip;
 
         private bool _hasState;
         private int _tier;
@@ -45,20 +49,21 @@ namespace Starbase.Presentation.Views
         private bool _titanium;
         private bool _antenna;
         private bool _sensor;
+        private bool _crewed;
 
         public void ResetCache() { _hasState = false; }
 
         public bool Matches(int tier, int engine, bool boosters, double tankStretch, int fairingBand,
-            double fairingStretch, bool fins, bool titanium, bool antenna, bool sensor)
+            double fairingStretch, bool fins, bool titanium, bool antenna, bool sensor, bool crewed = false)
         {
             return _hasState && tier == _tier && engine == _engine && boosters == _boosters &&
                 tankStretch.Equals(_tankStretch) && fairingBand == _fairingBand &&
                 fairingStretch.Equals(_fairingStretch) && fins == _fins && titanium == _titanium &&
-                antenna == _antenna && sensor == _sensor;
+                antenna == _antenna && sensor == _sensor && crewed == _crewed;
         }
 
         public void Store(int tier, int engine, bool boosters, double tankStretch, int fairingBand,
-            double fairingStretch, bool fins, bool titanium, bool antenna, bool sensor)
+            double fairingStretch, bool fins, bool titanium, bool antenna, bool sensor, bool crewed = false)
         {
             _hasState = true;
             _tier = tier;
@@ -71,6 +76,7 @@ namespace Starbase.Presentation.Views
             _titanium = titanium;
             _antenna = antenna;
             _sensor = sensor;
+            _crewed = crewed;
         }
     }
 }

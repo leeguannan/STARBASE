@@ -20,6 +20,7 @@ namespace Starbase.Presentation.Views
         private readonly ObjectPool<PooledVehicleView> _boosters;
         private readonly ObjectPool<PooledEffectView> _mist;
         private readonly ObjectPool<PooledEffectView> _bursts;
+        private readonly ObjectPool<PooledCrewEscapeView> _crewEscapes;
         private readonly MeshRenderer _vabProgress;
         private readonly Vector3 _vabWorld;
         private readonly Vector3 _padWorld;
@@ -28,6 +29,9 @@ namespace Starbase.Presentation.Views
         private readonly float _vabDoorWidth;
         private TelemetryHud _hud;
         private PipelineOrchestrator _orchestrator;
+        private bool _lastCrewedPreview;
+        private int _crewEscapeDispatches;
+        private int _crewEscapeSafeLandings;
 
         public SpaceportWorldView(Transform parent, PresentationRules rules, StageMaterials materials)
         {
@@ -50,11 +54,15 @@ namespace Starbase.Presentation.Views
             _boosters = new ObjectPool<PooledVehicleView>(rules.Pools.BoosterCount, CreateBooster, ShowVehicle, HideVehicle);
             _mist = new ObjectPool<PooledEffectView>(rules.Pools.MistCount, CreateMist, ShowEffect, HideEffect);
             _bursts = new ObjectPool<PooledEffectView>(rules.Pools.BurstCount, CreateBurst, ShowEffect, HideEffect);
+            _crewEscapes = new ObjectPool<PooledCrewEscapeView>(rules.Pools.CrewEscapeCount, CreateCrewEscape, null, HideCrewEscape);
         }
 
         public Camera Camera { get { return _camera; } }
         public bool IsStageVisible { get { return _stageRoot != null && _stageRoot.gameObject.activeSelf; } }
         public RocketAssembler Assembler { get { return _assembler; } }
+        public int CrewEscapeDispatches { get { return _crewEscapeDispatches; } }
+        public int CrewEscapeSafeLandings { get { return _crewEscapeSafeLandings; } }
+        public int ActiveCrewEscapeCount { get { return _crewEscapes != null ? _crewEscapes.ActiveCount : 0; } }
 
         /// <summary>Base geometry stays resident; only draw participation changes during flight.</summary>
         public void SetStageVisible(bool visible)
@@ -79,6 +87,7 @@ namespace Starbase.Presentation.Views
             _orchestrator.OnBottleneckChanged += HandleBottleneckChanged;
             _orchestrator.OnRocketModuleUpgraded += HandleRocketModuleUpgraded;
             _orchestrator.OnActiveRocketTierChanged += HandleActiveTierChanged;
+            _orchestrator.OnCrewEscapeTriggered += HandleCrewEscapeTriggered;
             _hud.Bind(orchestrator);
         }
 
@@ -86,6 +95,7 @@ namespace Starbase.Presentation.Views
         {
             float dt = IsFinitePositive(deltaTime) ? deltaTime : 0f;
             UpdateVabAssembly();
+            RefreshCrewedPreview();
             for (int i = 0; i < _rockets.Capacity; i++)
             {
                 PooledVehicleView view = _rockets.GetAt(i);
@@ -100,6 +110,7 @@ namespace Starbase.Presentation.Views
             }
             UpdateEffects(_mist, dt);
             UpdateEffects(_bursts, dt);
+            UpdateCrewEscapes(dt);
         }
 
         public void Dispose()
@@ -115,6 +126,7 @@ namespace Starbase.Presentation.Views
                 _orchestrator.OnBottleneckChanged -= HandleBottleneckChanged;
                 _orchestrator.OnRocketModuleUpgraded -= HandleRocketModuleUpgraded;
                 _orchestrator.OnActiveRocketTierChanged -= HandleActiveTierChanged;
+                _orchestrator.OnCrewEscapeTriggered -= HandleCrewEscapeTriggered;
                 _orchestrator = null;
             }
             _hud = null;
@@ -161,12 +173,30 @@ namespace Starbase.Presentation.Views
         private void ApplyRocketAppearance(PooledVehicleView view)
         {
             if (view == null || view.Rig == null || _orchestrator == null) { return; }
+            RocketInstance rocket = view.SimulationIdentity as RocketInstance;
+            bool crewed = (view.Mode == VehicleVisualMode.VabTransfer && _orchestrator.CrewedModeEnabled && _orchestrator.IsCrewedActiveRocketCertified)
+                || (rocket != null && rocket.Crewed);
             _assembler.Apply(view, _orchestrator.ActiveRocket.Tier, _orchestrator.RocketModuleLevel(RocketModuleKind.Engine),
                 _orchestrator.RocketModuleLevel(RocketModuleKind.Tank),
                 _orchestrator.RocketModuleLevel(RocketModuleKind.Fairing),
                 _orchestrator.RocketModuleLevel(RocketModuleKind.Aerodynamics),
-                _orchestrator.RocketModuleLevel(RocketModuleKind.Avionics));
+                _orchestrator.RocketModuleLevel(RocketModuleKind.Avionics), crewed);
             view.SetThrust(view.Mode == VehicleVisualMode.Ascent);
+        }
+
+        private void RefreshCrewedPreview()
+        {
+            if (_orchestrator == null) { return; }
+            bool crewedPreview = _orchestrator.CrewedModeEnabled && _orchestrator.IsCrewedActiveRocketCertified;
+            if (crewedPreview == _lastCrewedPreview) { return; }
+            _lastCrewedPreview = crewedPreview;
+            // The next held rocket switches its socketed capsule/tower immediately when the mode changes.
+            for (int i = 0; i < _rockets.Capacity; i++)
+            {
+                if (!_rockets.IsInUse(i)) { continue; }
+                PooledVehicleView view = _rockets.GetAt(i);
+                if (view.Mode == VehicleVisualMode.VabTransfer) { ApplyRocketAppearance(view); }
+            }
         }
 
         private void HandleRocketLaunched(object sender, RocketLaunchedEventArgs e)
@@ -185,8 +215,69 @@ namespace Starbase.Presentation.Views
             }
             view.LaunchAccepted = true;
             view.AscentStartAge = Math.Max(view.Age, (float)_rules.Timing.TransferDurationSec);
+            ApplyRocketAppearance(view);
             SpawnMist(_padWorld);
             if (_hud != null) { _hud.RequestRefresh(); }
+        }
+
+        private void HandleCrewEscapeTriggered(object sender, CrewEscapeTriggeredEventArgs e)
+        {
+            PooledVehicleView rocketView = Find(_rockets, e.Rocket);
+            Vector3 origin = _padWorld + new Vector3(0f, 1.82f, -0.04f);
+            if (rocketView != null)
+            {
+                origin = rocketView.Root.position + new Vector3(0f, 1.82f, -0.04f);
+                _rockets.Release(rocketView);
+            }
+            PooledCrewEscapeView escape = _crewEscapes.Acquire();
+            if (escape == null)
+            {
+                // The radio alert is owned by SpaceportRuntime and remains readable even if all visual slots are busy.
+                return;
+            }
+            _crewEscapeDispatches++;
+            escape.Age = 0f;
+            escape.Duration = Math.Max(0.8f, (float)_rules.Timing.AscentDurationSec * 0.32f);
+            escape.ArcHeight = Math.Max(0.9f, (float)_rules.Layout.FlightTopY * 0.28f);
+            escape.SpinDegrees = 28f;
+            escape.FlameCutoff = 0.58f;
+            escape.Origin = origin;
+            escape.Destination = _recoveryWorld + new Vector3(0f, 0.46f, 0f);
+            escape.Root.position = origin;
+            escape.Root.rotation = Quaternion.identity;
+            escape.Flame.enabled = true;
+            escape.Root.gameObject.SetActive(true);
+        }
+
+        private void UpdateCrewEscapes(float dt)
+        {
+            for (int i = 0; i < _crewEscapes.Capacity; i++)
+            {
+                if (!_crewEscapes.IsInUse(i)) { continue; }
+                PooledCrewEscapeView escape = _crewEscapes.GetAt(i);
+                escape.Age += dt;
+                float t = escape.Duration > 0f ? Mathf.Clamp01(escape.Age / escape.Duration) : 1f;
+                if (t >= 1f)
+                {
+                    _crewEscapes.Release(escape);
+                    _crewEscapeSafeLandings++;
+                    SpawnBurst(escape.Destination + new Vector3(0f, -0.10f, 0f), _materials.Green, 1.05f);
+                    if (_hud != null) { _hud.AnnounceCrewSafeLanding(); }
+                    continue;
+                }
+                float horizontal = t * t * (3f - 2f * t);
+                Vector3 position = Vector3.Lerp(escape.Origin, escape.Destination, horizontal);
+                position.y = Mathf.Lerp(escape.Origin.y, escape.Destination.y, t) + 4f * escape.ArcHeight * t * (1f - t);
+                escape.Root.position = position;
+                escape.Root.rotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * Mathf.PI) * escape.SpinDegrees);
+                bool thrust = t < escape.FlameCutoff;
+                escape.Flame.enabled = thrust;
+                if (thrust)
+                {
+                    float pulse = 0.88f + 0.14f * Mathf.Sin(escape.Age * (float)_rules.Timing.FlamePulseRadiansPerSec);
+                    escape.Flame.transform.localScale = new Vector3(0.17f * pulse, 0.25f * pulse, 0.17f * pulse);
+                }
+            }
         }
 
         private void HandleStageRevenue(object sender, LaunchStageRevenueEventArgs e)
@@ -526,6 +617,20 @@ namespace Starbase.Presentation.Views
             return CreateEffect("StageBurst", _materials.FlameCore);
         }
 
+        private PooledCrewEscapeView CreateCrewEscape()
+        {
+            GameObject root = new GameObject("PooledCrewEscapeCapsule");
+            root.transform.SetParent(_stageRoot, false);
+            Block(root.transform, "EscapeCapsuleBody", PrimitiveType.Sphere, Vector3.zero, new Vector3(0.32f, 0.38f, 0.32f), _materials.Titanium);
+            Block(root.transform, "EscapeCapsuleWindowRing", PrimitiveType.Cylinder, new Vector3(0f, 0.015f, 0f), new Vector3(0.335f, 0.042f, 0.335f), _materials.Cyan);
+            Block(root.transform, "EscapeCapsuleHeatShield", PrimitiveType.Cylinder, new Vector3(0f, -0.155f, 0f), new Vector3(0.30f, 0.035f, 0.30f), _materials.DarkSteel);
+            Block(root.transform, "EscapeCapsuleAbortMotor", PrimitiveType.Cylinder, new Vector3(0f, 0.20f, 0f), new Vector3(0.105f, 0.085f, 0.105f), _materials.Orange);
+            GameObject flame = Block(root.transform, "EscapeMotorPlume", PrimitiveType.Cylinder, new Vector3(0f, -0.38f, 0f), new Vector3(0.17f, 0.25f, 0.17f), _materials.FlameOuter);
+            MeshRenderer flameRenderer = flame.GetComponent<MeshRenderer>();
+            flameRenderer.enabled = false;
+            return new PooledCrewEscapeView(root.transform, flameRenderer);
+        }
+
         private PooledEffectView CreateEffect(string name, Material material)
         {
             GameObject root = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -546,6 +651,7 @@ namespace Starbase.Presentation.Views
         }
 
         private static void HideVehicle(PooledVehicleView view) { view.Hide(); }
+        private static void HideCrewEscape(PooledCrewEscapeView view) { view.Hide(); }
         private static void ShowEffect(PooledEffectView view)
         {
             if (!view.Root.activeSelf) { view.Root.SetActive(true); }

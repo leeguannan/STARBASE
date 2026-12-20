@@ -9,7 +9,7 @@ namespace Starbase.Data.Persistence
     /// </summary>
     public sealed class SaveData
     {
-        public int SchemaVersion { get; set; } = 2;
+        public int SchemaVersion { get; set; } = 3;
         public long LastSavedUnixSec { get; set; }
         public int ActiveRocketTier { get; set; } = 1;
         public SaveEconomyData Economy { get; set; } = new SaveEconomyData();
@@ -20,6 +20,7 @@ namespace Starbase.Data.Persistence
         public SaveMilestoneData Milestones { get; set; } = new SaveMilestoneData();
         public SaveOfflineLedgerData Offline { get; set; } = new SaveOfflineLedgerData();
         public SavePrecisionRecoveryData PrecisionRecovery { get; set; } = new SavePrecisionRecoveryData();
+        public SaveCrewedProgramData CrewedProgram { get; set; } = new SaveCrewedProgramData();
     }
 
     public sealed class SaveEconomyData
@@ -74,5 +75,17 @@ namespace Starbase.Data.Persistence
         public int StoredCharges { get; set; }
         public int LaunchProgress { get; set; }
         public int ComboCount { get; set; }
+    }
+
+    /// <summary>Version-3 human-rating purchases and flight record. Older saves receive no retroactive unlocks.</summary>
+    public sealed class SaveCrewedProgramData
+    {
+        public bool HasCrewPod { get; set; }
+        public bool HasEscapeTower { get; set; }
+        public bool CrewedModeEnabled { get; set; }
+        public long CrewedLaunches { get; set; }
+        public long CrewedSuccesses { get; set; }
+        public long EscapeSuccesses { get; set; }
+        public double Reputation { get; set; }
     }
 }

@@ -37,6 +37,8 @@ namespace Starbase.Presentation.Runtime
         public PipelineOrchestrator Orchestrator { get; private set; }
         public SaveManager SaveManager { get; private set; }
         public IPlatformService Platform { get { return _platform; } }
+        /// <summary>Optional deterministic entropy supplied by a play-mode harness before boot completes.</summary>
+        public IRandomSource RandomSource { get; set; }
 
         public void Begin(IAssetService assets, SpaceportRuntime runtime)
         {
@@ -105,7 +107,7 @@ namespace Starbase.Presentation.Runtime
             {
                 GameConfigDocuments documents = new GameConfigDocuments(_texts[0], _texts[1], _texts[2], _texts[3], _texts[4]);
                 PresentationRules presentation;
-                PipelineOrchestrator orchestrator = GameBootFactory.CreateOrchestrator(documents, out presentation);
+                PipelineOrchestrator orchestrator = GameBootFactory.CreateOrchestrator(documents, out presentation, RandomSource);
                 _runtime.Prepare(presentation);
                 SaveManager saveManager = new SaveManager(orchestrator, _platform, presentation);
                 _runtime.Bind(orchestrator, saveManager, _platform);

@@ -40,7 +40,8 @@
     "boosterCount": 2,
     "mistCount": 6,
     "burstCount": 4,
-    "popupCount": 8
+    "popupCount": 8,
+    "crewEscapeCount": 2
   },
   "hud": {
     "referenceWidth": 1080.0,

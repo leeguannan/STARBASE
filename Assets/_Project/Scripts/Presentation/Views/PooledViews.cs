@@ -65,6 +65,30 @@ namespace Starbase.Presentation.Views
         }
     }
 
+    /// <summary>A prebuilt LAS capsule. Only its transform, plume and activity change in flight.</summary>
+    public sealed class PooledCrewEscapeView
+    {
+        public PooledCrewEscapeView(Transform root, MeshRenderer flame)
+        {
+            Root = root; Flame = flame;
+        }
+        public Transform Root { get; private set; }
+        public MeshRenderer Flame { get; private set; }
+        public float Age;
+        public float Duration;
+        public float ArcHeight;
+        public float SpinDegrees;
+        public float FlameCutoff;
+        public Vector3 Origin;
+        public Vector3 Destination;
+        public void Hide()
+        {
+            Age = 0f;
+            if (Flame != null) { Flame.enabled = false; }
+            if (Root != null && Root.gameObject.activeSelf) { Root.gameObject.SetActive(false); }
+        }
+    }
+
     /// <summary>One preallocated TMP label used for payout and recovery feedback.</summary>
     public sealed class PooledPopupView
     {

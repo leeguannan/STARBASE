@@ -230,7 +230,7 @@ namespace Starbase.Tests.EditMode
         [Test]
         public void RocketPerformance_MatchesHeightAndReliabilityEquations_AndEnforcesCrewGate()
         {
-            var pipeline = PipelineTestBed.Create();
+            var pipeline = PipelineTestBed.Create(economy: new EconomyState(BigDouble.FromLong(20000), 200.0));
             RocketPerformanceResult tier1 = pipeline.EvaluateActiveRocketPerformance();
             Assert.That(tier1.TheoreticalMaxHeightKm, Is.EqualTo(57.75).Within(1e-12));
             Assert.That(tier1.AutomaticHeightKm, Is.EqualTo(46.2).Within(1e-12));
@@ -247,19 +247,20 @@ namespace Starbase.Tests.EditMode
             Assert.That(upgraded.CanLaunchCrewed, Is.False);
             Throws<InvalidOperationException>(() => pipeline.EvaluatePerformance(pipeline.ActiveRocket, true));
 
-            pipeline.ConfigureCrewManifest(true, false);
+            Assert.That(pipeline.TryUnlockCrewedModule(CrewedModuleKind.CrewPod), Is.EqualTo(CrewedModulePurchaseResult.Purchased));
             Assert.That(pipeline.EvaluateActiveRocketPerformance().CrewManifestComplete, Is.False);
             Throws<InvalidOperationException>(() => pipeline.EvaluatePerformance(pipeline.ActiveRocket, true));
-            pipeline.ConfigureCrewManifest(true, true);
+            Assert.That(pipeline.TryUnlockCrewedModule(CrewedModuleKind.EscapeTower), Is.EqualTo(CrewedModulePurchaseResult.Purchased));
             Assert.That(pipeline.EvaluateActiveRocketPerformance().CrewManifestComplete, Is.True);
             Assert.That(pipeline.EvaluateActiveRocketPerformance().CanLaunchCrewed, Is.True);
             RocketPerformanceResult crewed = pipeline.EvaluatePerformance(pipeline.ActiveRocket, true);
             Assert.That(crewed.CanLaunchCrewed, Is.True);
             Assert.That(crewed.Reliability, Is.EqualTo(0.91).Within(1e-12));
 
-            var lowReliability = PipelineTestBed.Create();
+            var lowReliability = PipelineTestBed.Create(economy: new EconomyState(BigDouble.FromLong(20000), 200.0));
             lowReliability.SelectRocket(2);
-            lowReliability.ConfigureCrewManifest(true, true);
+            Assert.That(lowReliability.TryUnlockCrewedModule(CrewedModuleKind.CrewPod), Is.EqualTo(CrewedModulePurchaseResult.Purchased));
+            Assert.That(lowReliability.TryUnlockCrewedModule(CrewedModuleKind.EscapeTower), Is.EqualTo(CrewedModulePurchaseResult.Purchased));
             RocketPerformanceResult tier2Baseline = lowReliability.EvaluateActiveRocketPerformance();
             Assert.That(tier2Baseline.Reliability, Is.EqualTo(0.815).Within(1e-12));
             Assert.That(tier2Baseline.CrewManifestComplete, Is.True);

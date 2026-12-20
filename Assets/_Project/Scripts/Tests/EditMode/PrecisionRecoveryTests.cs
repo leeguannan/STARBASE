@@ -247,7 +247,7 @@ namespace Starbase.Tests.EditMode
         }
 
         [Test]
-        public void SaveV2_RoundTripsChargesProgressAndCombo_AndLegacyV1MigratesWithoutWindfall()
+        public void Save_RoundTripsChargesProgressAndCombo_AndLegacyV1MigratesWithoutWindfall()
         {
             PipelineOrchestrator pipeline = PipelineTestBed.Create();
             pipeline.ReportAltitude(100.0);
@@ -257,9 +257,9 @@ namespace Starbase.Tests.EditMode
             pipeline.CommitRecovery(pipeline.BeginRecoveryAttempt(), 0.5, 1.0);
             for (int i = 0; i < 40000 && pipeline.RecoveryCharges < 2; i++) { pipeline.Tick(0.05); }
             string json = SaveSerializer.Serialize(pipeline.ExportSaveSnapshot(1234L));
-            Assert.That(json, Does.Contain("\"schemaVersion\":2"));
+            Assert.That(json, Does.Contain("\"schemaVersion\":" + SaveMigrationPipeline.CurrentVersion.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             SaveData parsed = SaveSerializer.Deserialize(json);
-            Assert.That(parsed.SchemaVersion, Is.EqualTo(2));
+            Assert.That(parsed.SchemaVersion, Is.EqualTo(SaveMigrationPipeline.CurrentVersion));
             Assert.That(parsed.PrecisionRecovery.StoredCharges, Is.EqualTo(pipeline.RecoveryCharges));
             Assert.That(parsed.PrecisionRecovery.LaunchProgress, Is.EqualTo(pipeline.RecoveryLaunchProgress));
             Assert.That(parsed.PrecisionRecovery.ComboCount, Is.EqualTo(1));
@@ -269,7 +269,7 @@ namespace Starbase.Tests.EditMode
             Assert.That(restored.RecoveryLaunchProgress, Is.EqualTo(parsed.PrecisionRecovery.LaunchProgress));
             Assert.That(restored.RecoveryComboCount, Is.EqualTo(1));
 
-            string legacy = json.Replace("\"schemaVersion\":2", "\"schemaVersion\":1");
+            string legacy = json.Replace("\"schemaVersion\":" + SaveMigrationPipeline.CurrentVersion.ToString(System.Globalization.CultureInfo.InvariantCulture), "\"schemaVersion\":1");
             int recovery = legacy.IndexOf(",\"precisionRecovery\":", StringComparison.Ordinal);
             Assert.That(recovery, Is.GreaterThan(0));
             legacy = legacy.Substring(0, recovery) + "}";
@@ -277,6 +277,8 @@ namespace Starbase.Tests.EditMode
             Assert.That(migrated.SchemaVersion, Is.EqualTo(SaveMigrationPipeline.CurrentVersion));
             Assert.That(migrated.PrecisionRecovery, Is.Not.Null);
             Assert.That(migrated.PrecisionRecovery.StoredCharges, Is.Zero, "Migration never gifts manual attempts.");
+            Assert.That(migrated.CrewedProgram.HasCrewPod, Is.False, "Migration never gifts human-rated hardware.");
+            Assert.That(migrated.CrewedProgram.CrewedLaunches, Is.Zero);
             Assert.That(migrated.Economy.CashMantissa, Is.EqualTo(parsed.Economy.CashMantissa));
             Assert.That(migrated.Economy.Science, Is.EqualTo(parsed.Economy.Science));
             var missing = Assert.Throws<SaveFormatException>((TestDelegate)(() => SaveSerializer.Deserialize(json.Replace(",\"precisionRecovery\":", ",\"obsoleteRecovery\":"))));

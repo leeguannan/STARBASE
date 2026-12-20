@@ -70,7 +70,8 @@ namespace Starbase.Data.Configuration
             RocketModuleRules rocketModules,
             OfflineEarningsConfig offlineEarnings,
             ManualFlightRules manualFlight,
-            PrecisionRecoveryRules precisionRecovery)
+            PrecisionRecoveryRules precisionRecovery,
+            CrewedProgramRules crewedProgram)
         {
             SchemaVersion = schemaVersion;
             BottleneckThresholdRatio = bottleneckThresholdRatio;
@@ -102,6 +103,7 @@ namespace Starbase.Data.Configuration
             OfflineEarnings = offlineEarnings;
             ManualFlight = manualFlight;
             PrecisionRecovery = precisionRecovery;
+            CrewedProgram = crewedProgram;
         }
 
         public int SchemaVersion { get; private set; }
@@ -134,6 +136,7 @@ namespace Starbase.Data.Configuration
         public OfflineEarningsConfig OfflineEarnings { get; private set; }
         public ManualFlightRules ManualFlight { get; private set; }
         public PrecisionRecoveryRules PrecisionRecovery { get; private set; }
+        public CrewedProgramRules CrewedProgram { get; private set; }
 
         internal static PipelineRules FromJson(JsonValue root, int schemaVersion)
         {
@@ -276,12 +279,15 @@ namespace Starbase.Data.Configuration
                 ConfigFields.Object(ConfigFields.Required(root, "manualFlight", Path), Path + ".manualFlight"));
             PrecisionRecoveryRules precisionRecovery = PrecisionRecoveryRules.FromJson(
                 ConfigFields.Object(ConfigFields.Required(root, "precisionRecovery", Path), Path + ".precisionRecovery"));
+            CrewedProgramRules crewedProgram = CrewedProgramRules.FromJson(
+                ConfigFields.Required(root, "crewedProgram", Path), crewThreshold, reliabilityCap);
 
             return new PipelineRules(schemaVersion, threshold, bonus, capacity, Array.AsReadOnly(stages),
                 engineHeight, tankHeight, aeroHeight, autoFactor, reliabilityCap, avionics, aeroReliability,
                 padSafety, crewThreshold, initialEngine, initialTank, initialAero, initialAvionics,
                 initialPadSafety, buildMultiplier, crewMultiplier, boostMultiplier, salvageShare,
-                salvageScience, fairingIncome, initialFairing, rocketModules, offlineEarnings, manualFlight, precisionRecovery);
+                salvageScience, fairingIncome, initialFairing, rocketModules, offlineEarnings, manualFlight, precisionRecovery,
+                crewedProgram);
         }
     }
 }

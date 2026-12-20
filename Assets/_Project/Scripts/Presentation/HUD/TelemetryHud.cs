@@ -24,6 +24,13 @@ namespace Starbase.Presentation.HUD
         private const int FacilityCount = 3;
         private const int TrackCount = 3;
         private const int GenerationCount = 4;
+        private const int CrewGateCount = 4;
+
+        private enum CrewFeedback
+        {
+            None = 0, Enabled, Disabled, DeniedUnsupported, DeniedReliability, DeniedPod, DeniedTower,
+            PurchasedPod, PurchasedTower, InsufficientCash, InsufficientScience, AlreadyOwned
+        }
 
         private readonly PresentationRules _rules;
         private readonly PresentationPaletteConfig _palette;
@@ -62,6 +69,47 @@ namespace Starbase.Presentation.HUD
         private readonly TextMeshProUGUI _recoveryEnergyLabel;
         private readonly RectTransform[] _recoveryFillRects = new RectTransform[8];
         private int _recoveryCellCount;
+        private Image _recoveryEnergyStrip;
+        private Button _humanRatingTabButton;
+        private TextMeshProUGUI _humanRatingTabLabel;
+        private GameObject _humanRatingPage;
+        private Image _crewStatusBand;
+        private Image _crewStatusRail;
+        private TextMeshProUGUI _crewVerdictValue;
+        private TextMeshProUGUI _crewSummaryValue;
+        private TextMeshProUGUI _crewModeBadge;
+        private TextMeshProUGUI _crewReliabilityGateCaption;
+        private readonly TextMeshProUGUI[] _crewGateValues = new TextMeshProUGUI[CrewGateCount];
+        private readonly Image[] _crewGateRails = new Image[CrewGateCount];
+        private Button _researchCrewPodButton;
+        private Button _researchEscapeTowerButton;
+        private TextMeshProUGUI _researchCrewPodLabel;
+        private TextMeshProUGUI _researchEscapeTowerLabel;
+        private TextMeshProUGUI _crewFeedbackValue;
+        private Button _crewedModeToggleButton;
+        private TextMeshProUGUI _crewedModeToggleLabel;
+        private TextMeshProUGUI _crewRecordValue;
+        private TextMeshProUGUI _crewTermsValue;
+        private GameObject _crewRadioBanner;
+        private Image _crewRadioRail;
+        private TextMeshProUGUI _crewRadioText;
+        private CrewFeedback _crewFeedback = CrewFeedback.None;
+        private float _crewRadioRemaining;
+        private FixedTextBuffer _crewVerdictLine;
+        private FixedTextBuffer _crewSummaryLine;
+        private FixedTextBuffer _crewModeLine;
+        private FixedTextBuffer _crewGenerationLine;
+        private FixedTextBuffer _crewReliabilityLine;
+        private FixedTextBuffer _crewReliabilityCaption;
+        private FixedTextBuffer _crewPodLine;
+        private FixedTextBuffer _crewTowerLine;
+        private FixedTextBuffer _crewPodButtonLine;
+        private FixedTextBuffer _crewTowerButtonLine;
+        private FixedTextBuffer _crewToggleLine;
+        private FixedTextBuffer _crewFeedbackLine;
+        private FixedTextBuffer _crewRecordLine;
+        private FixedTextBuffer _crewTermsLine;
+        private FixedTextBuffer _crewRadioLine;
         private sealed class MilestoneCelebrationSlot
         {
             public FixedTextBuffer Text = new FixedTextBuffer(128);
@@ -113,7 +161,8 @@ namespace Starbase.Presentation.HUD
         private bool _moduleCacheValid;
         private bool _generationCacheValid;
         private PooledPopupView _noticePopup;
-        private bool _showingFacilities;
+        private int _drawerPage;
+        private bool _showingHumanRating;
         private int _generationStateCache;
         private int _selectedTierCache;
         private int _nextCelebrationSlot;
@@ -254,21 +303,25 @@ namespace Starbase.Presentation.HUD
             bottomRail.rectTransform.offsetMin = new Vector2(0f, -3f); bottomRail.rectTransform.offsetMax = Vector2.zero;
 
             float tabHeight = 52f;
-            float tabWidth = ((float)h.ReferenceWidth - 2f * (float)h.SideMargin - 2f * pad - 30f) / 4f;
+            float tabGap = 8f;
+            float tabWidth = ((float)h.ReferenceWidth - 2f * (float)h.SideMargin - 2f * pad - 4f * tabGap) / 5f;
+            float tabFontSize = (float)h.SmallFontSize - 6f;
             // Manual flight leads the rail as the primary amber call to action.
             _manualFlightButton = CreateActionButton(bottom.transform, font, "ManualFlightButton", pad, 18f, tabWidth, tabHeight,
-                (float)h.SmallFontSize + 1f, "MANUAL FLIGHT", out _manualFlightLabel);
+                tabFontSize, "MANUAL FLIGHT", out _manualFlightLabel);
             ColorBlock manualColors = _manualFlightButton.colors;
             manualColors.normalColor = _amber;
             manualColors.highlightedColor = _orange;
             manualColors.selectedColor = _amber;
             _manualFlightButton.colors = manualColors;
-            _facilitiesTabButton = CreateActionButton(bottom.transform, font, "FacilitiesTabButton", pad + tabWidth + 10f, 18f, tabWidth, tabHeight,
-                (float)h.SmallFontSize + 1f, "FACTORIES", out _facilitiesTabLabel);
-            _zoneToggleButton = CreateActionButton(bottom.transform, font, "FlightZoneToggleButton", pad + 2f * (tabWidth + 10f), 18f, tabWidth, tabHeight,
-                (float)h.SmallFontSize + 1f, "ZONE VIEW", out _zoneToggleLabel);
-            _assemblyTabButton = CreateActionButton(bottom.transform, font, "AssemblyTabButton", pad + 3f * (tabWidth + 10f), 18f, tabWidth, tabHeight,
-                (float)h.SmallFontSize + 1f, "ASSEMBLER", out _assemblyTabLabel);
+            _humanRatingTabButton = CreateActionButton(bottom.transform, font, "HumanRatingTabButton", pad + (tabWidth + tabGap), 18f, tabWidth, tabHeight,
+                tabFontSize, "HUMAN RATING", out _humanRatingTabLabel);
+            _assemblyTabButton = CreateActionButton(bottom.transform, font, "AssemblyTabButton", pad + 2f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
+                tabFontSize, "ASSEMBLER", out _assemblyTabLabel);
+            _facilitiesTabButton = CreateActionButton(bottom.transform, font, "FacilitiesTabButton", pad + 3f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
+                tabFontSize, "FACTORIES", out _facilitiesTabLabel);
+            _zoneToggleButton = CreateActionButton(bottom.transform, font, "FlightZoneToggleButton", pad + 4f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
+                tabFontSize, "ZONE VIEW", out _zoneToggleLabel);
 
             RectTransform facilities = CreatePage(bottom.transform, "FacilitiesPage");
             _facilitiesPage = facilities.gameObject;
@@ -337,6 +390,7 @@ namespace Starbase.Presentation.HUD
 
             // Booster recovery bank: one authored cell per spendable charge, with a live partial fill.
             Image recoveryStrip = MakePanel(bottom.transform, "RecoveryEnergyStrip", _palette.HudButtonDisabled);
+            _recoveryEnergyStrip = recoveryStrip;
             AnchorAt(recoveryStrip.rectTransform, pad, 688f, 964f, 86f);
             Color stripColor = recoveryStrip.color; stripColor.a = 0.42f; recoveryStrip.color = stripColor;
             _recoveryEnergyLabel = MakeText(recoveryStrip.transform, "RecoveryEnergyLabel", font, (float)h.SmallFontSize - 5f, _amber, TextAlignmentOptions.Left, "RECOVERY CELLS");
@@ -361,6 +415,7 @@ namespace Starbase.Presentation.HUD
             recoveryColors.selectedColor = _amber;
             recoveryColors.pressedColor = _orange;
             _recoveryButton.colors = recoveryColors;
+            CreateHumanRatingPage(bottom.transform, font);
 
             GameObject popupLayer = new GameObject("PooledYieldLayer", typeof(RectTransform));
             popupLayer.transform.SetParent(_canvasRoot.transform, false);
@@ -371,6 +426,7 @@ namespace Starbase.Presentation.HUD
             for (int i = 0; i < _celebrationSlots.Length; i++) { _celebrationSlots[i] = new MilestoneCelebrationSlot(); }
             _celebrations = new MilestoneCelebrationQueue<MilestoneCelebrationSlot>(milestone.CelebrationQueueCapacity);
             _celebrationBanner = CreateCelebrationBanner(font, milestoneTop + (float)milestone.PanelHeight + (float)milestone.PanelGap);
+            CreateCrewRadioBanner(font, milestoneTop + (float)milestone.PanelHeight + (float)milestone.PanelGap + (float)milestone.BannerHeight + 8f);
             CreateOfflineModal(font, out _offlineModal, out _offlineDurationValue, out _offlineBaseValue, out _offlineRewardedValue,
                 out _offlineStatus, out _offlineDirectButton, out _offlineRewardedButton, out _offlineDirectLabel, out _offlineRewardedLabel);
             _vabLine = new FixedTextBuffer(48);
@@ -392,6 +448,10 @@ namespace Starbase.Presentation.HUD
             _boundOrchestrator = orchestrator ?? throw new ArgumentNullException(nameof(orchestrator));
             _facilitiesTabButton.onClick.AddListener(ShowFacilitiesPage);
             _assemblyTabButton.onClick.AddListener(ShowAssemblyPage);
+            _humanRatingTabButton.onClick.AddListener(ShowHumanRatingPage);
+            _researchCrewPodButton.onClick.AddListener(ResearchCrewPod);
+            _researchEscapeTowerButton.onClick.AddListener(ResearchEscapeTower);
+            _crewedModeToggleButton.onClick.AddListener(ToggleCrewedMode);
             _manualFlightButton.onClick.AddListener(RequestManualFlight);
             _recoveryButton.onClick.AddListener(RequestRecovery);
             _facilityButtons[0].onClick.AddListener(UpgradeVabSpeed);
@@ -486,6 +546,7 @@ namespace Starbase.Presentation.HUD
             RefreshOfflineModal();
             RefreshZoneControl();
             RefreshRecoveryControl(orchestrator);
+            UpdateCrewRadio(safeDelta);
         }
 
         public void SpawnPopup(Vector3 worldPosition, string text, PopupTone tone)
@@ -552,6 +613,10 @@ namespace Starbase.Presentation.HUD
             {
                 _facilitiesTabButton.onClick.RemoveListener(ShowFacilitiesPage);
                 _assemblyTabButton.onClick.RemoveListener(ShowAssemblyPage);
+                _humanRatingTabButton.onClick.RemoveListener(ShowHumanRatingPage);
+                _researchCrewPodButton.onClick.RemoveListener(ResearchCrewPod);
+                _researchEscapeTowerButton.onClick.RemoveListener(ResearchEscapeTower);
+                _crewedModeToggleButton.onClick.RemoveListener(ToggleCrewedMode);
                 _manualFlightButton.onClick.RemoveListener(RequestManualFlight);
                 _recoveryButton.onClick.RemoveListener(RequestRecovery);
                 _facilityButtons[0].onClick.RemoveListener(UpgradeVabSpeed);
@@ -657,6 +722,272 @@ namespace Starbase.Presentation.HUD
             _recoveryButtonLabel.color = available ? _dark : _muted;
         }
 
+        private void ResearchCrewPod() { PurchaseCrewedModule(CrewedModuleKind.CrewPod); }
+        private void ResearchEscapeTower() { PurchaseCrewedModule(CrewedModuleKind.EscapeTower); }
+
+        private void PurchaseCrewedModule(CrewedModuleKind module)
+        {
+            if (_boundOrchestrator == null) { return; }
+            CrewedModulePurchaseResult result = _boundOrchestrator.TryUnlockCrewedModule(module);
+            switch (result)
+            {
+                case CrewedModulePurchaseResult.Purchased:
+                    _crewFeedback = module == CrewedModuleKind.CrewPod ? CrewFeedback.PurchasedPod : CrewFeedback.PurchasedTower;
+                    break;
+                case CrewedModulePurchaseResult.AlreadyOwned: _crewFeedback = CrewFeedback.AlreadyOwned; break;
+                case CrewedModulePurchaseResult.InsufficientCash: _crewFeedback = CrewFeedback.InsufficientCash; break;
+                default: _crewFeedback = CrewFeedback.InsufficientScience; break;
+            }
+            RefreshHumanRating(_boundOrchestrator);
+            _forceRefresh = true;
+        }
+
+        private void ToggleCrewedMode()
+        {
+            if (_boundOrchestrator == null) { return; }
+            if (_boundOrchestrator.CrewedModeEnabled)
+            {
+                _boundOrchestrator.TrySetCrewedMode(false);
+                _crewFeedback = CrewFeedback.Disabled;
+            }
+            else
+            {
+                CrewedCertificationFailure failure = _boundOrchestrator.TrySetCrewedMode(true);
+                switch (failure)
+                {
+                    case CrewedCertificationFailure.None: _crewFeedback = CrewFeedback.Enabled; break;
+                    case CrewedCertificationFailure.UnsupportedGeneration: _crewFeedback = CrewFeedback.DeniedUnsupported; break;
+                    case CrewedCertificationFailure.ReliabilityBelowThreshold: _crewFeedback = CrewFeedback.DeniedReliability; break;
+                    case CrewedCertificationFailure.MissingCrewPod: _crewFeedback = CrewFeedback.DeniedPod; break;
+                    default: _crewFeedback = CrewFeedback.DeniedTower; break;
+                }
+            }
+            RefreshHumanRating(_boundOrchestrator);
+            _forceRefresh = true;
+        }
+
+        private void RefreshHumanRating(PipelineOrchestrator orchestrator)
+        {
+            if (orchestrator == null || _crewVerdictValue == null) { return; }
+            RocketConfig rocket = orchestrator.ActiveRocket;
+            RocketPerformanceResult performance = orchestrator.EvaluateActiveRocketPerformance();
+            double threshold = orchestrator.Rules.CrewedReliabilityThreshold;
+            CrewedCertificationFailure failure = orchestrator.EvaluateCrewedCertification(rocket);
+            bool certified = failure == CrewedCertificationFailure.None;
+            bool generationReady = rocket.SupportsCrew;
+            bool reliabilityReady = performance.Reliability >= threshold;
+            bool podReady = orchestrator.HasCrewPod;
+            bool towerReady = orchestrator.HasEscapeTower;
+            bool armed = orchestrator.CrewedModeEnabled && certified;
+            int passed = (generationReady ? 1 : 0) + (reliabilityReady ? 1 : 0) + (podReady ? 1 : 0) + (towerReady ? 1 : 0);
+
+            Color stateColor = certified ? _green : _amber;
+            _crewStatusRail.color = stateColor;
+            Color bandColor = stateColor; bandColor.a = 0.22f; _crewStatusBand.color = bandColor;
+            _crewVerdictValue.color = stateColor;
+            _crewVerdictLine.Clear();
+            _crewVerdictLine.Append(certified ? "HUMAN RATING // CREW CERTIFIED" : "HUMAN RATING // NOT CERTIFIED");
+            _crewVerdictValue.SetCharArray(_crewVerdictLine.Raw, 0, _crewVerdictLine.Length);
+
+            _crewSummaryLine.Clear();
+            _crewSummaryLine.AppendInt(passed);
+            _crewSummaryLine.Append(" OF 4 GATES CLEAR // ");
+            if (certified)
+            {
+                _crewSummaryLine.Append(orchestrator.CrewedModeEnabled ? "CREWED MODE ARMED" : "READY TO ARM CREWED MODE");
+            }
+            else
+            {
+                _crewSummaryLine.Append("NEXT: ");
+                switch (failure)
+                {
+                    case CrewedCertificationFailure.UnsupportedGeneration: _crewSummaryLine.Append("SELECT A CREW-RATED GENERATION"); break;
+                    case CrewedCertificationFailure.ReliabilityBelowThreshold: _crewSummaryLine.Append("IMPROVE RELIABILITY"); break;
+                    case CrewedCertificationFailure.MissingCrewPod: _crewSummaryLine.Append("RESEARCH CREW POD"); break;
+                    default: _crewSummaryLine.Append("RESEARCH ESCAPE TOWER"); break;
+                }
+            }
+            _crewSummaryValue.color = certified ? _green : _muted;
+            _crewSummaryValue.SetCharArray(_crewSummaryLine.Raw, 0, _crewSummaryLine.Length);
+
+            _crewModeLine.Clear();
+            _crewModeLine.Append(orchestrator.CrewedModeEnabled ? "CREWED MODE // ON" : "CREWED MODE // OFF");
+            _crewModeBadge.color = orchestrator.CrewedModeEnabled ? _green : (certified ? _cyan : _amber);
+            _crewModeBadge.SetCharArray(_crewModeLine.Raw, 0, _crewModeLine.Length);
+
+            _crewGenerationLine.Clear();
+            _crewGenerationLine.Append("T");
+            _crewGenerationLine.AppendInt(rocket.Tier);
+            _crewGenerationLine.Append(generationReady ? " // CREW-RATED" : " // UNSUPPORTED");
+            _crewGateValues[0].SetCharArray(_crewGenerationLine.Raw, 0, _crewGenerationLine.Length);
+            SetCrewGateState(0, generationReady);
+
+            _crewReliabilityLine.Clear();
+            _crewReliabilityCaption.Clear();
+            _crewReliabilityCaption.Append("02  REL >=");
+            _crewReliabilityCaption.AppendFixed(threshold * 100.0, 0);
+            _crewReliabilityCaption.Append('%');
+            _crewReliabilityGateCaption.SetCharArray(_crewReliabilityCaption.Raw, 0, _crewReliabilityCaption.Length);
+            _crewReliabilityLine.AppendFixed(performance.Reliability * 100.0, 1);
+            _crewReliabilityLine.Append(reliabilityReady ? "% // PASS" : "% // FAIL");
+            _crewGateValues[1].SetCharArray(_crewReliabilityLine.Raw, 0, _crewReliabilityLine.Length);
+            SetCrewGateState(1, reliabilityReady);
+
+            _crewPodLine.Clear(); _crewPodLine.Append(podReady ? "INSTALLED // PASS" : "MISSING // FAIL");
+            _crewGateValues[2].SetCharArray(_crewPodLine.Raw, 0, _crewPodLine.Length);
+            SetCrewGateState(2, podReady);
+            _crewTowerLine.Clear(); _crewTowerLine.Append(towerReady ? "INSTALLED // PASS" : "MISSING // FAIL");
+            _crewGateValues[3].SetCharArray(_crewTowerLine.Raw, 0, _crewTowerLine.Length);
+            SetCrewGateState(3, towerReady);
+
+            CrewedProgramRules program = orchestrator.Rules.CrewedProgram;
+            CrewedResearchRules research = program.Research;
+            BigDouble cash = orchestrator.Economy.Cash;
+            double science = orchestrator.Economy.Science;
+            BigDouble podCash = research.CrewPodCashCost;
+            double podScience = research.CrewPodScienceCost;
+            BigDouble towerCash = research.EscapeTowerCashCost;
+            double towerScience = research.EscapeTowerScienceCost;
+            bool canPod = cash >= podCash && science >= podScience;
+            bool canTower = cash >= towerCash && science >= towerScience;
+            _crewPodButtonLine.Clear();
+            if (podReady) { _crewPodButtonLine.Append("INSTALLED // FLIGHT READY"); }
+            else
+            {
+                _crewPodButtonLine.Append("CREW POD  //  "); _crewPodButtonLine.AppendCurrency(podCash);
+                _crewPodButtonLine.Append(" + "); _crewPodButtonLine.AppendFixed(podScience, podScience == Math.Floor(podScience) ? 0 : 1); _crewPodButtonLine.Append(" RP");
+            }
+            _researchCrewPodLabel.SetCharArray(_crewPodButtonLine.Raw, 0, _crewPodButtonLine.Length);
+            StyleResearchButton(_researchCrewPodButton, _researchCrewPodLabel, podReady, canPod);
+            _crewTowerButtonLine.Clear();
+            if (towerReady) { _crewTowerButtonLine.Append("INSTALLED // FLIGHT READY"); }
+            else
+            {
+                _crewTowerButtonLine.Append("ESCAPE TOWER  //  "); _crewTowerButtonLine.AppendCurrency(towerCash);
+                _crewTowerButtonLine.Append(" + "); _crewTowerButtonLine.AppendFixed(towerScience, towerScience == Math.Floor(towerScience) ? 0 : 1); _crewTowerButtonLine.Append(" RP");
+            }
+            _researchEscapeTowerLabel.SetCharArray(_crewTowerButtonLine.Raw, 0, _crewTowerButtonLine.Length);
+            StyleResearchButton(_researchEscapeTowerButton, _researchEscapeTowerLabel, towerReady, canTower);
+
+            _crewToggleLine.Clear();
+            _crewToggleLine.Append(orchestrator.CrewedModeEnabled ? "CREWED MODE // ON  //  PRESS TO DISARM" : (certified ? "CREWED MODE // OFF // ARM CREWED FLIGHTS" : "CREWED MODE // OFF // PRESS TO CERTIFY"));
+            _crewedModeToggleLabel.SetCharArray(_crewToggleLine.Raw, 0, _crewToggleLine.Length);
+            StyleTab(_crewedModeToggleButton, _crewedModeToggleLabel, orchestrator.CrewedModeEnabled);
+
+            _crewFeedbackLine.Clear();
+            Color feedbackColor = _amber;
+            switch (_crewFeedback)
+            {
+                case CrewFeedback.None: _crewFeedbackLine.Append("COMPLETE ALL FOUR GATES OR PRESS CREWED MODE TO CHECK"); feedbackColor = _muted; break;
+                case CrewFeedback.Enabled: _crewFeedbackLine.Append("CREWED MODE ARMED // CREWS ABOARD NEXT ASSEMBLY"); feedbackColor = _green; break;
+                case CrewFeedback.Disabled: _crewFeedbackLine.Append("CREWED MODE DISARMED // AUTOMATIC CARGO REMAINS ACTIVE"); feedbackColor = _cyan; break;
+                case CrewFeedback.DeniedUnsupported: _crewFeedbackLine.Append("CREWED MODE DENIED // SELECT A CREW-RATED GENERATION"); feedbackColor = _orange; break;
+                case CrewFeedback.DeniedReliability: _crewFeedbackLine.Append("CREWED MODE DENIED // RELIABILITY BELOW THRESHOLD"); feedbackColor = _orange; break;
+                case CrewFeedback.DeniedPod: _crewFeedbackLine.Append("CREWED MODE DENIED // CREW POD NOT INSTALLED"); feedbackColor = _orange; break;
+                case CrewFeedback.DeniedTower: _crewFeedbackLine.Append("CREWED MODE DENIED // ESCAPE TOWER NOT INSTALLED"); feedbackColor = _orange; break;
+                case CrewFeedback.PurchasedPod: _crewFeedbackLine.Append("CREW POD INSTALLED // CHECK THE ESCAPE TOWER GATE"); feedbackColor = _green; break;
+                case CrewFeedback.PurchasedTower: _crewFeedbackLine.Append("ESCAPE TOWER INSTALLED // VERIFY ALL FOUR GATES"); feedbackColor = _green; break;
+                case CrewFeedback.InsufficientCash: _crewFeedbackLine.Append("RESEARCH LOCKED // NOT ENOUGH CASH // LEDGER UNCHANGED"); feedbackColor = _orange; break;
+                case CrewFeedback.InsufficientScience: _crewFeedbackLine.Append("RESEARCH LOCKED // NOT ENOUGH RP // LEDGER UNCHANGED"); feedbackColor = _orange; break;
+                default: _crewFeedbackLine.Append("MODULE ALREADY INSTALLED // NO FEE CHARGED"); feedbackColor = _cyan; break;
+            }
+            _crewFeedbackValue.color = feedbackColor;
+            _crewFeedbackValue.SetCharArray(_crewFeedbackLine.Raw, 0, _crewFeedbackLine.Length);
+
+            _crewRecordLine.Clear();
+            _crewRecordLine.Append("LAUNCHES "); _crewRecordLine.AppendInt(orchestrator.CrewedLaunches);
+            _crewRecordLine.Append(" // SUCCESS "); _crewRecordLine.AppendInt(orchestrator.CrewedSuccesses);
+            _crewRecordLine.Append(" // LAS "); _crewRecordLine.AppendInt(orchestrator.CrewEscapeSuccesses);
+            _crewRecordLine.Append(" // CREW LOST "); _crewRecordLine.AppendInt(orchestrator.CrewedCasualties);
+            _crewRecordLine.Append(" // REP "); _crewRecordLine.AppendFixed(orchestrator.CrewedReputation, 1);
+            _crewRecordValue.SetCharArray(_crewRecordLine.Raw, 0, _crewRecordLine.Length);
+
+            CrewedSuccessRewardRules rewards = program.SuccessRewards;
+            EscapeSystemRules escape = program.EscapeSystem;
+            double premium = armed ? orchestrator.ActiveCrewedRevenueMultiplier : 1.0;
+            _crewTermsLine.Clear();
+            _crewTermsLine.Append("ACTIVE PREMIUM x"); _crewTermsLine.AppendFixed(premium, 2);
+            _crewTermsLine.Append(" // SUCCESS +"); _crewTermsLine.AppendFixed(rewards.Reputation, rewards.Reputation == Math.Floor(rewards.Reputation) ? 0 : 1); _crewTermsLine.Append(" REP");
+            _crewTermsLine.Append(" +"); _crewTermsLine.AppendFixed(rewards.Science, rewards.Science == Math.Floor(rewards.Science) ? 0 : 1); _crewTermsLine.Append(" RP");
+            _crewTermsLine.Append(" // LAS +"); _crewTermsLine.AppendFixed(escape.InsurancePayoutCoefficient * 100.0, 0); _crewTermsLine.Append("% INSURED, NEVER DEBITED");
+            _crewTermsValue.SetCharArray(_crewTermsLine.Raw, 0, _crewTermsLine.Length);
+        }
+
+        private void SetCrewGateState(int index, bool ready)
+        {
+            Color tone = ready ? _green : _orange;
+            _crewGateValues[index].color = tone;
+            _crewGateRails[index].color = ready ? _green : _amber;
+        }
+
+        private void StyleResearchButton(Button button, TextMeshProUGUI label, bool owned, bool affordable)
+        {
+            ColorBlock colors = button.colors;
+            Color normal = owned || !affordable ? _hudDisabled : _hudButton;
+            colors.normalColor = normal;
+            colors.highlightedColor = owned || !affordable ? normal : _cyan;
+            colors.pressedColor = _orange;
+            colors.selectedColor = normal;
+            colors.disabledColor = _hudDisabled;
+            button.colors = colors;
+            button.interactable = !owned;
+            label.color = owned ? _green : (affordable ? _hudText : _muted);
+        }
+
+        public bool IsCrewRadioVisible { get { return _crewRadioRemaining > 0f && _crewRadioBanner != null && _crewRadioBanner.activeSelf; } }
+
+        /// <summary>Radio callout for a crewed vehicle that has cleared the pad with its crew aboard.</summary>
+        public void AnnounceCrewedNominalLaunch(RocketInstance rocket)
+        {
+            if (rocket == null) { return; }
+            _crewRadioLine.Clear();
+            _crewRadioLine.Append("CREW DRAGON NOMINAL // "); _crewRadioLine.AppendInt(rocket.CrewCount); _crewRadioLine.Append(" ABOARD // CREW SAFE");
+            PresentCrewRadio(_amber, 3.4f);
+        }
+
+        public void AnnounceCrewEscape(CrewEscapeTriggeredEventArgs e)
+        {
+            if (e == null) { return; }
+            _crewRadioLine.Clear();
+            _crewRadioLine.Append("LAS ABORT — CREW SAFE // "); _crewRadioLine.AppendInt(e.CrewSurvivors); _crewRadioLine.Append(" SURVIVORS // ZERO CASUALTIES");
+            PresentCrewRadio(_green, 4.2f);
+        }
+
+        public void AnnounceCrewedMissionComplete(CrewedMissionCompletedEventArgs e)
+        {
+            if (e == null) { return; }
+            _crewRadioLine.Clear();
+            _crewRadioLine.Append("CREWED MISSION COMPLETE // +"); _crewRadioLine.AppendFixed(e.ReputationReward, e.ReputationReward == Math.Floor(e.ReputationReward) ? 0 : 1);
+            _crewRadioLine.Append(" REP // +"); _crewRadioLine.AppendFixed(e.ScienceReward, e.ScienceReward == Math.Floor(e.ScienceReward) ? 0 : 1); _crewRadioLine.Append(" RP // CREW SAFE");
+            PresentCrewRadio(_cyan, 3.8f);
+        }
+
+        public void AnnounceCrewSafeLanding()
+        {
+            _crewRadioLine.Clear();
+            _crewRadioLine.Append("CREW SAFE // SOFT LANDING // ESCAPE CAPSULE RECOVERED");
+            PresentCrewRadio(_green, 3.0f);
+        }
+
+        private void PresentCrewRadio(Color tone, float seconds)
+        {
+            if (_crewRadioBanner == null) { return; }
+            _crewRadioRail.color = tone;
+            _crewRadioText.color = tone;
+            _crewRadioText.SetCharArray(_crewRadioLine.Raw, 0, _crewRadioLine.Length);
+            _crewRadioBanner.SetActive(true);
+            _crewRadioRemaining = seconds;
+        }
+
+        private void UpdateCrewRadio(float deltaTime)
+        {
+            if (_crewRadioRemaining <= 0f) { return; }
+            _crewRadioRemaining -= deltaTime;
+            if (_crewRadioRemaining > 0f) { return; }
+            _crewRadioRemaining = 0f;
+            if (_crewRadioBanner != null) { _crewRadioBanner.SetActive(false); }
+        }
+
         private void ClaimOfflineDirect()
         {
             if (_saveManager != null && _saveManager.ClaimOfflineDirect())
@@ -709,14 +1040,24 @@ namespace Starbase.Presentation.HUD
 
         private void ShowFacilitiesPage() { SetDrawerPage(true); _forceRefresh = true; }
         private void ShowAssemblyPage() { SetDrawerPage(false); _forceRefresh = true; }
+        private void ShowHumanRatingPage() { SetDrawerPage(2); _forceRefresh = true; }
 
         private void SetDrawerPage(bool facilities)
         {
-            _showingFacilities = facilities;
-            if (_facilitiesPage != null) { _facilitiesPage.SetActive(facilities); }
-            if (_assemblyPage != null) { _assemblyPage.SetActive(!facilities); }
-            StyleTab(_facilitiesTabButton, _facilitiesTabLabel, facilities);
-            StyleTab(_assemblyTabButton, _assemblyTabLabel, !facilities);
+            SetDrawerPage(facilities ? 0 : 1);
+        }
+
+        private void SetDrawerPage(int page)
+        {
+            _drawerPage = page;
+            _showingHumanRating = page == 2;
+            if (_facilitiesPage != null) { _facilitiesPage.SetActive(page == 0); }
+            if (_assemblyPage != null) { _assemblyPage.SetActive(page == 1); }
+            if (_humanRatingPage != null) { _humanRatingPage.SetActive(page == 2); }
+            if (_recoveryEnergyStrip != null) { _recoveryEnergyStrip.gameObject.SetActive(!_showingHumanRating); }
+            StyleTab(_facilitiesTabButton, _facilitiesTabLabel, page == 0);
+            StyleTab(_assemblyTabButton, _assemblyTabLabel, page == 1);
+            StyleTab(_humanRatingTabButton, _humanRatingTabLabel, page == 2);
         }
 
         private void StyleTab(Button button, TextMeshProUGUI label, bool selected)
@@ -808,6 +1149,7 @@ namespace Starbase.Presentation.HUD
             RefreshFacilities(orchestrator, cash);
             RefreshModules(orchestrator, cash);
             RefreshGenerations(orchestrator);
+            RefreshHumanRating(orchestrator);
         }
 
         private void RefreshFacilities(PipelineOrchestrator orchestrator, BigDouble cash)
@@ -1164,6 +1506,130 @@ namespace Starbase.Presentation.HUD
             return new PooledPopupView(background.gameObject, rect, label);
         }
 
+        private void CreateHumanRatingPage(Transform parent, TMP_FontAsset font)
+        {
+            PresentationHudConfig h = _rules.Hud;
+            float pad = (float)h.Padding;
+            float inner = 964f;
+            float small = (float)h.SmallFontSize;
+            RectTransform page = CreatePage(parent, "HumanRatingPage");
+            _humanRatingPage = page.gameObject;
+            TextMeshProUGUI title = MakeText(page, "HumanRatingTitle", font, small - 2f, _amber, TextAlignmentOptions.Left,
+                "HUMAN RATING  //  CREW SAFETY CERTIFICATION");
+            title.fontStyle = FontStyles.Bold;
+            AnchorAt(title.rectTransform, pad, 80f, inner, 30f);
+
+            Image band = MakePanel(page, "CrewCertificationStatusBand", _palette.HudButtonDisabled);
+            _crewStatusBand = band;
+            AnchorAt(band.rectTransform, pad, 116f, inner, 96f);
+            Color bandColor = band.color; bandColor.a = 0.82f; band.color = bandColor;
+            Image rail = MakePanel(band.transform, "CrewCertificationRail", _palette.Amber);
+            _crewStatusRail = rail;
+            AnchorAt(rail.rectTransform, 0f, 0f, 6f, 96f);
+            _crewVerdictValue = MakeText(band.transform, "HumanRatingVerdict", font, small + 6f, _amber, TextAlignmentOptions.Left,
+                "HUMAN RATING // NOT CERTIFIED");
+            _crewVerdictValue.fontStyle = FontStyles.Bold;
+            AnchorAt(_crewVerdictValue.rectTransform, 18f, 8f, 650f, 44f);
+            _crewSummaryValue = MakeText(band.transform, "HumanRatingSummary", font, small - 4f, _muted, TextAlignmentOptions.Left,
+                "0 OF 4 GATES CLEAR // NEXT: RELIABILITY");
+            AnchorAt(_crewSummaryValue.rectTransform, 18f, 54f, 650f, 32f);
+            _crewModeBadge = MakeText(band.transform, "CrewedModeBadge", font, small - 4f, _amber, TextAlignmentOptions.Center,
+                "CREWED MODE // OFF");
+            _crewModeBadge.fontStyle = FontStyles.Bold;
+            AnchorAt(_crewModeBadge.rectTransform, 672f, 20f, 276f, 52f);
+
+            float gap = 8f;
+            float cardWidth = (inner - gap * (CrewGateCount - 1)) / CrewGateCount;
+            string[] names = { "CrewGateAirframe", "CrewGateReliability", "CrewGateCrewPod", "CrewGateEscapeTower" };
+            string[] captions = { "01  AIRFRAME", "02  REL >=85%", "03  CREW POD", "04  ESCAPE TOWER" };
+            string[] initial = { "GEN -- // WAIT", "--.-% // WAIT", "LOCKED // RESEARCH", "LOCKED // RESEARCH" };
+            for (int i = 0; i < CrewGateCount; i++)
+            {
+                Image card = MakePanel(page, names[i], _palette.HudButtonDisabled);
+                AnchorAt(card.rectTransform, pad + i * (cardWidth + gap), 222f, cardWidth, 108f);
+                Color cardColor = card.color; cardColor.a = 0.56f; card.color = cardColor;
+                TextMeshProUGUI caption = MakeText(card.transform, names[i] + "Caption", font, small - 6f, _muted, TextAlignmentOptions.Left, captions[i]);
+                caption.fontStyle = FontStyles.Bold;
+                if (i == 1) { _crewReliabilityGateCaption = caption; }
+                AnchorAt(caption.rectTransform, 14f, 12f, cardWidth - 24f, 28f);
+                TextMeshProUGUI value = MakeText(card.transform, names[i] + "Status", font, small - 5f, _amber, TextAlignmentOptions.Left, initial[i]);
+                value.fontStyle = FontStyles.Bold;
+                AnchorAt(value.rectTransform, 14f, 52f, cardWidth - 24f, 40f);
+                _crewGateValues[i] = value;
+                Image cardRail = MakePanel(card.transform, names[i] + "Rail", _palette.Amber);
+                AnchorAt(cardRail.rectTransform, 0f, 0f, cardWidth, 5f);
+                _crewGateRails[i] = cardRail;
+            }
+
+            float researchWidth = (inner - 12f) * 0.5f;
+            _researchCrewPodButton = CreateActionButton(page, font, "ResearchCrewPodButton", pad, 344f, researchWidth, 78f,
+                small - 2f, "RESEARCH CREW POD", out _researchCrewPodLabel);
+            _researchEscapeTowerButton = CreateActionButton(page, font, "ResearchEscapeTowerButton", pad + researchWidth + 12f, 344f, researchWidth, 78f,
+                small - 2f, "RESEARCH ESCAPE TOWER", out _researchEscapeTowerLabel);
+
+            _crewFeedbackValue = MakeText(page, "CrewCertificationFeedback", font, small - 3f, _amber, TextAlignmentOptions.Center,
+                "COMPLETE ALL FOUR GATES OR PRESS CREWED MODE TO CHECK");
+            _crewFeedbackValue.fontStyle = FontStyles.Bold;
+            AnchoredFeedback(_crewFeedbackValue, pad, 432f, inner, 32f);
+
+            _crewedModeToggleButton = CreateActionButton(page, font, "CrewedModeToggleButton", pad, 470f, inner, 82f,
+                small + 4f, "CREWED MODE // OFF", out _crewedModeToggleLabel);
+
+            Image record = MakePanel(page, "CrewFlightRecordBand", _palette.HudButtonDisabled);
+            AnchorAt(record.rectTransform, pad, 568f, inner, 128f);
+            Color recordColor = record.color; recordColor.a = 0.62f; record.color = recordColor;
+            TextMeshProUGUI recordTitle = MakeText(record.transform, "CrewFlightRecordTitle", font, small - 5f, _amber, TextAlignmentOptions.Left,
+                "CREWED PROGRAM  //  FLIGHT RECORD  //  ZERO CASUALTIES");
+            recordTitle.fontStyle = FontStyles.Bold;
+            AnchorAt(recordTitle.rectTransform, 16f, 10f, inner - 32f, 28f);
+            _crewRecordValue = MakeText(record.transform, "CrewFlightRecordValue", font, small - 2f, _hudText, TextAlignmentOptions.Left,
+                "LAUNCHES 0 // SUCCESS 0 // LAS 0 // CREW LOST 0 // REP 0.0");
+            _crewRecordValue.fontStyle = FontStyles.Bold;
+            AnchorAt(_crewRecordValue.rectTransform, 16f, 42f, inner - 32f, 36f);
+            _crewTermsValue = MakeText(record.transform, "CrewFlightRecordTerms", font, small - 6f, _muted, TextAlignmentOptions.Left,
+                "ACTIVE CREWED PREMIUM x1.00 // SUCCESS +0 REP +0 RP // LAS INSURED, NEVER DEBITS");
+            AnchorAt(_crewTermsValue.rectTransform, 16f, 82f, inner - 32f, 32f);
+
+            _crewVerdictLine = new FixedTextBuffer(64);
+            _crewSummaryLine = new FixedTextBuffer(96);
+            _crewModeLine = new FixedTextBuffer(64);
+            _crewGenerationLine = new FixedTextBuffer(48);
+            _crewReliabilityLine = new FixedTextBuffer(48);
+            _crewReliabilityCaption = new FixedTextBuffer(32);
+            _crewPodLine = new FixedTextBuffer(48);
+            _crewTowerLine = new FixedTextBuffer(48);
+            _crewPodButtonLine = new FixedTextBuffer(96);
+            _crewTowerButtonLine = new FixedTextBuffer(96);
+            _crewToggleLine = new FixedTextBuffer(112);
+            _crewFeedbackLine = new FixedTextBuffer(128);
+            _crewRecordLine = new FixedTextBuffer(144);
+            _crewTermsLine = new FixedTextBuffer(160);
+        }
+
+        private void CreateCrewRadioBanner(TMP_FontAsset font, float top)
+        {
+            PresentationHudConfig h = _rules.Hud;
+            Image background = MakePanel(_canvasRoot.transform, "CrewRadioBanner", _palette.HudButton);
+            RectTransform rect = background.rectTransform;
+            rect.anchorMin = new Vector2(0f, 1f); rect.anchorMax = new Vector2(1f, 1f); rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -top);
+            rect.sizeDelta = new Vector2(-2f * (float)h.SideMargin, 74f);
+            Image rail = MakePanel(background.transform, "CrewRadioRail", _palette.Amber);
+            _crewRadioRail = rail;
+            Anchor(rail.rectTransform, 0f, 0f, 0f, 1f, 0f, 0f, -7f, 0f);
+            _crewRadioText = MakeText(background.transform, "CrewRadioText", font, (float)h.SmallFontSize, _amber, TextAlignmentOptions.Center, "");
+            _crewRadioText.fontStyle = FontStyles.Bold;
+            Anchor(_crewRadioText.rectTransform, 0f, 0f, 1f, 1f, (float)h.Padding, 0f, (float)h.Padding, 0f);
+            background.gameObject.SetActive(false);
+            _crewRadioBanner = background.gameObject;
+            _crewRadioLine = new FixedTextBuffer(180);
+        }
+
+        private static void AnchoredFeedback(TextMeshProUGUI text, float left, float top, float width, float height)
+        {
+            AnchorAt(text.rectTransform, left, top, width, height);
+        }
+
         private void CreateOfflineModal(TMP_FontAsset font, out GameObject modal, out TextMeshProUGUI durationValue,
             out TextMeshProUGUI baseValue, out TextMeshProUGUI rewardedValue, out TextMeshProUGUI status,
             out Button directButton, out Button rewardedButton, out TextMeshProUGUI directLabel, out TextMeshProUGUI rewardedLabel)
@@ -1276,12 +1742,14 @@ namespace Starbase.Presentation.HUD
             rr.anchoredPosition = new Vector2(0f, -top); rr.sizeDelta = new Vector2(-2f * pad, height - 6f);
             Color rowColor = row.color; rowColor.a = 0.42f; row.color = rowColor;
             captionText = MakeText(row.transform, name + "Caption", font, (float)h.SmallFontSize - 4f, _hudText, TextAlignmentOptions.Left, caption);
-            Anchor(captionText.rectTransform, 0f, 0f, 1f, 1f, pad, 0f, (float)h.ButtonWidth + pad * 2f, 0f);
+            // Keep the action in the always-visible left slot of the bottom drawer. The native
+            // viewport can be narrower than the 1080px reference canvas in headless runs.
+            Anchor(captionText.rectTransform, 0f, 0f, 1f, 1f, (float)h.ButtonWidth + pad * 1.5f, 0f, pad, 0f);
             Image buttonImage = MakePanel(row.transform, name + "Button", _palette.HudButton);
             buttonImage.raycastTarget = true;
             RectTransform br = buttonImage.rectTransform;
-            br.anchorMin = new Vector2(1f, 0.5f); br.anchorMax = new Vector2(1f, 0.5f); br.pivot = new Vector2(1f, 0.5f);
-            br.anchoredPosition = new Vector2(-pad * 0.5f, 0f); br.sizeDelta = new Vector2((float)h.ButtonWidth, height - 12f);
+            br.anchorMin = new Vector2(0f, 0.5f); br.anchorMax = new Vector2(0f, 0.5f); br.pivot = new Vector2(0f, 0.5f);
+            br.anchoredPosition = new Vector2(pad * 0.5f, 0f); br.sizeDelta = new Vector2((float)h.ButtonWidth, height - 12f);
             button = buttonImage.gameObject.AddComponent<Button>();
             button.targetGraphic = buttonImage;
             ColorBlock colors = button.colors;
