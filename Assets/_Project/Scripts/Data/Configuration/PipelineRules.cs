@@ -73,7 +73,7 @@ namespace Starbase.Data.Configuration
             PrecisionRecoveryRules precisionRecovery,
             CrewedProgramRules crewedProgram,
             CrewProgramRules crewProgram,
-            ContractBoardRules contractBoard, OrbitalStationRules orbitalStation)
+            ContractBoardRules contractBoard, OrbitalStationRules orbitalStation, MonetizationConfig monetization)
         {
             SchemaVersion = schemaVersion;
             BottleneckThresholdRatio = bottleneckThresholdRatio;
@@ -109,6 +109,7 @@ namespace Starbase.Data.Configuration
             CrewProgram = crewProgram;
             ContractBoard = contractBoard;
             OrbitalStation = orbitalStation;
+            Monetization = monetization;
         }
 
         public int SchemaVersion { get; private set; }
@@ -145,6 +146,7 @@ namespace Starbase.Data.Configuration
         public CrewProgramRules CrewProgram { get; private set; }
         public ContractBoardRules ContractBoard { get; private set; }
         public OrbitalStationRules OrbitalStation { get; private set; }
+        public MonetizationConfig Monetization { get; private set; }
 
         internal static PipelineRules FromJson(JsonValue root, int schemaVersion)
         {
@@ -292,13 +294,15 @@ namespace Starbase.Data.Configuration
             CrewProgramRules crewProgram = new CrewProgramRules(ConfigFields.Required(root, "crewProgram", Path));
             ContractBoardRules contractBoard = new ContractBoardRules(ConfigFields.Required(root, "contractBoard", Path));
             OrbitalStationRules orbitalStation = new OrbitalStationRules(ConfigFields.Required(root, "orbitalStation", Path));
+            MonetizationConfig monetization = MonetizationConfig.FromJson(
+                ConfigFields.Object(ConfigFields.Required(root, "monetization", Path), Path + ".monetization"));
 
             return new PipelineRules(schemaVersion, threshold, bonus, capacity, Array.AsReadOnly(stages),
                 engineHeight, tankHeight, aeroHeight, autoFactor, reliabilityCap, avionics, aeroReliability,
                 padSafety, crewThreshold, initialEngine, initialTank, initialAero, initialAvionics,
                 initialPadSafety, buildMultiplier, crewMultiplier, boostMultiplier, salvageShare,
                 salvageScience, fairingIncome, initialFairing, rocketModules, offlineEarnings, manualFlight, precisionRecovery,
-                crewedProgram, crewProgram, contractBoard, orbitalStation);
+                crewedProgram, crewProgram, contractBoard, orbitalStation, monetization);
         }
     }
 }

@@ -21,7 +21,7 @@ namespace Starbase.Presentation.HUD
     /// Runtime-built uGUI drawer. Factory and assembly pages share one canvas;
     /// text changes use preallocated buffers and all pointer targets are pooled or authored once.
     /// </summary>
-    public sealed class TelemetryHud
+    public sealed partial class TelemetryHud
     {
         private enum FacilityTrack { Speed = 0, Benefit = 1, Slot = 2 }
 
@@ -372,37 +372,40 @@ namespace Starbase.Presentation.HUD
             RectTransform bottomRect = bottom.rectTransform;
             bottomRect.anchorMin = new Vector2(0f, 0f); bottomRect.anchorMax = new Vector2(1f, 0f); bottomRect.pivot = new Vector2(0.5f, 0f);
             bottomRect.anchoredPosition = new Vector2(0f, (float)h.BottomMargin);
-            bottomRect.sizeDelta = new Vector2(-2f * (float)h.SideMargin, (float)h.BottomPanelHeight);
+            bottomRect.sizeDelta = new Vector2(-2f * (float)h.SideMargin, (float)h.BottomPanelHeight + DeckTabExtraHeight);
             Image bottomRail = MakePanel(bottom.transform, "ControlRail", _palette.HudBorder);
             bottomRail.rectTransform.anchorMin = new Vector2(0f, 1f); bottomRail.rectTransform.anchorMax = new Vector2(1f, 1f);
             bottomRail.rectTransform.offsetMin = new Vector2(0f, -3f); bottomRail.rectTransform.offsetMax = Vector2.zero;
 
-            float tabHeight = 52f;
-            float tabGap = 6f;
-            float tabWidth = ((float)h.ReferenceWidth - 2f * (float)h.SideMargin - 2f * pad - 7f * tabGap) / 8f;
-            float tabFontSize = (float)h.SmallFontSize - 8f;
-            // Manual flight leads the rail as the primary amber call to action.
-            _manualFlightButton = CreateActionButton(bottom.transform, font, "ManualFlightButton", pad, 18f, tabWidth, tabHeight,
-                tabFontSize, "MANUAL FLIGHT", out _manualFlightLabel);
+            float tabHeight = 50f;
+            float tabGap = 8f;
+            float tabWidth = ((float)h.ReferenceWidth - 2f * (float)h.SideMargin - 2f * pad - 3f * tabGap) / 4f;
+            float tabFontSize = 30f;
+            float rowOneTop = 12f;
+            float rowTwoTop = rowOneTop + tabHeight + tabGap;
+            float colStep = tabWidth + tabGap;
+            // Two compact rows keep every portrait drawer label intact at 1080 reference width.
+            _manualFlightButton = CreateActionButton(bottom.transform, font, "ManualFlightButton", pad, rowOneTop, tabWidth, tabHeight,
+                tabFontSize, "FLIGHT", out _manualFlightLabel);
             ColorBlock manualColors = _manualFlightButton.colors;
             manualColors.normalColor = _amber;
             manualColors.highlightedColor = _orange;
             manualColors.selectedColor = _amber;
             _manualFlightButton.colors = manualColors;
-            _crewTabButton = CreateActionButton(bottom.transform, font, "CrewTabButton", pad + (tabWidth + tabGap), 18f, tabWidth, tabHeight,
+            _crewTabButton = CreateActionButton(bottom.transform, font, "CrewTabButton", pad + colStep, rowOneTop, tabWidth, tabHeight,
                 tabFontSize, "CREW", out _crewTabLabel);
-            _contractsTabButton = CreateActionButton(bottom.transform, font, "ContractsTabButton", pad + 3f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
+            _contractsTabButton = CreateActionButton(bottom.transform, font, "ContractsTabButton", pad + 2f * colStep, rowOneTop, tabWidth, tabHeight,
                 tabFontSize, "CONTRACTS", out _contractsTabLabel);
-            _humanRatingTabButton = CreateActionButton(bottom.transform, font, "HumanRatingTabButton", pad + 4f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
-                tabFontSize, "HUMAN RATING", out _humanRatingTabLabel);
-            _assemblyTabButton = CreateActionButton(bottom.transform, font, "AssemblyTabButton", pad + 5f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
-                tabFontSize, "ASSEMBLER", out _assemblyTabLabel);
-            _facilitiesTabButton = CreateActionButton(bottom.transform, font, "FacilitiesTabButton", pad + 6f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
-                tabFontSize, "FACTORIES", out _facilitiesTabLabel);
-            _zoneToggleButton = CreateActionButton(bottom.transform, font, "FlightZoneToggleButton", pad + 7f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
-                tabFontSize, "ZONE VIEW", out _zoneToggleLabel);
-            _stationTabButton = CreateActionButton(bottom.transform, font, "OrbitalStationTabButton", pad + 2f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
+            _stationTabButton = CreateActionButton(bottom.transform, font, "OrbitalStationTabButton", pad + 3f * colStep, rowOneTop, tabWidth, tabHeight,
                 tabFontSize, "STATION", out _stationTabLabel);
+            _humanRatingTabButton = CreateActionButton(bottom.transform, font, "HumanRatingTabButton", pad, rowTwoTop, tabWidth, tabHeight,
+                tabFontSize, "RATING", out _humanRatingTabLabel);
+            _assemblyTabButton = CreateActionButton(bottom.transform, font, "AssemblyTabButton", pad + colStep, rowTwoTop, tabWidth, tabHeight,
+                tabFontSize, "ASSEMBLY", out _assemblyTabLabel);
+            _facilitiesTabButton = CreateActionButton(bottom.transform, font, "FacilitiesTabButton", pad + 2f * colStep, rowTwoTop, tabWidth, tabHeight,
+                tabFontSize, "FACTORIES", out _facilitiesTabLabel);
+            _zoneToggleButton = CreateActionButton(bottom.transform, font, "FlightZoneToggleButton", pad + 3f * colStep, rowTwoTop, tabWidth, tabHeight,
+                tabFontSize, "ZONE VIEW", out _zoneToggleLabel);
 
             RectTransform facilities = CreatePage(bottom.transform, "FacilitiesPage");
             _facilitiesPage = facilities.gameObject;
@@ -472,7 +475,7 @@ namespace Starbase.Presentation.HUD
             // Booster recovery bank: one authored cell per spendable charge, with a live partial fill.
             Image recoveryStrip = MakePanel(bottom.transform, "RecoveryEnergyStrip", _palette.HudButtonDisabled);
             _recoveryEnergyStrip = recoveryStrip;
-            AnchorAt(recoveryStrip.rectTransform, pad, 688f, 964f, 86f);
+            AnchorAt(recoveryStrip.rectTransform, pad, 688f + DeckTabExtraHeight, 964f, 86f);
             Color stripColor = recoveryStrip.color; stripColor.a = 0.42f; recoveryStrip.color = stripColor;
             _recoveryEnergyLabel = MakeText(recoveryStrip.transform, "RecoveryEnergyLabel", font, (float)h.SmallFontSize - 5f, _amber, TextAlignmentOptions.Left, "RECOVERY CELLS");
             AnchorAt(_recoveryEnergyLabel.rectTransform, 352f, 8f, 540f, 28f);
@@ -529,6 +532,7 @@ namespace Starbase.Presentation.HUD
             _vabLine.Append("VAB   ");
             _padLine.Append("PAD   ");
             _recoveryLine.Append("RECOVERY   ");
+            InitializeMonetizationUi(font);
             SetDrawerPage(true);
         }
 
@@ -626,6 +630,7 @@ namespace Starbase.Presentation.HUD
             _offlineDirectButton.onClick.AddListener(ClaimOfflineDirect);
             _offlineRewardedButton.onClick.AddListener(ClaimOfflineRewarded);
             _offlineUiCacheValid = false;
+            WireMonetizationSaveManager();
         }
 
         /// <summary>Connects the authored zone switch to the engine-free camera director.</summary>
@@ -664,6 +669,7 @@ namespace Starbase.Presentation.HUD
             RefreshZoneControl();
             RefreshRecoveryControl(orchestrator);
             UpdateCrewRadio(safeDelta);
+            RefreshMonetizationUi(safeDelta, orchestrator);
         }
 
         public void SpawnPopup(Vector3 worldPosition, string text, PopupTone tone)
@@ -781,6 +787,7 @@ namespace Starbase.Presentation.HUD
             {
                 _offlineDirectButton.onClick.RemoveListener(ClaimOfflineDirect);
                 _offlineRewardedButton.onClick.RemoveListener(ClaimOfflineRewarded);
+                UnwireMonetizationSaveManager();
                 _saveManager = null;
             }
             if (_zoneDirector != null)
@@ -2107,6 +2114,7 @@ namespace Starbase.Presentation.HUD
         private void HandleMilestoneUnlocked(object sender, MilestoneUnlockedEventArgs e)
         {
             if (e == null || e.Milestone == null || _celebrations.IsFull) { return; }
+            if (_saveManager != null) { _saveManager.Vibrate(Starbase.Platform.HapticStyle.Heavy); }
             MilestoneCelebrationSlot slot = _celebrationSlots[_nextCelebrationSlot];
             _nextCelebrationSlot = (_nextCelebrationSlot + 1) % _celebrationSlots.Length;
             MilestoneCelebrationFormatter.Write(ref slot.Text, e.Milestone.DisplayName, e.ScienceReward, e.IncomeMultiplier);
@@ -2586,12 +2594,16 @@ namespace Starbase.Presentation.HUD
             }
         }
 
+        private const float DeckTabExtraHeight = 126f;
+
         private static RectTransform CreatePage(Transform parent, string name)
         {
             GameObject go = new GameObject(name, typeof(RectTransform));
             go.transform.SetParent(parent, false);
             RectTransform rect = go.GetComponent<RectTransform>();
-            rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.offsetMin = Vector2.zero; rect.offsetMax = Vector2.zero;
+            rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.offsetMin = Vector2.zero;
+            // Drawer pages keep their authored 790 px height and start below the two tab rows.
+            rect.offsetMax = new Vector2(0f, parent != null && parent.name == "FactoryControlDeck" ? -DeckTabExtraHeight : 0f);
             return rect;
         }
 

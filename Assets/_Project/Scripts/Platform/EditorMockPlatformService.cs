@@ -19,6 +19,17 @@ namespace Starbase.Platform
         public string LastShareImageUrl { get; private set; } = "";
         public string LastShareQuery { get; private set; } = "";
         public HapticStyle? LastHapticStyle { get; private set; }
+        public string LastSharePlacement { get; private set; } = "";
+        public int ShareCallCount { get; private set; }
+        public int RewardedRequestCount { get; private set; }
+        public RewardedAdResult? LastRewardedOutcome { get; private set; }
+        public int HapticCount { get; private set; }
+        public LaunchAttribution LaunchAttribution { get; set; } = LaunchAttribution.Empty;
+        public ICloudSaveProvider CloudSave { get; set; }
+        /// <summary>Test hook: queued outcomes consumed by successive RequestRewardedAd calls. Empty means Completed.</summary>
+        public readonly System.Collections.Generic.Queue<RewardedAdResult> ScriptedAdOutcomes = new System.Collections.Generic.Queue<RewardedAdResult>();
+        /// <summary>When true the mock throws from RequestRewardedAd to exercise defensive error mapping.</summary>
+        public bool ThrowFromAdRequest { get; set; }
 
         public event Action OnAppHide;
         public event Action OnAppShow;
@@ -61,6 +72,52 @@ namespace Starbase.Platform
             onComplete?.Invoke(granted);
         }
 
+        public void RequestRewardedAd(string placementKey, Action<RewardedAdResult> onComplete)
+        {
+            RewardedRequestCount++;
+            if (ThrowFromAdRequest) { throw new InvalidOperationException("Editor mock ad SDK fault injected."); }
+            RewardedAdResult outcome = ScriptedAdOutcomes.Count > 0 ? ScriptedAdOutcomes.Dequeue() : RewardedAdResult.Completed;
+            if (string.IsNullOrWhiteSpace(placementKey)) { outcome = RewardedAdResult.Unavailable; }
+            LastAdPlacementId = placementKey ?? "";
+            LastRewardGranted = outcome == RewardedAdResult.Completed;
+            LastRewardedOutcome = outcome;
+            if (outcome == RewardedAdResult.Cancelled || outcome == RewardedAdResult.LoadFailed || outcome == RewardedAdResult.Unavailable)
+            {
+                onComplete?.Invoke(outcome);
+                return;
+            }
+            // Completed is delivered asynchronously on a later frame so Busy locks are observable.
+            _pendingAdCompletion = onComplete;
+            _pendingAdOutcome = outcome;
+        }
+
+        private Action<RewardedAdResult> _pendingAdCompletion;
+        private RewardedAdResult _pendingAdOutcome;
+
+        /// <summary>Drives the frame clock of the mock ad SDK. Call once per frame from the editor host.</summary>
+        public void PumpEditorAds()
+        {
+            if (_pendingAdCompletion == null) { return; }
+            Action<RewardedAdResult> callback = _pendingAdCompletion;
+            _pendingAdCompletion = null;
+            callback(_pendingAdOutcome);
+        }
+
+        public void ShareAppMessage(string title, string imageUrl, string query)
+        {
+            ShareCallCount++;
+            LastSharePlacement = "record";
+            LastShareTitle = title ?? "";
+            LastShareImageUrl = imageUrl ?? "";
+            LastShareQuery = query ?? "";
+            PlayerPrefs.SetString("starbase.mock.lastShare", LastShareTitle + "|" + LastShareQuery);
+        }
+
+        public LaunchAttribution ReadLaunchAttribution()
+        {
+            return LaunchAttribution ?? LaunchAttribution.Empty;
+        }
+
         public void ShareGame(string title, string imageUrl, string query = "")
         {
             LastShareTitle = title ?? "";
@@ -74,6 +131,7 @@ namespace Starbase.Platform
         public void VibrateShort(HapticStyle style)
         {
             LastHapticStyle = style;
+            HapticCount++;
             Debug.Log(string.Concat("[EditorMockPlatform] Haptic simulated: ", style.ToString(), "."));
         }
 

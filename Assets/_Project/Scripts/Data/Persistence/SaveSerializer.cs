@@ -21,7 +21,8 @@ namespace Starbase.Data.Persistence
             if (save.Economy == null || save.Vab == null || save.Launch == null || save.Recovery == null ||
                 save.Modules == null || save.Milestones == null || save.Offline == null || save.PrecisionRecovery == null
                 || save.CrewedProgram == null || save.CrewRoster == null || save.ContractBoard == null || save.ContractBoard.Offers == null
-                || save.OrbitalStation == null || save.OrbitalStation.Modules == null || save.OrbitalStation.StationedAstronautIds == null)
+                || save.OrbitalStation == null || save.OrbitalStation.Modules == null || save.OrbitalStation.StationedAstronautIds == null
+                || save.Monetization == null)
             {
                 throw new SaveFormatException("Save data contains a missing required section.");
             }
@@ -126,7 +127,20 @@ namespace Starbase.Data.Persistence
                 AppendString(b, station.StationedAstronautIds[i] ?? "");
             }
             b.Append("],\"totalScienceProduced\":").Append(Number(station.TotalScienceProduced));
-            b.Append(",\"totalReputationProduced\":").Append(Number(station.TotalReputationProduced)).Append("}}");
+            b.Append(",\"totalReputationProduced\":").Append(Number(station.TotalReputationProduced)).Append("}");
+            SaveMonetizationData money = save.Monetization;
+            if (double.IsNaN(money.OverclockRemainingSec) || double.IsInfinity(money.OverclockRemainingSec) || money.OverclockRemainingSec < 0.0)
+            { throw new SaveFormatException("Save data contains an invalid overclock clock."); }
+            if (money.RewardedCompleted < 0L || money.RewardedDeclined < 0L || money.SharesCount < 0L)
+            { throw new SaveFormatException("Save data contains a negative monetization counter."); }
+            b.Append(",\"monetization\":{\"overclockRemainingSec\":").Append(Number(money.OverclockRemainingSec));
+            b.Append(",\"hapticsEnabled\":").Append(money.HapticsEnabled ? "true" : "false");
+            b.Append(",\"rewardedCompleted\":").Append(Long(money.RewardedCompleted));
+            b.Append(",\"rewardedDeclined\":").Append(Long(money.RewardedDeclined));
+            b.Append(",\"sharesCount\":").Append(Long(money.SharesCount));
+            b.Append(",\"inviteSource\":");
+            AppendString(b, money.InviteSource ?? "");
+            b.Append("}}");
             return b.ToString();
         }
 
@@ -298,6 +312,28 @@ namespace Starbase.Data.Persistence
                     restoredStation.StationedAstronautIds.Add(stationed[i].GetString());
                 }
                 data.OrbitalStation = restoredStation;
+            }
+            if (version >= 6)
+            {
+                JsonValue money = Object(root, "monetization", "save");
+                string moneyPath = "save.monetization";
+                var restoredMoney = new SaveMonetizationData
+                {
+                    OverclockRemainingSec = Number(money, "overclockRemainingSec", moneyPath),
+                    HapticsEnabled = Boolean(money, "hapticsEnabled", moneyPath),
+                    RewardedCompleted = Integer64(money, "rewardedCompleted", moneyPath),
+                    RewardedDeclined = Integer64(money, "rewardedDeclined", moneyPath),
+                    SharesCount = Integer64(money, "sharesCount", moneyPath),
+                    InviteSource = Text(money, "inviteSource", moneyPath)
+                };
+                if (double.IsNaN(restoredMoney.OverclockRemainingSec) || double.IsInfinity(restoredMoney.OverclockRemainingSec)
+                    || restoredMoney.OverclockRemainingSec < 0.0 || restoredMoney.OverclockRemainingSec > SaveMonetizationLimits.MaximumOverclockSec)
+                { throw new SaveFormatException("save.monetization.overclockRemainingSec is outside the supported range."); }
+                if (restoredMoney.RewardedCompleted < 0L || restoredMoney.RewardedDeclined < 0L || restoredMoney.SharesCount < 0L)
+                { throw new SaveFormatException("save.monetization counters must not be negative."); }
+                if (restoredMoney.InviteSource.Length > SaveMonetizationLimits.MaximumInviteSourceLength)
+                { throw new SaveFormatException("save.monetization.inviteSource is too long."); }
+                data.Monetization = restoredMoney;
             }
             try { return Migrations.Migrate(data); }
             catch (SaveFormatException) { throw; }

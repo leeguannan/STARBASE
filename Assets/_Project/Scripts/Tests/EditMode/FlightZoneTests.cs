@@ -280,6 +280,10 @@ namespace Starbase.Tests.EditMode
             public void ShareGame(string title, string imageUrl, string query = "") { }
             public void VibrateShort(HapticStyle style) { }
             public void TriggerGC() { }
+            public void RequestRewardedAd(string placementKey, Action<RewardedAdResult> onComplete) { onComplete?.Invoke(RewardedAdResult.Unavailable); }
+            public void ShareAppMessage(string title, string imageUrl, string query) { }
+            public LaunchAttribution ReadLaunchAttribution() { return LaunchAttribution.Empty; }
+            public ICloudSaveProvider CloudSave { get { return null; } }
             public void RaiseHide() { if (OnAppHide != null) { OnAppHide(); } }
             public void RaiseShow() { if (OnAppShow != null) { OnAppShow(); } }
         }

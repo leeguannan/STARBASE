@@ -57,6 +57,15 @@ namespace Starbase.Simulation.Pipeline
         private double _crewedReputation;
         private readonly Dictionary<long, RecoverySettlement> _recoverySettlements =
             new Dictionary<long, RecoverySettlement>();
+        private double _overclockRemainingSec;
+        private ManualFlightSettlement _pendingManualFlightBonusOffer;
+        private RecoverySettlement _pendingRecoveryBonusOffer;
+        private long _lastBonusedManualAttemptId;
+        private long _lastBonusedRecoveryAttemptId;
+        private long _bonusedManualFlightCount;
+        private long _bonusedRecoveryCount;
+        private BigDouble _lastFlightBonusCash = BigDouble.Zero;
+        private double _lastFlightBonusScience;
 
         public PipelineOrchestrator(
             RocketTable rockets,
@@ -254,6 +263,7 @@ namespace Starbase.Simulation.Pipeline
                 throw new InvalidOperationException("No precision recovery charge is stored.");
             }
             _recoveryCharges--;
+            _pendingRecoveryBonusOffer = null;
             _openRecoveryAttemptId = ++_nextRecoveryAttemptSequence;
             NotifyPersistentStateChanged();
             return _openRecoveryAttemptId;
@@ -336,6 +346,7 @@ namespace Starbase.Simulation.Pipeline
             RecoverySettlement result = new RecoverySettlement(attemptId, lateralOffsetMeters, touchdownSpeedMps,
                 grade, reason, baseValue, nextCombo, comboBonus, cashMultiplier, reward, creditedScience, gradeRules.ToleranceForAvionics(AvionicsLevel) * recoveryTolerance);
             _recoverySettlements[attemptId] = result;
+            _pendingRecoveryBonusOffer = result;
             NotifyPersistentStateChanged();
             return result;
         }
@@ -345,6 +356,110 @@ namespace Starbase.Simulation.Pipeline
 
         public OfflineEarningsOffer PendingOfflineOffer { get { return _pendingOfflineOffer; } }
 
+        /// <summary>Remaining base-wide overclock time in real seconds; zero means inactive.</summary>
+        public double OverclockRemainingSec { get { return _overclockRemainingSec; } }
+        public bool IsOverclockActive { get { return _overclockRemainingSec > 0.0; } }
+        public double OverclockDurationSec { get { return _rules.Monetization.Overclock.DurationSec; } }
+        public double OverclockStackCapSec { get { return _rules.Monetization.Overclock.StackCapSec; } }
+        /// <summary>Real-time multiplier applied to VAB, launch pad and recovery cycles right now.</summary>
+        public double OverclockSpeedMultiplier
+        {
+            get { return _overclockRemainingSec > 0.0 ? _rules.Monetization.Overclock.SpeedMultiplier : 1.0; }
+        }
+
+        /// <summary>Adds one voluntary rewarded overclock grant, capped at the configured stack ceiling.</summary>
+        public bool ActivateOverclockReward()
+        {
+            double cap = _rules.Monetization.Overclock.StackCapSec;
+            if (_overclockRemainingSec >= cap) { return false; }
+            double next = _overclockRemainingSec + _rules.Monetization.Overclock.DurationSec;
+            _overclockRemainingSec = Math.Min(cap, next);
+            NotifyPersistentStateChanged();
+            return true;
+        }
+
+        public bool HasPendingFlightBonusOffer { get { return _pendingManualFlightBonusOffer != null || _pendingRecoveryBonusOffer != null; } }
+        public ManualFlightSettlement PendingManualFlightBonusOffer { get { return _pendingManualFlightBonusOffer; } }
+        public RecoverySettlement PendingRecoveryBonusOffer { get { return _pendingRecoveryBonusOffer; } }
+        public long BonusedFlightCount { get { return _bonusedManualFlightCount + _bonusedRecoveryCount; } }
+        public BigDouble LastFlightBonusCash { get { return _lastFlightBonusCash; } }
+        public FlightRewardBonusReceipt LastFlightBonusReceipt { get; private set; }
+        public double LastFlightBonusScience { get { return _lastFlightBonusScience; } }
+
+        /// <summary>Builds the voluntary share payload for the current altitude record, tier and latest milestone.</summary>
+        public ShareRecordData CreateShareRecord()
+        {
+            int tier = _activeRocket != null ? _activeRocket.Tier : 1;
+            string milestoneId = "";
+            if (Milestones != null && Milestones.UnlockedMilestoneIds != null && Milestones.UnlockedMilestoneIds.Count > 0)
+            {
+                milestoneId = Milestones.UnlockedMilestoneIds[Milestones.UnlockedMilestoneIds.Count - 1] ?? "";
+            }
+            return ShareRecordFormatter.Create(MaxAltitudeReachedKm, tier, milestoneId, _rules.Monetization);
+        }
+
+        /// <summary>Clears any pending voluntary 2x offer when a flight settles its return to base.</summary>
+        public void ClearFlightRewardOffer()
+        {
+            _pendingManualFlightBonusOffer = null;
+            _pendingRecoveryBonusOffer = null;
+        }
+
+        /// <summary>
+        /// Grants the single voluntary 2x bonus for a manual-flight receipt. The base payout was
+        /// already credited by CommitManualFlight; only the difference is credited here, at most once.
+        /// </summary>
+        public bool TryClaimManualFlightBonus(long attemptId, out FlightRewardBonusReceipt receipt)
+        {
+            receipt = null;
+            ManualFlightSettlement offer = _pendingManualFlightBonusOffer;
+            if (offer == null || offer.AttemptId != attemptId || _lastBonusedManualAttemptId == attemptId) { return false; }
+            double multiplier = _rules.Monetization.FlightRewardBonusMultiplier;
+            BigDouble bonusCash = offer.CashReward * BigDouble.FromDouble(multiplier - 1.0);
+            double bonusScience = offer.ScienceReward * (multiplier - 1.0);
+            if (!bonusCash.IsFinite || bonusCash.Sign < 0 || double.IsNaN(bonusScience) || double.IsInfinity(bonusScience) || bonusScience < 0.0)
+            { throw new InvalidOperationException("Flight bonus settlement produced an invalid reward."); }
+            _economy.Credit(bonusCash);
+            double creditedScience = _economy.ScienceRewardValue(bonusScience);
+            _economy.CreditScience(bonusScience);
+            _pendingManualFlightBonusOffer = null;
+            _lastBonusedManualAttemptId = attemptId;
+            _bonusedManualFlightCount++;
+            _lastFlightBonusCash = bonusCash;
+            _lastFlightBonusScience = creditedScience;
+            receipt = new FlightRewardBonusReceipt(attemptId, false, multiplier, bonusCash, creditedScience,
+                _economy.Cash, _economy.Science);
+            LastFlightBonusReceipt = receipt;
+            NotifyPersistentStateChanged();
+            return true;
+        }
+
+        /// <summary>Grants the single voluntary 2x bonus for a precision-recovery receipt, at most once.</summary>
+        public bool TryClaimRecoveryBonus(long attemptId, out FlightRewardBonusReceipt receipt)
+        {
+            receipt = null;
+            RecoverySettlement offer = _pendingRecoveryBonusOffer;
+            if (offer == null || offer.AttemptId != attemptId || _lastBonusedRecoveryAttemptId == attemptId) { return false; }
+            double multiplier = _rules.Monetization.FlightRewardBonusMultiplier;
+            BigDouble bonusCash = offer.CashReward * BigDouble.FromDouble(multiplier - 1.0);
+            double bonusScience = offer.ScienceReward * (multiplier - 1.0);
+            if (!bonusCash.IsFinite || bonusCash.Sign < 0 || double.IsNaN(bonusScience) || double.IsInfinity(bonusScience) || bonusScience < 0.0)
+            { throw new InvalidOperationException("Recovery bonus settlement produced an invalid reward."); }
+            _economy.Credit(bonusCash);
+            double creditedScience = _economy.ScienceRewardValue(bonusScience);
+            _economy.CreditScience(bonusScience);
+            _pendingRecoveryBonusOffer = null;
+            _lastBonusedRecoveryAttemptId = attemptId;
+            _bonusedRecoveryCount++;
+            _lastFlightBonusCash = bonusCash;
+            _lastFlightBonusScience = creditedScience;
+            receipt = new FlightRewardBonusReceipt(attemptId, true, multiplier, bonusCash, creditedScience,
+                _economy.Cash, _economy.Science);
+            LastFlightBonusReceipt = receipt;
+            NotifyPersistentStateChanged();
+            return true;
+        }
+
         /// <summary>Reserves the only open manual-flight attempt id. Settlement is a separate one-way commit.</summary>
         public long BeginManualFlightAttempt()
         {
@@ -352,6 +467,7 @@ namespace Starbase.Simulation.Pipeline
             {
                 throw new InvalidOperationException("A manual flight attempt is already open.");
             }
+            _pendingManualFlightBonusOffer = null;
             _openManualFlightAttemptId = ++_nextManualFlightAttemptSequence;
             return _openManualFlightAttemptId;
         }
@@ -435,6 +551,7 @@ namespace Starbase.Simulation.Pipeline
                 factor, hMaxKm, hManualKm, grade, cashReward, creditedScience, newlyUnlocked.Length,
                 newlyUnlocked, overheated);
             _manualFlightSettlements[attemptId] = result;
+            _pendingManualFlightBonusOffer = result;
             if (!overheated && hManualKm + 1e-9 >= _rules.OrbitalStation.OrbitalDeliveryAltitudeKm) { RegisterStationDelivery(); }
             if (_contracts != null)
             {
@@ -880,6 +997,7 @@ namespace Starbase.Simulation.Pipeline
                     EscapeSuccesses = _escapeSuccesses, Reputation = _crewedReputation
                 }
             };
+            data.Monetization.OverclockRemainingSec = _overclockRemainingSec;
             if (_pendingOfflineOffer != null)
             {
                 data.Offline.Pending = new SaveOfflineOfferData
@@ -1142,6 +1260,12 @@ namespace Starbase.Simulation.Pipeline
                 {
                     if (string.Equals(Milestones.UnlockedFeatures[i], "RECOVERY_FACILITY", StringComparison.Ordinal)) { Recovery.Unlock(); break; }
                 }
+                double restoredOverclock = snapshot.Monetization != null ? snapshot.Monetization.OverclockRemainingSec : 0.0;
+                if (double.IsNaN(restoredOverclock) || double.IsInfinity(restoredOverclock) || restoredOverclock < 0.0)
+                { throw new SaveFormatException("Saved overclock clock is invalid."); }
+                _overclockRemainingSec = Math.Min(restoredOverclock, _rules.Monetization.Overclock.StackCapSec);
+                _pendingManualFlightBonusOffer = null;
+                _pendingRecoveryBonusOffer = null;
                 RefreshBottleneck(true);
                 SyncWorkforce();
                 if (_contracts != null) { _contracts.FillVacancies(); }
@@ -1277,17 +1401,25 @@ namespace Starbase.Simulation.Pipeline
             while (remaining > IntegrationEpsilon)
             {
                 double step = Math.Min(MaximumIntegrationStepSec, remaining);
-                Recovery.Tick(step);
-                Launch.Tick(step);
-                Vab.Tick(step);
+                double speed = _overclockRemainingSec > 0.0 ? _rules.Monetization.Overclock.SpeedMultiplier : 1.0;
+                double facilityStep = step * speed;
+                Recovery.Tick(facilityStep);
+                Launch.Tick(facilityStep);
+                Vab.Tick(facilityStep);
                 _elapsedSec += step;
                 if (_contracts != null) { _contracts.Tick(step); }
                 TickStation(step);
+                if (_overclockRemainingSec > 0.0)
+                {
+                    _overclockRemainingSec -= step;
+                    if (_overclockRemainingSec < IntegrationEpsilon) { _overclockRemainingSec = 0.0; }
+                }
                 remaining -= step;
             }
 
             // Start work released at the end of the delta without advancing time twice.
-            Vab.Tick(0.0);
+            double tailSpeed = _overclockRemainingSec > 0.0 ? _rules.Monetization.Overclock.SpeedMultiplier : 1.0;
+            Vab.Tick(0.0 * tailSpeed);
             Launch.Tick(0.0);
             Recovery.Tick(0.0);
         }
@@ -1523,6 +1655,12 @@ namespace Starbase.Simulation.Pipeline
         {
             if (_restoring || _suspendDiagnostics) { return; }
             RefreshBottleneck();
+            NotifyPersistentStateChanged();
+        }
+
+        /// <summary>Marks durable host-side state (haptics toggle, share stats, invite source) as changed.</summary>
+        public void NotifyExternalPersistentChange()
+        {
             NotifyPersistentStateChanged();
         }
 

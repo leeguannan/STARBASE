@@ -88,6 +88,11 @@ namespace Starbase.Presentation
             _manualFlightOverlay.Bind(orchestrator, _hud);
             _manualFlightOverlay.Controller.OnCue += HandleManualFlightCue;
             _recoveryOverlay.Bind(orchestrator, _hud);
+            if (_saveManager != null)
+            {
+                _manualFlightOverlay.BindSaveManager(_saveManager);
+                _recoveryOverlay.BindSaveManager(_saveManager);
+            }
             _recoveryOverlay.Controller.OnCue += HandleRecoveryCue;
             _hud.ManualFlightRequested += HandleHudManualFlightRequested;
             _hud.RecoveryRequested += HandleHudRecoveryRequested;

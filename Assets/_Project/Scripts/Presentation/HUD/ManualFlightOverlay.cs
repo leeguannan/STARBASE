@@ -1,5 +1,7 @@
 using System;
+using Starbase.Data;
 using Starbase.Data.Configuration;
+using Starbase.Platform;
 using Starbase.Gameplay;
 using Starbase.Presentation.Telemetry;
 using Starbase.Presentation.Views;
@@ -76,6 +78,20 @@ namespace Starbase.Presentation.HUD
         private ManualFlightOverlayState _state = ManualFlightOverlayState.Hidden;
         private ManualFlightPhase _lastPhase = ManualFlightPhase.Idle;
         private long _presentedReceipt = -1L;
+        private SaveManager _saveManager;
+        private Button _bonusButton;
+        private Button _shareButton;
+        public Button OptionalDoubleRewardButton { get { return _bonusButton; } }
+        public Button ShareRecordButton { get { return _shareButton; } }
+        private TextMeshProUGUI _bonusLabel;
+        private TextMeshProUGUI _shareLabel;
+        private FixedTextBuffer _bonusLine;
+        private FixedTextBuffer _shareLine;
+        private BigDouble _displayedCash;
+        private double _displayedScience;
+        private int _shownBonusMode = -1;
+        private int _shownShareCount = -1;
+        private int _shownOutcomeRevision = -1;
         private int _lastFeedback = -1;
 
         public ManualFlightOverlay(Transform parent, ZoneCameraDirector director, PresentationRules rules, TMP_FontAsset font)
@@ -180,7 +196,7 @@ namespace Starbase.Presentation.HUD
             cardRect.anchorMax = new Vector2(0.5f, 0.5f);
             cardRect.pivot = new Vector2(0.5f, 0.5f);
             cardRect.anchoredPosition = Vector2.zero;
-            cardRect.sizeDelta = new Vector2(960f, 970f);
+            cardRect.sizeDelta = new Vector2(960f, 1110f);
             Image cardRail = Panel(card.transform, "SettlementAmberRail", _amber);
             TopStretch(cardRail.rectTransform, 0f, 7f, 0f, 0f);
             TextMeshProUGUI receiptTitle = Text(card.transform, "ReceiptTitle", font, small + 10f, _amber, TextAlignmentOptions.Center, "ASCENT COMPLETE  //  FLIGHT RECEIPT", true);
@@ -207,10 +223,18 @@ namespace Starbase.Presentation.HUD
             Fill(_settlementMilestone.rectTransform);
             TextMeshProUGUI safety = Text(card.transform, "NoDeductionNote", font, small - 5f, _muted, TextAlignmentOptions.Center, "FLIGHT ERRORS NEVER DEDUCT CASH  //  BASE PRODUCTION CONTINUES", false);
             At(safety.rectTransform, 32f, 774f, 896f, 28f);
-            _returnButton = ActionButton(card.transform, font, "ReturnToBaseButton", 80f, 824f, 800f, 102f, (float)h.ButtonFontSize + 2f, "RETURN TO BASE");
+            _bonusButton = ActionButton(card.transform, font, "OptionalDoubleRewardButton", 80f, 820f, 390f, 88f, 24f, "2x REWARD · OPTIONAL AD");
+            _bonusLabel = _bonusButton.GetComponentInChildren<TextMeshProUGUI>();
+            _bonusButton.onClick.AddListener(HandleBonusClicked);
+            _shareButton = ActionButton(card.transform, font, "ShareRecordButton", 490f, 820f, 390f, 88f, 24f, "SHARE RECORD");
+            _shareLabel = _shareButton.GetComponentInChildren<TextMeshProUGUI>();
+            _shareButton.onClick.AddListener(HandleShareClicked);
+            _returnButton = ActionButton(card.transform, font, "ReturnToBaseButton", 80f, 930f, 800f, 100f, (float)h.ButtonFontSize + 2f, "RETURN TO BASE");
             _returnButton.onClick.AddListener(RequestReturn);
             TextMeshProUGUI footer = Text(card.transform, "ReceiptFooter", font, small - 5f, _muted, TextAlignmentOptions.Center, "THE LEDGER IS IDEMPOTENT  //  THREE FACTORIES REMAIN ONLINE", false);
-            At(footer.rectTransform, 32f, 932f, 896f, 26f);
+            At(footer.rectTransform, 32f, 1052f, 896f, 26f);
+            _bonusLine = new FixedTextBuffer(64);
+            _shareLine = new FixedTextBuffer(64);
             _settlementRoot.SetActive(false);
             _altitudeLine = new FixedTextBuffer(48);
             _targetLine = new FixedTextBuffer(96);
@@ -249,12 +273,24 @@ namespace Starbase.Presentation.HUD
             _controller = new ManualFlightController(orchestrator);
         }
 
+        /// <summary>Connects the voluntary 2x / share controls to the host-backed save service.</summary>
+        public void BindSaveManager(SaveManager saveManager)
+        {
+            if (saveManager == null) { throw new ArgumentNullException(nameof(saveManager)); }
+            if (_saveManager != null) { throw new InvalidOperationException("The flight overlay already has a save manager."); }
+            _saveManager = saveManager;
+            _shownOutcomeRevision = saveManager.RewardedOutcomeRevision;
+            _shownBonusMode = -1;
+            _shownShareCount = -1;
+        }
+
         public bool StartFlight()
         {
             if (_controller == null || _state != ManualFlightOverlayState.Hidden) { return false; }
             if (_controller.Phase != ManualFlightPhase.Idle && _controller.Phase != ManualFlightPhase.Settlement) { return false; }
             _controller.BeginFlight();
             _presentedReceipt = -1L;
+            _shownBonusMode = -1;
             _lastPhase = ManualFlightPhase.Idle;
             _lastFeedback = -1;
             _state = ManualFlightOverlayState.Flying;
@@ -295,7 +331,7 @@ namespace Starbase.Presentation.HUD
             ManualFlightPhase phase = _controller.Phase;
             if (phase != _lastPhase) { ApplyPhase(phase, false); }
             UpdateVehicleVisual();
-            if (phase == ManualFlightPhase.Settlement) { PresentSettlement(); }
+            if (phase == ManualFlightPhase.Settlement) { PresentSettlement(); RefreshBonusUi(); }
             else { UpdateFlightView(dt); }
         }
 
@@ -313,6 +349,11 @@ namespace Starbase.Presentation.HUD
                 _feedbackLine.Clear();
                 _feedbackLine.Append("IGNITION SUCCESS  //  FULL THRUST");
                 _feedbackLabel.SetCharArray(_feedbackLine.Raw, 0, _feedbackLine.Length);
+                if (_saveManager != null) { _saveManager.Vibrate(HapticStyle.Light); }
+            }
+            else if (cue == ManualFlightCue.StagingPerfect)
+            {
+                if (_saveManager != null) { _saveManager.Vibrate(HapticStyle.Medium); }
             }
         }
 
@@ -327,6 +368,9 @@ namespace Starbase.Presentation.HUD
         {
             if (_throttle != null) { _throttle.Unbind(); }
             if (_returnButton != null) { _returnButton.onClick.RemoveListener(RequestReturn); }
+            if (_bonusButton != null) { _bonusButton.onClick.RemoveListener(HandleBonusClicked); }
+            if (_shareButton != null) { _shareButton.onClick.RemoveListener(HandleShareClicked); }
+            _saveManager = null;
             if (_canvasRoot != null) { UnityEngine.Object.Destroy(_canvasRoot); }
             _controller = null;
             _orchestrator = null;
@@ -480,6 +524,11 @@ namespace Starbase.Presentation.HUD
             ManualFlightSettlement result = _controller.Settlement;
             if (result == null || _presentedReceipt == result.AttemptId) { return; }
             _presentedReceipt = result.AttemptId;
+            _displayedCash = result.CashReward;
+            _displayedScience = result.ScienceReward;
+            _shownBonusMode = -1;
+            _shownShareCount = -1;
+            RefreshBonusUi();
             if (_flightRoot.activeSelf)
             {
                 _flightRoot.SetActive(false);
@@ -525,6 +574,76 @@ namespace Starbase.Presentation.HUD
                 _settlementMilestone.color = _muted;
             }
             _settlementMilestone.SetCharArray(_milestoneLine.Raw, 0, _milestoneLine.Length);
+        }
+
+        private void HandleBonusClicked()
+        {
+            if (_saveManager == null || _state != ManualFlightOverlayState.Flying) { return; }
+            _saveManager.RequestFlightRewardBonus(HandleBonusOutcome);
+        }
+
+        private void HandleBonusOutcome(RewardedAdResult outcome)
+        {
+            if (outcome != RewardedAdResult.Completed || _orchestrator == null || _saveManager == null) { return; }
+            FlightRewardBonusReceipt receipt = _orchestrator.LastFlightBonusReceipt;
+            if (receipt == null || receipt.IsRecovery || receipt.AttemptId != _presentedReceipt) { return; }
+            _displayedCash = _displayedCash + receipt.BonusCash;
+            _displayedScience = _displayedScience + receipt.BonusScience;
+            _cashLine.Clear();
+            _cashLine.Append('+');
+            _cashLine.AppendCurrency(_displayedCash);
+            _settlementCash.SetCharArray(_cashLine.Raw, 0, _cashLine.Length);
+            _scienceLine.Clear();
+            _scienceLine.Append('+');
+            _scienceLine.AppendFixed(_displayedScience, 1);
+            _scienceLine.Append(" RP");
+            _settlementScience.SetCharArray(_scienceLine.Raw, 0, _scienceLine.Length);
+            _shownBonusMode = -1;
+            RefreshBonusUi();
+        }
+
+        private void HandleShareClicked()
+        {
+            if (_saveManager == null || _state != ManualFlightOverlayState.Flying) { return; }
+            _saveManager.ShareRecord();
+            _shownShareCount = -1;
+            RefreshBonusUi();
+        }
+
+        private void RefreshBonusUi()
+        {
+            if (_bonusButton == null) { return; }
+            bool settlementVisible = _state == ManualFlightOverlayState.Flying && _controller != null && _controller.Phase == ManualFlightPhase.Settlement;
+            int mode = 0;
+            bool canClick = false;
+            if (_saveManager != null && settlementVisible)
+            {
+                bool pending = _orchestrator != null && _orchestrator.PendingManualFlightBonusOffer != null;
+                if (pending) { mode = 1; canClick = !_saveManager.IsAnyAdInFlight; }
+                else if (_saveManager.LastRewardedPlacement == RewardPlacements.FlightRewardX2 && _saveManager.LastRewardedOutcome == RewardedAdResult.Completed) { mode = 2; }
+                else { mode = 3; }
+            }
+            if (mode != _shownBonusMode)
+            {
+                _shownBonusMode = mode;
+                _bonusLine.Clear();
+                if (mode == 1) { _bonusLine.Append("2x REWARD · WATCH AD · OPTIONAL"); }
+                else if (mode == 2) { _bonusLine.Append("2x BONUS CLAIMED"); }
+                else if (mode == 3) { _bonusLine.Append("BASE PAYOUT BANKED · NO OFFER"); }
+                else { _bonusLine.Append("2x REWARD · OPTIONAL AD"); }
+                _bonusLabel.SetCharArray(_bonusLine.Raw, 0, _bonusLine.Length);
+            }
+            _bonusButton.interactable = canClick;
+            _shareButton.interactable = _saveManager != null && settlementVisible && !_saveManager.IsAnyAdInFlight;
+            int shares = _saveManager != null ? (int)_saveManager.ShareCount : 0;
+            if (shares != _shownShareCount)
+            {
+                _shownShareCount = shares;
+                _shareLine.Clear();
+                _shareLine.Append("SHARE RECORD");
+                if (shares > 0) { _shareLine.Append("  ·  SENT "); _shareLine.AppendInt(shares); }
+                _shareLabel.SetCharArray(_shareLine.Raw, 0, _shareLine.Length);
+            }
         }
 
         private void FinishReturn()
