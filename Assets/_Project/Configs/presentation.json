@@ -136,7 +136,7 @@
     "starBrightness": 0.9,
     "limbRevealStart": 0.45,
     "limbRevealEnd": 0.92,
-    "limbArcBase": 0.205,
+    "limbArcBase": 0.3,
     "limbArcBulge": 0.085,
     "limbGlowWidth": 0.105,
     "limbCoreWidth": 0.035,

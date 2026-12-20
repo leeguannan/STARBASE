@@ -30,6 +30,7 @@ namespace Starbase.Presentation.HUD
         private readonly TelemetryViewModel _telemetry = new TelemetryViewModel();
         private readonly Camera _camera;
         private readonly GameObject _canvasRoot;
+        private readonly Canvas _canvas;
         private readonly RectTransform _popupLayer;
         private readonly ObjectPool<PooledPopupView> _popups;
         private readonly TextMeshProUGUI _fundsValue;
@@ -54,6 +55,8 @@ namespace Starbase.Presentation.HUD
         private readonly TextMeshProUGUI _offlineRewardedLabel;
         private readonly Button _zoneToggleButton;
         private readonly TextMeshProUGUI _zoneToggleLabel;
+        private readonly Button _manualFlightButton;
+        private readonly TextMeshProUGUI _manualFlightLabel;
         private sealed class MilestoneCelebrationSlot
         {
             public FixedTextBuffer Text = new FixedTextBuffer(128);
@@ -121,6 +124,9 @@ namespace Starbase.Presentation.HUD
         private int _zoneStateCache = -1;
         private FixedTextBuffer _zoneLine;
 
+        /// <summary>Raised by the authored HUD entry; the presentation runtime owns the flight session.</summary>
+        public event Action ManualFlightRequested;
+
         public TelemetryHud(Transform parent, Camera camera, PresentationRules rules, TMP_FontAsset font)
         {
             _rules = rules ?? throw new ArgumentNullException(nameof(rules));
@@ -142,6 +148,7 @@ namespace Starbase.Presentation.HUD
             _canvasRoot = new GameObject("TelemetryCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             _canvasRoot.transform.SetParent(parent, false);
             Canvas canvas = _canvasRoot.GetComponent<Canvas>();
+            _canvas = canvas;
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.pixelPerfect = false;
             CanvasScaler scaler = _canvasRoot.GetComponent<CanvasScaler>();
@@ -237,13 +244,21 @@ namespace Starbase.Presentation.HUD
             bottomRail.rectTransform.offsetMin = new Vector2(0f, -3f); bottomRail.rectTransform.offsetMax = Vector2.zero;
 
             float tabHeight = 52f;
-            float tabWidth = ((float)h.ReferenceWidth - 2f * (float)h.SideMargin - 2f * pad - 20f) / 3f;
-            _facilitiesTabButton = CreateActionButton(bottom.transform, font, "FacilitiesTabButton", pad, 18f, tabWidth, tabHeight,
-                (float)h.SmallFontSize + 2f, "FACTORY UPGRADES", out _facilitiesTabLabel);
-            _zoneToggleButton = CreateActionButton(bottom.transform, font, "FlightZoneToggleButton", pad + tabWidth + 10f, 18f, tabWidth, tabHeight,
-                (float)h.SmallFontSize + 2f, "FLIGHT ZONE", out _zoneToggleLabel);
-            _assemblyTabButton = CreateActionButton(bottom.transform, font, "AssemblyTabButton", pad + 2f * (tabWidth + 10f), 18f, tabWidth, tabHeight,
-                (float)h.SmallFontSize + 2f, "ROCKET ASSEMBLER", out _assemblyTabLabel);
+            float tabWidth = ((float)h.ReferenceWidth - 2f * (float)h.SideMargin - 2f * pad - 30f) / 4f;
+            // Manual flight leads the rail as the primary amber call to action.
+            _manualFlightButton = CreateActionButton(bottom.transform, font, "ManualFlightButton", pad, 18f, tabWidth, tabHeight,
+                (float)h.SmallFontSize + 1f, "MANUAL FLIGHT", out _manualFlightLabel);
+            ColorBlock manualColors = _manualFlightButton.colors;
+            manualColors.normalColor = _amber;
+            manualColors.highlightedColor = _orange;
+            manualColors.selectedColor = _amber;
+            _manualFlightButton.colors = manualColors;
+            _facilitiesTabButton = CreateActionButton(bottom.transform, font, "FacilitiesTabButton", pad + tabWidth + 10f, 18f, tabWidth, tabHeight,
+                (float)h.SmallFontSize + 1f, "FACTORIES", out _facilitiesTabLabel);
+            _zoneToggleButton = CreateActionButton(bottom.transform, font, "FlightZoneToggleButton", pad + 2f * (tabWidth + 10f), 18f, tabWidth, tabHeight,
+                (float)h.SmallFontSize + 1f, "ZONE VIEW", out _zoneToggleLabel);
+            _assemblyTabButton = CreateActionButton(bottom.transform, font, "AssemblyTabButton", pad + 3f * (tabWidth + 10f), 18f, tabWidth, tabHeight,
+                (float)h.SmallFontSize + 1f, "ASSEMBLER", out _assemblyTabLabel);
 
             RectTransform facilities = CreatePage(bottom.transform, "FacilitiesPage");
             _facilitiesPage = facilities.gameObject;
@@ -340,6 +355,7 @@ namespace Starbase.Presentation.HUD
             _boundOrchestrator = orchestrator ?? throw new ArgumentNullException(nameof(orchestrator));
             _facilitiesTabButton.onClick.AddListener(ShowFacilitiesPage);
             _assemblyTabButton.onClick.AddListener(ShowAssemblyPage);
+            _manualFlightButton.onClick.AddListener(RequestManualFlight);
             _facilityButtons[0].onClick.AddListener(UpgradeVabSpeed);
             _facilityButtons[1].onClick.AddListener(UpgradeVabBenefit);
             _facilityButtons[2].onClick.AddListener(UpgradeVabSlot);
@@ -363,6 +379,26 @@ namespace Starbase.Presentation.HUD
         }
 
         public void RequestRefresh() { _forceRefresh = true; }
+
+        /// <summary>Temporarily folds the factory HUD away for the immersive ascent overlay.</summary>
+        public void SetManualFlightFocused(bool focused)
+        {
+            if (_canvas.enabled == !focused) { return; }
+            // Stop drawing the factory HUD without tearing down its UGUI layout.
+            // Re-activating a full canvas causes a costly one-frame rebuild on return.
+            _canvas.enabled = !focused;
+            if (!focused) { _forceRefresh = true; }
+        }
+
+        public bool IsManuallyFolded { get { return !_canvas.enabled; } }
+
+        public Button ManualFlightButton { get { return _manualFlightButton; } }
+
+        private void RequestManualFlight()
+        {
+            Action handler = ManualFlightRequested;
+            if (handler != null) { handler(); }
+        }
 
         /// <summary>Connects the modal to the host-backed save service after the HUD is bound.</summary>
         public void BindSaveManager(SaveManager saveManager)
@@ -469,6 +505,7 @@ namespace Starbase.Presentation.HUD
             {
                 _facilitiesTabButton.onClick.RemoveListener(ShowFacilitiesPage);
                 _assemblyTabButton.onClick.RemoveListener(ShowAssemblyPage);
+                _manualFlightButton.onClick.RemoveListener(RequestManualFlight);
                 _facilityButtons[0].onClick.RemoveListener(UpgradeVabSpeed);
                 _facilityButtons[1].onClick.RemoveListener(UpgradeVabBenefit);
                 _facilityButtons[2].onClick.RemoveListener(UpgradeVabSlot);
@@ -502,6 +539,7 @@ namespace Starbase.Presentation.HUD
                 _zoneDirector = null;
             }
             if (_canvasRoot != null) { UnityEngine.Object.Destroy(_canvasRoot); }
+            ManualFlightRequested = null;
         }
 
         private void ToggleZone()

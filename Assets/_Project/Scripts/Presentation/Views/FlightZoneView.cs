@@ -28,6 +28,10 @@ namespace Starbase.Presentation.Views
         private PipelineOrchestrator _orchestrator;
         private bool _disposed;
         private bool _thrustActive;
+        private bool _engineLit;
+        private bool _manualEffectsActive;
+        private double _manualPower = 1.0;
+        private double _manualShake;
 
         public FlightZoneView(Transform parent, PresentationRules rules, StageMaterials materials,
             RocketAssembler assembler, ZoneCameraDirector director, Camera stageCamera)
@@ -84,6 +88,20 @@ namespace Starbase.Presentation.Views
         public Vector3 RocketLocalPosition { get { return _rocketRoot != null ? _rocketRoot.transform.localPosition : Vector3.zero; } }
         public int ActiveRendererCount { get { return CountActiveRenderers(); } }
 
+        /// <summary>Links engine plume and airframe rumble to the live manual-flight control surface.</summary>
+        public void SetManualFlightEffects(bool active, double power, double shake)
+        {
+            _manualEffectsActive = active;
+            if (!active)
+            {
+                _manualPower = 1.0;
+                _manualShake = 0.0;
+                return;
+            }
+            _manualPower = double.IsNaN(power) || double.IsInfinity(power) ? 0.0 : Math.Max(0.0, Math.Min(1.0, power));
+            _manualShake = double.IsNaN(shake) || double.IsInfinity(shake) ? 0.0 : Math.Max(0.0, Math.Min(1.0, shake));
+        }
+
         public void Bind(PipelineOrchestrator orchestrator)
         {
             if (_disposed) { throw new ObjectDisposedException(nameof(FlightZoneView)); }
@@ -113,19 +131,45 @@ namespace Starbase.Presentation.Views
             if (thrust != _thrustActive)
             {
                 _thrustActive = thrust;
-                _vehicle.SetThrust(thrust);
+                if (!thrust)
+                {
+                    _engineLit = false;
+                    _vehicle.SetThrust(false);
+                }
+            }
+            bool lit = _thrustActive && (!_manualEffectsActive || _manualPower > 0.0);
+            if (lit != _engineLit)
+            {
+                _engineLit = lit;
+                _vehicle.SetThrust(lit);
             }
             float lift = (float)_director.VehicleOffsetY;
             // The column is authored around its engine seat; raise it so the hull sits in the
             // centre of the flight camera while the fixed sky produces a controlled parallax.
-            _rocketRoot.transform.localPosition = new Vector3(0f, lift - 0.92f, 0f);
-            _rocketRoot.transform.localRotation = Quaternion.identity;
-            if (_thrustActive)
+            float jitterX = 0f;
+            float jitterY = 0f;
+            float roll = 0f;
+            if (_manualEffectsActive && _manualShake > 0.0)
+            {
+                double elapsed = _director.ElapsedSec;
+                float primary = (float)(elapsed * _zone.ShakeFrequencyPrimaryHz);
+                float secondary = (float)(elapsed * _zone.ShakeFrequencySecondaryHz);
+                float amplitude = (float)_zone.ShakeAmplitude * (float)_manualShake;
+                jitterX = amplitude * Mathf.Sin(primary * Mathf.PI * 2f);
+                jitterY = amplitude * Mathf.Sin(secondary * Mathf.PI * 2f);
+                roll = amplitude * (float)_zone.ShakeSecondaryRatio * Mathf.Sin(primary * Mathf.PI * 2f) * Mathf.Rad2Deg;
+            }
+            _rocketRoot.transform.localPosition = new Vector3(jitterX, lift - 0.92f + jitterY, 0f);
+            _rocketRoot.transform.localRotation = jitterX == 0f && jitterY == 0f ? Quaternion.identity : Quaternion.Euler(0f, 0f, roll);
+            if (_engineLit)
             {
                 float phase = (float)(_director.ElapsedSec * _zone.ThrustPulseHz);
                 float pulse = 1f + ((float)_zone.ThrustPulseAmplitude) * Mathf.Sin(phase * Mathf.PI * 2f);
                 Vector3 baseline = _vehicle.FlameBaseScale;
-                _rig.Flame.transform.localScale = new Vector3(baseline.x * (1f + (pulse - 1f) * 0.35f), baseline.y * pulse, baseline.z);
+                float power = (float)_manualPower;
+                _rig.Flame.transform.localScale = _manualEffectsActive
+                    ? new Vector3(baseline.x * (1f + (pulse - 1f) * 0.35f) * power, baseline.y * pulse * power, baseline.z)
+                    : new Vector3(baseline.x * (1f + (pulse - 1f) * 0.35f), baseline.y * pulse, baseline.z);
             }
         }
 
@@ -148,7 +192,7 @@ namespace Starbase.Presentation.Views
         private void ApplyAppearancePreservingThrust()
         {
             ApplyAppearance();
-            _vehicle.SetThrust(_thrustActive);
+            _vehicle.SetThrust(_engineLit);
         }
 
         private void ApplyAppearance()
@@ -164,7 +208,9 @@ namespace Starbase.Presentation.Views
 
         private void FitBackdropToCamera()
         {
-            PresentationCameraConfig camera = _rules.Layout.Camera;
+            // Fit to the camera that actually renders the ascent. The authored base
+            // camera uses a wider orthographic size and would push the limb below HUD.
+            PresentationCameraConfig camera = _zone.Camera;
             float height = (float)(camera.OrthographicSize * 2.0 * _zone.AtmosphereMargin);
             float aspect = 9f / 16f;
             if (_stageCamera.aspect > 0.01f) { aspect = _stageCamera.aspect; }

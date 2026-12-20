@@ -108,7 +108,7 @@ namespace Starbase.Presentation.Runtime
                 PipelineOrchestrator orchestrator = GameBootFactory.CreateOrchestrator(documents, out presentation);
                 _runtime.Prepare(presentation);
                 SaveManager saveManager = new SaveManager(orchestrator, _platform, presentation);
-                _runtime.Bind(orchestrator, saveManager);
+                _runtime.Bind(orchestrator, saveManager, _platform);
                 SaveManager = saveManager;
                 saveManager.Start();
                 Orchestrator = orchestrator;

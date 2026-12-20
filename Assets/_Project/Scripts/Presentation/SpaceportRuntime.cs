@@ -2,8 +2,10 @@ using System;
 using System.Reflection;
 using Starbase.Data.Configuration;
 using Starbase.Gameplay;
+using Starbase.Platform;
 using Starbase.Presentation.HUD;
 using Starbase.Presentation.Views;
+using Starbase.Simulation.Flight;
 using Starbase.Simulation.Pipeline;
 using TMPro;
 using UnityEngine;
@@ -23,6 +25,8 @@ namespace Starbase.Presentation
         private ZoneCameraDirector _zoneDirector;
         private FlightZoneView _flightZone;
         private TelemetryHud _hud;
+        private ManualFlightOverlay _manualFlightOverlay;
+        private IPlatformService _platform;
         private PipelineOrchestrator _boundOrchestrator;
         private SaveManager _saveManager;
         private bool _updating;
@@ -31,6 +35,9 @@ namespace Starbase.Presentation
         public bool IsBound { get { return _boundOrchestrator != null; } }
         public PresentationRules Rules { get { return _rules; } }
         public TelemetryHud Hud { get { return _hud; } }
+        public ManualFlightOverlay ManualFlightOverlay { get { return _manualFlightOverlay; } }
+        public ManualFlightController ManualFlight { get { return _manualFlightOverlay != null ? _manualFlightOverlay.Controller : null; } }
+        public bool IsManualFlightFocused { get { return _manualFlightOverlay != null && _manualFlightOverlay.IsFocused; } }
         public SpaceportWorldView World { get { return _world; } }
         public ZoneCameraDirector ZoneDirector { get { return _zoneDirector; } }
         public FlightZoneView FlightZone { get { return _flightZone; } }
@@ -49,9 +56,10 @@ namespace Starbase.Presentation
             _flightZone = new FlightZoneView(transform, rules, _materials, _world.Assembler, _zoneDirector, _world.Camera);
             TMP_FontAsset font = ResolveTelemetryFont();
             _hud = new TelemetryHud(transform, _world.Camera, rules, font);
+            _manualFlightOverlay = new ManualFlightOverlay(transform, _zoneDirector, rules, font);
         }
 
-        public void Bind(PipelineOrchestrator orchestrator, SaveManager saveManager = null)
+        public void Bind(PipelineOrchestrator orchestrator, SaveManager saveManager = null, IPlatformService platform = null)
         {
             ThrowIfDisposed();
             if (orchestrator == null) { throw new ArgumentNullException(nameof(orchestrator)); }
@@ -63,12 +71,30 @@ namespace Starbase.Presentation
             }
             if (_saveManager != null) { throw new InvalidOperationException("SpaceportRuntime already owns a SaveManager."); }
             _saveManager = saveManager;
+            _platform = platform;
             _flightZone.Bind(orchestrator);
             _world.Bind(orchestrator, _hud);
             _hud.BindZoneDirector(_zoneDirector);
             if (_saveManager != null) { _hud.BindSaveManager(_saveManager); }
+            _manualFlightOverlay.Bind(orchestrator, _hud);
+            _manualFlightOverlay.Controller.OnCue += HandleManualFlightCue;
+            _hud.ManualFlightRequested += HandleHudManualFlightRequested;
             _boundOrchestrator = orchestrator;
             _hud.RequestRefresh();
+        }
+
+        /// <summary>Opens a single manual ascent and folds the factory HUD into the thumb control bar.</summary>
+        public bool StartManualFlight()
+        {
+            ThrowIfDisposed();
+            if (_boundOrchestrator == null || _manualFlightOverlay == null) { return false; }
+            return _manualFlightOverlay.StartFlight();
+        }
+
+        /// <summary>Leaves a settled ascent and restores the factory HUD when the camera reaches base.</summary>
+        public void ReturnFromManualFlight()
+        {
+            if (_manualFlightOverlay != null) { _manualFlightOverlay.RequestReturn(); }
         }
 
         public void Tick(float deltaTime, PipelineOrchestrator orchestrator)
@@ -76,6 +102,7 @@ namespace Starbase.Presentation
             if (_disposed || orchestrator == null || !ReferenceEquals(orchestrator, _boundOrchestrator)) { return; }
             float dt = deltaTime > 0f && !float.IsNaN(deltaTime) && !float.IsInfinity(deltaTime) ? deltaTime : 0f;
             orchestrator.Tick(dt);
+            _manualFlightOverlay.Tick(dt, orchestrator);
             if (dt > 0f) { _zoneDirector.Tick(dt); }
             UpdateZonePresentation(dt, orchestrator);
             _world.Tick(dt);
@@ -109,16 +136,46 @@ namespace Starbase.Presentation
                 _saveManager = null;
             }
             _boundOrchestrator = null;
+            if (_hud != null) { _hud.ManualFlightRequested -= HandleHudManualFlightRequested; }
+            if (_manualFlightOverlay != null)
+            {
+                if (_manualFlightOverlay.Controller != null) { _manualFlightOverlay.Controller.OnCue -= HandleManualFlightCue; }
+                _manualFlightOverlay.Dispose();
+                _manualFlightOverlay = null;
+            }
             if (_flightZone != null) { _flightZone.Dispose(); _flightZone = null; }
             if (_hud != null) { _hud.Dispose(); _hud = null; }
             if (_world != null) { _world.Dispose(); _world = null; }
             if (_materials != null) { _materials.Dispose(); _materials = null; }
             _rules = null;
+            _platform = null;
+        }
+
+        private void HandleManualFlightCue(ManualFlightCue cue)
+        {
+            if (_manualFlightOverlay != null) { _manualFlightOverlay.HandleCue(cue); }
+            if (_platform == null) { return; }
+            switch (cue)
+            {
+                case ManualFlightCue.IgnitionSuccess: _platform.VibrateShort(HapticStyle.Light); break;
+                case ManualFlightCue.MaxQGreen: _platform.VibrateShort(HapticStyle.Medium); break;
+                case ManualFlightCue.StagingPerfect: _platform.VibrateShort(HapticStyle.Heavy); break;
+                case ManualFlightCue.Settled: _platform.VibrateShort(HapticStyle.Medium); break;
+            }
+        }
+
+        private void HandleHudManualFlightRequested()
+        {
+            StartManualFlight();
         }
 
         private void UpdateZonePresentation(float deltaTime, PipelineOrchestrator orchestrator)
         {
             _world.SetStageVisible(_zoneDirector.IsBaseStageVisible);
+            bool manual = _manualFlightOverlay != null && _manualFlightOverlay.IsFocused;
+            _flightZone.SetManualFlightEffects(manual,
+                manual ? _manualFlightOverlay.ThrottleVisual : 1.0,
+                manual ? _manualFlightOverlay.ShakeVisual : 0.0);
             _flightZone.Tick(deltaTime, orchestrator);
             ZoneCameraPose pose = _zoneDirector.CurrentPose;
             Transform view = _world.Camera.transform;
