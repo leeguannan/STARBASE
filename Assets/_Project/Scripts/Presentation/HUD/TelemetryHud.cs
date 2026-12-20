@@ -37,6 +37,15 @@ namespace Starbase.Presentation.HUD
         private readonly TextMeshProUGUI _vabRpmValue;
         private readonly TextMeshProUGUI _padRpmValue;
         private readonly TextMeshProUGUI _recoveryRpmValue;
+        private readonly TextMeshProUGUI _milestoneValue;
+        private readonly Image _milestoneFill;
+        private readonly MilestoneCelebrationQueue<MilestoneCelebrationSlot> _celebrations;
+        private readonly MilestoneCelebrationSlot[] _celebrationSlots;
+        private readonly PooledPopupView _celebrationBanner;
+        private sealed class MilestoneCelebrationSlot
+        {
+            public FixedTextBuffer Text = new FixedTextBuffer(128);
+        }
         private readonly Color _hudText;
         private readonly Color _muted;
         private readonly Color _dark;
@@ -86,6 +95,9 @@ namespace Starbase.Presentation.HUD
         private bool _showingFacilities;
         private int _generationStateCache;
         private int _selectedTierCache;
+        private int _nextCelebrationSlot;
+        private bool _celebrationActive;
+        private float _celebrationRemaining;
 
         public TelemetryHud(Transform parent, Camera camera, PresentationRules rules, TMP_FontAsset font)
         {
@@ -162,6 +174,36 @@ namespace Starbase.Presentation.HUD
             Anchor(_padRpmValue.rectTransform, 0.333f, 0f, 0.666f, 1f, 0f, 0f, 0f, 0f);
             _recoveryRpmValue = MakeText(ribbon.transform, "RecoveryRpm", font, (float)h.SmallFontSize, _hudText, TextAlignmentOptions.Right, "RECOVERY   0.00 RPM");
             Anchor(_recoveryRpmValue.rectTransform, 0.666f, 0f, 1f, 1f, 0f, 0f, pad, 0f);
+
+            PresentationMilestoneHudConfig milestone = rules.MilestoneHud;
+            float ribbonHeight = (float)h.PanelHeight * 0.38f;
+            float ribbonBottom = (float)h.TopMargin + (float)h.PanelHeight + 10f + ribbonHeight;
+            float milestoneTop = ribbonBottom + (float)milestone.PanelGap;
+            Image milestonePanel = MakePanel(_canvasRoot.transform, "MilestoneProgressPanel", _palette.HudPanel);
+            RectTransform milestoneRect = milestonePanel.rectTransform;
+            milestoneRect.anchorMin = new Vector2(0f, 1f); milestoneRect.anchorMax = new Vector2(1f, 1f); milestoneRect.pivot = new Vector2(0.5f, 1f);
+            milestoneRect.anchoredPosition = new Vector2(0f, -milestoneTop);
+            milestoneRect.sizeDelta = new Vector2(-2f * (float)h.SideMargin, (float)milestone.PanelHeight);
+            Image milestoneRail = MakePanel(milestonePanel.transform, "MilestoneRail", _palette.Amber);
+            Anchor(milestoneRail.rectTransform, 0f, 0f, 0f, 1f, 0f, 0f, -5f, 0f);
+            float milestoneInnerWidth = (float)h.ReferenceWidth - 2f * (float)h.SideMargin - 2f * pad;
+            TextMeshProUGUI milestoneTitle = MakeText(milestonePanel.transform, "MilestoneTitle", font, (float)h.SmallFontSize - 3f, _muted,
+                TextAlignmentOptions.Left, "ALTITUDE RECORD  //  NEXT MILESTONE  //  TOTAL PAYOUT");
+            AnchorAt(milestoneTitle.rectTransform, pad, 8f, milestoneInnerWidth, 28f);
+            _milestoneValue = MakeText(milestonePanel.transform, "MilestoneValue", font, (float)h.SmallFontSize + 4f, _cyan,
+                TextAlignmentOptions.Left, "PEAK 0.0 KM  //  NEXT --  //  TOTAL 1.00x");
+            _milestoneValue.fontStyle = FontStyles.Bold;
+            AnchorAt(_milestoneValue.rectTransform, pad, 34f, milestoneInnerWidth, 38f);
+            float progressTop = (float)milestone.PanelHeight - (float)milestone.ProgressBarHeight - 12f;
+            Image progressTrack = MakePanel(milestonePanel.transform, "MilestoneProgressTrack", _palette.HudButtonDisabled);
+            AnchorAt(progressTrack.rectTransform, pad, progressTop, milestoneInnerWidth, (float)milestone.ProgressBarHeight);
+            _milestoneFill = MakePanel(progressTrack.transform, "MilestoneProgressFill", _palette.Amber);
+            RectTransform fillRect = _milestoneFill.rectTransform;
+            fillRect.anchorMin = Vector2.zero;
+            fillRect.anchorMax = new Vector2(0f, 1f);
+            fillRect.pivot = new Vector2(0f, 0.5f);
+            fillRect.offsetMin = Vector2.zero;
+            fillRect.offsetMax = Vector2.zero;
 
             Image bottom = MakePanel(_canvasRoot.transform, "FactoryControlDeck", _palette.HudPanel);
             RectTransform bottomRect = bottom.rectTransform;
@@ -251,6 +293,10 @@ namespace Starbase.Presentation.HUD
             _popupLayer = popupLayer.GetComponent<RectTransform>();
             _popupLayer.anchorMin = Vector2.zero; _popupLayer.anchorMax = Vector2.one; _popupLayer.offsetMin = Vector2.zero; _popupLayer.offsetMax = Vector2.zero;
             _popups = new ObjectPool<PooledPopupView>(rules.Pools.PopupCount, () => CreatePopup(font), null, PooledPopupView.Hide);
+            _celebrationSlots = new MilestoneCelebrationSlot[milestone.CelebrationQueueCapacity];
+            for (int i = 0; i < _celebrationSlots.Length; i++) { _celebrationSlots[i] = new MilestoneCelebrationSlot(); }
+            _celebrations = new MilestoneCelebrationQueue<MilestoneCelebrationSlot>(milestone.CelebrationQueueCapacity);
+            _celebrationBanner = CreateCelebrationBanner(font, milestoneTop + (float)milestone.PanelHeight + (float)milestone.PanelGap);
             _vabLine = new FixedTextBuffer(48);
             _padLine = new FixedTextBuffer(48);
             _recoveryLine = new FixedTextBuffer(48);
@@ -286,6 +332,7 @@ namespace Starbase.Presentation.HUD
             _moduleButtons[2].onClick.AddListener(UpgradeFairing);
             _moduleButtons[3].onClick.AddListener(UpgradeAerodynamics);
             _moduleButtons[4].onClick.AddListener(UpgradeAvionics);
+            _boundOrchestrator.OnMilestoneUnlocked += HandleMilestoneUnlocked;
             _forceRefresh = true;
         }
 
@@ -306,6 +353,7 @@ namespace Starbase.Presentation.HUD
                 ApplyTelemetry(orchestrator);
             }
             UpdatePopups(safeDelta);
+            UpdateCelebrations(safeDelta);
         }
 
         public void SpawnPopup(Vector3 worldPosition, string text, PopupTone tone)
@@ -333,6 +381,14 @@ namespace Starbase.Presentation.HUD
             PooledPopupView popup = AcquirePopup(worldPosition, tone);
             if (popup == null) { return; }
             popup.WriteCurrency(prefix, amount);
+            popup.Root.SetActive(true);
+        }
+
+        public void SpawnStageCurrencyPopup(Vector3 worldPosition, string stageId, BigDouble amount)
+        {
+            PooledPopupView popup = AcquirePopup(worldPosition, PopupTone.Yield);
+            if (popup == null) { return; }
+            popup.WriteStagePayout(stageId, amount);
             popup.Root.SetActive(true);
         }
 
@@ -382,6 +438,7 @@ namespace Starbase.Presentation.HUD
                 _moduleButtons[2].onClick.RemoveListener(UpgradeFairing);
                 _moduleButtons[3].onClick.RemoveListener(UpgradeAerodynamics);
                 _moduleButtons[4].onClick.RemoveListener(UpgradeAvionics);
+                _boundOrchestrator.OnMilestoneUnlocked -= HandleMilestoneUnlocked;
                 _boundOrchestrator = null;
             }
             if (_canvasRoot != null) { UnityEngine.Object.Destroy(_canvasRoot); }
@@ -469,6 +526,10 @@ namespace Starbase.Presentation.HUD
             WriteRateLine(_vabRpmValue, ref _vabLine, t, "VAB   ", true);
             WriteRateLine(_padRpmValue, ref _padLine, t, "PAD   ", false);
             WriteRateLine(_recoveryRpmValue, ref _recoveryLine, t, "RECOVERY   ", false);
+            _milestoneValue.SetCharArray(t.MilestoneProgressCharacters, 0, t.MilestoneProgressLength);
+            _milestoneFill.rectTransform.anchorMax = new Vector2(t.MilestoneProgress01, 1f);
+            _milestoneValue.color = t.MilestonesComplete ? _amber : _cyan;
+            _milestoneFill.color = t.MilestonesComplete ? _green : _amber;
             _rocketStatsLine.Clear();
             _rocketStatsLine.Append("VEHICLE ");
             _rocketStatsLine.Append(t.RocketNameCharacters, 0, t.RocketNameLength);
@@ -757,6 +818,38 @@ namespace Starbase.Presentation.HUD
             return ModuleDisplayName(kind) + "  //  " + ModuleDescriptor(kind) + "  LV 1";
         }
 
+        private void HandleMilestoneUnlocked(object sender, MilestoneUnlockedEventArgs e)
+        {
+            if (e == null || e.Milestone == null || _celebrations.IsFull) { return; }
+            MilestoneCelebrationSlot slot = _celebrationSlots[_nextCelebrationSlot];
+            _nextCelebrationSlot = (_nextCelebrationSlot + 1) % _celebrationSlots.Length;
+            MilestoneCelebrationFormatter.Write(ref slot.Text, e.Milestone.DisplayName, e.ScienceReward, e.IncomeMultiplier);
+            _celebrations.Enqueue(slot);
+        }
+
+        private void UpdateCelebrations(float deltaTime)
+        {
+            if (!_celebrationActive && !_celebrations.IsEmpty)
+            {
+                MilestoneCelebrationSlot next;
+                if (_celebrations.TryDequeue(out next))
+                {
+                    _celebrationBanner.Label.SetCharArray(next.Text.Raw, 0, next.Text.Length);
+                    _celebrationBanner.Root.SetActive(true);
+                    _celebrationActive = true;
+                    _celebrationRemaining = (float)_rules.MilestoneHud.CelebrateDurationSec;
+                }
+            }
+            if (!_celebrationActive) { return; }
+            _celebrationRemaining -= deltaTime;
+            if (_celebrationRemaining <= 0f)
+            {
+                _celebrationBanner.Root.SetActive(false);
+                _celebrationActive = false;
+                _celebrationRemaining = 0f;
+            }
+        }
+
         private void UpdatePopups(float deltaTime)
         {
             for (int i = 0; i < _popups.Capacity; i++)
@@ -781,12 +874,31 @@ namespace Starbase.Presentation.HUD
             root.transform.SetParent(_popupLayer, false);
             RectTransform rect = root.GetComponent<RectTransform>();
             rect.anchorMin = new Vector2(0.5f, 0.5f); rect.anchorMax = new Vector2(0.5f, 0.5f); rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = new Vector2((float)_rules.Hud.ReferenceWidth * 0.5f, (float)_rules.Hud.ValueFontSize * 1.5f);
+            rect.sizeDelta = new Vector2((float)_rules.Hud.ReferenceWidth - 2f * (float)_rules.Hud.SideMargin, (float)_rules.Hud.ValueFontSize * 1.5f);
             TextMeshProUGUI label = MakeText(root.transform, "Text", font, (float)_rules.Hud.ValueFontSize, _amber, TextAlignmentOptions.Center, "");
             label.fontStyle = FontStyles.Bold;
             Anchor(label.rectTransform, 0f, 0f, 1f, 1f, 0f, 0f, 0f, 0f);
             root.SetActive(false);
             return new PooledPopupView(root, rect, label);
+        }
+
+        private PooledPopupView CreateCelebrationBanner(TMP_FontAsset font, float top)
+        {
+            PresentationHudConfig h = _rules.Hud;
+            PresentationMilestoneHudConfig milestone = _rules.MilestoneHud;
+            Image background = MakePanel(_canvasRoot.transform, "MilestoneCelebrationBanner", _palette.HudButton);
+            RectTransform rect = background.rectTransform;
+            rect.anchorMin = new Vector2(0f, 1f); rect.anchorMax = new Vector2(1f, 1f); rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -top);
+            rect.sizeDelta = new Vector2(-2f * (float)h.SideMargin, (float)milestone.BannerHeight);
+            Image rail = MakePanel(background.transform, "CelebrationRail", _palette.Amber);
+            Anchor(rail.rectTransform, 0f, 0f, 0f, 1f, 0f, 0f, -6f, 0f);
+            TextMeshProUGUI label = MakeText(background.transform, "CelebrationText", font, (float)h.SmallFontSize + 6f, _amber,
+                TextAlignmentOptions.Center, "");
+            label.fontStyle = FontStyles.Bold;
+            Anchor(label.rectTransform, 0f, 0f, 1f, 1f, (float)h.Padding + 8f, 0f, (float)h.Padding, 0f);
+            background.gameObject.SetActive(false);
+            return new PooledPopupView(background.gameObject, rect, label);
         }
 
         private Image CreateFacilityBlock(Transform parent, string name, float top, float height)

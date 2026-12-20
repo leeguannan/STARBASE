@@ -146,6 +146,27 @@ namespace Starbase.Data.Configuration
         public string HudButtonDisabled { get; private set; }
     }
 
+    /// <summary>Layout and timing for the altitude telemetry strip and queued milestone banner.</summary>
+    public sealed class PresentationMilestoneHudConfig
+    {
+        internal PresentationMilestoneHudConfig(double panelGap, double panelHeight, double progressBarHeight,
+            double celebrateDurationSec, double bannerHeight, int celebrationQueueCapacity)
+        {
+            PanelGap = panelGap;
+            PanelHeight = panelHeight;
+            ProgressBarHeight = progressBarHeight;
+            CelebrateDurationSec = celebrateDurationSec;
+            BannerHeight = bannerHeight;
+            CelebrationQueueCapacity = celebrationQueueCapacity;
+        }
+        public double PanelGap { get; private set; }
+        public double PanelHeight { get; private set; }
+        public double ProgressBarHeight { get; private set; }
+        public double CelebrateDurationSec { get; private set; }
+        public double BannerHeight { get; private set; }
+        public int CelebrationQueueCapacity { get; private set; }
+    }
+
     /// <summary>Visual thresholds for the five socket-attached rocket modules and generation plumes.</summary>
     public sealed class PresentationAssemblerConfig
     {
@@ -204,6 +225,7 @@ namespace Starbase.Data.Configuration
         public PresentationHudConfig Hud { get; private set; }
         public PresentationPaletteConfig Palette { get; private set; }
         public PresentationAssemblerConfig Assembler { get; private set; }
+        public PresentationMilestoneHudConfig MilestoneHud { get; private set; }
 
         internal static PresentationRules FromJson(JsonValue root, int schemaVersion)
         {
@@ -215,6 +237,7 @@ namespace Starbase.Data.Configuration
             JsonValue hud = ConfigFields.Object(ConfigFields.Required(root, "hud", Path), "presentation.json.hud");
             JsonValue palette = ConfigFields.Object(ConfigFields.Required(root, "palette", Path), "presentation.json.palette");
             JsonValue assembler = ConfigFields.Object(ConfigFields.Required(root, "assembler", Path), "presentation.json.assembler");
+            JsonValue milestoneHud = ConfigFields.Object(ConfigFields.Required(root, "milestoneHud", Path), "presentation.json.milestoneHud");
 
             string unlock = ConfigFields.OptionalString(runtime, "autoUnlockMilestoneId", "presentation.json.runtime", "");
             if (unlock.Length > 0) { ConfigFields.NonEmpty(unlock, "presentation.json.runtime.autoUnlockMilestoneId"); }
@@ -292,6 +315,15 @@ namespace Starbase.Data.Configuration
                 methaloxTier, tierWidths, tierHeights,
                 ColorHex(assembler, "methaloxCore", ap), ColorHex(assembler, "methaloxOuter", ap),
                 ColorHex(assembler, "titanium", ap), ColorHex(assembler, "avionicsGlow", ap));
+            string mp = "presentation.json.milestoneHud";
+            double panelGap = ConfigFields.InRange(ConfigFields.Double(milestoneHud, "panelGap", mp), 0.0, 100.0, mp + ".panelGap");
+            double panelHeight = ConfigFields.InRange(ConfigFields.Double(milestoneHud, "panelHeight", mp), 96.0, 400.0, mp + ".panelHeight");
+            double progressBarHeight = ConfigFields.InRange(ConfigFields.Double(milestoneHud, "progressBarHeight", mp), 4.0, panelHeight, mp + ".progressBarHeight");
+            double celebrateDuration = ConfigFields.InRange(ConfigFields.Double(milestoneHud, "celebrateDurationSec", mp), 0.5, 20.0, mp + ".celebrateDurationSec");
+            double bannerHeight = ConfigFields.InRange(ConfigFields.Double(milestoneHud, "bannerHeight", mp), 48.0, 240.0, mp + ".bannerHeight");
+            int celebrationCapacity = ConfigFields.AtLeast(ConfigFields.Int(milestoneHud, "celebrationQueueCapacity", mp), 1, mp + ".celebrationQueueCapacity");
+            if (celebrationCapacity > 32) { ConfigFields.Fail(mp + ".celebrationQueueCapacity", "must not exceed 32"); }
+            result.MilestoneHud = new PresentationMilestoneHudConfig(panelGap, panelHeight, progressBarHeight, celebrateDuration, bannerHeight, celebrationCapacity);
             return result;
         }
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Starbase.Data;
 using Starbase.Data.Configuration;
 
@@ -170,5 +171,39 @@ namespace Starbase.Simulation.Pipeline
         public RocketConfig Current { get; private set; }
         public RocketPerformanceResult Performance { get; private set; }
         public double EventTimeSec { get; private set; }
+    }
+
+    /// <summary>
+    /// Published once after an altitude milestone's multiplier, research reward
+    /// and gated feature have been committed. Unlocks are ordered by altitude.
+    /// </summary>
+    public sealed class MilestoneUnlockedEventArgs : EventArgs
+    {
+        internal MilestoneUnlockedEventArgs(MilestoneConfig milestone, int index, double unlockedAtSec,
+            double maxAltitudeReachedKm, double incomeMultiplier, int unlockedCount,
+            IReadOnlyList<string> unlockedMilestoneIds, IReadOnlyList<string> unlockedFeatures)
+        {
+            Milestone = milestone;
+            Index = index;
+            UnlockedAtSec = unlockedAtSec;
+            MaxAltitudeReachedKm = maxAltitudeReachedKm;
+            IncomeMultiplier = incomeMultiplier;
+            UnlockedCount = unlockedCount;
+            UnlockedMilestoneIds = unlockedMilestoneIds;
+            UnlockedFeatures = unlockedFeatures;
+        }
+
+        public MilestoneConfig Milestone { get; private set; }
+        public int Index { get; private set; }
+        public double UnlockedAtSec { get; private set; }
+        public double MaxAltitudeReachedKm { get; private set; }
+        /// <summary>The new total permanent income multiplier, not the incremental factor.</summary>
+        public double IncomeMultiplier { get; private set; }
+        public double ScienceReward { get { return Milestone.ScienceReward; } }
+        /// <summary>All milestone ids unlocked so far, in committed order.</summary>
+        public IReadOnlyList<string> UnlockedMilestoneIds { get; private set; }
+        /// <summary>All configured features granted so far, in milestone order.</summary>
+        public IReadOnlyList<string> UnlockedFeatures { get; private set; }
+        public int UnlockedCount { get; private set; }
     }
 }

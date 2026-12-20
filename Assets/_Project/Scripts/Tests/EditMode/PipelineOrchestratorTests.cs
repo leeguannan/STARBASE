@@ -392,7 +392,7 @@ namespace Starbase.Tests.EditMode
         [Test]
         public void Tier2LockedRecovery_DoesNotEnqueueOrPayBooster()
         {
-            var pipeline = PipelineTestBed.Create();
+            var pipeline = PipelineTestBed.Create(includeMilestones: false);
             var stages = new List<LaunchStageRevenueEventArgs>();
             int landing = 0;
             int recovered = 0;
@@ -442,7 +442,7 @@ namespace Starbase.Tests.EditMode
         private static RecoveryProbe RunTier2(double roll, Action<PipelineOrchestrator> configure = null)
         {
             var probe = new RecoveryProbe();
-            probe.Pipeline = PipelineTestBed.Create(BigDouble.FromLong(10000), new FixedRandomSource(roll));
+            probe.Pipeline = PipelineTestBed.Create(BigDouble.FromLong(10000), new FixedRandomSource(roll), includeMilestones: false);
             PipelineOrchestrator pipeline = probe.Pipeline;
             pipeline.SelectRocket(2);
             Assert.That(pipeline.UnlockRecovery(), Is.True);

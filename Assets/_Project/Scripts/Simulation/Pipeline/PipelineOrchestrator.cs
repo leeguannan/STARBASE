@@ -19,7 +19,7 @@ namespace Starbase.Simulation.Pipeline
         private readonly MilestoneTable _milestones;
         private readonly EconomyState _economy;
         private readonly RocketPerformanceCalculator _performance;
-        private readonly List<string> _unlockedMilestones;
+        private static readonly string[] EmptyMilestoneIds = new string[0];
         private RocketConfig _activeRocket;
         private bool _suspendDiagnostics;
         private double _elapsedSec;
@@ -43,7 +43,8 @@ namespace Starbase.Simulation.Pipeline
             _milestones = milestones;
             _economy = economy ?? new EconomyState(initialCash ?? BigDouble.FromLong(1000));
             _performance = new RocketPerformanceCalculator(_rules);
-            _unlockedMilestones = new List<string>();
+            Milestones = milestones != null ? new MilestoneTracker(milestones, _economy) : null;
+            if (Milestones != null) { Milestones.OnMilestoneUnlocked += HandleMilestoneUnlocked; }
 
             FacilityConfig vabConfig = FindFacility(facilities, FacilityType.Vab);
             FacilityConfig launchConfig = FindFacility(facilities, FacilityType.LaunchComplex);
@@ -94,7 +95,13 @@ namespace Starbase.Simulation.Pipeline
         public double FairingLevel { get; private set; }
         public bool HasCrewPod { get; private set; }
         public bool HasEscapeTower { get; private set; }
-        public IReadOnlyList<string> UnlockedMilestones { get { return _unlockedMilestones.AsReadOnly(); } }
+        public MilestoneTracker Milestones { get; private set; }
+        public IReadOnlyList<string> UnlockedMilestones
+        {
+            get { return Milestones != null ? Milestones.UnlockedMilestoneIds : EmptyMilestoneIds; }
+        }
+        public double MaxAltitudeReachedKm { get { return Milestones != null ? Milestones.MaxAltitudeReachedKm : 0.0; } }
+        public MilestoneConfig NextMilestone { get { return Milestones != null ? Milestones.NextMilestone : null; } }
 
         public BottleneckState CurrentBottleneck { get; private set; }
         public double VabRpm { get; private set; }
@@ -131,6 +138,9 @@ namespace Starbase.Simulation.Pipeline
 
         /// <summary>Raised after the active production generation changes.</summary>
         public event EventHandler<ActiveRocketTierChangedEventArgs> OnActiveRocketTierChanged;
+
+        /// <summary>Raised after a milestone reward and its gated recovery feature are committed.</summary>
+        public event EventHandler<MilestoneUnlockedEventArgs> OnMilestoneUnlocked;
 
         public void SelectRocket(int tier)
         {
@@ -192,7 +202,7 @@ namespace Starbase.Simulation.Pipeline
             }
             if (candidate == null || tier < 1 || tier > 4) { return false; }
             return tier == 1
-                || _unlockedMilestones.Contains(candidate.UnlockMilestoneId);
+                || (Milestones != null && Milestones.IsUnlocked(candidate.UnlockMilestoneId));
         }
 
         public double RocketModuleLevel(RocketModuleKind module)
@@ -270,49 +280,18 @@ namespace Starbase.Simulation.Pipeline
         /// <summary>Applies a permanently multiplying milestone and any gated feature.</summary>
         public bool UnlockMilestone(string milestoneId)
         {
-            if (_milestones == null)
-            {
-                throw new InvalidOperationException("No milestone table was supplied.");
-            }
+            if (Milestones == null) { throw new InvalidOperationException("No milestone table was supplied."); }
+            return Milestones.UnlockExplicit(milestoneId, _elapsedSec);
+        }
 
-            MilestoneConfig config = null;
-            for (int i = 0; i < _milestones.Milestones.Count; i++)
-            {
-                if (string.Equals(_milestones.Milestones[i].Id, milestoneId, StringComparison.Ordinal))
-                {
-                    config = _milestones.Milestones[i];
-                    break;
-                }
-            }
-
-            if (config == null)
-            {
-                throw new ArgumentException("Unknown milestone '" + milestoneId + "'.", nameof(milestoneId));
-            }
-
-            if (_unlockedMilestones.Contains(milestoneId))
-            {
-                return false;
-            }
-
-            _suspendDiagnostics = true;
-            try
-            {
-                _unlockedMilestones.Add(milestoneId);
-                _economy.MultiplyMilestoneIncome(config.PermanentIncomeMultiplier);
-                _economy.CreditScience(config.ScienceReward);
-                if (string.Equals(config.UnlockFeature, "RECOVERY_FACILITY", StringComparison.Ordinal))
-                {
-                    Recovery.Unlock();
-                }
-            }
-            finally
-            {
-                _suspendDiagnostics = false;
-            }
-
-            RefreshBottleneck();
-            return true;
+        /// <summary>
+        /// Reports the highest altitude reached by a flight. Every newly crossed
+        /// milestone is settled in ascending order and raises OnMilestoneUnlocked.
+        /// </summary>
+        public bool ReportAltitude(double altitudeKm)
+        {
+            if (Milestones == null) { throw new InvalidOperationException("No milestone table was supplied."); }
+            return Milestones.ReportAltitude(altitudeKm, _elapsedSec);
         }
 
         /// <summary>Updates component levels used by the height and reliability equations.</summary>
@@ -399,6 +378,7 @@ namespace Starbase.Simulation.Pipeline
 
         private void HandleRocketAssembled(RocketInstance rocket, BigDouble assemblyCost, double completedAtSec)
         {
+            rocket.AutomaticHeightKm = EvaluatePerformance(rocket.Definition, false).AutomaticHeightKm;
             rocket.BaseLaunchValue = ComputeLaunchValue(rocket);
             rocket.SupportsRecoveryInUse = rocket.Definition.SupportsRecovery;
             if (!Launch.TryEnqueue(rocket))
@@ -430,6 +410,8 @@ namespace Starbase.Simulation.Pipeline
             {
                 handler(this, args);
             }
+
+            ReportFlightProgress(args);
 
             if (args.IsFinalStage && Recovery.IsUnlocked && args.Rocket.SupportsRecoveryInUse)
             {
@@ -465,6 +447,44 @@ namespace Starbase.Simulation.Pipeline
             {
                 handler(this, args);
             }
+        }
+
+        private void ReportFlightProgress(LaunchStageRevenueEventArgs args)
+        {
+            if (Milestones == null || args.Rocket.AutomaticHeightKm <= 0.0) { return; }
+            IReadOnlyList<LaunchStageConfig> stages = _rules.LaunchStages;
+            double progress = args.IsFinalStage ? 1.0 : 0.0;
+            if (!args.IsFinalStage && stages.Count > 0)
+            {
+                double finalOffset = stages[stages.Count - 1].OffsetSec;
+                int stageIndex = Math.Max(0, Math.Min(stages.Count - 1, args.StageIndex));
+                if (finalOffset > 0.0) { progress = Math.Max(0.0, Math.Min(1.0, stages[stageIndex].OffsetSec / finalOffset)); }
+            }
+
+            if (progress > 0.0)
+            {
+                Milestones.ReportAltitude(args.Rocket.AutomaticHeightKm * progress, args.EventTimeSec);
+            }
+        }
+
+        private void HandleMilestoneUnlocked(object sender, MilestoneUnlockedEventArgs args)
+        {
+            _suspendDiagnostics = true;
+            try
+            {
+                if (string.Equals(args.Milestone.UnlockFeature, "RECOVERY_FACILITY", StringComparison.Ordinal))
+                {
+                    Recovery.Unlock();
+                }
+            }
+            finally
+            {
+                _suspendDiagnostics = false;
+            }
+
+            RefreshBottleneck();
+            EventHandler<MilestoneUnlockedEventArgs> handler = OnMilestoneUnlocked;
+            if (handler != null) { handler(this, args); }
         }
 
         private bool CanVabStartAssembly()

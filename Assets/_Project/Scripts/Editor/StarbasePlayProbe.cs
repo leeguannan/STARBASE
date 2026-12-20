@@ -5,6 +5,7 @@ using Starbase.Data;
 using Starbase.Data.Configuration;
 using Starbase.Presentation;
 using Starbase.Presentation.Runtime;
+using Starbase.Presentation.Telemetry;
 using Starbase.Simulation.Pipeline;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -28,6 +29,8 @@ namespace Starbase.EditorTools
         private const string IdleKey = "Starbase.PlayProbe.IdleBaseline";
         private const string AssemblerKey = "Starbase.PlayProbe.AssemblerValidation";
         private const string AssemblerCapturedKey = "Starbase.PlayProbe.AssemblerCaptured";
+        private const string MilestoneKey = "Starbase.PlayProbe.MilestoneValidation";
+        private const string MilestoneCapturePath = "/tmp/starbase-m2-milestones.png";
         private const string CapturePath = "/tmp/starbase-t4-play.png";
         private const string AssemblerCapturePath = "/tmp/starbase-m2-assembler.png";
         private const string FacilityCapturePath = "/tmp/starbase-m2-facilities.png";
@@ -87,6 +90,16 @@ namespace Starbase.EditorTools
         private static long _windowGcMax;
         private static long _windowCpuNs;
         private static long _windowCpuMax;
+        private static float _milestoneCaptureAt = -1f;
+        private static float _nextMilestoneLog;
+        private static int _peakBatches;
+        private static int _peakDrawCalls;
+        private static float _peakBatchesAt;
+        private static int _steadyPeakBatches;
+        private static int _steadyPeakDrawCalls;
+        private static float _steadyPeakBatchesAt;
+        private static float _captureSettleUntil = -1f;
+        private static int _milestoneEvents;
 
         static StarbasePlayProbe() { EditorApplication.update += Tick; }
 
@@ -122,6 +135,13 @@ namespace Starbase.EditorTools
             SessionState.SetBool(AssemblerKey, true);
         }
 
+        [MenuItem("STARBASE/Run 55s Milestone Revenue Validation")]
+        public static void BeginMilestoneValidation()
+        {
+            Prepare(55f);
+            SessionState.SetBool(MilestoneKey, true);
+        }
+
         private static void Prepare(float seconds)
         {
             ConfigurePortraitGameView();
@@ -133,6 +153,7 @@ namespace Starbase.EditorTools
             SessionState.SetFloat(DurationKey, seconds);
             SessionState.SetBool(IdleKey, false);
             SessionState.SetBool(AssemblerKey, false);
+            SessionState.SetBool(MilestoneKey, false);
             SessionState.SetBool(AssemblerCapturedKey, false);
             Array.Clear(FacilityClicks, 0, FacilityClicks.Length);
             Array.Clear(ModuleClicks, 0, ModuleClicks.Length);
@@ -162,6 +183,16 @@ namespace Starbase.EditorTools
             _steadyFrames = _steadyGcBytes = _steadyGcMax = _steadyCpuNs = _steadyCpuMax = 0;
             _windowFrames = 0;
             _windowGcBytes = _windowGcMax = _windowCpuNs = _windowCpuMax = 0;
+            _milestoneCaptureAt = -1f;
+            _nextMilestoneLog = 0f;
+            _peakBatches = 0;
+            _peakDrawCalls = 0;
+            _peakBatchesAt = 0f;
+            _steadyPeakBatches = 0;
+            _steadyPeakDrawCalls = 0;
+            _steadyPeakBatchesAt = 0f;
+            _captureSettleUntil = -1f;
+            _milestoneEvents = 0;
             EditorSceneManager.OpenScene("Assets/_Project/Scenes/00_Bootstrap.unity");
             EditorApplication.EnterPlaymode();
         }
@@ -243,7 +274,28 @@ namespace Starbase.EditorTools
                 _observed.OnRocketLaunched += (sender, args) => _launched++;
                 _observed.OnBoosterRecovered += (sender, args) => _recovered++;
                 _observed.OnBoosterRecoveryOverflowed += (sender, args) => _overflowed++;
-                _observed.OnLaunchStageRevenue += (sender, args) => _stageRevenueEvents++;
+                _observed.OnLaunchStageRevenue += (sender, args) =>
+                {
+                    _stageRevenueEvents++;
+                    if (SessionState.GetBool(MilestoneKey, false))
+                    {
+                        Debug.Log("[STARBASE-M2-T2] stagePayout stage=" + args.StageId + " label=" +
+                                  LaunchStageTelemetry.StageLabel(args.StageId) + " amount=" + args.Amount.Format() +
+                                  " sim=" + args.EventTimeSec.ToString("F3"));
+                    }
+                };
+                _observed.OnMilestoneUnlocked += (sender, args) =>
+                {
+                    _milestoneEvents++;
+                    if (SessionState.GetBool(MilestoneKey, false))
+                    {
+                        Debug.Log("[STARBASE-M2-T2] milestoneUnlocked id=" + args.Milestone.Id + " displayName=" +
+                                  args.Milestone.DisplayName + " scienceReward=" + args.ScienceReward.ToString("F1") +
+                                  " incomeMultiplier=" + args.IncomeMultiplier.ToString("F2") + " unlocked=" + args.UnlockedCount +
+                                  " features=" + string.Join(",", args.UnlockedFeatures) + " sim=" + args.UnlockedAtSec.ToString("F3"));
+                        _milestoneCaptureAt = elapsed + 0.16f;
+                    }
+                };
                 _boundAt = elapsed;
                 if (SessionState.GetBool(IdleKey, false))
                 {
@@ -252,6 +304,37 @@ namespace Starbase.EditorTools
                 }
             }
             AccumulateProfiler(elapsed);
+            if (SessionState.GetBool(MilestoneKey, false) && _observed != null && elapsed >= 5f)
+            {
+                RenderStats(out _batches, out _drawCalls);
+                bool captureInFlight = _milestoneCaptureAt >= 0f || elapsed < _captureSettleUntil;
+                if (_batches > _peakBatches) { _peakBatches = _batches; _peakBatchesAt = elapsed; }
+                if (_drawCalls > _peakDrawCalls) { _peakDrawCalls = _drawCalls; }
+                if (elapsed >= 7f && !captureInFlight && _batches > _steadyPeakBatches)
+                {
+                    _steadyPeakBatches = _batches;
+                    _steadyPeakBatchesAt = elapsed;
+                }
+                if (elapsed >= 7f && !captureInFlight && _drawCalls > _steadyPeakDrawCalls) { _steadyPeakDrawCalls = _drawCalls; }
+                if (_milestoneCaptureAt >= 0f && elapsed >= _milestoneCaptureAt)
+                {
+                    _milestoneCaptureAt = -1f;
+                    _captureSettleUntil = elapsed + 0.75f;
+                    ScreenCapture.CaptureScreenshot(MilestoneCapturePath, 2);
+                    Debug.Log("[STARBASE-M2-T2] capture=" + MilestoneCapturePath + " elapsed=" + elapsed.ToString("F2"));
+                }
+                if (elapsed >= _nextMilestoneLog)
+                {
+                    _nextMilestoneLog = elapsed + 2f;
+                    Debug.Log("[STARBASE-M2-T2] sample elapsed=" + elapsed.ToString("F2") + " sim=" +
+                              _observed.ElapsedSeconds.ToString("F2") + " batches=" + _batches + " drawCalls=" + _drawCalls +
+                              " peakBatches=" + _peakBatches + " peakDrawCalls=" + _peakDrawCalls + " unlocked=" +
+                              _observed.Milestones.UnlockedCount + " maxAltitudeKm=" + _observed.MaxAltitudeReachedKm.ToString("F2") +
+                              " multiplier=" + _observed.Economy.MilestoneMultiplier.ToString("F2") + " science=" +
+                              _observed.Economy.Science.ToString("F2") + " assembled=" + _assembled + " launched=" + _launched +
+                              " stageEvents=" + _stageRevenueEvents);
+                }
+            }
             if (SessionState.GetBool(AssemblerKey, false) && _observed != null && elapsed >= 5f)
             {
                 TryUiUpgrades(elapsed);
@@ -292,6 +375,16 @@ namespace Starbase.EditorTools
             {
                 SessionState.SetBool(ActiveKey, false);
                 RenderStats(out _batches, out _drawCalls);
+                if (SessionState.GetBool(MilestoneKey, false))
+                {
+                    Debug.Log("[STARBASE-M2-T2] complete peakBatches=" + _peakBatches + " at=" + _peakBatchesAt.ToString("F3") +
+                              " peakDrawCalls=" + _peakDrawCalls + " steadyPeakBatches=" + _steadyPeakBatches +
+                              " steadyAt=" + _steadyPeakBatchesAt.ToString("F3") + " steadyPeakDrawCalls=" + _steadyPeakDrawCalls +
+                              " milestoneEvents=" + _milestoneEvents + " unlocked=" + (_observed != null ? _observed.Milestones.UnlockedCount : 0) +
+                              " maxAltitudeKm=" + (_observed != null ? _observed.MaxAltitudeReachedKm.ToString("F2") : "unbound") +
+                              " multiplier=" + (_observed != null ? _observed.Economy.MilestoneMultiplier.ToString("F2") : "unbound") +
+                              " science=" + (_observed != null ? _observed.Economy.Science.ToString("F2") : "unbound") + ".");
+                }
                 Debug.Log("[STARBASE-PROBE] GUI run finished: requestedSeconds=" + duration.ToString("F0") + " simSeconds=" +
                           (_observed != null ? _observed.ElapsedSeconds.ToString("F2") : "unbound") + " assembled=" + _assembled +
                           " launched=" + _launched + " recovered=" + _recovered + " overflow=" + _overflowed +

@@ -187,7 +187,7 @@ namespace Starbase.Tests.EditMode
                 "平流层突破", "卡门线", "近地轨道 LEO", "轨道空间站", "地球同步轨道 GEO",
                 "地月转移 / 绕月", "火星转移轨道"
             };
-            double?[] altitudes = { 50, 100, 400, 420, 35786, 384400, null };
+            double?[] altitudes = { 50, 100, 400, 420, 35786, 384400, 55000000 };
             double[] multipliers = { 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0 };
             double[] science = { 30, 80, 200, 500, 1000, 2800, 10000 };
             string[] features =
@@ -204,9 +204,7 @@ namespace Starbase.Tests.EditMode
                 MilestoneConfig m = table.Milestones[i];
                 Assert.That(m.Id, Is.EqualTo(ids[i]));
                 Assert.That(m.Name, Is.EqualTo(names[i]));
-                Assert.That(m.TargetType, Is.EqualTo(altitudes[i].HasValue
-                    ? MilestoneTargetType.Altitude
-                    : MilestoneTargetType.DeepSpace));
+                Assert.That(m.TargetType, Is.EqualTo(i == 6 ? MilestoneTargetType.DeepSpace : MilestoneTargetType.Altitude));
                 Assert.That(m.TargetAltitudeKm, Is.EqualTo(altitudes[i]));
                 Assert.That(m.PermanentIncomeMultiplier, Is.EqualTo(multipliers[i]));
                 Assert.That(m.ScienceReward, Is.EqualTo(science[i]));
@@ -462,8 +460,11 @@ namespace Starbase.Tests.EditMode
             Rejects(() => ConfigLoader.LoadMilestones(ReplaceOnce(MilestonesJson,
                 "\"targetAltitudeKm\": 50,", "")), "milestones.json.milestones[0].targetAltitudeKm");
             Rejects(() => ConfigLoader.LoadMilestones(ReplaceOnce(MilestonesJson,
-                "\"targetAltitudeKm\": 50,", "\"targetType\": \"DEEP_SPACE\", \"targetAltitudeKm\": 50,")),
-                "milestones.json.milestones[0].targetAltitudeKm");
+                "\"targetAltitudeKm\": 400,", "\"targetAltitudeKm\": 420,")),
+                "milestones.json.milestones[3].targetAltitudeKm");
+            Rejects(() => ConfigLoader.LoadMilestones(ReplaceOnce(MilestonesJson,
+                "\"targetAltitudeKm\": 55000000,", "")),
+                "milestones.json.milestones[6].targetAltitudeKm");
             Rejects(() => ConfigLoader.LoadMilestones(ReplaceOnce(MilestonesJson,
                 "\"targetAltitudeKm\": 50,", "\"targetType\": \"ORBIT\", \"targetAltitudeKm\": 50,")),
                 "milestones.json.milestones[0].targetType");

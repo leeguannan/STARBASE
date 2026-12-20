@@ -12,11 +12,12 @@ namespace Starbase.Data.Configuration
     /// <summary>A permanent altitude progression milestone from milestones.json.</summary>
     public sealed class MilestoneConfig
     {
-        internal MilestoneConfig(string id, string name, MilestoneTargetType targetType, double? targetAltitudeKm,
+        internal MilestoneConfig(string id, string name, string displayName, MilestoneTargetType targetType, double? targetAltitudeKm,
             double permanentIncomeMultiplier, double scienceReward, string unlockFeature)
         {
             Id = id;
             Name = name;
+            DisplayName = string.IsNullOrEmpty(displayName) ? name : displayName;
             TargetType = targetType;
             TargetAltitudeKm = targetAltitudeKm;
             PermanentIncomeMultiplier = permanentIncomeMultiplier;
@@ -26,6 +27,8 @@ namespace Starbase.Data.Configuration
 
         public string Id { get; private set; }
         public string Name { get; private set; }
+        /// <summary>ASCII HUD caption; canonical Name remains the localized design label.</summary>
+        public string DisplayName { get; private set; }
         public MilestoneTargetType TargetType { get; private set; }
         public double? TargetAltitudeKm { get; private set; }
         public double PermanentIncomeMultiplier { get; private set; }
@@ -37,24 +40,18 @@ namespace Starbase.Data.Configuration
             ConfigFields.Object(owner, path);
             string id = ConfigFields.NonEmpty(ConfigFields.String(owner, "id", path), path + ".id");
             string name = ConfigFields.NonEmpty(ConfigFields.String(owner, "name", path), path + ".name");
+            string displayName = ConfigFields.OptionalString(owner, "displayName", path, name);
             MilestoneTargetType targetType = ReadTargetType(owner, path);
             JsonValue altitudeValue = ConfigFields.Optional(owner, "targetAltitudeKm");
             double? targetAltitudeKm = null;
-            if (targetType == MilestoneTargetType.Altitude)
+            if (altitudeValue == null)
             {
-                if (altitudeValue == null)
-                {
-                    ConfigFields.Fail(path + ".targetAltitudeKm", "is required for an ALTITUDE milestone");
-                }
-
-                double altitude = ConfigFields.GreaterThan(
-                    ConfigFields.Double(owner, "targetAltitudeKm", path), 0.0, path + ".targetAltitudeKm");
-                targetAltitudeKm = altitude;
+                ConfigFields.Fail(path + ".targetAltitudeKm", "is required for an altitude-gated milestone");
             }
-            else if (altitudeValue != null)
-            {
-                ConfigFields.Fail(path + ".targetAltitudeKm", "must be omitted for a DEEP_SPACE milestone");
-            }
+            // Deep-space destinations also carry a gameplay altitude target so the
+            // same ordered altitude tracker owns every cardinal milestone.
+            targetAltitudeKm = ConfigFields.GreaterThan(
+                ConfigFields.Double(owner, "targetAltitudeKm", path), 0.0, path + ".targetAltitudeKm");
 
             double multiplier = ConfigFields.GreaterThan(
                 ConfigFields.Double(owner, "permanentIncomeMultiplier", path), 1.0,
@@ -63,7 +60,7 @@ namespace Starbase.Data.Configuration
                 ConfigFields.Double(owner, "scienceReward", path), 0.0, path + ".scienceReward");
             string unlockFeature = ConfigFields.NonEmpty(
                 ConfigFields.String(owner, "unlockFeature", path), path + ".unlockFeature");
-            return new MilestoneConfig(id, name, targetType, targetAltitudeKm, multiplier, scienceReward, unlockFeature);
+            return new MilestoneConfig(id, name, displayName, targetType, targetAltitudeKm, multiplier, scienceReward, unlockFeature);
         }
 
         private static MilestoneTargetType ReadTargetType(JsonValue owner, string path)

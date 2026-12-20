@@ -1,5 +1,6 @@
 using System;
 using Starbase.Data;
+using Starbase.Data.Configuration;
 using Starbase.Simulation.Pipeline;
 
 namespace Starbase.Presentation.Telemetry
@@ -17,6 +18,13 @@ namespace Starbase.Presentation.Telemetry
         private double _heightKm;
         private double _reliability;
         private double _fairingIncome;
+        private double _milestoneHighestKm;
+        private double _milestoneNextKm;
+        private double _milestoneMultiplier;
+        private float _milestoneProgress;
+        private int _milestoneUnlockedCount;
+        private int _milestoneTotalCount;
+        private bool _milestoneComplete;
         private FixedTextBuffer _fundsBuffer;
         private FixedTextBuffer _scienceBuffer;
         private FixedTextBuffer _vabBuffer;
@@ -26,6 +34,7 @@ namespace Starbase.Presentation.Telemetry
         private FixedTextBuffer _heightBuffer;
         private FixedTextBuffer _reliabilityBuffer;
         private FixedTextBuffer _fairingBuffer;
+        private FixedTextBuffer _milestoneBuffer;
 
         public TelemetryViewModel()
         {
@@ -38,6 +47,7 @@ namespace Starbase.Presentation.Telemetry
             _heightBuffer = new FixedTextBuffer(32);
             _reliabilityBuffer = new FixedTextBuffer(16);
             _fairingBuffer = new FixedTextBuffer(16);
+            _milestoneBuffer = new FixedTextBuffer(128);
             _fundsBuffer.Append("$0.00");
             _scienceBuffer.Append("0.0 RP");
             _vabBuffer.Append("0.00 RPM");
@@ -47,6 +57,8 @@ namespace Starbase.Presentation.Telemetry
             _heightBuffer.Append("0.0 KM");
             _reliabilityBuffer.Append("0.0%");
             _fairingBuffer.Append("1.00x");
+            _milestoneMultiplier = 1.0;
+            _milestoneBuffer.Append("PEAK 0.0 KM  //  NEXT --  //  TOTAL 1.00x");
             _bottleneck = BottleneckState.BALANCED;
             BottleneckText = BottleneckLabel(_bottleneck);
             RocketName = "--";
@@ -73,6 +85,7 @@ namespace Starbase.Presentation.Telemetry
         public string HeightText { get { return _heightBuffer.ToString(); } }
         public string ReliabilityText { get { return _reliabilityBuffer.ToString(); } }
         public string FairingIncomeText { get { return _fairingBuffer.ToString(); } }
+        public string MilestoneProgressText { get { return _milestoneBuffer.ToString(); } }
         public char[] RocketNameCharacters { get { return _rocketNameBuffer.Raw; } }
         public int RocketNameLength { get { return _rocketNameBuffer.Length; } }
         public char[] HeightCharacters { get { return _heightBuffer.Raw; } }
@@ -81,6 +94,16 @@ namespace Starbase.Presentation.Telemetry
         public int ReliabilityLength { get { return _reliabilityBuffer.Length; } }
         public char[] FairingIncomeCharacters { get { return _fairingBuffer.Raw; } }
         public int FairingIncomeLength { get { return _fairingBuffer.Length; } }
+        public char[] MilestoneProgressCharacters { get { return _milestoneBuffer.Raw; } }
+        public int MilestoneProgressLength { get { return _milestoneBuffer.Length; } }
+        public double MilestoneHighestKm { get { return _milestoneHighestKm; } }
+        public double MilestoneNextKm { get { return _milestoneNextKm; } }
+        public double MilestoneIncomeMultiplier { get { return _milestoneMultiplier; } }
+        public float MilestoneProgress01 { get { return _milestoneProgress; } }
+        public int MilestoneUnlockedCount { get { return _milestoneUnlockedCount; } }
+        public int MilestoneTotalCount { get { return _milestoneTotalCount; } }
+        public bool MilestonesComplete { get { return _milestoneComplete; } }
+        public string NextMilestoneId { get; private set; }
         public string BottleneckText { get; private set; }
         public string RocketName { get; private set; }
         public string RocketDisplayName { get; private set; }
@@ -152,6 +175,48 @@ namespace Starbase.Presentation.Telemetry
                 _fairingBuffer.Clear();
                 _fairingBuffer.AppendFixed(_fairingIncome, 2);
                 _fairingBuffer.Append('x');
+                changed = true;
+            }
+            double highestKm = orchestrator.MaxAltitudeReachedKm;
+            MilestoneTracker tracker = orchestrator.Milestones;
+            MilestoneConfig next = orchestrator.NextMilestone;
+            bool hasNext = next != null && next.TargetAltitudeKm.HasValue;
+            double nextKm = hasNext ? next.TargetAltitudeKm.Value : 0.0;
+            bool complete = tracker != null && next == null;
+            double multiplier = orchestrator.Economy.MilestoneMultiplier;
+            float progress = complete ? 1f : (hasNext && nextKm > 0.0
+                ? (float)Math.Max(0.0, Math.Min(1.0, highestKm / nextKm)) : 0f);
+            int unlockedCount = tracker != null ? tracker.UnlockedCount : 0;
+            int totalCount = tracker != null ? tracker.Count : 0;
+            if (!highestKm.Equals(_milestoneHighestKm) || !nextKm.Equals(_milestoneNextKm)
+                || !multiplier.Equals(_milestoneMultiplier) || complete != _milestoneComplete
+                || !progress.Equals(_milestoneProgress) || unlockedCount != _milestoneUnlockedCount
+                || totalCount != _milestoneTotalCount)
+            {
+                _milestoneHighestKm = highestKm;
+                _milestoneNextKm = nextKm;
+                _milestoneMultiplier = multiplier;
+                _milestoneProgress = progress;
+                _milestoneUnlockedCount = unlockedCount;
+                _milestoneTotalCount = totalCount;
+                _milestoneComplete = complete;
+                NextMilestoneId = next != null ? next.Id : null;
+                _milestoneBuffer.Clear();
+                _milestoneBuffer.Append("PEAK ");
+                _milestoneBuffer.AppendFixed(highestKm, 1);
+                _milestoneBuffer.Append(" KM  //  NEXT ");
+                if (hasNext)
+                {
+                    _milestoneBuffer.AppendFixed(nextKm, 0);
+                    _milestoneBuffer.Append(" KM");
+                }
+                else
+                {
+                    _milestoneBuffer.Append(complete ? "DEEP SPACE COMPLETE" : "NO TRACKER");
+                }
+                _milestoneBuffer.Append("  //  TOTAL ");
+                _milestoneBuffer.AppendFixed(multiplier, 2);
+                _milestoneBuffer.Append('x');
                 changed = true;
             }
             if (changed)

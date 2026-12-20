@@ -19,7 +19,8 @@ namespace Starbase.Tests.EditMode
             const double openingCash = 1000.0;
             var pipeline = PipelineTestBed.Create(
                 BigDouble.FromDouble(openingCash),
-                new AlternatingRandomSource(0.10, 0.99));
+                new AlternatingRandomSource(0.10, 0.99),
+                includeMilestones: false);
             pipeline.SelectRocket(2);
             Assert.That(pipeline.UnlockRecovery(), Is.True);
             Assert.That(pipeline.CurrentBottleneck, Is.EqualTo(BottleneckState.BALANCED));
@@ -143,7 +144,8 @@ namespace Starbase.Tests.EditMode
             const int durationSeconds = 3600;
             var pipeline = PipelineTestBed.Create(
                 BigDouble.FromDouble(1e9),
-                new FixedRandomSource(0.0));
+                new FixedRandomSource(0.0),
+                includeMilestones: false);
             pipeline.SelectRocket(2);
 
             while (pipeline.Vab.SpeedLevel < targetSpeedLevel)

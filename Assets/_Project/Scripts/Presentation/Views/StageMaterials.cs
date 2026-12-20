@@ -76,7 +76,9 @@ namespace Starbase.Presentation.Views
                 material.SetFloat("_Smoothness", 0.18f);
                 material.SetFloat("_Metallic", 0.08f);
             }
-            material.enableInstancing = false;
+            // Every renderer shares these authored materials and the built-in primitive
+            // meshes; enabling instancing keeps repeated stage, plume and hull draws batched.
+            material.enableInstancing = true;
             return material;
         }
     }
