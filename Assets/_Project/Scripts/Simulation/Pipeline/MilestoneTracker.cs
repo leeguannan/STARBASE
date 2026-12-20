@@ -109,6 +109,44 @@ namespace Starbase.Simulation.Pipeline
             throw new ArgumentException("Unknown milestone '" + milestoneId + "'.", nameof(milestoneId));
         }
 
+        internal bool CanRestore(double maxAltitudeKm, IReadOnlyList<string> unlockedIds)
+        {
+            if (double.IsNaN(maxAltitudeKm) || double.IsInfinity(maxAltitudeKm) || maxAltitudeKm < 0.0 || unlockedIds == null) { return false; }
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < unlockedIds.Count; i++)
+            {
+                string id = unlockedIds[i];
+                if (id == null || !seen.Add(id)) { return false; }
+                bool known = false;
+                for (int j = 0; j < _table.Milestones.Count; j++)
+                {
+                    if (string.Equals(_table.Milestones[j].Id, id, StringComparison.Ordinal)) { known = true; break; }
+                }
+                if (!known) { return false; }
+            }
+            return true;
+        }
+
+        /// <summary>Loads earned history without replaying rewards or publishing unlock events.</summary>
+        internal void Restore(double maxAltitudeKm, IReadOnlyList<string> unlockedIds)
+        {
+            if (!CanRestore(maxAltitudeKm, unlockedIds))
+            {
+                throw new ArgumentException("Saved milestone history is invalid.");
+            }
+            var seen = new HashSet<string>(unlockedIds, StringComparer.Ordinal);
+            _unlockedIds.Clear();
+            _unlockedFeatures.Clear();
+            IReadOnlyList<MilestoneConfig> rows = _table.Milestones;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (!seen.Contains(rows[i].Id)) { continue; }
+                _unlockedIds.Add(rows[i].Id);
+                _unlockedFeatures.Add(rows[i].UnlockFeature);
+            }
+            MaxAltitudeReachedKm = maxAltitudeKm;
+        }
+
         private void Commit(MilestoneConfig config, int index, double eventTimeSec)
         {
             _unlockedIds.Add(config.Id);

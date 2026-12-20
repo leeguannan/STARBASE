@@ -229,6 +229,32 @@ namespace Starbase.Simulation.Pipeline
             _stateChanged = stateChanged;
         }
 
+        internal bool CanRestore(int speedLevel, int benefitLevel, int slots)
+        {
+            if (speedLevel < _config.InitialLevel || benefitLevel < _config.InitialLevel) { return false; }
+            int combined = speedLevel + benefitLevel - _config.InitialLevel;
+            if (combined > _config.MaxLevel || slots < _config.InitialSlots || slots > _config.MaxSlots) { return false; }
+            int reachableSlots = _config.InitialSlots;
+            if (slots == reachableSlots) { return true; }
+            for (int i = 0; i < _config.SlotUpgrades.Count; i++)
+            {
+                reachableSlots += _config.SlotUpgrades[i].AddedSlots;
+                if (slots == reachableSlots) { return true; }
+            }
+            return false;
+        }
+
+        internal void Restore(int speedLevel, int benefitLevel, int slots)
+        {
+            if (!CanRestore(speedLevel, benefitLevel, slots))
+            {
+                throw new ArgumentOutOfRangeException(nameof(speedLevel), "Saved facility state is outside the configured upgrade ranges.");
+            }
+            SpeedLevel = speedLevel;
+            BenefitLevel = benefitLevel;
+            Slots = slots;
+        }
+
         private double CalculateCycleTime(double baseSeconds, int level)
         {
             double accelerated = baseSeconds / (1.0 + _config.Speed.ReductionPerLevel * (level - 1));

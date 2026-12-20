@@ -40,7 +40,7 @@ namespace Starbase.Presentation.Runtime
                 _bootstrap = gameObject.AddComponent<AsynchronousBootstrap>();
                 _bootstrap.OnBootCompleted += HandleBootCompleted;
                 _bootstrap.OnBootFailed += HandleBootFailed;
-                _bootstrap.Begin(YooAssetRuntime.CreateForCurrentPlatform(), _runtime);
+                _bootstrap.Begin(YooAssetRuntime.CreateForCurrentPlatform(), _runtime, PlatformServiceRuntime.CreateForCurrentPlatform());
             }
             catch (Exception exception)
             {

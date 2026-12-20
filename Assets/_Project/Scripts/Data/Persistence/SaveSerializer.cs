@@ -1,0 +1,254 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using Starbase.Data.Configuration;
+
+namespace Starbase.Data.Persistence
+{
+    /// <summary>Lossless UTF-16 JSON codec for SaveData; storage stays behind IPlatformService.</summary>
+    public static class SaveSerializer
+    {
+        private static readonly SaveMigrationPipeline Migrations = SaveMigrationPipeline.CreateDefault();
+
+        public static string Serialize(SaveData save)
+        {
+            if (save == null) { throw new ArgumentNullException(nameof(save)); }
+            if (save.SchemaVersion != SaveMigrationPipeline.CurrentVersion)
+            {
+                throw new SaveFormatException("Only the current schema can be written.");
+            }
+            if (save.Economy == null || save.Vab == null || save.Launch == null || save.Recovery == null ||
+                save.Modules == null || save.Milestones == null || save.Offline == null)
+            {
+                throw new SaveFormatException("Save data contains a missing required section.");
+            }
+            var b = new StringBuilder(1024);
+            b.Append("{\"schemaVersion\":").Append(Int(save.SchemaVersion));
+            b.Append(",\"lastSavedUnixSec\":").Append(Long(save.LastSavedUnixSec));
+            b.Append(",\"activeRocketTier\":").Append(Int(save.ActiveRocketTier));
+            b.Append(",\"economy\":{\"cashMantissa\":").Append(Number(save.Economy.CashMantissa));
+            b.Append(",\"cashExponent\":").Append(Long(save.Economy.CashExponent));
+            b.Append(",\"science\":").Append(Number(save.Economy.Science));
+            b.Append(",\"milestoneMultiplier\":").Append(Number(save.Economy.MilestoneMultiplier)).Append('}');
+            AppendFacility(b, "vab", save.Vab);
+            AppendFacility(b, "launch", save.Launch);
+            AppendFacility(b, "recovery", save.Recovery);
+            b.Append(",\"modules\":{\"engine\":").Append(Number(save.Modules.Engine));
+            b.Append(",\"tank\":").Append(Number(save.Modules.Tank));
+            b.Append(",\"fairing\":").Append(Number(save.Modules.Fairing));
+            b.Append(",\"aerodynamics\":").Append(Number(save.Modules.Aerodynamics));
+            b.Append(",\"avionics\":").Append(Number(save.Modules.Avionics)).Append('}');
+            b.Append(",\"milestones\":{\"maxAltitudeReachedKm\":").Append(Number(save.Milestones.MaxAltitudeReachedKm));
+            b.Append(",\"unlockedMilestoneIds\":[");
+            for (int i = 0; i < save.Milestones.UnlockedMilestoneIds.Count; i++)
+            {
+                if (i > 0) { b.Append(','); }
+                AppendString(b, save.Milestones.UnlockedMilestoneIds[i]);
+            }
+            b.Append("]}");
+            b.Append(",\"offline\":{\"nextOfferSequence\":").Append(Long(save.Offline.NextOfferSequence));
+            b.Append(",\"lastClaimedOfferId\":");
+            AppendString(b, save.Offline.LastClaimedOfferId ?? "");
+            b.Append(",\"pending\":");
+            if (save.Offline.Pending == null) { b.Append("null"); }
+            else
+            {
+                SaveOfflineOfferData p = save.Offline.Pending;
+                b.Append("{\"offerId\":");
+                AppendString(b, p.OfferId);
+                b.Append(",\"accruedSeconds\":").Append(Number(p.AccruedSeconds));
+                b.Append(",\"baseCashMantissa\":").Append(Number(p.BaseCashMantissa));
+                b.Append(",\"baseCashExponent\":").Append(Long(p.BaseCashExponent));
+                b.Append(",\"rewardMultiplier\":").Append(Number(p.RewardMultiplier)).Append('}');
+            }
+            b.Append("}}");
+            return b.ToString();
+        }
+
+        public static SaveData Deserialize(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) { throw new SaveFormatException("Save payload is empty."); }
+            JsonValue root;
+            try { root = JsonParser.Parse(json); }
+            catch (ConfigException exception) { throw new SaveFormatException("Save payload is not valid JSON: " + exception.Message, exception); }
+            if (root.Kind != JsonValueKind.Object) { throw new SaveFormatException("Save root must be an object."); }
+            int version = Integer(root, "schemaVersion", "save");
+            if (version < 0 || version > SaveMigrationPipeline.CurrentVersion)
+            {
+                throw new SaveFormatException("Unsupported save schema version " + version.ToString() + ".");
+            }
+            var data = new SaveData { SchemaVersion = version };
+            data.LastSavedUnixSec = Integer64(root, "lastSavedUnixSec", "save");
+            data.ActiveRocketTier = Integer(root, "activeRocketTier", "save");
+            JsonValue economy = Object(root, "economy", "save");
+            data.Economy = new SaveEconomyData
+            {
+                CashMantissa = Number(economy, "cashMantissa", "economy"),
+                CashExponent = Integer64(economy, "cashExponent", "economy"),
+                Science = Number(economy, "science", "economy"),
+                MilestoneMultiplier = Number(economy, "milestoneMultiplier", "economy")
+            };
+            data.Vab = Facility(root, "vab");
+            data.Launch = Facility(root, "launch");
+            data.Recovery = Facility(root, "recovery");
+            JsonValue modules = Object(root, "modules", "save");
+            data.Modules = new SaveRocketModulesData
+            {
+                Engine = Number(modules, "engine", "modules"),
+                Tank = Number(modules, "tank", "modules"),
+                Fairing = Number(modules, "fairing", "modules"),
+                Aerodynamics = Number(modules, "aerodynamics", "modules"),
+                Avionics = Number(modules, "avionics", "modules")
+            };
+            JsonValue milestones = Object(root, "milestones", "save");
+            data.Milestones = new SaveMilestoneData
+            {
+                MaxAltitudeReachedKm = Number(milestones, "maxAltitudeReachedKm", "milestones")
+            };
+            IReadOnlyList<JsonValue> ids = Array(milestones, "unlockedMilestoneIds", "milestones");
+            for (int i = 0; i < ids.Count; i++)
+            {
+                if (ids[i].Kind != JsonValueKind.String) { throw new SaveFormatException("milestones.unlockedMilestoneIds[" + i.ToString() + "] must be a string."); }
+                data.Milestones.UnlockedMilestoneIds.Add(ids[i].GetString());
+            }
+            JsonValue offline;
+            if (root.TryGetProperty("offline", out offline) && offline.Kind != JsonValueKind.Null)
+            {
+                offline = Object(root, "offline", "save");
+                data.Offline.NextOfferSequence = Integer64(offline, "nextOfferSequence", "offline");
+                data.Offline.LastClaimedOfferId = Text(offline, "lastClaimedOfferId", "offline");
+                JsonValue pending;
+                if (offline.TryGetProperty("pending", out pending) && pending.Kind != JsonValueKind.Null)
+                {
+                    pending = Object(offline, "pending", "offline");
+                    data.Offline.Pending = new SaveOfflineOfferData
+                    {
+                        OfferId = Text(pending, "offerId", "offline.pending"),
+                        AccruedSeconds = Number(pending, "accruedSeconds", "offline.pending"),
+                        BaseCashMantissa = Number(pending, "baseCashMantissa", "offline.pending"),
+                        BaseCashExponent = Integer64(pending, "baseCashExponent", "offline.pending"),
+                        RewardMultiplier = Number(pending, "rewardMultiplier", "offline.pending")
+                    };
+                }
+            }
+            try { return Migrations.Migrate(data); }
+            catch (SaveFormatException) { throw; }
+            catch (Exception exception) { throw new SaveFormatException("Save migration failed: " + exception.Message, exception); }
+        }
+
+        private static SaveFacilityData Facility(JsonValue root, string name)
+        {
+            JsonValue value = Object(root, name, "save");
+            string path = "save." + name;
+            return new SaveFacilityData
+            {
+                SpeedLevel = Integer(value, "speedLevel", path),
+                BenefitLevel = Integer(value, "benefitLevel", path),
+                Slots = Integer(value, "slots", path)
+            };
+        }
+
+        private static JsonValue Object(JsonValue owner, string name, string path)
+        {
+            JsonValue value = Required(owner, name, path);
+            if (value.Kind != JsonValueKind.Object) { throw new SaveFormatException(path + "." + name + " must be an object."); }
+            return value;
+        }
+
+        private static JsonValue Required(JsonValue owner, string name, string path)
+        {
+            JsonValue value;
+            if (!owner.TryGetProperty(name, out value) || value.Kind == JsonValueKind.Null)
+            {
+                throw new SaveFormatException(path + "." + name + " is required.");
+            }
+            return value;
+        }
+
+        private static IReadOnlyList<JsonValue> Array(JsonValue owner, string name, string path)
+        {
+            JsonValue value = Required(owner, name, path);
+            if (value.Kind != JsonValueKind.Array) { throw new SaveFormatException(path + "." + name + " must be an array."); }
+            return value.GetArray();
+        }
+
+        private static string Text(JsonValue owner, string name, string path)
+        {
+            JsonValue value = Required(owner, name, path);
+            if (value.Kind != JsonValueKind.String) { throw new SaveFormatException(path + "." + name + " must be a string."); }
+            return value.GetString();
+        }
+
+        private static double Number(JsonValue owner, string name, string path)
+        {
+            return Number(Required(owner, name, path), path + "." + name);
+        }
+
+        private static double Number(JsonValue value, string path)
+        {
+            if (value.Kind != JsonValueKind.Number) { throw new SaveFormatException(path + " must be a number."); }
+            double result;
+            try { result = value.GetDouble(); }
+            catch (ConfigException exception) { throw new SaveFormatException(path + " is not a finite number.", exception); }
+            if (double.IsNaN(result) || double.IsInfinity(result)) { throw new SaveFormatException(path + " is not a finite number."); }
+            return result;
+        }
+
+        private static int Integer(JsonValue owner, string name, string path)
+        {
+            JsonValue value = Required(owner, name, path);
+            if (value.Kind != JsonValueKind.Number) { throw new SaveFormatException(path + "." + name + " must be an integer."); }
+            try { return value.GetInt32(); }
+            catch (ConfigException exception) { throw new SaveFormatException(path + "." + name + " must be a 32-bit integer.", exception); }
+        }
+
+        private static long Integer64(JsonValue owner, string name, string path)
+        {
+            JsonValue value = Required(owner, name, path);
+            if (value.Kind != JsonValueKind.Number) { throw new SaveFormatException(path + "." + name + " must be an integer."); }
+            try { return value.GetInt64(); }
+            catch (ConfigException exception) { throw new SaveFormatException(path + "." + name + " must be a 64-bit integer.", exception); }
+        }
+
+        private static void AppendFacility(StringBuilder b, string name, SaveFacilityData facility)
+        {
+            b.Append(",\"").Append(name).Append("\":{\"speedLevel\":").Append(Int(facility.SpeedLevel));
+            b.Append(",\"benefitLevel\":").Append(Int(facility.BenefitLevel));
+            b.Append(",\"slots\":").Append(Int(facility.Slots)).Append('}');
+        }
+
+        private static string Int(int value) { return value.ToString(CultureInfo.InvariantCulture); }
+        private static string Long(long value) { return value.ToString(CultureInfo.InvariantCulture); }
+        private static string Number(double value)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value)) { throw new SaveFormatException("A save number is not finite."); }
+            return value.ToString("R", CultureInfo.InvariantCulture);
+        }
+
+        private static void AppendString(StringBuilder b, string value)
+        {
+            if (value == null) { b.Append("null"); return; }
+            b.Append('"');
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                switch (c)
+                {
+                    case '"': b.Append("\\\""); break;
+                    case '\\': b.Append("\\\\"); break;
+                    case '\b': b.Append("\\b"); break;
+                    case '\f': b.Append("\\f"); break;
+                    case '\n': b.Append("\\n"); break;
+                    case '\r': b.Append("\\r"); break;
+                    case '\t': b.Append("\\t"); break;
+                    default:
+                        if (c < 0x20) { b.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture)); }
+                        else { b.Append(c); }
+                        break;
+                }
+            }
+            b.Append('"');
+        }
+    }
+}

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Starbase.Data.Configuration;
+using Starbase.Gameplay;
 using Starbase.Platform;
 using Starbase.Presentation.Boot;
 using Starbase.Simulation.Pipeline;
@@ -21,26 +22,44 @@ namespace Starbase.Presentation.Runtime
         private readonly List<IAssetHandle> _handles = new List<IAssetHandle>(ConfigNames.Length);
         private readonly string[] _texts = new string[ConfigNames.Length];
         private IAssetService _assets;
+        private IPlatformService _platform;
         private Action<AssetOperationResult> _initializeCallback;
         private Action<IAssetHandle> _loadCallback;
         private int _remaining;
         private bool _disposed;
         private bool _bootStarted;
         private bool _failed;
+        private bool _platformReady;
 
         public event Action<PipelineOrchestrator> OnBootCompleted;
         public event Action<string> OnBootFailed;
         public bool IsReady { get; private set; }
         public PipelineOrchestrator Orchestrator { get; private set; }
+        public SaveManager SaveManager { get; private set; }
+        public IPlatformService Platform { get { return _platform; } }
 
         public void Begin(IAssetService assets, SpaceportRuntime runtime)
+        {
+            Begin(assets, runtime, PlatformServiceRuntime.CreateForCurrentPlatform());
+        }
+
+        public void Begin(IAssetService assets, SpaceportRuntime runtime, IPlatformService platform)
         {
             if (_bootStarted) { throw new InvalidOperationException("Bootstrap has already started."); }
             _assets = assets ?? throw new ArgumentNullException(nameof(assets));
             _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
+            _platform = platform ?? throw new ArgumentNullException(nameof(platform));
             _bootStarted = true;
             _initializeCallback = HandleAssetsInitialized;
             _loadCallback = HandleConfigLoaded;
+            try { _platform.Initialize(HandlePlatformReady); }
+            catch (Exception exception) { Fail(exception.Message); }
+        }
+
+        private void HandlePlatformReady()
+        {
+            if (_disposed || _failed || IsReady || _platformReady) { return; }
+            _platformReady = true;
             if (_assets.IsInitialized) { HandleAssetsInitialized(AssetOperationResult.Success()); }
             else { _assets.Initialize(_initializeCallback); }
         }
@@ -88,7 +107,10 @@ namespace Starbase.Presentation.Runtime
                 PresentationRules presentation;
                 PipelineOrchestrator orchestrator = GameBootFactory.CreateOrchestrator(documents, out presentation);
                 _runtime.Prepare(presentation);
-                _runtime.Bind(orchestrator);
+                SaveManager saveManager = new SaveManager(orchestrator, _platform, presentation);
+                _runtime.Bind(orchestrator, saveManager);
+                SaveManager = saveManager;
+                saveManager.Start();
                 Orchestrator = orchestrator;
                 IsReady = true;
                 ReleaseHandles();

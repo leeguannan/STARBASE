@@ -1,6 +1,7 @@
 using System;
 using System.Reflection;
 using Starbase.Data.Configuration;
+using Starbase.Gameplay;
 using Starbase.Presentation.HUD;
 using Starbase.Presentation.Views;
 using Starbase.Simulation.Pipeline;
@@ -21,12 +22,14 @@ namespace Starbase.Presentation
         private SpaceportWorldView _world;
         private TelemetryHud _hud;
         private PipelineOrchestrator _boundOrchestrator;
+        private SaveManager _saveManager;
         private bool _updating;
         private bool _disposed;
 
         public bool IsBound { get { return _boundOrchestrator != null; } }
         public TelemetryHud Hud { get { return _hud; } }
         public SpaceportWorldView World { get { return _world; } }
+        public SaveManager SaveManager { get { return _saveManager; } }
         public Camera StageCamera { get { return _world != null ? _world.Camera : null; } }
 
         /// <summary>Builds the stage, shared URP materials and HUD before gameplay becomes visible.</summary>
@@ -41,7 +44,7 @@ namespace Starbase.Presentation
             _hud = new TelemetryHud(transform, _world.Camera, rules, font);
         }
 
-        public void Bind(PipelineOrchestrator orchestrator)
+        public void Bind(PipelineOrchestrator orchestrator, SaveManager saveManager = null)
         {
             ThrowIfDisposed();
             if (orchestrator == null) { throw new ArgumentNullException(nameof(orchestrator)); }
@@ -51,7 +54,10 @@ namespace Starbase.Presentation
                 if (ReferenceEquals(_boundOrchestrator, orchestrator)) { return; }
                 throw new InvalidOperationException("SpaceportRuntime is already bound to another simulation instance.");
             }
+            if (_saveManager != null) { throw new InvalidOperationException("SpaceportRuntime already owns a SaveManager."); }
+            _saveManager = saveManager;
             _world.Bind(orchestrator, _hud);
+            if (_saveManager != null) { _hud.BindSaveManager(_saveManager); }
             _boundOrchestrator = orchestrator;
             _hud.RequestRefresh();
         }
@@ -63,6 +69,14 @@ namespace Starbase.Presentation
             orchestrator.Tick(dt);
             _world.Tick(dt);
             _hud.Tick(dt, orchestrator);
+            if (_saveManager != null) { _saveManager.Tick(dt); }
+        }
+
+        private void OnApplicationPause(bool paused)
+        {
+            if (_disposed || _saveManager == null) { return; }
+            if (paused) { _saveManager.OnApplicationHidden(); }
+            else { _saveManager.OnApplicationShown(); }
         }
 
         private void Update()
@@ -77,6 +91,12 @@ namespace Starbase.Presentation
         {
             if (_disposed) { return; }
             _disposed = true;
+            if (_saveManager != null)
+            {
+                _saveManager.OnApplicationHidden();
+                _saveManager.Dispose();
+                _saveManager = null;
+            }
             _boundOrchestrator = null;
             if (_hud != null) { _hud.Dispose(); _hud = null; }
             if (_world != null) { _world.Dispose(); _world = null; }

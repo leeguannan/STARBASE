@@ -6,7 +6,9 @@
     "UnityEditor.TestRunner",
     "Starbase.Data",
     "Starbase.Simulation",
-    "Starbase.Presentation"
+    "Starbase.Presentation",
+    "Starbase.Gameplay",
+    "Starbase.Platform"
   ],
   "includePlatforms": ["Editor"],
   "excludePlatforms": [],

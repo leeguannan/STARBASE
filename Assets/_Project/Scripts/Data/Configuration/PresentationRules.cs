@@ -210,6 +210,22 @@ namespace Starbase.Data.Configuration
         public string AvionicsGlow { get; private set; }
     }
 
+    /// <summary>Storage cadence and rewarded placement selection; no platform calls live in Data.</summary>
+    public sealed class PresentationPersistenceConfig
+    {
+        internal PresentationPersistenceConfig(string saveKey, double autoSaveIntervalSec, double eventSaveThrottleSec, string rewardedPlacementId)
+        {
+            SaveKey = saveKey;
+            AutoSaveIntervalSec = autoSaveIntervalSec;
+            EventSaveThrottleSec = eventSaveThrottleSec;
+            RewardedPlacementId = rewardedPlacementId;
+        }
+        public string SaveKey { get; private set; }
+        public double AutoSaveIntervalSec { get; private set; }
+        public double EventSaveThrottleSec { get; private set; }
+        public string RewardedPlacementId { get; private set; }
+    }
+
     public sealed class PresentationRules
     {
         internal PresentationRules(int schemaVersion, PresentationRuntimeConfig runtime, PresentationLayoutConfig layout, PresentationTimingConfig timing, PresentationPoolConfig pools, PresentationHudConfig hud, PresentationPaletteConfig palette)
@@ -226,6 +242,7 @@ namespace Starbase.Data.Configuration
         public PresentationPaletteConfig Palette { get; private set; }
         public PresentationAssemblerConfig Assembler { get; private set; }
         public PresentationMilestoneHudConfig MilestoneHud { get; private set; }
+        public PresentationPersistenceConfig Persistence { get; private set; }
 
         internal static PresentationRules FromJson(JsonValue root, int schemaVersion)
         {
@@ -324,6 +341,13 @@ namespace Starbase.Data.Configuration
             int celebrationCapacity = ConfigFields.AtLeast(ConfigFields.Int(milestoneHud, "celebrationQueueCapacity", mp), 1, mp + ".celebrationQueueCapacity");
             if (celebrationCapacity > 32) { ConfigFields.Fail(mp + ".celebrationQueueCapacity", "must not exceed 32"); }
             result.MilestoneHud = new PresentationMilestoneHudConfig(panelGap, panelHeight, progressBarHeight, celebrateDuration, bannerHeight, celebrationCapacity);
+            JsonValue persistence = ConfigFields.Object(ConfigFields.Required(root, "persistence", Path), Path + ".persistence");
+            string pp = Path + ".persistence";
+            string saveKey = ConfigFields.NonEmpty(ConfigFields.String(persistence, "saveKey", pp), pp + ".saveKey");
+            double autoSaveInterval = ConfigFields.InRange(ConfigFields.Double(persistence, "autoSaveIntervalSec", pp), 0.5, 600.0, pp + ".autoSaveIntervalSec");
+            double eventSaveThrottle = ConfigFields.InRange(ConfigFields.Double(persistence, "eventSaveThrottleSec", pp), 0.0, 60.0, pp + ".eventSaveThrottleSec");
+            string placementId = ConfigFields.NonEmpty(ConfigFields.String(persistence, "rewardedPlacementId", pp), pp + ".rewardedPlacementId");
+            result.Persistence = new PresentationPersistenceConfig(saveKey, autoSaveInterval, eventSaveThrottle, placementId);
             return result;
         }
 
