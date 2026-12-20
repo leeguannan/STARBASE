@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Starbase.Data;
 using Starbase.Data.Configuration;
 using Starbase.Gameplay;
@@ -6,6 +7,8 @@ using Starbase.Presentation.Pooling;
 using Starbase.Presentation.Telemetry;
 using Starbase.Presentation.Views;
 using Starbase.Simulation.Pipeline;
+using Starbase.Simulation.Contracts;
+using Starbase.Simulation.Crew;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -25,6 +28,8 @@ namespace Starbase.Presentation.HUD
         private const int TrackCount = 3;
         private const int GenerationCount = 4;
         private const int CrewGateCount = 4;
+        private const int OfficerCount = 4;
+        private const int ContractSlotCount = 3;
 
         private enum CrewFeedback
         {
@@ -77,6 +82,7 @@ namespace Starbase.Presentation.HUD
         private Image _crewStatusRail;
         private TextMeshProUGUI _crewVerdictValue;
         private TextMeshProUGUI _crewSummaryValue;
+        private TextMeshProUGUI _crewBonusValue;
         private TextMeshProUGUI _crewModeBadge;
         private TextMeshProUGUI _crewReliabilityGateCaption;
         private readonly TextMeshProUGUI[] _crewGateValues = new TextMeshProUGUI[CrewGateCount];
@@ -97,6 +103,7 @@ namespace Starbase.Presentation.HUD
         private float _crewRadioRemaining;
         private FixedTextBuffer _crewVerdictLine;
         private FixedTextBuffer _crewSummaryLine;
+        private FixedTextBuffer _crewBonusLine;
         private FixedTextBuffer _crewModeLine;
         private FixedTextBuffer _crewGenerationLine;
         private FixedTextBuffer _crewReliabilityLine;
@@ -151,6 +158,45 @@ namespace Starbase.Presentation.HUD
         private Button _assemblyTabButton;
         private TextMeshProUGUI _facilitiesTabLabel;
         private TextMeshProUGUI _assemblyTabLabel;
+        private Button _crewTabButton;
+        private TextMeshProUGUI _crewTabLabel;
+        private Button _contractsTabButton;
+        private TextMeshProUGUI _contractsTabLabel;
+        private GameObject _crewPage;
+        private GameObject _contractsPage;
+        private readonly Button[] _officerPrimaryButtons = new Button[OfficerCount];
+        private readonly TextMeshProUGUI[] _officerPrimaryLabels = new TextMeshProUGUI[OfficerCount];
+        private readonly Button[] _officerAssignButtons = new Button[OfficerCount];
+        private readonly TextMeshProUGUI[] _officerAssignLabels = new TextMeshProUGUI[OfficerCount];
+        private readonly TextMeshProUGUI[] _officerNameValues = new TextMeshProUGUI[OfficerCount];
+        private readonly TextMeshProUGUI[] _officerStatusValues = new TextMeshProUGUI[OfficerCount];
+        private readonly FixedTextBuffer[] _officerStatusLines = new FixedTextBuffer[OfficerCount];
+        private readonly Button[] _contractClaimButtons = new Button[ContractSlotCount];
+        private readonly TextMeshProUGUI[] _contractClaimLabels = new TextMeshProUGUI[ContractSlotCount];
+        private readonly TextMeshProUGUI[] _contractOfferValues = new TextMeshProUGUI[ContractSlotCount];
+        private readonly TextMeshProUGUI[] _contractStateValues = new TextMeshProUGUI[ContractSlotCount];
+        private readonly TextMeshProUGUI[] _contractRewardValues = new TextMeshProUGUI[ContractSlotCount];
+        private readonly FixedTextBuffer[] _contractStateLines = new FixedTextBuffer[ContractSlotCount];
+        private readonly FixedTextBuffer[] _contractOfferLines = new FixedTextBuffer[ContractSlotCount];
+        private readonly FixedTextBuffer[] _contractRewardLines = new FixedTextBuffer[ContractSlotCount];
+        private TextMeshProUGUI _crewRosterSummaryValue;
+        private TextMeshProUGUI _crewActionValue;
+        private TextMeshProUGUI _contractsSummaryValue;
+        private TextMeshProUGUI _contractsCooldownValue;
+        private TextMeshProUGUI _contractsActionValue;
+        private Button _contractsAdButton;
+        private TextMeshProUGUI _contractsAdLabel;
+        private FixedTextBuffer _crewRosterSummaryLine;
+        private FixedTextBuffer _crewActionLine;
+        private FixedTextBuffer _contractsSummaryLine;
+        private FixedTextBuffer _contractsCooldownLine;
+        private FixedTextBuffer _contractsActionLine;
+        private AstronautActionResult _lastCrewAction = AstronautActionResult.Success;
+        private bool _hasCrewAction;
+        private string _lastCrewActionId = "";
+        private ContractClaimFailure _lastClaimResult = ContractClaimFailure.None;
+        private bool _hasClaimResult;
+        private int _seenContractAdGrants = -1;
         private TextMeshProUGUI _statsValue;
         private GameObject _facilitiesPage;
         private GameObject _assemblyPage;
@@ -185,6 +231,8 @@ namespace Starbase.Presentation.HUD
         public event Action ManualFlightRequested;
         /// <summary>Raised by the energy-cell entry; the runtime opens the precision descent session.</summary>
         public event Action RecoveryRequested;
+        /// <summary>Raised by the contract board; the persistence service owns the isolated rewarded-ad gate.</summary>
+        public event Action ContractAdRefreshRequested;
 
         public TelemetryHud(Transform parent, Camera camera, PresentationRules rules, TMP_FontAsset font)
         {
@@ -303,9 +351,9 @@ namespace Starbase.Presentation.HUD
             bottomRail.rectTransform.offsetMin = new Vector2(0f, -3f); bottomRail.rectTransform.offsetMax = Vector2.zero;
 
             float tabHeight = 52f;
-            float tabGap = 8f;
-            float tabWidth = ((float)h.ReferenceWidth - 2f * (float)h.SideMargin - 2f * pad - 4f * tabGap) / 5f;
-            float tabFontSize = (float)h.SmallFontSize - 6f;
+            float tabGap = 6f;
+            float tabWidth = ((float)h.ReferenceWidth - 2f * (float)h.SideMargin - 2f * pad - 6f * tabGap) / 7f;
+            float tabFontSize = (float)h.SmallFontSize - 8f;
             // Manual flight leads the rail as the primary amber call to action.
             _manualFlightButton = CreateActionButton(bottom.transform, font, "ManualFlightButton", pad, 18f, tabWidth, tabHeight,
                 tabFontSize, "MANUAL FLIGHT", out _manualFlightLabel);
@@ -314,13 +362,17 @@ namespace Starbase.Presentation.HUD
             manualColors.highlightedColor = _orange;
             manualColors.selectedColor = _amber;
             _manualFlightButton.colors = manualColors;
-            _humanRatingTabButton = CreateActionButton(bottom.transform, font, "HumanRatingTabButton", pad + (tabWidth + tabGap), 18f, tabWidth, tabHeight,
+            _crewTabButton = CreateActionButton(bottom.transform, font, "CrewTabButton", pad + (tabWidth + tabGap), 18f, tabWidth, tabHeight,
+                tabFontSize, "CREW", out _crewTabLabel);
+            _contractsTabButton = CreateActionButton(bottom.transform, font, "ContractsTabButton", pad + 2f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
+                tabFontSize, "CONTRACTS", out _contractsTabLabel);
+            _humanRatingTabButton = CreateActionButton(bottom.transform, font, "HumanRatingTabButton", pad + 3f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
                 tabFontSize, "HUMAN RATING", out _humanRatingTabLabel);
-            _assemblyTabButton = CreateActionButton(bottom.transform, font, "AssemblyTabButton", pad + 2f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
+            _assemblyTabButton = CreateActionButton(bottom.transform, font, "AssemblyTabButton", pad + 4f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
                 tabFontSize, "ASSEMBLER", out _assemblyTabLabel);
-            _facilitiesTabButton = CreateActionButton(bottom.transform, font, "FacilitiesTabButton", pad + 3f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
+            _facilitiesTabButton = CreateActionButton(bottom.transform, font, "FacilitiesTabButton", pad + 5f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
                 tabFontSize, "FACTORIES", out _facilitiesTabLabel);
-            _zoneToggleButton = CreateActionButton(bottom.transform, font, "FlightZoneToggleButton", pad + 4f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
+            _zoneToggleButton = CreateActionButton(bottom.transform, font, "FlightZoneToggleButton", pad + 6f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
                 tabFontSize, "ZONE VIEW", out _zoneToggleLabel);
 
             RectTransform facilities = CreatePage(bottom.transform, "FacilitiesPage");
@@ -416,6 +468,8 @@ namespace Starbase.Presentation.HUD
             recoveryColors.pressedColor = _orange;
             _recoveryButton.colors = recoveryColors;
             CreateHumanRatingPage(bottom.transform, font);
+            CreateCrewPage(bottom.transform, font);
+            CreateContractsPage(bottom.transform, font);
 
             GameObject popupLayer = new GameObject("PooledYieldLayer", typeof(RectTransform));
             popupLayer.transform.SetParent(_canvasRoot.transform, false);
@@ -435,6 +489,12 @@ namespace Starbase.Presentation.HUD
             _facilitySummaryLine = new FixedTextBuffer(128);
             _offlineLine = new FixedTextBuffer(128);
             _zoneLine = new FixedTextBuffer(32);
+            _crewRosterSummaryLine = new FixedTextBuffer(128);
+            _crewBonusLine = new FixedTextBuffer(256);
+            _crewActionLine = new FixedTextBuffer(128);
+            _contractsSummaryLine = new FixedTextBuffer(128);
+            _contractsCooldownLine = new FixedTextBuffer(96);
+            _contractsActionLine = new FixedTextBuffer(128);
             _vabLine.Append("VAB   ");
             _padLine.Append("PAD   ");
             _recoveryLine.Append("RECOVERY   ");
@@ -449,6 +509,20 @@ namespace Starbase.Presentation.HUD
             _facilitiesTabButton.onClick.AddListener(ShowFacilitiesPage);
             _assemblyTabButton.onClick.AddListener(ShowAssemblyPage);
             _humanRatingTabButton.onClick.AddListener(ShowHumanRatingPage);
+            _crewTabButton.onClick.AddListener(ShowCrewPage);
+            _contractsTabButton.onClick.AddListener(ShowContractsPage);
+            _officerPrimaryButtons[0].onClick.AddListener(HandleOfficerPrimary0);
+            _officerPrimaryButtons[1].onClick.AddListener(HandleOfficerPrimary1);
+            _officerPrimaryButtons[2].onClick.AddListener(HandleOfficerPrimary2);
+            _officerPrimaryButtons[3].onClick.AddListener(HandleOfficerPrimary3);
+            _officerAssignButtons[0].onClick.AddListener(HandleOfficerAssign0);
+            _officerAssignButtons[1].onClick.AddListener(HandleOfficerAssign1);
+            _officerAssignButtons[2].onClick.AddListener(HandleOfficerAssign2);
+            _officerAssignButtons[3].onClick.AddListener(HandleOfficerAssign3);
+            _contractClaimButtons[0].onClick.AddListener(HandleContractClaim0);
+            _contractClaimButtons[1].onClick.AddListener(HandleContractClaim1);
+            _contractClaimButtons[2].onClick.AddListener(HandleContractClaim2);
+            _contractsAdButton.onClick.AddListener(RequestContractRefresh);
             _researchCrewPodButton.onClick.AddListener(ResearchCrewPod);
             _researchEscapeTowerButton.onClick.AddListener(ResearchEscapeTower);
             _crewedModeToggleButton.onClick.AddListener(ToggleCrewedMode);
@@ -541,6 +615,11 @@ namespace Starbase.Presentation.HUD
             {
                 ApplyTelemetry(orchestrator);
             }
+            if (orchestrator != null)
+            {
+                if (_drawerPage == 1) { RefreshCrew(orchestrator); }
+                else if (_drawerPage == 2) { RefreshContracts(orchestrator); }
+            }
             UpdatePopups(safeDelta);
             UpdateCelebrations(safeDelta);
             RefreshOfflineModal();
@@ -614,6 +693,20 @@ namespace Starbase.Presentation.HUD
                 _facilitiesTabButton.onClick.RemoveListener(ShowFacilitiesPage);
                 _assemblyTabButton.onClick.RemoveListener(ShowAssemblyPage);
                 _humanRatingTabButton.onClick.RemoveListener(ShowHumanRatingPage);
+                _crewTabButton.onClick.RemoveListener(ShowCrewPage);
+                _contractsTabButton.onClick.RemoveListener(ShowContractsPage);
+                _officerPrimaryButtons[0].onClick.RemoveListener(HandleOfficerPrimary0);
+                _officerPrimaryButtons[1].onClick.RemoveListener(HandleOfficerPrimary1);
+                _officerPrimaryButtons[2].onClick.RemoveListener(HandleOfficerPrimary2);
+                _officerPrimaryButtons[3].onClick.RemoveListener(HandleOfficerPrimary3);
+                _officerAssignButtons[0].onClick.RemoveListener(HandleOfficerAssign0);
+                _officerAssignButtons[1].onClick.RemoveListener(HandleOfficerAssign1);
+                _officerAssignButtons[2].onClick.RemoveListener(HandleOfficerAssign2);
+                _officerAssignButtons[3].onClick.RemoveListener(HandleOfficerAssign3);
+                _contractClaimButtons[0].onClick.RemoveListener(HandleContractClaim0);
+                _contractClaimButtons[1].onClick.RemoveListener(HandleContractClaim1);
+                _contractClaimButtons[2].onClick.RemoveListener(HandleContractClaim2);
+                _contractsAdButton.onClick.RemoveListener(RequestContractRefresh);
                 _researchCrewPodButton.onClick.RemoveListener(ResearchCrewPod);
                 _researchEscapeTowerButton.onClick.RemoveListener(ResearchEscapeTower);
                 _crewedModeToggleButton.onClick.RemoveListener(ToggleCrewedMode);
@@ -765,6 +858,293 @@ namespace Starbase.Presentation.HUD
             RefreshHumanRating(_boundOrchestrator);
             _forceRefresh = true;
         }
+
+        private void HandleOfficerPrimary0() { HandleOfficerPrimary(0); }
+        private void HandleOfficerPrimary1() { HandleOfficerPrimary(1); }
+        private void HandleOfficerPrimary2() { HandleOfficerPrimary(2); }
+        private void HandleOfficerPrimary3() { HandleOfficerPrimary(3); }
+        private void HandleOfficerAssign0() { HandleOfficerAssign(0); }
+        private void HandleOfficerAssign1() { HandleOfficerAssign(1); }
+        private void HandleOfficerAssign2() { HandleOfficerAssign(2); }
+        private void HandleOfficerAssign3() { HandleOfficerAssign(3); }
+        private void HandleContractClaim0() { HandleContractClaim(0); }
+        private void HandleContractClaim1() { HandleContractClaim(1); }
+        private void HandleContractClaim2() { HandleContractClaim(2); }
+
+        private void HandleOfficerPrimary(int index)
+        {
+            if (_boundOrchestrator == null || _boundOrchestrator.Roster == null || index < 0 || index >= _boundOrchestrator.Roster.Records.Count) { return; }
+            AstronautRecord record = _boundOrchestrator.Roster.Records[index];
+            _lastCrewAction = record.IsRecruited ? _boundOrchestrator.TryTrainAstronaut(record.Id) : _boundOrchestrator.TryRecruitAstronaut(record.Id);
+            _lastCrewActionId = record.Id;
+            _hasCrewAction = true;
+            RefreshCrew(_boundOrchestrator);
+            _forceRefresh = true;
+        }
+
+        private void HandleOfficerAssign(int index)
+        {
+            if (_boundOrchestrator == null || _boundOrchestrator.Roster == null || index < 0 || index >= _boundOrchestrator.Roster.Records.Count) { return; }
+            AstronautRecord record = _boundOrchestrator.Roster.Records[index];
+            _lastCrewAction = _boundOrchestrator.TryAssignAstronaut(record.Id, !record.IsAssigned);
+            _lastCrewActionId = record.Id;
+            _hasCrewAction = true;
+            RefreshCrew(_boundOrchestrator);
+            _forceRefresh = true;
+        }
+
+        private void HandleContractClaim(int index)
+        {
+            if (_boundOrchestrator == null || _boundOrchestrator.Contracts == null) { return; }
+            IReadOnlyList<ActiveContract> slots = _boundOrchestrator.Contracts.Slots;
+            ContractClaimReceipt receipt;
+            if (index < 0 || index >= slots.Count || slots[index] == null)
+            { _lastClaimResult = ContractClaimFailure.UnknownOffer; }
+            else { _lastClaimResult = _boundOrchestrator.TryClaimContract(slots[index].OfferId, out receipt); }
+            _hasClaimResult = true;
+            RefreshContracts(_boundOrchestrator);
+            _forceRefresh = true;
+        }
+
+        private void RequestContractRefresh()
+        {
+            Action handler = ContractAdRefreshRequested;
+            if (handler != null) { handler(); }
+            if (_boundOrchestrator != null) { RefreshContracts(_boundOrchestrator); }
+            _forceRefresh = true;
+        }
+
+        private void RefreshCrew(PipelineOrchestrator orchestrator)
+        {
+            if (orchestrator == null || _crewRosterSummaryValue == null) { return; }
+            AstronautRoster roster = orchestrator.Roster;
+            if (roster == null)
+            {
+                _crewRosterSummaryLine.Clear(); _crewRosterSummaryLine.Append("ROSTER NOT CONFIGURED");
+                _crewRosterSummaryValue.SetCharArray(_crewRosterSummaryLine.Raw, 0, _crewRosterSummaryLine.Length);
+                return;
+            }
+            _crewRosterSummaryLine.Clear();
+            _crewRosterSummaryLine.Append("ROSTER ");
+            _crewRosterSummaryLine.AppendInt(roster.RecruitedCount);
+            _crewRosterSummaryLine.Append('/');
+            _crewRosterSummaryLine.AppendInt(roster.Records.Count);
+            _crewRosterSummaryLine.Append("  //  ASSIGNED ");
+            _crewRosterSummaryLine.AppendInt(roster.AssignedCount);
+            _crewRosterSummaryLine.Append('/');
+            _crewRosterSummaryLine.AppendInt(roster.MaxAssignedSlots);
+            _crewRosterSummaryLine.Append("  //  REP ");
+            _crewRosterSummaryLine.AppendFixed(orchestrator.Reputation, 0);
+            _crewRosterSummaryValue.SetCharArray(_crewRosterSummaryLine.Raw, 0, _crewRosterSummaryLine.Length);
+
+            _crewBonusLine.Clear();
+            _crewBonusLine.Append("COMMANDER  REL +");
+            _crewBonusLine.AppendFixed(roster.CommanderReliabilityBonus * 100.0, 1);
+            _crewBonusLine.Append("%  //  CREW PAY x");
+            _crewBonusLine.AppendFixed(roster.CommanderCrewedRevenueMultiplier, 3);
+            _crewBonusLine.Append('\n');
+            _crewBonusLine.Append("FLIGHT  MANUAL TOL x");
+            _crewBonusLine.AppendFixed(roster.FlightManualToleranceMultiplier, 3);
+            _crewBonusLine.Append("  //  PAY x");
+            _crewBonusLine.AppendFixed(roster.FlightManualRewardMultiplier, 3);
+            _crewBonusLine.Append('\n');
+            _crewBonusLine.Append("FLIGHT  RECOVERY TOL x");
+            _crewBonusLine.AppendFixed(roster.FlightRecoveryToleranceMultiplier, 3);
+            _crewBonusLine.Append("  //  PAY x");
+            _crewBonusLine.AppendFixed(roster.FlightRecoveryRewardMultiplier, 3);
+            _crewBonusLine.Append('\n');
+            _crewBonusLine.Append("ENGINEER  CYCLE SPEED x");
+            _crewBonusLine.AppendFixed(roster.EngineerCycleSpeedMultiplier, 3);
+            _crewBonusLine.Append("\nSCIENTIST  ALL SCIENCE x");
+            _crewBonusLine.AppendFixed(roster.ScienceRewardMultiplier, 3);
+            _crewBonusValue.SetCharArray(_crewBonusLine.Raw, 0, _crewBonusLine.Length);
+
+            for (int i = 0; i < OfficerCount && i < roster.Records.Count; i++)
+            {
+                AstronautRecord record = roster.Records[i];
+                bool available = (orchestrator.Milestones != null && orchestrator.Milestones.IsUnlocked(record.Config.UnlockMilestoneId))
+                    && (!record.Config.RequiresHumanRating || (orchestrator.HasCrewPod && orchestrator.HasEscapeTower && orchestrator.IsCrewedActiveRocketCertified));
+                _officerPrimaryLabels[i].text = !record.IsRecruited ? "RECRUIT" : (record.Level >= record.MaxLevel ? "MAX LEVEL" : "TRAIN");
+                _officerPrimaryButtons[i].interactable = !record.IsRecruited || record.Level < record.MaxLevel;
+                _officerAssignLabels[i].text = record.IsAssigned ? "RECALL" : "ASSIGN";
+                _officerAssignButtons[i].interactable = record.IsRecruited;
+                _officerStatusLines[i].Clear();
+                if (!record.IsRecruited)
+                {
+                    _officerStatusLines[i].Append(available ? "READY TO HIRE  //  " : "LOCKED  //  MS STATION + HUMAN RATING  //  ");
+                    _officerStatusLines[i].AppendCurrency(record.Config.RecruitCostFunds);
+                }
+                else
+                {
+                    _officerStatusLines[i].Append("LV ");
+                    _officerStatusLines[i].AppendInt(record.Level);
+                    _officerStatusLines[i].Append('/');
+                    _officerStatusLines[i].AppendInt(record.MaxLevel);
+                    _officerStatusLines[i].Append(record.IsAssigned ? " // ON DUTY // " : " // RESERVE // ");
+                    if (record.Level < record.MaxLevel)
+                    {
+                        _officerStatusLines[i].Append("TRAIN ");
+                        _officerStatusLines[i].AppendCurrency(record.TrainingFundsCost);
+                        _officerStatusLines[i].Append(" + ");
+                        _officerStatusLines[i].AppendFixed(record.TrainingScienceCost, 0);
+                        _officerStatusLines[i].Append(" RP // ");
+                    }
+                    _officerStatusLines[i].Append("OL ");
+                    _officerStatusLines[i].AppendFixed(record.OverloadTolerance, 0);
+                    _officerStatusLines[i].Append(" // CTRL ");
+                    _officerStatusLines[i].AppendFixed(record.ControlPrecision, 0);
+                    _officerStatusLines[i].Append(" // SCI +");
+                    _officerStatusLines[i].AppendFixed(record.ScienceBonusPercent, 1);
+                    _officerStatusLines[i].Append('%');
+                }
+                _officerStatusValues[i].SetCharArray(_officerStatusLines[i].Raw, 0, _officerStatusLines[i].Length);
+            }
+            if (_hasCrewAction && _crewActionValue != null)
+            {
+                _crewActionLine.Clear();
+                switch (_lastCrewAction)
+                {
+                    case AstronautActionResult.Success:
+                        _crewActionLine.Append("ORDER ACCEPTED  //  ROSTER UPDATED AND PASSIVES LIVE"); _crewActionValue.color = _green; break;
+                    case AstronautActionResult.Locked:
+                        _crewActionLine.Append("RECRUIT DENIED  //  REACH ORBITAL STATION MILESTONE"); _crewActionValue.color = _orange; break;
+                    case AstronautActionResult.HumanRatingRequired:
+                        _crewActionLine.Append("RECRUIT DENIED  //  HUMAN RATING CERTIFICATION REQUIRED"); _crewActionValue.color = _orange; break;
+                    case AstronautActionResult.InsufficientCash:
+                        _crewActionLine.Append("ORDER DENIED  //  INSUFFICIENT FUNDS"); _crewActionValue.color = _orange; break;
+                    case AstronautActionResult.InsufficientScience:
+                        _crewActionLine.Append("TRAINING DENIED  //  INSUFFICIENT SCIENCE"); _crewActionValue.color = _orange; break;
+                    case AstronautActionResult.AssignmentSlotsFull:
+                        _crewActionLine.Append("ASSIGNMENT DENIED  //  THREE ACTIVE SLOTS FULL"); _crewActionValue.color = _orange; break;
+                    case AstronautActionResult.MaxLevel:
+                        _crewActionLine.Append("OFFICER IS ALREADY AT MAXIMUM LEVEL"); _crewActionValue.color = _cyan; break;
+                    default:
+                        _crewActionLine.Append("ORDER NOT APPLIED  //  CHECK OFFICER STATE"); _crewActionValue.color = _orange; break;
+                }
+                _crewActionValue.SetCharArray(_crewActionLine.Raw, 0, _crewActionLine.Length);
+            }
+        }
+
+        private void RefreshContracts(PipelineOrchestrator orchestrator)
+        {
+            if (orchestrator == null || _contractsSummaryValue == null) { return; }
+            ContractBoard board = orchestrator.Contracts;
+            if (board == null)
+            {
+                _contractsSummaryLine.Clear(); _contractsSummaryLine.Append("CONTRACT BOARD NOT CONFIGURED");
+                _contractsSummaryValue.SetCharArray(_contractsSummaryLine.Raw, 0, _contractsSummaryLine.Length);
+                return;
+            }
+            _contractsSummaryLine.Clear();
+            _contractsSummaryLine.Append("OFFERS ");
+            _contractsSummaryLine.AppendInt(board.ActiveCount);
+            _contractsSummaryLine.Append('/');
+            _contractsSummaryLine.AppendInt(board.ActiveSlots);
+            _contractsSummaryLine.Append("  //  CLAIMED ");
+            _contractsSummaryLine.AppendInt(board.CompletedClaimCount);
+            _contractsSummaryLine.Append("  //  EXPIRED ");
+            _contractsSummaryLine.AppendInt(board.ExpiredCount);
+            _contractsSummaryLine.Append("  //  AD REFRESHES ");
+            _contractsSummaryLine.AppendInt(board.AdRefreshCount);
+            _contractsSummaryValue.SetCharArray(_contractsSummaryLine.Raw, 0, _contractsSummaryLine.Length);
+
+            _contractsCooldownLine.Clear();
+            if (board.CanRefreshWithAd) { _contractsCooldownLine.Append("FREE COOLDOWN // READY"); }
+            else
+            {
+                _contractsCooldownLine.Append("NEXT AD REFRESH // FREE IN ");
+                _contractsCooldownLine.AppendFixed(board.AdRefreshCooldownRemainingSec, 1);
+                _contractsCooldownLine.Append('s');
+            }
+            _contractsCooldownValue.color = board.CanRefreshWithAd ? _green : _amber;
+            _contractsCooldownValue.SetCharArray(_contractsCooldownLine.Raw, 0, _contractsCooldownLine.Length);
+            bool pending = _saveManager != null && _saveManager.IsContractAdRequestPending;
+            bool anyUnfinished = false;
+            for (int i = 0; i < ContractSlotCount && i < board.Slots.Count; i++)
+            { if (board.Slots[i] != null && !board.Slots[i].IsCompleted) { anyUnfinished = true; } }
+            _contractsAdButton.interactable = _saveManager != null && !pending && board.CanRefreshWithAd && anyUnfinished;
+            _contractsAdLabel.text = pending ? "LOADING AD..." : (!board.CanRefreshWithAd ? "COOLDOWN" : "AD REFRESH");
+
+            for (int i = 0; i < ContractSlotCount && i < _contractOfferValues.Length; i++)
+            {
+                ActiveContract offer = i < board.Slots.Count ? board.Slots[i] : null;
+                _contractOfferLines[i].Clear(); _contractStateLines[i].Clear(); _contractRewardLines[i].Clear();
+                if (offer == null)
+                {
+                    _contractOfferLines[i].Append("EMPTY SLOT  //  WAITING FOR ELIGIBLE OFFER");
+                    _contractStateLines[i].Append("REACH THE NEXT MILESTONE OR RANGE TO UNLOCK WORK");
+                    _contractRewardLines[i].Append("REWARD  //  --");
+                    _contractClaimLabels[i].text = "EMPTY";
+                    _contractClaimButtons[i].interactable = false;
+                    _contractStateValues[i].color = _muted;
+                }
+                else
+                {
+                    ContractConfig cfg = offer.Config;
+                    _contractOfferLines[i].Append(offer.OfferIdText);
+                    _contractOfferLines[i].Append("  //  ");
+                    switch (cfg.Category)
+                    {
+                        case ContractCategory.SatelliteConstellation: _contractOfferLines[i].Append("SATELLITE CONSTELLATION"); break;
+                        case ContractCategory.StationResupply: _contractOfferLines[i].Append("STATION RESUPPLY"); break;
+                        case ContractCategory.SpaceTourism: _contractOfferLines[i].Append("SPACE TOURISM"); break;
+                        default: _contractOfferLines[i].Append("DEEP SPACE PROBE"); break;
+                    }
+                    _contractOfferLines[i].Append("  //  T");
+                    _contractOfferLines[i].AppendInt(cfg.RequiredRocketTier);
+                    _contractStateLines[i].Append(offer.IsCompleted ? "COMPLETE // READY TO CLAIM" : "IN PROGRESS // ");
+                    _contractStateLines[i].AppendInt(offer.Progress);
+                    _contractStateLines[i].Append('/');
+                    _contractStateLines[i].AppendInt(cfg.RequiredLaunchCount);
+                    if (!offer.IsCompleted)
+                    {
+                        _contractStateLines[i].Append(" // T-");
+                        _contractStateLines[i].AppendFixed(offer.RemainingSeconds, 1);
+                        _contractStateLines[i].Append("s");
+                    }
+                    if (cfg.RequiredPayloadTons > 0.0)
+                    {
+                        _contractStateLines[i].Append(" // PAYLOAD ");
+                        _contractStateLines[i].AppendFixed(cfg.RequiredPayloadTons, 0);
+                        _contractStateLines[i].Append("t");
+                    }
+                    _contractRewardLines[i].Append("REWARD +");
+                    _contractRewardLines[i].AppendCurrency(cfg.RewardFunds);
+                    _contractRewardLines[i].Append("  //  +");
+                    _contractRewardLines[i].AppendFixed(cfg.RewardReputation, 0);
+                    _contractRewardLines[i].Append(" REP  //  +");
+                    _contractRewardLines[i].AppendFixed(cfg.RewardScience, 0);
+                    _contractRewardLines[i].Append(" RP");
+                    _contractClaimLabels[i].text = offer.IsCompleted ? "CLAIM" : "ACTIVE";
+                    _contractClaimButtons[i].interactable = offer.IsCompleted;
+                    _contractStateValues[i].color = offer.IsCompleted ? _green : _cyan;
+                }
+                _contractOfferValues[i].SetCharArray(_contractOfferLines[i].Raw, 0, _contractOfferLines[i].Length);
+                _contractStateValues[i].SetCharArray(_contractStateLines[i].Raw, 0, _contractStateLines[i].Length);
+                _contractRewardValues[i].SetCharArray(_contractRewardLines[i].Raw, 0, _contractRewardLines[i].Length);
+            }
+            if (_contractsActionValue != null)
+            {
+                int grants = _saveManager != null ? _saveManager.ContractAdGrantedCount : 0;
+                if (_seenContractAdGrants < 0) { _seenContractAdGrants = grants; }
+                _contractsActionLine.Clear();
+                if (pending) { _contractsActionLine.Append("LOADING REWARDED AD  //  PROGRESS UNCHANGED UNTIL GRANT"); _contractsActionValue.color = _amber; }
+                else if (_saveManager != null && _saveManager.LastContractAdError != null)
+                { _contractsActionLine.Append("AD REFRESH NOT GRANTED  //  CONTRACTS UNCHANGED"); _contractsActionValue.color = _orange; }
+                else if (grants > _seenContractAdGrants)
+                { _seenContractAdGrants = grants; _contractsActionLine.Append("AD REWARD GRANTED  //  UNFINISHED OFFERS ROLLED"); _contractsActionValue.color = _green; }
+                else if (_hasClaimResult)
+                {
+                    if (_lastClaimResult == ContractClaimFailure.None)
+                    { _contractsActionLine.Append("CONTRACT SETTLED  //  FUNDS + REPUTATION + SCIENCE CREDITED"); _contractsActionValue.color = _green; }
+                    else
+                    { _contractsActionLine.Append("CLAIM REJECTED  //  CONTRACT NOT COMPLETE OR ALREADY SETTLED"); _contractsActionValue.color = _orange; }
+                }
+                else { _contractsActionLine.Append("COMPLETE OFFERS TO CLAIM FUNDS, REPUTATION AND SCIENCE"); _contractsActionValue.color = _muted; }
+                _contractsActionValue.SetCharArray(_contractsActionLine.Raw, 0, _contractsActionLine.Length);
+            }
+        }
+
 
         private void RefreshHumanRating(PipelineOrchestrator orchestrator)
         {
@@ -1038,26 +1418,32 @@ namespace Starbase.Presentation.HUD
             _offlineRewardedButton.interactable = interactable;
         }
 
-        private void ShowFacilitiesPage() { SetDrawerPage(true); _forceRefresh = true; }
-        private void ShowAssemblyPage() { SetDrawerPage(false); _forceRefresh = true; }
-        private void ShowHumanRatingPage() { SetDrawerPage(2); _forceRefresh = true; }
+        private void ShowFacilitiesPage() { SetDrawerPage(5); _forceRefresh = true; }
+        private void ShowAssemblyPage() { SetDrawerPage(4); _forceRefresh = true; }
+        private void ShowHumanRatingPage() { SetDrawerPage(3); _forceRefresh = true; }
+        private void ShowCrewPage() { SetDrawerPage(1); _forceRefresh = true; }
+        private void ShowContractsPage() { SetDrawerPage(2); _forceRefresh = true; }
 
         private void SetDrawerPage(bool facilities)
         {
-            SetDrawerPage(facilities ? 0 : 1);
+            SetDrawerPage(facilities ? 5 : 4);
         }
 
         private void SetDrawerPage(int page)
         {
             _drawerPage = page;
-            _showingHumanRating = page == 2;
-            if (_facilitiesPage != null) { _facilitiesPage.SetActive(page == 0); }
-            if (_assemblyPage != null) { _assemblyPage.SetActive(page == 1); }
-            if (_humanRatingPage != null) { _humanRatingPage.SetActive(page == 2); }
-            if (_recoveryEnergyStrip != null) { _recoveryEnergyStrip.gameObject.SetActive(!_showingHumanRating); }
-            StyleTab(_facilitiesTabButton, _facilitiesTabLabel, page == 0);
-            StyleTab(_assemblyTabButton, _assemblyTabLabel, page == 1);
-            StyleTab(_humanRatingTabButton, _humanRatingTabLabel, page == 2);
+            _showingHumanRating = page == 3;
+            if (_facilitiesPage != null) { _facilitiesPage.SetActive(page == 5); }
+            if (_assemblyPage != null) { _assemblyPage.SetActive(page == 4); }
+            if (_humanRatingPage != null) { _humanRatingPage.SetActive(page == 3); }
+            if (_crewPage != null) { _crewPage.SetActive(page == 1); }
+            if (_contractsPage != null) { _contractsPage.SetActive(page == 2); }
+            if (_recoveryEnergyStrip != null) { _recoveryEnergyStrip.gameObject.SetActive(page == 5 || page == 4); }
+            StyleTab(_facilitiesTabButton, _facilitiesTabLabel, page == 5);
+            StyleTab(_assemblyTabButton, _assemblyTabLabel, page == 4);
+            StyleTab(_humanRatingTabButton, _humanRatingTabLabel, page == 3);
+            StyleTab(_crewTabButton, _crewTabLabel, page == 1);
+            StyleTab(_contractsTabButton, _contractsTabLabel, page == 2);
         }
 
         private void StyleTab(Button button, TextMeshProUGUI label, bool selected)
@@ -1703,6 +2089,82 @@ namespace Starbase.Presentation.HUD
             rect.anchoredPosition = new Vector2(0f, -top); rect.sizeDelta = new Vector2(-2f * (float)_rules.Hud.Padding, height);
             Color color = panel.color; color.a = 0.42f; panel.color = color;
             return panel;
+        }
+
+        private void CreateCrewPage(Transform parent, TMP_FontAsset font)
+        {
+            PresentationHudConfig h = _rules.Hud;
+            float pad = (float)h.Padding;
+            float small = (float)h.SmallFontSize;
+            RectTransform page = CreatePage(parent, "CrewRosterPage");
+            _crewPage = page.gameObject;
+            TextMeshProUGUI title = MakeText(page, "CrewRosterTitle", font, small - 2f, _amber, TextAlignmentOptions.Left,
+                "CREW ROSTER  //  ASTRONAUT CORPS");
+            AnchorAt(title.rectTransform, pad, 82f, 964f, 30f);
+            _crewRosterSummaryValue = MakeText(page, "CrewRosterSummary", font, small - 4f, _cyan, TextAlignmentOptions.Left, "ROSTER 0/4  //  ASSIGNED 0/3");
+            AnchorAt(_crewRosterSummaryValue.rectTransform, pad, 116f, 964f, 28f);
+            for (int i = 0; i < OfficerCount; i++)
+            {
+                float top = 154f + i * 86f;
+                Image row = MakePanel(page, "OfficerRow" + (i + 1), _palette.HudButtonDisabled);
+                Color rowColor = row.color; rowColor.a = 0.46f; row.color = rowColor;
+                AnchorAt(row.rectTransform, pad, top, 964f, 78f);
+                _officerPrimaryButtons[i] = CreateActionButton(row.transform, font, "OfficerAction" + (i + 1), 10f, 6f, 150f, 66f,
+                    small - 6f, "RECRUIT", out _officerPrimaryLabels[i]);
+                _officerAssignButtons[i] = CreateActionButton(row.transform, font, "OfficerAssign" + (i + 1), 166f, 6f, 118f, 66f,
+                    small - 6f, "ASSIGN", out _officerAssignLabels[i]);
+                _officerNameValues[i] = MakeText(row.transform, "OfficerName" + (i + 1), font, small - 1f, _amber, TextAlignmentOptions.Left,
+                    i == 0 ? "COMMANDER" : i == 1 ? "FLIGHT SPECIALIST" : i == 2 ? "PAYLOAD SCIENTIST" : "SPACE ENGINEER");
+                AnchorAt(_officerNameValues[i].rectTransform, 296f, 7f, 650f, 28f);
+                _officerStatusLines[i] = new FixedTextBuffer(112);
+                _officerStatusValues[i] = MakeText(row.transform, "OfficerStatus" + (i + 1), font, small - 6f, _muted, TextAlignmentOptions.Left,
+                    "LOCKED  //  MS STATION");
+                AnchorAt(_officerStatusValues[i].rectTransform, 296f, 39f, 650f, 28f);
+            }
+            _crewBonusValue = MakeText(page, "CrewPassiveSummary", font, small - 6f, _muted, TextAlignmentOptions.TopLeft, "");
+            _crewBonusValue.enableWordWrapping = true;
+            _crewBonusValue.overflowMode = TextOverflowModes.Truncate;
+            AnchorAt(_crewBonusValue.rectTransform, pad, 506f, 964f, 108f);
+            _crewActionValue = MakeText(page, "CrewActionFeedback", font, small - 3f, _green, TextAlignmentOptions.Left, "SELECT AN OFFICER ACTION");
+            AnchorAt(_crewActionValue.rectTransform, pad, 622f, 964f, 34f);
+        }
+
+        private void CreateContractsPage(Transform parent, TMP_FontAsset font)
+        {
+            PresentationHudConfig h = _rules.Hud;
+            float pad = (float)h.Padding;
+            float small = (float)h.SmallFontSize;
+            RectTransform page = CreatePage(parent, "ContractsBoardPage");
+            _contractsPage = page.gameObject;
+            TextMeshProUGUI title = MakeText(page, "ContractsTitle", font, small - 2f, _amber, TextAlignmentOptions.Left,
+                "CONTRACTS  //  MISSION BOARD");
+            AnchorAt(title.rectTransform, pad, 82f, 964f, 30f);
+            _contractsSummaryValue = MakeText(page, "ContractsSummary", font, small - 4f, _cyan, TextAlignmentOptions.Left, "OFFERS 0/3  //  CLAIMED 0");
+            AnchorAt(_contractsSummaryValue.rectTransform, pad, 116f, 964f, 28f);
+            _contractsAdButton = CreateActionButton(page, font, "ContractAdRefreshButton", pad, 154f, 260f, 56f,
+                small - 5f, "AD REFRESH", out _contractsAdLabel);
+            _contractsCooldownValue = MakeText(page, "ContractsCooldown", font, small - 6f, _muted, TextAlignmentOptions.Left, "FREE REFRESH // READY");
+            AnchorAt(_contractsCooldownValue.rectTransform, pad + 276f, 168f, 688f, 30f);
+            for (int i = 0; i < ContractSlotCount; i++)
+            {
+                float top = 224f + i * 136f;
+                Image row = MakePanel(page, "ContractSlot" + (i + 1), _palette.HudButtonDisabled);
+                Color rowColor = row.color; rowColor.a = 0.46f; row.color = rowColor;
+                AnchorAt(row.rectTransform, pad, top, 964f, 128f);
+                _contractClaimButtons[i] = CreateActionButton(row.transform, font, "ContractClaim" + (i + 1), 10f, 30f, 158f, 68f,
+                    small - 6f, "CLAIM", out _contractClaimLabels[i]);
+                _contractOfferValues[i] = MakeText(row.transform, "ContractOffer" + (i + 1), font, small - 3f, _amber, TextAlignmentOptions.Left, "NO ACTIVE OFFER");
+                AnchorAt(_contractOfferValues[i].rectTransform, 184f, 10f, 762f, 30f);
+                _contractOfferLines[i] = new FixedTextBuffer(128);
+                _contractStateLines[i] = new FixedTextBuffer(128);
+                _contractStateValues[i] = MakeText(row.transform, "ContractState" + (i + 1), font, small - 6f, _muted, TextAlignmentOptions.Left, "WAITING FOR MISSION WINDOW");
+                AnchorAt(_contractStateValues[i].rectTransform, 184f, 45f, 762f, 28f);
+                _contractRewardLines[i] = new FixedTextBuffer(112);
+                _contractRewardValues[i] = MakeText(row.transform, "ContractReward" + (i + 1), font, small - 6f, _green, TextAlignmentOptions.Left, "REWARD  //  --");
+                AnchorAt(_contractRewardValues[i].rectTransform, 184f, 79f, 762f, 28f);
+            }
+            _contractsActionValue = MakeText(page, "ContractsActionFeedback", font, small - 3f, _green, TextAlignmentOptions.Left, "COMPLETE OFFERS TO CLAIM FUNDS, REPUTATION AND SCIENCE");
+            AnchorAt(_contractsActionValue.rectTransform, pad, 648f, 964f, 34f);
         }
 
         private Button CreateActionButton(Transform parent, TMP_FontAsset font, string name, float left, float top, float width, float height,

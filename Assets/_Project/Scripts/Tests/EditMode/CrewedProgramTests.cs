@@ -289,10 +289,10 @@ namespace Starbase.Tests.EditMode
             pipeline.Milestones.UnlockExplicit("ms_karman", 1.0);
             SaveData saved = pipeline.ExportSaveSnapshot(9876L);
             string json = SaveSerializer.Serialize(saved);
-            Assert.That(json, Does.Contain("\"schemaVersion\":3"));
+            Assert.That(json, Does.Contain("\"schemaVersion\":4"));
             Assert.That(json, Does.Contain("\"crewedProgram\":{"));
             SaveData parsed = SaveSerializer.Deserialize(json);
-            Assert.That(parsed.SchemaVersion, Is.EqualTo(3));
+            Assert.That(parsed.SchemaVersion, Is.EqualTo(SaveMigrationPipeline.CurrentVersion));
             Assert.That(parsed.CrewedProgram.HasCrewPod && parsed.CrewedProgram.HasEscapeTower && parsed.CrewedProgram.CrewedModeEnabled, Is.True);
             Assert.That(parsed.CrewedProgram.CrewedLaunches, Is.EqualTo(pipeline.CrewedLaunches).And.GreaterThanOrEqualTo(1));
             Assert.That(parsed.CrewedProgram.CrewedSuccesses, Is.EqualTo(1));
@@ -330,7 +330,7 @@ namespace Starbase.Tests.EditMode
             int crewSection = current.IndexOf(",\"crewedProgram\":", StringComparison.Ordinal);
             Assert.That(crewSection, Is.GreaterThan(0));
             string legacy = current.Substring(0, crewSection) + "}";
-            legacy = legacy.Replace("\"schemaVersion\":3", "\"schemaVersion\":2");
+            legacy = legacy.Replace("\"schemaVersion\":4", "\"schemaVersion\":2");
             Assert.That(legacy, Does.Contain("\"schemaVersion\":2").And.Contain("\"precisionRecovery\":"));
             SaveData migrated = SaveSerializer.Deserialize(legacy);
             Assert.That(migrated.SchemaVersion, Is.EqualTo(SaveMigrationPipeline.CurrentVersion));

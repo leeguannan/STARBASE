@@ -152,6 +152,7 @@ namespace Starbase.Simulation.Pipeline
             _unlockedIds.Add(config.Id);
             _unlockedFeatures.Add(config.UnlockFeature);
             _economy.MultiplyMilestoneIncome(config.PermanentIncomeMultiplier);
+            double creditedScience = _economy.ScienceRewardValue(config.ScienceReward);
             _economy.CreditScience(config.ScienceReward);
             EventHandler<MilestoneUnlockedEventArgs> handler = OnMilestoneUnlocked;
             if (handler != null)
@@ -160,7 +161,7 @@ namespace Starbase.Simulation.Pipeline
                 // rewrite the history observed by a queued presentation subscriber.
                 handler(this, new MilestoneUnlockedEventArgs(config, index, eventTimeSec,
                     MaxAltitudeReachedKm, _economy.MilestoneMultiplier, _unlockedIds.Count,
-                    _unlockedIds.ToArray(), _unlockedFeatures.ToArray()));
+                    _unlockedIds.ToArray(), _unlockedFeatures.ToArray(), creditedScience));
             }
         }
 

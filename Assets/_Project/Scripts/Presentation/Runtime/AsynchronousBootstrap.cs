@@ -17,7 +17,7 @@ namespace Starbase.Presentation.Runtime
     [DisallowMultipleComponent]
     public sealed class AsynchronousBootstrap : MonoBehaviour
     {
-        private static readonly string[] ConfigNames = { "rockets", "facilities", "milestones", "pipeline", "presentation" };
+        private static readonly string[] ConfigNames = { "rockets", "facilities", "milestones", "pipeline", "presentation", "astronauts", "contracts" };
         [SerializeField] private SpaceportRuntime _runtime;
         private readonly List<IAssetHandle> _handles = new List<IAssetHandle>(ConfigNames.Length);
         private readonly string[] _texts = new string[ConfigNames.Length];
@@ -105,7 +105,7 @@ namespace Starbase.Presentation.Runtime
         {
             try
             {
-                GameConfigDocuments documents = new GameConfigDocuments(_texts[0], _texts[1], _texts[2], _texts[3], _texts[4]);
+                GameConfigDocuments documents = new GameConfigDocuments(_texts[0], _texts[1], _texts[2], _texts[3], _texts[4], _texts[5], _texts[6]);
                 PresentationRules presentation;
                 PipelineOrchestrator orchestrator = GameBootFactory.CreateOrchestrator(documents, out presentation, RandomSource);
                 _runtime.Prepare(presentation);

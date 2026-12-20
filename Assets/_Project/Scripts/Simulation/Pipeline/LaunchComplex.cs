@@ -262,7 +262,7 @@ namespace Starbase.Simulation.Pipeline
         {
             double accelerated = rocket.DefaultLaunchTimeSec
                 / (1.0 + Config.Speed.ReductionPerLevel * (SpeedLevel - 1));
-            return Math.Max(Config.Speed.MinimumCycleTimeSec, accelerated);
+            return Math.Max(Config.Speed.MinimumCycleTimeSec, accelerated / WorkforceSpeedMultiplier);
         }
 
         private void ValidatePadIndex(int padIndex)

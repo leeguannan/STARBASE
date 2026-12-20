@@ -6,6 +6,8 @@ using Starbase.Data.Configuration;
 using Starbase.Data.Persistence;
 using Starbase.Simulation.Flight;
 using Starbase.Simulation.Recovery;
+using Starbase.Simulation.Crew;
+using Starbase.Simulation.Contracts;
 
 namespace Starbase.Simulation.Pipeline
 {
@@ -24,6 +26,10 @@ namespace Starbase.Simulation.Pipeline
         private readonly EconomyState _economy;
         private readonly RocketPerformanceCalculator _performance;
         private readonly IRandomSource _random;
+        private readonly AstronautTable _astronautTable;
+        private readonly ContractTable _contractTable;
+        private AstronautRoster _roster;
+        private ContractBoard _contracts;
         private const int CrewedComplement = 4;
         private static readonly string[] EmptyMilestoneIds = new string[0];
         private RocketConfig _activeRocket;
@@ -57,7 +63,9 @@ namespace Starbase.Simulation.Pipeline
             MilestoneTable milestones = null,
             EconomyState economy = null,
             IRandomSource random = null,
-            BigDouble? initialCash = null)
+            BigDouble? initialCash = null,
+            AstronautTable astronauts = null,
+            ContractTable contracts = null)
         {
             _rockets = rockets ?? throw new ArgumentNullException(nameof(rockets));
             if (facilities == null)
@@ -70,6 +78,15 @@ namespace Starbase.Simulation.Pipeline
             _economy = economy ?? new EconomyState(initialCash ?? BigDouble.FromLong(1000));
             _performance = new RocketPerformanceCalculator(_rules);
             _random = random ?? new SystemRandomSource();
+            _astronautTable = astronauts;
+            _contractTable = contracts;
+            if (astronauts != null) { _roster = new AstronautRoster(astronauts, _rules.CrewProgram); }
+            if (contracts != null)
+            {
+                _contracts = new ContractBoard(contracts, _rules.ContractBoard);
+                _contracts.BindEligibility(CanOfferContract);
+                _contracts.OnChanged += NotifyPersistentStateChanged;
+            }
             Milestones = milestones != null ? new MilestoneTracker(milestones, _economy) : null;
             if (Milestones != null) { Milestones.OnMilestoneUnlocked += HandleMilestoneUnlocked; }
 
@@ -105,12 +122,21 @@ namespace Starbase.Simulation.Pipeline
             Vab.SelectRocket(_activeRocket);
             Launch.SelectRocket(_activeRocket);
             RefreshBottleneck(true);
+            SyncWorkforce();
+            if (_contracts != null) { _contracts.FillVacancies(); }
         }
 
         public VabFacility Vab { get; private set; }
         public LaunchComplex Launch { get; private set; }
         public RecoveryFacility Recovery { get; private set; }
         public EconomyState Economy { get { return _economy; } }
+        public AstronautRoster Roster { get { return _roster; } }
+        public ContractBoard Contracts { get { return _contracts; } }
+        public double Reputation { get { return _crewedReputation; } }
+        public double FlightToleranceMultiplier { get { return _roster != null ? _roster.FlightManualToleranceMultiplier : 1.0; } }
+        public double FlightRecoveryToleranceMultiplier { get { return _roster != null ? _roster.FlightRecoveryToleranceMultiplier : 1.0; } }
+        public event Action<ContractClaimReceipt> OnContractClaimed;
+        public event Action<string, AstronautActionResult> OnAstronautChanged;
         public PipelineRules Rules { get { return _rules; } }
         public RocketTable Rockets { get { return _rockets; } }
         public RocketConfig ActiveRocket { get { return _activeRocket; } }
@@ -137,8 +163,9 @@ namespace Starbase.Simulation.Pipeline
         {
             get
             {
-                RocketPerformanceResult performance = EvaluateActiveRocketPerformance();
-                return _rules.CrewedProgram.Revenue.MultiplierFor(_activeRocket.Tier, performance.Reliability);
+                RocketPerformanceResult performance = EvaluateCrewedPotential(_activeRocket);
+                double commander = _roster != null ? _roster.CommanderCrewedRevenueMultiplier : 1.0;
+                return _rules.CrewedProgram.Revenue.MultiplierFor(_activeRocket.Tier, performance.Reliability) * commander;
             }
         }
         public MilestoneTracker Milestones { get; private set; }
@@ -245,10 +272,12 @@ namespace Starbase.Simulation.Pipeline
             }
             RecoveryGradingRules gradeRules = _rules.PrecisionRecovery.Grading;
             RecoveryRewardRules rewardRules = _rules.PrecisionRecovery.Rewards;
-            double sOffsetLimit = gradeRules.GradeSMaxOffsetMetersFor(AvionicsLevel);
-            double sSpeedLimit = gradeRules.GradeSMaxSpeedMpsFor(AvionicsLevel);
-            double aOffsetLimit = gradeRules.GradeAMaxOffsetMetersFor(AvionicsLevel);
-            double aSpeedLimit = gradeRules.GradeAMaxSpeedMpsFor(AvionicsLevel);
+            double recoveryTolerance = _roster != null ? _roster.FlightRecoveryToleranceMultiplier : 1.0;
+            double recoveryRewardMultiplier = _roster != null ? _roster.FlightRecoveryRewardMultiplier : 1.0;
+            double sOffsetLimit = gradeRules.GradeSMaxOffsetMetersFor(AvionicsLevel) * recoveryTolerance;
+            double sSpeedLimit = gradeRules.GradeSMaxSpeedMpsFor(AvionicsLevel) * recoveryTolerance;
+            double aOffsetLimit = gradeRules.GradeAMaxOffsetMetersFor(AvionicsLevel) * recoveryTolerance;
+            double aSpeedLimit = gradeRules.GradeAMaxSpeedMpsFor(AvionicsLevel) * recoveryTolerance;
             if (double.IsNaN(lateralOffsetMeters) || double.IsInfinity(lateralOffsetMeters) || lateralOffsetMeters < 0.0)
             {
                 throw new ArgumentOutOfRangeException(nameof(lateralOffsetMeters), "Landing offset must be finite and non-negative.");
@@ -259,7 +288,7 @@ namespace Starbase.Simulation.Pipeline
             }
             RecoveryFailureReason reason = failureReason;
             RecoveryGrade grade;
-            if (reason == RecoveryFailureReason.None && lateralOffsetMeters > _rules.PrecisionRecovery.Descent.SplashdownOffsetMeters)
+            if (reason == RecoveryFailureReason.None && lateralOffsetMeters > _rules.PrecisionRecovery.Descent.SplashdownOffsetMeters * recoveryTolerance)
             {
                 reason = RecoveryFailureReason.Splashdown;
             }
@@ -281,6 +310,11 @@ namespace Starbase.Simulation.Pipeline
                 : (grade == RecoveryGrade.A ? rewardRules.GradeAScience : rewardRules.RudScience);
             BigDouble baseValue = EstimateOfflineLaunchValue() * BigDouble.FromDouble(Recovery.ReuseCashRatio);
             BigDouble reward = baseValue * BigDouble.FromDouble(cashMultiplier);
+            if (recoveryRewardMultiplier != 1.0)
+            {
+                reward = reward * BigDouble.FromDouble(recoveryRewardMultiplier);
+                science = science * recoveryRewardMultiplier;
+            }
             if (!baseValue.IsFinite || baseValue.Sign < 0 || !reward.IsFinite || reward.Sign < 0
                 || double.IsNaN(science) || double.IsInfinity(science) || science < 0.0)
             {
@@ -291,9 +325,10 @@ namespace Starbase.Simulation.Pipeline
             _openRecoveryAttemptId = 0L;
             _recoveryComboCount = nextCombo;
             _economy.Credit(reward);
+            double creditedScience = _economy.ScienceRewardValue(science);
             _economy.CreditScience(science);
             RecoverySettlement result = new RecoverySettlement(attemptId, lateralOffsetMeters, touchdownSpeedMps,
-                grade, reason, baseValue, nextCombo, comboBonus, cashMultiplier, reward, science, gradeRules.ToleranceForAvionics(AvionicsLevel));
+                grade, reason, baseValue, nextCombo, comboBonus, cashMultiplier, reward, creditedScience, gradeRules.ToleranceForAvionics(AvionicsLevel) * recoveryTolerance);
             _recoverySettlements[attemptId] = result;
             NotifyPersistentStateChanged();
             return result;
@@ -362,6 +397,12 @@ namespace Starbase.Simulation.Pipeline
             double cashMultiplier = settle.CashMultiplierMin + (settle.CashMultiplierMax - settle.CashMultiplierMin) * quality;
             double science = settle.ScienceMin + (settle.ScienceMax - settle.ScienceMin) * quality;
             BigDouble cashReward = EstimateOfflineLaunchValue() * BigDouble.FromDouble(cashMultiplier);
+            if (_roster != null && _roster.FlightManualRewardMultiplier != 1.0)
+            {
+                double flightReward = _roster.FlightManualRewardMultiplier;
+                cashReward = cashReward * BigDouble.FromDouble(flightReward);
+                science = science * flightReward;
+            }
             if (!cashReward.IsFinite || cashReward.Sign < 0 || double.IsNaN(science) || double.IsInfinity(science) || science < 0.0)
             {
                 throw new InvalidOperationException("Manual flight settlement produced an invalid reward.");
@@ -372,6 +413,7 @@ namespace Starbase.Simulation.Pipeline
             _openManualFlightAttemptId = 0L;
             int unlockedBefore = Milestones != null ? Milestones.UnlockedCount : 0;
             _economy.Credit(cashReward);
+            double creditedScience = _economy.ScienceRewardValue(science);
             _economy.CreditScience(science);
             if (Milestones != null)
             {
@@ -384,9 +426,15 @@ namespace Starbase.Simulation.Pipeline
                 newlyUnlocked[i] = Milestones.UnlockedMilestoneIds[unlockedBefore + i];
             }
             ManualFlightSettlement result = new ManualFlightSettlement(attemptId, mIgnition, mMaxQ, mStaging,
-                factor, hMaxKm, hManualKm, grade, cashReward, science, newlyUnlocked.Length,
+                factor, hMaxKm, hManualKm, grade, cashReward, creditedScience, newlyUnlocked.Length,
                 newlyUnlocked, overheated);
             _manualFlightSettlements[attemptId] = result;
+            if (_contracts != null)
+            {
+                int progressed;
+                _contracts.AdvanceLaunchForTier(_activeRocket.Tier, PayloadCapacityTons(_activeRocket.Tier),
+                    ContractProgressSource.ManualFlight, out progressed);
+            }
             NotifyPersistentStateChanged();
             return result;
         }
@@ -536,6 +584,122 @@ namespace Starbase.Simulation.Pipeline
             return Recovery.Unlock();
         }
 
+        /// <summary>Recruits one officer with a single cash debit; human rating and milestones are checked live.</summary>
+        public AstronautActionResult TryRecruitAstronaut(string AstronautId)
+        {
+            AstronautRecord record = _roster != null ? _roster.Find(AstronautId) : null;
+            if (record == null) { return AstronautActionResult.UnknownAstronaut; }
+            if (record.IsRecruited) { return AstronautActionResult.AlreadyRecruited; }
+            if (Milestones == null || !Milestones.IsUnlocked(record.Config.UnlockMilestoneId))
+            { return AstronautActionResult.Locked; }
+            if (record.Config.RequiresHumanRating && (!HasCrewPod || !HasEscapeTower || !IsCrewedActiveRocketCertified))
+            { return AstronautActionResult.HumanRatingRequired; }
+            if (!_economy.TryDebit(record.Config.RecruitCostFunds)) { return AstronautActionResult.InsufficientCash; }
+            _roster.Recruit(record);
+            SyncWorkforce();
+            NotifyPersistentStateChanged();
+            RaiseAstronautChanged(record.Id, AstronautActionResult.Success);
+            return AstronautActionResult.Success;
+        }
+
+        /// <summary>Trains a recruited officer by one level, atomically charging both ledgers.</summary>
+        public AstronautActionResult TryTrainAstronaut(string AstronautId)
+        {
+            AstronautRecord record = _roster != null ? _roster.Find(AstronautId) : null;
+            if (record == null) { return AstronautActionResult.UnknownAstronaut; }
+            if (!record.IsRecruited) { return AstronautActionResult.NotRecruited; }
+            if (record.Level >= record.MaxLevel) { return AstronautActionResult.MaxLevel; }
+            BigDouble cashCost = record.TrainingFundsCost;
+            double scienceCost = record.TrainingScienceCost;
+            if (_economy.Cash < cashCost) { return AstronautActionResult.InsufficientCash; }
+            if (_economy.Science < scienceCost) { return AstronautActionResult.InsufficientScience; }
+            if (!_economy.TryDebit(cashCost) || !_economy.TryDebitScience(scienceCost))
+            { throw new InvalidOperationException("Astronaut training debit failed after preflight checks."); }
+            _roster.Train(record);
+            SyncWorkforce();
+            NotifyPersistentStateChanged();
+            RaiseAstronautChanged(record.Id, AstronautActionResult.Success);
+            return AstronautActionResult.Success;
+        }
+
+        /// <summary>Assigns or recalls one recruited officer. Three active slots may be filled at once.</summary>
+        public AstronautActionResult TryAssignAstronaut(string AstronautId, bool assigned)
+        {
+            AstronautRecord record = _roster != null ? _roster.Find(AstronautId) : null;
+            if (record == null) { return AstronautActionResult.UnknownAstronaut; }
+            if (!record.IsRecruited) { return AstronautActionResult.NotRecruited; }
+            if (record.IsAssigned == assigned) { return assigned ? AstronautActionResult.AlreadyAssigned : AstronautActionResult.NotAssigned; }
+            if (assigned && _roster.AssignedCount >= _roster.MaxAssignedSlots) { return AstronautActionResult.AssignmentSlotsFull; }
+            _roster.Assign(record, assigned);
+            SyncWorkforce();
+            NotifyPersistentStateChanged();
+            RaiseAstronautChanged(record.Id, AstronautActionResult.Success);
+            return AstronautActionResult.Success;
+        }
+
+        /// <summary>Claims one completed offer exactly once and credits funds, reputation and science together.</summary>
+        public ContractClaimFailure TryClaimContract(long offerId, out ContractClaimReceipt receipt)
+        {
+            receipt = null;
+            if (_contracts == null) { return ContractClaimFailure.LedgerUnavailable; }
+            ActiveContract claimed;
+            ContractClaimFailure failure = _contracts.TakeClaimable(offerId, out claimed);
+            if (failure != ContractClaimFailure.None) { return failure; }
+            BigDouble funds = claimed.Config.RewardFunds;
+            double reputation = claimed.Config.RewardReputation;
+            double science = claimed.Config.RewardScience;
+            if (!funds.IsFinite || funds.Sign < 0 || double.IsNaN(reputation) || double.IsInfinity(reputation) || reputation < 0.0
+                || double.IsNaN(science) || double.IsInfinity(science) || science < 0.0)
+            { throw new InvalidOperationException("Contract reward is invalid."); }
+            _economy.Credit(funds);
+            double creditedScience = _economy.ScienceRewardValue(science);
+            _economy.CreditScience(science);
+            _crewedReputation += reputation;
+            receipt = new ContractClaimReceipt(claimed.OfferIdText, claimed.Config.Id, funds, reputation, creditedScience);
+            NotifyPersistentStateChanged();
+            Action<ContractClaimReceipt> handler = OnContractClaimed;
+            if (handler != null) { handler(receipt); }
+            return ContractClaimFailure.None;
+        }
+
+        /// <summary>Applies a rewarded-ad refresh only after the platform reports a completed view.</summary>
+        public bool TryRefreshContractsWithAd()
+        {
+            if (_contracts == null || !_contracts.CanRefreshWithAd) { return false; }
+            return _contracts.RefreshUnfinishedWithAd();
+        }
+
+        public bool CanOfferContract(ContractConfig contract)
+        {
+            if (contract == null || _contracts == null) { return false; }
+            if (Milestones == null || !Milestones.IsUnlocked(contract.UnlockMilestoneId)
+                || !IsRocketGenerationUnlocked(contract.RequiredRocketTier)) { return false; }
+            if (PayloadCapacityTons(contract.RequiredRocketTier) + 1e-9 < contract.RequiredPayloadTons) { return false; }
+            if ((contract.RequiresCrew || contract.RequiresHumanRating) && !IsCrewedActiveRocketCertified) { return false; }
+            return true;
+        }
+
+        public double PayloadCapacityTons(int rocketTier)
+        {
+            double[] capacities = _rules.ContractBoard.PayloadCapacityTonsByTier;
+            return rocketTier >= 0 && rocketTier < capacities.Length ? capacities[rocketTier] : 0.0;
+        }
+
+        private void SyncWorkforce()
+        {
+            double speed = _roster != null ? _roster.EngineerCycleSpeedMultiplier : 1.0;
+            Vab.SetWorkforceSpeedMultiplier(speed);
+            Launch.SetWorkforceSpeedMultiplier(speed);
+            Recovery.SetWorkforceSpeedMultiplier(speed);
+            _economy.SetScienceRewardMultiplier(_roster != null ? _roster.ScienceRewardMultiplier : 1.0);
+        }
+
+        private void RaiseAstronautChanged(string id, AstronautActionResult result)
+        {
+            Action<string, AstronautActionResult> handler = OnAstronautChanged;
+            if (handler != null) { handler(id, result); }
+        }
+
         /// <summary>Applies a permanently multiplying milestone and any gated feature.</summary>
         public bool UnlockMilestone(string milestoneId)
         {
@@ -663,6 +827,36 @@ namespace Starbase.Simulation.Pipeline
                     RewardMultiplier = _pendingOfflineOffer.RewardedMultiplier
                 };
             }
+            if (_roster != null)
+            {
+                for (int i = 0; i < _roster.Records.Count; i++)
+                {
+                    AstronautRecord r = _roster.Records[i];
+                    if (!r.IsRecruited) { continue; }
+                    data.CrewRoster.Add(new SaveAstronautRecordData { Id = r.Id, Level = r.Level, Assigned = r.IsAssigned });
+                }
+            }
+            if (_contracts != null)
+            {
+                data.ContractBoard = new SaveContractBoardData
+                {
+                    NextOfferSerial = _contracts.NextOfferSerial,
+                    ClaimedCount = _contracts.CompletedClaimCount,
+                    ExpiredCount = _contracts.ExpiredCount,
+                    AdRefreshCount = _contracts.AdRefreshCount,
+                    AdCooldownRemainingSec = _contracts.AdRefreshCooldownRemainingSec
+                };
+                for (int i = 0; i < _contracts.Slots.Count; i++)
+                {
+                    ActiveContract c = _contracts.Slots[i];
+                    if (c == null) { continue; }
+                    data.ContractBoard.Offers.Add(new SaveActiveContractData
+                    {
+                        ContractId = c.Config.Id, OfferId = c.OfferId, Progress = c.Progress,
+                        RemainingSeconds = c.RemainingSeconds, Completed = c.IsCompleted
+                    });
+                }
+            }
             return data;
         }
 
@@ -731,6 +925,46 @@ namespace Starbase.Simulation.Pipeline
                 { throw new SaveFormatException("Saved pending offline offer is invalid."); }
                 pending = new OfflineEarningsOffer(saved.OfferId, saved.AccruedSeconds, baseCash, saved.RewardMultiplier);
             }
+            if (snapshot.CrewRoster == null || snapshot.ContractBoard == null || snapshot.ContractBoard.Offers == null)
+            { throw new SaveFormatException("Saved crew roster or contract board is missing."); }
+            if (_roster == null)
+            {
+                if (snapshot.CrewRoster.Count != 0) { throw new SaveFormatException("Saved crew roster has no configured table."); }
+            }
+            else
+            {
+                var seenAstronauts = new HashSet<string>(StringComparer.Ordinal);
+                int assignedCount = 0;
+                for (int i = 0; i < snapshot.CrewRoster.Count; i++)
+                {
+                    SaveAstronautRecordData r = snapshot.CrewRoster[i];
+                    AstronautRecord target = r != null ? _roster.Find(r.Id) : null;
+                    if (target == null || r.Level < 1 || r.Level > target.MaxLevel || !seenAstronauts.Add(r.Id))
+                    { throw new SaveFormatException("Saved astronaut entry is unknown, duplicated or outside the configured levels."); }
+                    if (r.Assigned) { assignedCount++; }
+                }
+                if (assignedCount > _roster.MaxAssignedSlots)
+                { throw new SaveFormatException("Saved astronaut assignments exceed the configured active slots."); }
+            }
+            if (_contracts == null)
+            {
+                SaveContractBoardData emptyBoard = snapshot.ContractBoard;
+                if (emptyBoard.Offers.Count != 0 || emptyBoard.NextOfferSerial != 1
+                    || emptyBoard.ClaimedCount != 0 || emptyBoard.ExpiredCount != 0 || emptyBoard.AdRefreshCount != 0)
+                { throw new SaveFormatException("Saved contract board has no configured table."); }
+            }
+            else
+            {
+                try
+                {
+                    var validator = new ContractBoard(_contractTable, _rules.ContractBoard);
+                    validator.Restore(snapshot.ContractBoard.NextOfferSerial, snapshot.ContractBoard.ClaimedCount,
+                        snapshot.ContractBoard.ExpiredCount, snapshot.ContractBoard.AdRefreshCount,
+                        snapshot.ContractBoard.AdCooldownRemainingSec, snapshot.ContractBoard.Offers);
+                }
+                catch (ArgumentException ex)
+                { throw new SaveFormatException("Saved contract board is invalid: " + ex.Message); }
+            }
 
             _restoring = true;
             try
@@ -758,6 +992,22 @@ namespace Starbase.Simulation.Pipeline
                 _pendingOfflineOffer = pending;
                 _nextOfflineOfferSequence = ledger.NextOfferSequence;
                 _lastClaimedOfflineOfferId = ledger.LastClaimedOfferId;
+                if (_roster != null)
+                {
+                    _roster.ResetForRestore();
+                    for (int i = 0; i < snapshot.CrewRoster.Count; i++)
+                    {
+                        SaveAstronautRecordData r = snapshot.CrewRoster[i];
+                        _roster.RestoreEntry(r.Id, r.Level, r.Assigned);
+                    }
+                    _roster.EndRestore();
+                }
+                if (_contracts != null)
+                {
+                    _contracts.Restore(snapshot.ContractBoard.NextOfferSerial, snapshot.ContractBoard.ClaimedCount,
+                        snapshot.ContractBoard.ExpiredCount, snapshot.ContractBoard.AdRefreshCount,
+                        snapshot.ContractBoard.AdCooldownRemainingSec, snapshot.ContractBoard.Offers);
+                }
                 _suspendDiagnostics = true;
                 try
                 {
@@ -771,6 +1021,8 @@ namespace Starbase.Simulation.Pipeline
                     if (string.Equals(Milestones.UnlockedFeatures[i], "RECOVERY_FACILITY", StringComparison.Ordinal)) { Recovery.Unlock(); break; }
                 }
                 RefreshBottleneck(true);
+                SyncWorkforce();
+                if (_contracts != null) { _contracts.FillVacancies(); }
             }
             finally { _restoring = false; }
         }
@@ -794,7 +1046,7 @@ namespace Starbase.Simulation.Pipeline
         {
             if (rocket == null) { throw new ArgumentNullException(nameof(rocket)); }
             if (!rocket.SupportsCrew) { return CrewedCertificationFailure.UnsupportedGeneration; }
-            double reliability = EvaluatePerformance(rocket, false).Reliability;
+            double reliability = EvaluateCrewedPotential(rocket).Reliability;
             if (reliability < _rules.CrewedReliabilityThreshold) { return CrewedCertificationFailure.ReliabilityBelowThreshold; }
             if (!HasCrewPod) { return CrewedCertificationFailure.MissingCrewPod; }
             if (!HasEscapeTower) { return CrewedCertificationFailure.MissingEscapeTower; }
@@ -861,6 +1113,16 @@ namespace Starbase.Simulation.Pipeline
 
         public RocketPerformanceResult EvaluatePerformance(RocketConfig rocket, bool crewed)
         {
+            RocketPerformanceResult result = EvaluateCrewedPotential(rocket, crewed);
+            if (crewed)
+            {
+                _performance.EnsureCrewedLaunchAllowed(result, rocket, true);
+            }
+            return result;
+        }
+
+        private RocketPerformanceResult EvaluateCrewedPotential(RocketConfig rocket, bool includeCommander = true)
+        {
             if (rocket == null)
             {
                 throw new ArgumentNullException(nameof(rocket));
@@ -875,13 +1137,9 @@ namespace Starbase.Simulation.Pipeline
                 PadSafetyLevel,
                 HasCrewPod,
                 HasEscapeTower,
-                crewed,
-                FairingLevel);
-            if (crewed)
-            {
-                _performance.EnsureCrewedLaunchAllowed(result, rocket, true);
-            }
-
+                false,
+                FairingLevel,
+                includeCommander && _roster != null ? _roster.CommanderReliabilityBonus : 0.0);
             return result;
         }
 
@@ -901,6 +1159,7 @@ namespace Starbase.Simulation.Pipeline
                 Launch.Tick(step);
                 Vab.Tick(step);
                 _elapsedSec += step;
+                if (_contracts != null) { _contracts.Tick(step); }
                 remaining -= step;
             }
 
@@ -912,14 +1171,16 @@ namespace Starbase.Simulation.Pipeline
 
         private void HandleRocketAssembled(RocketInstance rocket, BigDouble assemblyCost, double completedAtSec)
         {
-            RocketPerformanceResult automatic = EvaluatePerformance(rocket.Definition, false);
-            rocket.AutomaticHeightKm = automatic.AutomaticHeightKm;
-            bool crewed = _crewedModeEnabled && automatic.CanLaunchCrewed;
+            RocketPerformanceResult plain = EvaluateCrewedPotential(rocket.Definition, false);
+            RocketPerformanceResult crewedPotential = EvaluateCrewedPotential(rocket.Definition);
+            rocket.AutomaticHeightKm = plain.AutomaticHeightKm;
+            bool crewed = _crewedModeEnabled && crewedPotential.CanLaunchCrewed;
             rocket.Crewed = crewed;
             rocket.CrewCount = crewed ? CrewedComplement : 0;
-            rocket.CrewedReliability = crewed ? automatic.Reliability : 0.0;
+            rocket.CrewedReliability = crewed ? crewedPotential.Reliability : 0.0;
+            double commanderRevenue = _roster != null ? _roster.CommanderCrewedRevenueMultiplier : 1.0;
             rocket.CrewedRevenueMultiplier = crewed
-                ? _rules.CrewedProgram.Revenue.MultiplierFor(rocket.Definition.Tier, automatic.Reliability) : 1.0;
+                ? _rules.CrewedProgram.Revenue.MultiplierFor(rocket.Definition.Tier, crewedPotential.Reliability) * commanderRevenue : 1.0;
             rocket.BaseLaunchValue = ComputeLaunchValue(rocket);
             rocket.SupportsRecoveryInUse = rocket.Definition.SupportsRecovery;
             if (!Launch.TryEnqueue(rocket))
@@ -951,10 +1212,11 @@ namespace Starbase.Simulation.Pipeline
                     EscapeSystemRules las = _rules.CrewedProgram.EscapeSystem;
                     BigDouble insurance = rocket.BaseLaunchValue * BigDouble.FromDouble(las.InsurancePayoutCoefficient);
                     _economy.Credit(insurance);
+                    double creditedScience = _economy.ScienceRewardValue(las.SafetyTelemetryScience);
                     _economy.CreditScience(las.SafetyTelemetryScience);
                     _escapeSuccesses++;
                     escape = new CrewEscapeTriggeredEventArgs(rocket, rocket.CrewedReliability, failureProbability,
-                        draw, insurance, las.SafetyTelemetryScience, launchedAtSec, _escapeSuccesses);
+                        draw, insurance, creditedScience, launchedAtSec, _escapeSuccesses);
                 }
             }
             EventHandler<RocketLaunchedEventArgs> handler = OnRocketLaunched;
@@ -989,11 +1251,12 @@ namespace Starbase.Simulation.Pipeline
             {
                 args.Rocket.CrewedSuccessRewarded = true;
                 CrewedSuccessRewardRules rewards = _rules.CrewedProgram.SuccessRewards;
+                double creditedScience = _economy.ScienceRewardValue(rewards.Science);
                 _economy.CreditScience(rewards.Science);
                 _crewedReputation += rewards.Reputation;
                 _crewedSuccesses++;
                 completed = new CrewedMissionCompletedEventArgs(args.Rocket, args.Rocket.CrewedRevenueMultiplier,
-                    rewards.Reputation, rewards.Science, args.Amount, args.EventTimeSec, _crewedSuccesses);
+                    rewards.Reputation, creditedScience, args.Amount, args.EventTimeSec, _crewedSuccesses);
             }
             EventHandler<LaunchStageRevenueEventArgs> handler = OnLaunchStageRevenue;
             if (handler != null)
@@ -1004,6 +1267,17 @@ namespace Starbase.Simulation.Pipeline
             {
                 EventHandler<CrewedMissionCompletedEventArgs> done = OnCrewedMissionCompleted;
                 if (done != null) { done(this, completed); }
+            }
+            if (args.IsFinalStage && _contracts != null)
+            {
+                int contracted;
+                if (args.Rocket.Crewed && !args.Rocket.CrewedEscapeAborted)
+                { _contracts.AdvanceCrewedSuccess(args.Rocket, out contracted); }
+                else if (!args.Rocket.Crewed)
+                {
+                    _contracts.AdvanceLaunch(args.Rocket, PayloadCapacityTons(args.Rocket.Definition.Tier),
+                        ContractProgressSource.OrbitalLaunch, out contracted);
+                }
             }
 
             ReportFlightProgress(args);
@@ -1145,8 +1419,7 @@ namespace Starbase.Simulation.Pipeline
 
         internal double EstimateOfflineRecoveryProbability()
         {
-            return _performance.Evaluate(_activeRocket, EngineLevel, TankLevel, AerodynamicsLevel,
-                AvionicsLevel, PadSafetyLevel, HasCrewPod, HasEscapeTower, false).Reliability;
+            return EvaluatePerformance(_activeRocket, false).Reliability;
         }
 
         private double GetCoordinationMultiplier()
@@ -1156,16 +1429,7 @@ namespace Starbase.Simulation.Pipeline
 
         private double ResolveRecoverySuccessProbability(RocketInstance rocket)
         {
-            return _performance.Evaluate(
-                rocket.Definition,
-                EngineLevel,
-                TankLevel,
-                AerodynamicsLevel,
-                AvionicsLevel,
-                PadSafetyLevel,
-                HasCrewPod,
-                HasEscapeTower,
-                false).Reliability;
+            return EvaluatePerformance(rocket.Definition, false).Reliability;
         }
 
         private void RefreshBottleneck()

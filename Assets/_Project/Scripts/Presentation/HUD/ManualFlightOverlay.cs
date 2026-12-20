@@ -422,22 +422,22 @@ namespace Starbase.Presentation.HUD
             if (phase == ManualFlightPhase.Ignition)
             {
                 value = _controller.IgnitionCharge;
-                min = _controller.Rules.Ignition.GreenMin;
-                max = _controller.Rules.Ignition.GreenMax;
+                min = _controller.IgnitionGreenMin;
+                max = _controller.IgnitionGreenMax;
                 _gateLine.Append("IGNITION CHARGE x");
             }
             else if (phase == ManualFlightPhase.MaxQ)
             {
                 value = _controller.MaxQPressure;
-                min = _controller.Rules.MaxQ.GreenMin;
-                max = _controller.Rules.MaxQ.GreenMax;
+                min = _controller.MaxQGreenMin;
+                max = _controller.MaxQGreenMax;
                 _gateLine.Append("Q-PRESSURE x");
             }
             else
             {
                 value = _controller.StagingProgress;
-                min = _controller.Rules.Staging.GreenMin;
-                max = _controller.Rules.Staging.GreenMax;
+                min = _controller.StagingGreenMin;
+                max = _controller.StagingGreenMax;
                 _gateLine.Append("FUEL BURN x");
             }
             _gateLine.AppendFixed(value, 2);

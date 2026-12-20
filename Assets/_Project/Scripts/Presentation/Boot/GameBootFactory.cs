@@ -8,8 +8,11 @@ namespace Starbase.Presentation.Boot
     /// <summary>The immutable text documents fetched asynchronously before any simulation is constructed.</summary>
     public sealed class GameConfigDocuments
     {
-        public GameConfigDocuments(string rocketsJson, string facilitiesJson, string milestonesJson, string pipelineJson, string presentationJson)
+        public GameConfigDocuments(string rocketsJson, string facilitiesJson, string milestonesJson, string pipelineJson, string presentationJson, string astronautsJson = null, string contractsJson = null)
         {
+            if ((astronautsJson == null) != (contractsJson == null)) { throw new ArgumentException("Astronaut and contract documents must be supplied together."); }
+            AstronautsJson = astronautsJson;
+            ContractsJson = contractsJson;
             RocketsJson = rocketsJson ?? throw new ArgumentNullException(nameof(rocketsJson));
             FacilitiesJson = facilitiesJson ?? throw new ArgumentNullException(nameof(facilitiesJson));
             MilestonesJson = milestonesJson ?? throw new ArgumentNullException(nameof(milestonesJson));
@@ -21,6 +24,8 @@ namespace Starbase.Presentation.Boot
         public string MilestonesJson { get; private set; }
         public string PipelineJson { get; private set; }
         public string PresentationJson { get; private set; }
+        public string AstronautsJson { get; private set; }
+        public string ContractsJson { get; private set; }
     }
 
     /// <summary>Pure C# composition root: document text in, wired simulation and presentation rules out.</summary>
@@ -39,8 +44,10 @@ namespace Starbase.Presentation.Boot
             {
                 throw new ConfigException("presentation.json.runtime.autoUnlockMilestoneId references unknown milestone '" + unlocked + "'.");
             }
+            AstronautTable astronauts = documents.AstronautsJson != null ? ConfigLoader.LoadAstronauts(documents.AstronautsJson) : null;
+            ContractTable contracts = documents.ContractsJson != null ? ConfigLoader.LoadContracts(documents.ContractsJson) : null;
             EconomyState economy = new EconomyState(BigDouble.FromLong(presentationRules.Runtime.StartingFunds));
-            PipelineOrchestrator orchestrator = new PipelineOrchestrator(rockets, facilities, pipeline, milestones, economy, random);
+            PipelineOrchestrator orchestrator = new PipelineOrchestrator(rockets, facilities, pipeline, milestones, economy, random, null, astronauts, contracts);
             if (unlocked.Length > 0) { orchestrator.UnlockMilestone(unlocked); }
             orchestrator.SelectRocket(presentationRules.Runtime.StartRocketTier);
             return orchestrator;

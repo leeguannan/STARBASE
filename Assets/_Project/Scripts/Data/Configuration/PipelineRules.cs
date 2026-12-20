@@ -71,7 +71,9 @@ namespace Starbase.Data.Configuration
             OfflineEarningsConfig offlineEarnings,
             ManualFlightRules manualFlight,
             PrecisionRecoveryRules precisionRecovery,
-            CrewedProgramRules crewedProgram)
+            CrewedProgramRules crewedProgram,
+            CrewProgramRules crewProgram,
+            ContractBoardRules contractBoard)
         {
             SchemaVersion = schemaVersion;
             BottleneckThresholdRatio = bottleneckThresholdRatio;
@@ -104,6 +106,8 @@ namespace Starbase.Data.Configuration
             ManualFlight = manualFlight;
             PrecisionRecovery = precisionRecovery;
             CrewedProgram = crewedProgram;
+            CrewProgram = crewProgram;
+            ContractBoard = contractBoard;
         }
 
         public int SchemaVersion { get; private set; }
@@ -137,6 +141,8 @@ namespace Starbase.Data.Configuration
         public ManualFlightRules ManualFlight { get; private set; }
         public PrecisionRecoveryRules PrecisionRecovery { get; private set; }
         public CrewedProgramRules CrewedProgram { get; private set; }
+        public CrewProgramRules CrewProgram { get; private set; }
+        public ContractBoardRules ContractBoard { get; private set; }
 
         internal static PipelineRules FromJson(JsonValue root, int schemaVersion)
         {
@@ -281,13 +287,15 @@ namespace Starbase.Data.Configuration
                 ConfigFields.Object(ConfigFields.Required(root, "precisionRecovery", Path), Path + ".precisionRecovery"));
             CrewedProgramRules crewedProgram = CrewedProgramRules.FromJson(
                 ConfigFields.Required(root, "crewedProgram", Path), crewThreshold, reliabilityCap);
+            CrewProgramRules crewProgram = new CrewProgramRules(ConfigFields.Required(root, "crewProgram", Path));
+            ContractBoardRules contractBoard = new ContractBoardRules(ConfigFields.Required(root, "contractBoard", Path));
 
             return new PipelineRules(schemaVersion, threshold, bonus, capacity, Array.AsReadOnly(stages),
                 engineHeight, tankHeight, aeroHeight, autoFactor, reliabilityCap, avionics, aeroReliability,
                 padSafety, crewThreshold, initialEngine, initialTank, initialAero, initialAvionics,
                 initialPadSafety, buildMultiplier, crewMultiplier, boostMultiplier, salvageShare,
                 salvageScience, fairingIncome, initialFairing, rocketModules, offlineEarnings, manualFlight, precisionRecovery,
-                crewedProgram);
+                crewedProgram, crewProgram, contractBoard);
         }
     }
 }

@@ -82,6 +82,13 @@ namespace Starbase.Simulation.Flight
                 }
             }
         }
+        // Display and scoring share the same effective green zones. An assigned flight specialist widens them around each midpoint.
+        public double IgnitionGreenMin { get { return WidenMin(_rules.Ignition.GreenMin, _rules.Ignition.GreenMax); } }
+        public double IgnitionGreenMax { get { return WidenMax(_rules.Ignition.GreenMin, _rules.Ignition.GreenMax); } }
+        public double MaxQGreenMin { get { return WidenMin(_rules.MaxQ.GreenMin, _rules.MaxQ.GreenMax); } }
+        public double MaxQGreenMax { get { return WidenMax(_rules.MaxQ.GreenMin, _rules.MaxQ.GreenMax); } }
+        public double StagingGreenMin { get { return WidenMin(_rules.Staging.GreenMin, _rules.Staging.GreenMax); } }
+        public double StagingGreenMax { get { return WidenMax(_rules.Staging.GreenMin, _rules.Staging.GreenMax); } }
 
         /// <summary>Raised on the key haptic beats; never raised from a background thread.</summary>
         public event Action<ManualFlightCue> OnCue;
@@ -275,8 +282,8 @@ namespace Starbase.Simulation.Flight
             _maxQPressure += (throttle ? rules.RisePerSec : -rules.FallPerSec) * dt;
             _maxQPressure = Clamp01(_maxQPressure);
 
-            bool aboveBand = _maxQPressure > rules.GreenMax;
-            bool belowBand = _maxQPressure < rules.GreenMin;
+            bool aboveBand = _maxQPressure > MaxQGreenMax;
+            bool belowBand = _maxQPressure < MaxQGreenMin;
             if (!aboveBand && !belowBand && !_maxQEnteredGreen)
             {
                 _maxQEnteredGreen = true;
@@ -362,22 +369,40 @@ namespace Starbase.Simulation.Flight
         private double ScoreIgnition(double charge)
         {
             IgnitionRules rules = _rules.Ignition;
-            if (charge < rules.GreenMin) { return Clamp01(charge / rules.GreenMin); }
-            if (charge <= rules.GreenMax) { return 1.0; }
-            return Clamp01((1.0 - charge) / (1.0 - rules.GreenMax));
+            double min = IgnitionGreenMin;
+            double max = IgnitionGreenMax;
+            if (charge < min) { return Clamp01(charge / min); }
+            if (charge <= max) { return 1.0; }
+            return Clamp01((1.0 - charge) / (1.0 - max));
         }
 
         private double ScoreStaging(double progress)
         {
             StagingRules rules = _rules.Staging;
-            if (progress < rules.GreenMin)
+            double min = StagingGreenMin;
+            double max = StagingGreenMax;
+            if (progress < min)
             {
-                double early = rules.GreenMin > 0.0 ? Clamp01(progress / rules.GreenMin) : 1.0;
+                double early = min > 0.0 ? Clamp01(progress / min) : 1.0;
                 return rules.EarlyFloorScore + (1.0 - rules.EarlyFloorScore) * Math.Pow(early, rules.EarlyCurveExponent);
             }
-            if (progress <= rules.GreenMax) { return 1.0; }
-            double late = Clamp01((1.0 - progress) / (1.0 - rules.GreenMax));
+            if (progress <= max) { return 1.0; }
+            double late = Clamp01((1.0 - progress) / (1.0 - max));
             return rules.DepletedScore + (1.0 - rules.DepletedScore) * Math.Pow(late, rules.LateCurveExponent);
+        }
+
+        private double WidenMin(double min, double max)
+        {
+            double tolerance = _orchestrator.FlightToleranceMultiplier;
+            double mid = (min + max) * 0.5;
+            return Math.Max(0.0, mid - (mid - min) * tolerance);
+        }
+
+        private double WidenMax(double min, double max)
+        {
+            double tolerance = _orchestrator.FlightToleranceMultiplier;
+            double mid = (min + max) * 0.5;
+            return Math.Min(1.0, mid + (max - mid) * tolerance);
         }
 
         private void RaiseCue(ManualFlightCue cue)

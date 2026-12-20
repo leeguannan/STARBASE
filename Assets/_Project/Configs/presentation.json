@@ -10,7 +10,8 @@
     "saveKey": "starbase.progression.v1",
     "autoSaveIntervalSec": 30.0,
     "eventSaveThrottleSec": 2.0,
-    "rewardedPlacementId": "offline_earnings_x2"
+    "rewardedPlacementId": "offline_earnings_x2",
+    "contractRewardedPlacementId": "contract_board_refresh"
   },
   "layout": {
     "camera": { "x": 0.0, "y": 0.0, "z": -14.0, "tiltDeg": 8.0, "orthographicSize": 6.0 },

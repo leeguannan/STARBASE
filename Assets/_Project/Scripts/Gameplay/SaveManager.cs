@@ -41,6 +41,8 @@ namespace Starbase.Gameplay
         private string _rewardOfferId = "";
         private string _observedOfferId = "";
         private OfflineEarningsSettlement _lastSettlement;
+        private bool _contractAdActive;
+        private int _contractAdSerial;
 
         public SaveManager(PipelineOrchestrator orchestrator, IPlatformService platform, PresentationRules rules, Func<long> utcNow = null)
         {
@@ -63,6 +65,10 @@ namespace Starbase.Gameplay
         public OfflineRewardState OfflineState { get { return _offlineState; } }
         public OfflineEarningsSettlement LastSettlement { get { return _lastSettlement; } }
         public bool IsRewardedRequestPending { get { return _rewardRequestActive; } }
+        public bool IsContractAdRequestPending { get { return _contractAdActive; } }
+        public int ContractAdRequestCount { get; private set; }
+        public int ContractAdGrantedCount { get; private set; }
+        public string LastContractAdError { get; private set; }
         public double OfflineBaseIncomeShare { get { return _orchestrator.Rules.OfflineEarnings.BaseIncomeShare; } }
 
         /// <summary>Subscribes, loads durable state and applies the first away interval.</summary>
@@ -186,6 +192,51 @@ namespace Starbase.Gameplay
             }
         }
 
+        /// <summary>Requests one rewarded board refresh. Progress is replaced only after an explicit grant, using a separate gate from offline rewards.</summary>
+        public bool RequestContractAdRefresh()
+        {
+            if (!_started || _disposed || _contractAdActive || _rewardRequestActive || _orchestrator.Contracts == null
+                || !_orchestrator.Contracts.CanRefreshWithAd) { return false; }
+            bool hasUnfinished = false;
+            var slots = _orchestrator.Contracts.Slots;
+            for (int i = 0; i < slots.Count; i++)
+            { if (slots[i] != null && !slots[i].IsCompleted) { hasUnfinished = true; break; } }
+            if (!hasUnfinished) { return false; }
+            _contractAdActive = true;
+            int requestSerial = ++_contractAdSerial;
+            ContractAdRequestCount++;
+            LastContractAdError = null;
+            try
+            {
+                _platform.ShowRewardedVideoAd(_config.ContractRewardedPlacementId,
+                    granted => HandleContractAdCompleted(requestSerial, granted));
+                return true;
+            }
+            catch (Exception exception)
+            {
+                if (_contractAdSerial == requestSerial)
+                {
+                    _contractAdActive = false;
+                    LastContractAdError = "Contract refresh placement failed: " + exception.Message;
+                }
+                return false;
+            }
+        }
+
+        private void HandleContractAdCompleted(int requestSerial, bool granted)
+        {
+            if (_disposed || !_contractAdActive || _contractAdSerial != requestSerial) { return; }
+            _contractAdActive = false;
+            if (!granted)
+            {
+                LastContractAdError = "Contract refresh reward was declined.";
+                return;
+            }
+            ContractAdGrantedCount++;
+            if (!_orchestrator.TryRefreshContractsWithAd())
+            { LastContractAdError = "Contract board no longer needs a refresh."; }
+        }
+
         public void OnApplicationHidden()
         {
             if (!_started || _disposed) { return; }
@@ -232,7 +283,7 @@ namespace Starbase.Gameplay
 
         private bool CanInteractOffline()
         {
-            return _started && !_disposed && !_rewardRequestActive && PendingOffer != null;
+            return _started && !_disposed && !_rewardRequestActive && !_contractAdActive && PendingOffer != null;
         }
 
         private void HandlePersistentStateChanged()

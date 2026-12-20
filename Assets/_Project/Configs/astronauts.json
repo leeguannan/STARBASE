@@ -17,6 +17,8 @@
       "scienceBonusPerLevelPercent": 1.0,
       "recruitCostFunds": 250000,
       "baseTrainingCostFunds": 25000,
+      "baseTrainingScienceCost": 25.0,
+      "trainingScienceCostGrowthRate": 1.28,
       "trainingCostGrowthRate": 1.28
     },
     {
@@ -35,6 +37,8 @@
       "scienceBonusPerLevelPercent": 0.5,
       "recruitCostFunds": 220000,
       "baseTrainingCostFunds": 22000,
+      "baseTrainingScienceCost": 22.0,
+      "trainingScienceCostGrowthRate": 1.28,
       "trainingCostGrowthRate": 1.28
     },
     {
@@ -53,6 +57,8 @@
       "scienceBonusPerLevelPercent": 3.0,
       "recruitCostFunds": 180000,
       "baseTrainingCostFunds": 18000,
+      "baseTrainingScienceCost": 18.0,
+      "trainingScienceCostGrowthRate": 1.28,
       "trainingCostGrowthRate": 1.28
     },
     {
@@ -71,6 +77,8 @@
       "scienceBonusPerLevelPercent": 2.2,
       "recruitCostFunds": 200000,
       "baseTrainingCostFunds": 20000,
+      "baseTrainingScienceCost": 20.0,
+      "trainingScienceCostGrowthRate": 1.28,
       "trainingCostGrowthRate": 1.28
     }
   ]

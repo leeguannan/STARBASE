@@ -26,6 +26,8 @@ namespace Starbase.Simulation.Pipeline
         public BigDouble Cash { get; private set; }
         public double Science { get; private set; }
         public double MilestoneMultiplier { get; private set; }
+        /// <summary>Assigned payload scientists modify every research reward at the single ledger boundary.</summary>
+        public double ScienceRewardMultiplier { get; private set; } = 1.0;
 
         public void Credit(BigDouble amount)
         {
@@ -61,14 +63,23 @@ namespace Starbase.Simulation.Pipeline
 
         public void CreditScience(double amount)
         {
-            double validated = ValidateNonNegativeFinite(amount, nameof(amount));
-            double next = Science + validated;
+            double credited = ScienceRewardValue(amount);
+            double next = Science + credited;
             if (double.IsNaN(next) || double.IsInfinity(next))
             {
                 throw new OverflowException("Crediting this amount would make science non-finite.");
             }
 
             Science = next;
+        }
+
+        /// <summary>Projects the net research credit after assigned scientist passives, without mutating the ledger.</summary>
+        public double ScienceRewardValue(double baseAmount)
+        {
+            double validated = ValidateNonNegativeFinite(baseAmount, nameof(baseAmount));
+            double credited = validated * ScienceRewardMultiplier;
+            if (double.IsNaN(credited) || double.IsInfinity(credited)) { throw new OverflowException("Crediting this amount would make science non-finite."); }
+            return credited;
         }
 
         /// <summary>Atomic research spend; callers check all costs before committing.</summary>
@@ -78,6 +89,13 @@ namespace Starbase.Simulation.Pipeline
             if (Science < validated) { return false; }
             Science -= validated;
             return true;
+        }
+
+        internal void SetScienceRewardMultiplier(double multiplier)
+        {
+            if (double.IsNaN(multiplier) || double.IsInfinity(multiplier) || multiplier <= 0.0)
+            { throw new ArgumentOutOfRangeException(nameof(multiplier), "Multiplier must be finite and positive."); }
+            ScienceRewardMultiplier = multiplier;
         }
 
         internal void MultiplyMilestoneIncome(double multiplier)

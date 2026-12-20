@@ -88,6 +88,7 @@ namespace Starbase.Presentation
             _recoveryOverlay.Controller.OnCue += HandleRecoveryCue;
             _hud.ManualFlightRequested += HandleHudManualFlightRequested;
             _hud.RecoveryRequested += HandleHudRecoveryRequested;
+            _hud.ContractAdRefreshRequested += HandleHudContractAdRefreshRequested;
             orchestrator.OnRocketLaunched += HandleCrewedNominalLaunch;
             orchestrator.OnCrewEscapeTriggered += HandleCrewEscapeTriggered;
             orchestrator.OnCrewedMissionCompleted += HandleCrewedMissionCompleted;
@@ -173,6 +174,7 @@ namespace Starbase.Presentation
             {
                 _hud.ManualFlightRequested -= HandleHudManualFlightRequested;
                 _hud.RecoveryRequested -= HandleHudRecoveryRequested;
+                _hud.ContractAdRefreshRequested -= HandleHudContractAdRefreshRequested;
             }
             if (_manualFlightOverlay != null)
             {
@@ -215,6 +217,12 @@ namespace Starbase.Presentation
         private void HandleHudRecoveryRequested()
         {
             StartPrecisionRecovery();
+        }
+
+        private void HandleHudContractAdRefreshRequested()
+        {
+            if (_disposed || _saveManager == null) { return; }
+            _saveManager.RequestContractAdRefresh();
         }
 
         private void HandleCrewedNominalLaunch(object sender, RocketLaunchedEventArgs e)

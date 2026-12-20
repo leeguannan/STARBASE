@@ -23,7 +23,8 @@ namespace Starbase.Simulation.Pipeline
             bool hasCrewPod = false,
             bool hasEscapeTower = false,
             bool crewed = false,
-            double fairingLevel = -1.0)
+            double fairingLevel = -1.0,
+            double reliabilityBonus = 0.0)
         {
             if (rocket == null)
             {
@@ -42,12 +43,15 @@ namespace Starbase.Simulation.Pipeline
                 * (1.0 + _rules.TankHeightPerLevel * tank)
                 * (1.0 + _rules.AerodynamicsHeightPerLevel * aero);
             double autoHeight = height * _rules.AutomaticHeightFactor;
+            if (double.IsNaN(reliabilityBonus) || double.IsInfinity(reliabilityBonus) || reliabilityBonus < 0.0)
+            { throw new ArgumentOutOfRangeException(nameof(reliabilityBonus)); }
             double reliability = Math.Min(
                 _rules.ReliabilityCap,
                 rocket.BaseReliability
                     + _rules.AvionicsReliabilityPerLevel * avionics
                     + _rules.AerodynamicsReliabilityPerLevel * aero
-                    + _rules.PadSafetyReliabilityPerLevel * padSafety);
+                    + _rules.PadSafetyReliabilityPerLevel * padSafety
+                    + reliabilityBonus);
             bool manifest = hasCrewPod && hasEscapeTower;
             bool canLaunchCrewed = rocket.SupportsCrew
                 && reliability >= _rules.CrewedReliabilityThreshold

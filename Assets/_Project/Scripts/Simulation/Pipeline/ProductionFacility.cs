@@ -57,6 +57,14 @@ namespace Starbase.Simulation.Pipeline
         public int MaxSlots { get { return _config.MaxSlots; } }
         public FacilityConfig Config { get { return _config; } }
         public EconomyState Economy { get { return _economy; } }
+        /// <summary>Assigned Space Engineer throughput multiplier; 1.0 with no assigned engineer.</summary>
+        public double WorkforceSpeedMultiplier { get; private set; } = 1.0;
+        internal void SetWorkforceSpeedMultiplier(double multiplier)
+        {
+            if (double.IsNaN(multiplier) || double.IsInfinity(multiplier) || multiplier < 1.0 || multiplier > 2.0)
+            { throw new ArgumentOutOfRangeException(nameof(multiplier)); }
+            WorkforceSpeedMultiplier = multiplier;
+        }
 
         /// <summary>Current single-slot cycle including the configured speed curve.</summary>
         public double CycleTimeSeconds
@@ -257,7 +265,7 @@ namespace Starbase.Simulation.Pipeline
 
         private double CalculateCycleTime(double baseSeconds, int level)
         {
-            double accelerated = baseSeconds / (1.0 + _config.Speed.ReductionPerLevel * (level - 1));
+            double accelerated = baseSeconds / (1.0 + _config.Speed.ReductionPerLevel * (level - 1)) / WorkforceSpeedMultiplier;
             return Math.Max(_config.Speed.MinimumCycleTimeSec, accelerated);
         }
 
