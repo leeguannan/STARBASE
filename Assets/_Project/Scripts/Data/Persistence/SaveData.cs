@@ -9,7 +9,7 @@ namespace Starbase.Data.Persistence
     /// </summary>
     public sealed class SaveData
     {
-        public int SchemaVersion { get; set; } = 4;
+        public int SchemaVersion { get; set; } = 5;
         public long LastSavedUnixSec { get; set; }
         public int ActiveRocketTier { get; set; } = 1;
         public SaveEconomyData Economy { get; set; } = new SaveEconomyData();
@@ -23,6 +23,7 @@ namespace Starbase.Data.Persistence
         public SaveCrewedProgramData CrewedProgram { get; set; } = new SaveCrewedProgramData();
         public List<SaveAstronautRecordData> CrewRoster { get; set; } = new List<SaveAstronautRecordData>();
         public SaveContractBoardData ContractBoard { get; set; } = new SaveContractBoardData();
+        public SaveOrbitalStationData OrbitalStation { get; set; } = new SaveOrbitalStationData();
     }
 
     public sealed class SaveEconomyData
@@ -69,6 +70,8 @@ namespace Starbase.Data.Persistence
         public double BaseCashMantissa { get; set; }
         public long BaseCashExponent { get; set; }
         public double RewardMultiplier { get; set; }
+        public double BaseScience { get; set; }
+        public double BaseReputation { get; set; }
     }
 
     /// <summary>Persistent recovery energy and streak. Version-1 saves migrate to all zeroes.</summary>
@@ -116,5 +119,22 @@ namespace Starbase.Data.Persistence
         public int Progress { get; set; }
         public double RemainingSeconds { get; set; }
         public bool Completed { get; set; }
+    }
+
+    /// <summary>Version-5 orbital construction, berth assignments and lifetime station output.</summary>
+    public sealed class SaveOrbitalStationData
+    {
+        public List<SaveStationModuleData> Modules { get; set; } = new List<SaveStationModuleData>();
+        public List<string> StationedAstronautIds { get; set; } = new List<string>();
+        public double TotalScienceProduced { get; set; }
+        public double TotalReputationProduced { get; set; }
+    }
+
+    public sealed class SaveStationModuleData
+    {
+        public string ModuleId { get; set; } = "";
+        public int Status { get; set; }
+        public long DeliveredLaunches { get; set; }
+        public double RemainingBuildSeconds { get; set; }
     }
 }

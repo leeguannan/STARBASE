@@ -19,7 +19,7 @@ namespace Starbase.Data.Persistence
     /// <summary>Ordered, in-memory schema upgrades; no I/O and no implicit economy rewards.</summary>
     public sealed class SaveMigrationPipeline
     {
-        public const int CurrentVersion = 4;
+        public const int CurrentVersion = 5;
         private readonly ISaveMigration[] _migrations;
 
         public SaveMigrationPipeline(IEnumerable<ISaveMigration> migrations)
@@ -43,7 +43,7 @@ namespace Starbase.Data.Persistence
             return new SaveMigrationPipeline(new ISaveMigration[]
             {
                 new LegacyV0ToV1Migration(), new V1ToV2PrecisionRecoveryMigration(), new V2ToV3CrewedProgramMigration(),
-                new V3ToV4CrewProgramMigration()
+                new V3ToV4CrewProgramMigration(), new V4ToV5OrbitalStationMigration()
             });
         }
 
@@ -124,6 +124,32 @@ namespace Starbase.Data.Persistence
                 save.CrewRoster = new List<SaveAstronautRecordData>();
                 save.ContractBoard = new SaveContractBoardData();
                 save.SchemaVersion = 4;
+            }
+        }
+
+        private sealed class V4ToV5OrbitalStationMigration : ISaveMigration
+        {
+            public int FromVersion { get { return 4; } }
+            public int ToVersion { get { return 5; } }
+            public void Apply(SaveData save)
+            {
+                // No gifted modules, berths, production history or unearned offline rewards.
+                save.OrbitalStation = new SaveOrbitalStationData
+                {
+                    Modules = new List<SaveStationModuleData>
+                    {
+                        new SaveStationModuleData { ModuleId = "core_module", Status = 0 },
+                        new SaveStationModuleData { ModuleId = "solar_array", Status = 0 },
+                        new SaveStationModuleData { ModuleId = "science_lab", Status = 0 },
+                        new SaveStationModuleData { ModuleId = "docking_port", Status = 0 }
+                    }
+                };
+                if (save.Offline != null && save.Offline.Pending != null)
+                {
+                    save.Offline.Pending.BaseScience = 0.0;
+                    save.Offline.Pending.BaseReputation = 0.0;
+                }
+                save.SchemaVersion = 5;
             }
         }
     }

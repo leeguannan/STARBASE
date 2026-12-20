@@ -268,7 +268,7 @@ namespace Starbase.Tests.EditMode
             Assert.That(p.TryRefreshContractsWithAd(), Is.True);
             SaveData saved = p.ExportSaveSnapshot(1234);
             string json = SaveSerializer.Serialize(saved);
-            Assert.That(json, Does.Contain("\"schemaVersion\":4"));
+            Assert.That(json, Does.Contain("\"schemaVersion\":5"));
             Assert.That(json, Does.Contain("\"crewRoster\""));
             Assert.That(json, Does.Contain("\"contractBoard\""));
                         SaveData parsed = SaveSerializer.Deserialize(json);
@@ -288,7 +288,7 @@ namespace Starbase.Tests.EditMode
             v3.CrewRoster.Add(new SaveAstronautRecordData { Id = Commander, Level = 9, Assigned = true });
             v3.ContractBoard.Offers.Add(new SaveActiveContractData { ContractId = "contract_tourism", OfferId = 9, Progress = 1, RemainingSeconds = 500, Completed = true });
             SaveData migrated = SaveMigrationPipeline.CreateDefault().Migrate(v3);
-            Assert.That(migrated.SchemaVersion, Is.EqualTo(4));
+            Assert.That(migrated.SchemaVersion, Is.EqualTo(SaveMigrationPipeline.CurrentVersion));
             Assert.That(migrated.CrewRoster, Is.Empty);
             Assert.That(migrated.ContractBoard.Offers, Is.Empty);
             Assert.That(migrated.ContractBoard.NextOfferSerial, Is.EqualTo(1));

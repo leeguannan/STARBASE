@@ -64,10 +64,16 @@ namespace Starbase.Tests.EditMode
                 var one = new FixedTextBuffer(32);
                 one.AppendFixed(value, 1);
                 Assert.That(one.ToString(), Is.EqualTo(value.ToString("F1", CultureInfo.InvariantCulture)), "F1 " + value);
+                var three = new FixedTextBuffer(32);
+                three.AppendFixed(value, 3);
+                Assert.That(three.ToString(), Is.EqualTo(value.ToString("F3", CultureInfo.InvariantCulture)), "F3 " + value);
             }
             var zero = new FixedTextBuffer(16);
             zero.AppendFixed(-0.0, 2);
             Assert.That(zero.ToString(), Is.EqualTo("0.00"));
+            zero.Clear();
+            zero.AppendFixed(0.025, 3);
+            Assert.That(zero.ToString(), Is.EqualTo("0.025"));
         }
 
         [Test]

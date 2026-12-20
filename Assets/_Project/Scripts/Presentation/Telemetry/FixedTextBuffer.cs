@@ -79,25 +79,27 @@ namespace Starbase.Presentation.Telemetry
             if (double.IsInfinity(value)) { Append(value < 0 ? "-Infinity" : "Infinity"); return; }
             // Telemetry normalizes IEEE negative zero on both Mono and CoreCLR.
             if (value < 0.0) { Append('-'); value = -value; }
-            double scale = decimals == 1 ? 10.0 : 100.0;
+            if (decimals < 0 || decimals > 3) { throw new ArgumentOutOfRangeException(nameof(decimals), "Telemetry supports zero to three decimal places."); }
+            double scale = decimals == 0 ? 1.0 : decimals == 1 ? 10.0 : decimals == 2 ? 100.0 : 1000.0;
             // Rates and research retain the double.ToString("F1"/"F2") rounding policy.
             double rounded = Math.Round(value, decimals, MidpointRounding.ToEven) * scale;
             // Telemetry rates and research values are far below this bound. Keep a
             // deterministic fallback for adversarial configuration values.
             if (rounded >= 18446744073709551616.0)
             {
-                string fallback = (value * (value < 0 ? -1 : 1)).ToString(decimals == 1 ? "F1" : "F2", System.Globalization.CultureInfo.InvariantCulture);
+                string fallback = value.ToString(decimals == 0 ? "F0" : decimals == 1 ? "F1" : decimals == 2 ? "F2" : "F3", System.Globalization.CultureInfo.InvariantCulture);
                 Append(fallback);
                 return;
             }
             ulong units = (ulong)rounded;
-            ulong divisor = decimals == 1 ? 10UL : 100UL;
+            ulong divisor = decimals == 0 ? 1UL : decimals == 1 ? 10UL : decimals == 2 ? 100UL : 1000UL;
             AppendUnsigned(units / divisor);
             if (decimals > 0)
             {
                 Append('.');
                 ulong fraction = units % divisor;
-                if (divisor == 100UL && fraction < 10UL) { Append('0'); }
+                ulong leading = divisor / 10UL;
+                while (leading > 1UL && fraction < leading) { Append('0'); leading /= 10UL; }
                 AppendUnsigned(fraction);
             }
         }

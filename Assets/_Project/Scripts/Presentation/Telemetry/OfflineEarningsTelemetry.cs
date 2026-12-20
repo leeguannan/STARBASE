@@ -27,38 +27,66 @@ namespace Starbase.Presentation.Telemetry
             destination.Append("  //  OFFLINE PRODUCTION");
         }
 
-        public static void WriteBaseAmount(ref FixedTextBuffer destination, BigDouble directCash)
+        public static void WriteBaseAmount(ref FixedTextBuffer destination, BigDouble directCash, double directScience = 0.0, double directReputation = 0.0)
         {
             destination.Clear();
-            destination.Append("BASE EARNINGS   ");
+            destination.Append("BASE  ");
             destination.AppendCurrency(directCash);
+            destination.Append("  //  +");
+            destination.AppendFixed(SafeAmount(directScience), 2);
+            destination.Append(" RP  //  +");
+            destination.AppendFixed(SafeAmount(directReputation), 2);
+            destination.Append(" REP");
         }
 
-        public static void WriteRewardedAmount(ref FixedTextBuffer destination, double multiplier, BigDouble rewardedCash)
+        public static void WriteRewardedAmount(ref FixedTextBuffer destination, double multiplier, BigDouble rewardedCash,
+            double rewardedScience = 0.0, double rewardedReputation = 0.0)
         {
             destination.Clear();
-            destination.Append("FULL PRODUCTION  //  x");
+            destination.Append("FULL x");
             destination.AppendFixed(multiplier, 2);
-            destination.Append("   ");
+            destination.Append("  ");
             destination.AppendCurrency(rewardedCash);
+            destination.Append("  //  +");
+            destination.AppendFixed(SafeAmount(rewardedScience), 2);
+            destination.Append(" RP  //  +");
+            destination.AppendFixed(SafeAmount(rewardedReputation), 2);
+            destination.Append(" REP");
         }
 
-        public static void WriteDirectButton(ref FixedTextBuffer destination, double baseShare, BigDouble directCash)
+        public static void WriteDirectButton(ref FixedTextBuffer destination, double baseShare, BigDouble directCash,
+            double directScience = 0.0, double directReputation = 0.0)
         {
             destination.Clear();
             destination.Append("CLAIM DIRECT  ");
             destination.AppendInt((long)Math.Round(baseShare * 100.0));
             destination.Append("%  +");
             destination.AppendCurrency(directCash);
+            destination.Append(" // +");
+            destination.AppendFixed(SafeAmount(directScience), 2);
+            destination.Append(" RP // +");
+            destination.AppendFixed(SafeAmount(directReputation), 2);
+            destination.Append(" REP");
         }
 
-        public static void WriteRewardedButton(ref FixedTextBuffer destination, double multiplier, BigDouble rewardedCash)
+        public static void WriteRewardedButton(ref FixedTextBuffer destination, double multiplier, BigDouble rewardedCash,
+            double rewardedScience = 0.0, double rewardedReputation = 0.0)
         {
             destination.Clear();
             destination.Append("WATCH AD  x");
             destination.AppendFixed(multiplier, 0);
             destination.Append("  +");
             destination.AppendCurrency(rewardedCash);
+            destination.Append(" // +");
+            destination.AppendFixed(SafeAmount(rewardedScience), 2);
+            destination.Append(" RP // +");
+            destination.AppendFixed(SafeAmount(rewardedReputation), 2);
+            destination.Append(" REP");
+        }
+
+        private static double SafeAmount(double value)
+        {
+            return double.IsNaN(value) || double.IsInfinity(value) || value < 0.0 ? 0.0 : value;
         }
 
         public static string StatusLabel(OfflineRewardState state)

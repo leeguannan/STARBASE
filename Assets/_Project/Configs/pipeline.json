@@ -187,5 +187,70 @@
     "activeSlots": 3,
     "adRefreshCooldownSec": 30.0,
     "payloadCapacityTonsByTier": [0.0, 2.0, 8.0, 16.0, 120.0, 1000.0]
+  },
+  "orbitalStation": {
+    "unlockMilestoneId": "ms_leo",
+    "maxStationedAstronauts": 4,
+    "scienceBonusPerStationedScientistPercent": 15.0,
+    "maxStationedScientistScienceBonusPercent": 30.0,
+    "modules": [
+      {
+        "id": "core_module",
+        "displayName": "CORE MODULE",
+        "cashCost": 30000.0,
+        "scienceCost": 60.0,
+        "requiredSuccessfulLaunches": 3,
+        "buildTimeSec": 30.0,
+        "prerequisiteModuleId": "",
+        "sciencePerMinute": 0.3,
+        "reputationPerMinute": 0.05,
+        "scienceAmplifierPercent": 0.0,
+        "reputationAmplifierPercent": 0.0,
+        "stationedAstronautCapacity": 2
+      },
+      {
+        "id": "solar_array",
+        "displayName": "SOLAR ARRAY",
+        "cashCost": 18000.0,
+        "scienceCost": 45.0,
+        "requiredSuccessfulLaunches": 4,
+        "buildTimeSec": 40.0,
+        "prerequisiteModuleId": "core_module",
+        "sciencePerMinute": 0.0,
+        "reputationPerMinute": 0.0,
+        "scienceAmplifierPercent": 25.0,
+        "reputationAmplifierPercent": 0.0,
+        "stationedAstronautCapacity": 0
+      },
+      {
+        "id": "science_lab",
+        "displayName": "SCIENCE LAB",
+        "cashCost": 48000.0,
+        "scienceCost": 100.0,
+        "requiredSuccessfulLaunches": 6,
+        "buildTimeSec": 60.0,
+        "prerequisiteModuleId": "core_module",
+        "sciencePerMinute": 0.6,
+        "reputationPerMinute": 0.1,
+        "scienceAmplifierPercent": 50.0,
+        "reputationAmplifierPercent": 20.0,
+        "stationedAstronautCapacity": 0
+      },
+      {
+        "id": "docking_port",
+        "displayName": "DOCKING PORT",
+        "cashCost": 24000.0,
+        "scienceCost": 70.0,
+        "requiredSuccessfulLaunches": 5,
+        "buildTimeSec": 45.0,
+        "prerequisiteModuleId": "core_module",
+        "sciencePerMinute": 0.0,
+        "reputationPerMinute": 0.05,
+        "scienceAmplifierPercent": 0.0,
+        "reputationAmplifierPercent": 25.0,
+        "stationedAstronautCapacity": 2
+      }
+    ],
+    "orbitalDeliveryAltitudeKm": 100.0
   }
 }

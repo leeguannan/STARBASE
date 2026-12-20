@@ -25,6 +25,7 @@ namespace Starbase.Presentation
         private SpaceportWorldView _world;
         private ZoneCameraDirector _zoneDirector;
         private FlightZoneView _flightZone;
+        private OrbitalStationView _orbitalStationView;
         private TelemetryHud _hud;
         private ManualFlightOverlay _manualFlightOverlay;
         private PrecisionRecoveryOverlay _recoveryOverlay;
@@ -46,6 +47,7 @@ namespace Starbase.Presentation
         public SpaceportWorldView World { get { return _world; } }
         public ZoneCameraDirector ZoneDirector { get { return _zoneDirector; } }
         public FlightZoneView FlightZone { get { return _flightZone; } }
+        public OrbitalStationView OrbitalStationView { get { return _orbitalStationView; } }
         public SaveManager SaveManager { get { return _saveManager; } }
         public Camera StageCamera { get { return _world != null ? _world.Camera : null; } }
 
@@ -59,6 +61,7 @@ namespace Starbase.Presentation
             _world = new SpaceportWorldView(transform, rules, _materials);
             _zoneDirector = new ZoneCameraDirector(rules);
             _flightZone = new FlightZoneView(transform, rules, _materials, _world.Assembler, _zoneDirector, _world.Camera);
+            _orbitalStationView = new OrbitalStationView(transform, _materials);
             TMP_FontAsset font = ResolveTelemetryFont();
             _hud = new TelemetryHud(transform, _world.Camera, rules, font);
             _manualFlightOverlay = new ManualFlightOverlay(transform, _zoneDirector, rules, font);
@@ -189,6 +192,7 @@ namespace Starbase.Presentation
                 _recoveryOverlay = null;
             }
             if (_flightZone != null) { _flightZone.Dispose(); _flightZone = null; }
+            if (_orbitalStationView != null) { _orbitalStationView.Dispose(); _orbitalStationView = null; }
             if (_hud != null) { _hud.Dispose(); _hud = null; }
             if (_world != null) { _world.Dispose(); _world = null; }
             if (_materials != null) { _materials.Dispose(); _materials = null; }
@@ -275,6 +279,10 @@ namespace Starbase.Presentation
                 manual ? _manualFlightOverlay.ThrottleVisual : (recovery ? _recoveryOverlay.ThrottleVisual : 1.0),
                 manual ? _manualFlightOverlay.ShakeVisual : (recovery ? _recoveryOverlay.ShakeVisual : 0.0));
             _flightZone.Tick(deltaTime, orchestrator);
+            if (_orbitalStationView != null)
+            {
+                _orbitalStationView.Tick(deltaTime, orchestrator.Station, _zoneDirector.IsBaseStageVisible && !guided);
+            }
             ZoneCameraPose pose = _zoneDirector.CurrentPose;
             Transform view = _world.Camera.transform;
             view.position = new Vector3((float)pose.X, (float)pose.Y, (float)pose.Z);

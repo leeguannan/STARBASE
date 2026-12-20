@@ -73,7 +73,7 @@ namespace Starbase.Data.Configuration
             PrecisionRecoveryRules precisionRecovery,
             CrewedProgramRules crewedProgram,
             CrewProgramRules crewProgram,
-            ContractBoardRules contractBoard)
+            ContractBoardRules contractBoard, OrbitalStationRules orbitalStation)
         {
             SchemaVersion = schemaVersion;
             BottleneckThresholdRatio = bottleneckThresholdRatio;
@@ -108,6 +108,7 @@ namespace Starbase.Data.Configuration
             CrewedProgram = crewedProgram;
             CrewProgram = crewProgram;
             ContractBoard = contractBoard;
+            OrbitalStation = orbitalStation;
         }
 
         public int SchemaVersion { get; private set; }
@@ -143,6 +144,7 @@ namespace Starbase.Data.Configuration
         public CrewedProgramRules CrewedProgram { get; private set; }
         public CrewProgramRules CrewProgram { get; private set; }
         public ContractBoardRules ContractBoard { get; private set; }
+        public OrbitalStationRules OrbitalStation { get; private set; }
 
         internal static PipelineRules FromJson(JsonValue root, int schemaVersion)
         {
@@ -289,13 +291,14 @@ namespace Starbase.Data.Configuration
                 ConfigFields.Required(root, "crewedProgram", Path), crewThreshold, reliabilityCap);
             CrewProgramRules crewProgram = new CrewProgramRules(ConfigFields.Required(root, "crewProgram", Path));
             ContractBoardRules contractBoard = new ContractBoardRules(ConfigFields.Required(root, "contractBoard", Path));
+            OrbitalStationRules orbitalStation = new OrbitalStationRules(ConfigFields.Required(root, "orbitalStation", Path));
 
             return new PipelineRules(schemaVersion, threshold, bonus, capacity, Array.AsReadOnly(stages),
                 engineHeight, tankHeight, aeroHeight, autoFactor, reliabilityCap, avionics, aeroReliability,
                 padSafety, crewThreshold, initialEngine, initialTank, initialAero, initialAvionics,
                 initialPadSafety, buildMultiplier, crewMultiplier, boostMultiplier, salvageShare,
                 salvageScience, fairingIncome, initialFairing, rocketModules, offlineEarnings, manualFlight, precisionRecovery,
-                crewedProgram, crewProgram, contractBoard);
+                crewedProgram, crewProgram, contractBoard, orbitalStation);
         }
     }
 }
