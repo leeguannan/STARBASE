@@ -101,9 +101,8 @@ namespace Starbase.Simulation.Pipeline
                     bay.Busy = true;
                     bay.Definition = _activeRocket;
                     bay.QualityMultiplier = QualityMultiplier;
-                    bay.RemainingSec = Math.Max(
-                        Config.Speed.MinimumCycleTimeSec,
-                        bay.Definition.DefaultBuildTimeSec / (1.0 + Config.Speed.ReductionPerLevel * (SpeedLevel - 1)));
+                    bay.RemainingSec = Math.Max(Config.Speed.MinimumCycleTimeSec,
+                        bay.Definition.DefaultBuildTimeSec / (1.0 + Config.Speed.ReductionPerLevel * (SpeedLevel - 1)) / WorkforceSpeedMultiplier);
                 }
 
                 if (deltaTime == 0.0)

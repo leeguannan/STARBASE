@@ -168,7 +168,7 @@ namespace Starbase.Simulation.Recovery
                 _phase = RecoveryPhase.RetroBurn;
                 RaiseCue(RecoveryCue.BurnGateReached);
             }
-            if (Math.Abs(_lateralOffsetMeters) > d.SplashdownOffsetMeters)
+            if (Math.Abs(_lateralOffsetMeters) > d.SplashdownOffsetMeters * _orchestrator.FlightRecoveryToleranceMultiplier)
             {
                 Settle(Math.Abs(_lateralOffsetMeters), Math.Abs(_downwardVelocityMps), RecoveryFailureReason.Splashdown);
                 return;
@@ -177,7 +177,7 @@ namespace Starbase.Simulation.Recovery
             {
                 _altitudeMeters = 0.0;
                 _touchdownSpeedMps = Math.Abs(_downwardVelocityMps);
-                RecoveryFailureReason reason = _touchdownSpeedMps > _rules.Grading.GradeAMaxSpeedMpsFor(_orchestrator.AvionicsLevel)
+                RecoveryFailureReason reason = _touchdownSpeedMps > _rules.Grading.GradeAMaxSpeedMpsFor(_orchestrator.AvionicsLevel) * _orchestrator.FlightRecoveryToleranceMultiplier
                     ? RecoveryFailureReason.Overspeed : RecoveryFailureReason.None;
                 Settle(Math.Abs(_lateralOffsetMeters), _touchdownSpeedMps, reason);
             }

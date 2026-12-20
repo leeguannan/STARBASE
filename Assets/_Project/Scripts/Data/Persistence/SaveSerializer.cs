@@ -20,7 +20,7 @@ namespace Starbase.Data.Persistence
             }
             if (save.Economy == null || save.Vab == null || save.Launch == null || save.Recovery == null ||
                 save.Modules == null || save.Milestones == null || save.Offline == null || save.PrecisionRecovery == null
-                || save.CrewedProgram == null)
+                || save.CrewedProgram == null || save.CrewRoster == null || save.ContractBoard == null || save.ContractBoard.Offers == null)
             {
                 throw new SaveFormatException("Save data contains a missing required section.");
             }
@@ -73,7 +73,37 @@ namespace Starbase.Data.Persistence
             b.Append(",\"crewedLaunches\":").Append(Long(crew.CrewedLaunches));
             b.Append(",\"crewedSuccesses\":").Append(Long(crew.CrewedSuccesses));
             b.Append(",\"escapeSuccesses\":").Append(Long(crew.EscapeSuccesses));
-            b.Append(",\"reputation\":").Append(Number(crew.Reputation)).Append("}}");
+            b.Append(",\"reputation\":").Append(Number(crew.Reputation)).Append("},\"crewRoster\":[");
+            for (int i = 0; i < save.CrewRoster.Count; i++)
+            {
+                SaveAstronautRecordData r = save.CrewRoster[i];
+                if (r == null) { throw new SaveFormatException("Save data contains a null astronaut record."); }
+                if (i > 0) { b.Append(','); }
+                b.Append("{\"id\":");
+                AppendString(b, r.Id ?? "");
+                b.Append(",\"level\":").Append(Int(r.Level));
+                b.Append(",\"assigned\":").Append(r.Assigned ? "true" : "false").Append('}');
+            }
+            SaveContractBoardData board = save.ContractBoard;
+            b.Append("],\"contractBoard\":{\"nextOfferSerial\":").Append(Long(board.NextOfferSerial));
+            b.Append(",\"claimedCount\":").Append(Long(board.ClaimedCount));
+            b.Append(",\"expiredCount\":").Append(Long(board.ExpiredCount));
+            b.Append(",\"adRefreshCount\":").Append(Long(board.AdRefreshCount));
+            b.Append(",\"adCooldownRemainingSec\":").Append(Number(board.AdCooldownRemainingSec));
+            b.Append(",\"offers\":[");
+            for (int i = 0; i < board.Offers.Count; i++)
+            {
+                SaveActiveContractData o = board.Offers[i];
+                if (o == null) { throw new SaveFormatException("Save data contains a null contract offer."); }
+                if (i > 0) { b.Append(','); }
+                b.Append("{\"contractId\":");
+                AppendString(b, o.ContractId ?? "");
+                b.Append(",\"offerId\":").Append(Long(o.OfferId));
+                b.Append(",\"progress\":").Append(Int(o.Progress));
+                b.Append(",\"remainingSeconds\":").Append(Number(o.RemainingSeconds));
+                b.Append(",\"completed\":").Append(o.Completed ? "true" : "false").Append('}');
+            }
+            b.Append("]}}");
             return b.ToString();
         }
 
@@ -176,6 +206,45 @@ namespace Starbase.Data.Persistence
             else if (version >= 3)
             {
                 throw new SaveFormatException("save.crewedProgram is required.");
+            }
+            if (version >= 4)
+            {
+                IReadOnlyList<JsonValue> roster = Array(root, "crewRoster", "save");
+                for (int i = 0; i < roster.Count; i++)
+                {
+                    if (roster[i].Kind != JsonValueKind.Object) { throw new SaveFormatException("crewRoster[" + i.ToString() + "] must be an object."); }
+                    data.CrewRoster.Add(new SaveAstronautRecordData
+                    {
+                        Id = Text(roster[i], "id", "crewRoster"),
+                        Level = Integer(roster[i], "level", "crewRoster"),
+                        Assigned = Boolean(roster[i], "assigned", "crewRoster")
+                    });
+                }
+                JsonValue board = Object(root, "contractBoard", "save");
+                var restoredBoard = new SaveContractBoardData
+                {
+                    NextOfferSerial = Integer64(board, "nextOfferSerial", "contractBoard"),
+                    ClaimedCount = Integer64(board, "claimedCount", "contractBoard"),
+                    ExpiredCount = Integer64(board, "expiredCount", "contractBoard"),
+                    AdRefreshCount = Integer64(board, "adRefreshCount", "contractBoard"),
+                    AdCooldownRemainingSec = Number(board, "adCooldownRemainingSec", "contractBoard")
+                };
+                if (restoredBoard.NextOfferSerial < 1 || restoredBoard.ClaimedCount < 0 || restoredBoard.ExpiredCount < 0 || restoredBoard.AdRefreshCount < 0 || restoredBoard.AdCooldownRemainingSec < 0.0)
+                { throw new SaveFormatException("contractBoard contains negative counters or cooldown."); }
+                IReadOnlyList<JsonValue> offers = Array(board, "offers", "contractBoard");
+                for (int i = 0; i < offers.Count; i++)
+                {
+                    if (offers[i].Kind != JsonValueKind.Object) { throw new SaveFormatException("contractBoard.offers[" + i.ToString() + "] must be an object."); }
+                    restoredBoard.Offers.Add(new SaveActiveContractData
+                    {
+                        ContractId = Text(offers[i], "contractId", "contractBoard.offers"),
+                        OfferId = Integer64(offers[i], "offerId", "contractBoard.offers"),
+                        Progress = Integer(offers[i], "progress", "contractBoard.offers"),
+                        RemainingSeconds = Number(offers[i], "remainingSeconds", "contractBoard.offers"),
+                        Completed = Boolean(offers[i], "completed", "contractBoard.offers")
+                    });
+                }
+                data.ContractBoard = restoredBoard;
             }
             try { return Migrations.Migrate(data); }
             catch (SaveFormatException) { throw; }

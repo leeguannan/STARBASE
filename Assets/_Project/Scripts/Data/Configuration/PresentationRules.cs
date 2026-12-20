@@ -214,17 +214,19 @@ namespace Starbase.Data.Configuration
     /// <summary>Storage cadence and rewarded placement selection; no platform calls live in Data.</summary>
     public sealed class PresentationPersistenceConfig
     {
-        internal PresentationPersistenceConfig(string saveKey, double autoSaveIntervalSec, double eventSaveThrottleSec, string rewardedPlacementId)
+        internal PresentationPersistenceConfig(string saveKey, double autoSaveIntervalSec, double eventSaveThrottleSec, string rewardedPlacementId, string contractRewardedPlacementId)
         {
             SaveKey = saveKey;
             AutoSaveIntervalSec = autoSaveIntervalSec;
             EventSaveThrottleSec = eventSaveThrottleSec;
             RewardedPlacementId = rewardedPlacementId;
+            ContractRewardedPlacementId = contractRewardedPlacementId;
         }
         public string SaveKey { get; private set; }
         public double AutoSaveIntervalSec { get; private set; }
         public double EventSaveThrottleSec { get; private set; }
         public string RewardedPlacementId { get; private set; }
+        public string ContractRewardedPlacementId { get; private set; }
     }
 
     /// <summary>Authored camera, altitude and atmosphere parameters for the isolated flight zone.</summary>
@@ -398,7 +400,8 @@ namespace Starbase.Data.Configuration
             double autoSaveInterval = ConfigFields.InRange(ConfigFields.Double(persistence, "autoSaveIntervalSec", pp), 0.5, 600.0, pp + ".autoSaveIntervalSec");
             double eventSaveThrottle = ConfigFields.InRange(ConfigFields.Double(persistence, "eventSaveThrottleSec", pp), 0.0, 60.0, pp + ".eventSaveThrottleSec");
             string placementId = ConfigFields.NonEmpty(ConfigFields.String(persistence, "rewardedPlacementId", pp), pp + ".rewardedPlacementId");
-            result.Persistence = new PresentationPersistenceConfig(saveKey, autoSaveInterval, eventSaveThrottle, placementId);
+            string contractPlacementId = ConfigFields.NonEmpty(ConfigFields.String(persistence, "contractRewardedPlacementId", pp), pp + ".contractRewardedPlacementId");
+            result.Persistence = new PresentationPersistenceConfig(saveKey, autoSaveInterval, eventSaveThrottle, placementId, contractPlacementId);
             JsonValue flight = ConfigFields.Object(ConfigFields.Required(root, "flightZone", Path), Path + ".flightZone");
             string fp = Path + ".flightZone";
             PresentationPointConfig origin = ReadPoint(flight, "origin", fp);

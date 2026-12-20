@@ -22,12 +22,30 @@ namespace Starbase.Tests.EditMode
             () => ConfigLoader.LoadPipelineRules(Read("pipeline.json")));
         private static readonly Lazy<PresentationRules> PresentationData = new Lazy<PresentationRules>(
             () => ConfigLoader.LoadPresentationRules(Read("presentation.json")));
+        private static readonly Lazy<AstronautTable> AstronautData = new Lazy<AstronautTable>(
+            () => ConfigLoader.LoadAstronauts(Read("astronauts.json")));
+        private static readonly Lazy<ContractTable> ContractData = new Lazy<ContractTable>(
+            () => ConfigLoader.LoadContracts(Read("contracts.json")));
 
         public static RocketTable Rockets { get { return RocketData.Value; } }
         public static FacilityTable Facilities { get { return FacilityData.Value; } }
         public static MilestoneTable Milestones { get { return MilestoneData.Value; } }
         public static PipelineRules Rules { get { return RuleData.Value; } }
         public static PresentationRules Presentation { get { return PresentationData.Value; } }
+        public static AstronautTable Astronauts { get { return AstronautData.Value; } }
+        public static ContractTable Contracts { get { return ContractData.Value; } }
+
+        public static PipelineOrchestrator CreateWithWorkforce(
+            BigDouble? initialCash = null,
+            BigDouble? initialScience = null,
+            IRandomSource random = null,
+            bool includeMilestones = true)
+        {
+            var economy = new EconomyState(initialCash ?? BigDouble.FromLong(1000), initialScience.HasValue ? initialScience.Value.ToDouble() : 0.0);
+            return new PipelineOrchestrator(
+                Rockets, Facilities, Rules, includeMilestones ? Milestones : null, economy, random, null,
+                Astronauts, Contracts);
+        }
 
         public static PipelineOrchestrator Create(
             BigDouble? initialCash = null,

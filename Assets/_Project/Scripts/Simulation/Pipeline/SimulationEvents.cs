@@ -181,8 +181,9 @@ namespace Starbase.Simulation.Pipeline
     {
         internal MilestoneUnlockedEventArgs(MilestoneConfig milestone, int index, double unlockedAtSec,
             double maxAltitudeReachedKm, double incomeMultiplier, int unlockedCount,
-            IReadOnlyList<string> unlockedMilestoneIds, IReadOnlyList<string> unlockedFeatures)
+            IReadOnlyList<string> unlockedMilestoneIds, IReadOnlyList<string> unlockedFeatures, double creditedScience)
         {
+            _scienceReward = creditedScience;
             Milestone = milestone;
             Index = index;
             UnlockedAtSec = unlockedAtSec;
@@ -199,7 +200,8 @@ namespace Starbase.Simulation.Pipeline
         public double MaxAltitudeReachedKm { get; private set; }
         /// <summary>The new total permanent income multiplier, not the incremental factor.</summary>
         public double IncomeMultiplier { get; private set; }
-        public double ScienceReward { get { return Milestone.ScienceReward; } }
+        public double ScienceReward { get { return _scienceReward; } }
+        private readonly double _scienceReward;
         /// <summary>All milestone ids unlocked so far, in committed order.</summary>
         public IReadOnlyList<string> UnlockedMilestoneIds { get; private set; }
         /// <summary>All configured features granted so far, in milestone order.</summary>

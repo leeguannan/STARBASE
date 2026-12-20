@@ -19,7 +19,8 @@ namespace Starbase.Data.Configuration
             double baseOverloadTolerance, double overloadTolerancePerLevel,
             double baseControlPrecision, double controlPrecisionPerLevel,
             double baseScienceBonusPercent, double scienceBonusPerLevelPercent,
-            BigDouble recruitCostFunds, BigDouble baseTrainingCostFunds, double trainingCostGrowthRate)
+            BigDouble recruitCostFunds, BigDouble baseTrainingCostFunds, double trainingCostGrowthRate,
+            double baseTrainingScienceCost, double trainingScienceCostGrowthRate)
         {
             Id = id;
             Name = name;
@@ -37,6 +38,8 @@ namespace Starbase.Data.Configuration
             RecruitCostFunds = recruitCostFunds;
             BaseTrainingCostFunds = baseTrainingCostFunds;
             TrainingCostGrowthRate = trainingCostGrowthRate;
+            BaseTrainingScienceCost = baseTrainingScienceCost;
+            TrainingScienceCostGrowthRate = trainingScienceCostGrowthRate;
         }
 
         public string Id { get; private set; }
@@ -55,6 +58,8 @@ namespace Starbase.Data.Configuration
         public BigDouble RecruitCostFunds { get; private set; }
         public BigDouble BaseTrainingCostFunds { get; private set; }
         public double TrainingCostGrowthRate { get; private set; }
+        public double BaseTrainingScienceCost { get; private set; }
+        public double TrainingScienceCostGrowthRate { get; private set; }
 
         internal static AstronautConfig FromJson(JsonValue owner, string path)
         {
@@ -87,9 +92,13 @@ namespace Starbase.Data.Configuration
                 ConfigFields.Big(owner, "baseTrainingCostFunds", path), path + ".baseTrainingCostFunds");
             double trainingGrowth = ConfigFields.AtLeast(
                 ConfigFields.Double(owner, "trainingCostGrowthRate", path), 1.0, path + ".trainingCostGrowthRate");
+            double scienceCost = ConfigFields.Double(owner, "baseTrainingScienceCost", path);
+            if (!(scienceCost > 0.0) || double.IsInfinity(scienceCost)) { ConfigFields.Fail(path + ".baseTrainingScienceCost", "must be positive and finite"); }
+            double scienceCostGrowth = ConfigFields.AtLeast(
+                ConfigFields.Double(owner, "trainingScienceCostGrowthRate", path), 1.0, path + ".trainingScienceCostGrowthRate");
             return new AstronautConfig(id, name, description, role, unlockId, humanRating, maxLevel,
                 baseOverload, overloadGrowth, baseControl, controlGrowth, baseScience, scienceGrowth,
-                recruit, training, trainingGrowth);
+                recruit, training, trainingGrowth, scienceCost, scienceCostGrowth);
         }
 
         private static AstronautRole ReadRole(string raw, string path)

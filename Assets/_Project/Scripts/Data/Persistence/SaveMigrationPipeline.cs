@@ -19,7 +19,7 @@ namespace Starbase.Data.Persistence
     /// <summary>Ordered, in-memory schema upgrades; no I/O and no implicit economy rewards.</summary>
     public sealed class SaveMigrationPipeline
     {
-        public const int CurrentVersion = 3;
+        public const int CurrentVersion = 4;
         private readonly ISaveMigration[] _migrations;
 
         public SaveMigrationPipeline(IEnumerable<ISaveMigration> migrations)
@@ -42,7 +42,8 @@ namespace Starbase.Data.Persistence
         {
             return new SaveMigrationPipeline(new ISaveMigration[]
             {
-                new LegacyV0ToV1Migration(), new V1ToV2PrecisionRecoveryMigration(), new V2ToV3CrewedProgramMigration()
+                new LegacyV0ToV1Migration(), new V1ToV2PrecisionRecoveryMigration(), new V2ToV3CrewedProgramMigration(),
+                new V3ToV4CrewProgramMigration()
             });
         }
 
@@ -110,6 +111,19 @@ namespace Starbase.Data.Persistence
                 // from an older document: every legacy profile starts uncertified.
                 save.CrewedProgram = new SaveCrewedProgramData();
                 save.SchemaVersion = 3;
+            }
+        }
+
+        private sealed class V3ToV4CrewProgramMigration : ISaveMigration
+        {
+            public int FromVersion { get { return 3; } }
+            public int ToVersion { get { return 4; } }
+            public void Apply(SaveData save)
+            {
+                // No gifted officers, levels, assignments, contracts or rewards on upgrade.
+                save.CrewRoster = new List<SaveAstronautRecordData>();
+                save.ContractBoard = new SaveContractBoardData();
+                save.SchemaVersion = 4;
             }
         }
     }

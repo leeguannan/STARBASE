@@ -165,5 +165,27 @@
     },
     "successRewards": { "reputation": 12.0, "science": 25.0 },
     "escapeSystem": { "insurancePayoutCoefficient": 0.65, "safetyTelemetryScience": 25.0 }
+  },
+  "crewProgram": {
+    "maxAssignedSlots": 3,
+    "commanderReliabilityBonusPerLevel": 0.004,
+    "maxCommanderReliabilityBonus": 0.04,
+    "commanderCrewedRevenueBonusPerLevel": 0.025,
+    "maxCommanderCrewedRevenueBonus": 0.25,
+    "flightManualToleranceBonusPerLevel": 0.02,
+    "maxFlightManualToleranceBonus": 0.20,
+    "flightManualRewardBonusPerLevel": 0.02,
+    "maxFlightManualRewardBonus": 0.25,
+    "flightRecoveryToleranceBonusPerLevel": 0.025,
+    "maxFlightRecoveryToleranceBonus": 0.25,
+    "flightRecoveryRewardBonusPerLevel": 0.02,
+    "maxFlightRecoveryRewardBonus": 0.25,
+    "engineerCycleSpeedBonusPerLevel": 0.03,
+    "maxEngineerCycleSpeedBonus": 0.30
+  },
+  "contractBoard": {
+    "activeSlots": 3,
+    "adRefreshCooldownSec": 30.0,
+    "payloadCapacityTonsByTier": [0.0, 2.0, 8.0, 16.0, 120.0, 1000.0]
   }
 }
