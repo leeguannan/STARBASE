@@ -9,7 +9,7 @@ namespace Starbase.Data.Persistence
     /// </summary>
     public sealed class SaveData
     {
-        public int SchemaVersion { get; set; } = 1;
+        public int SchemaVersion { get; set; } = 2;
         public long LastSavedUnixSec { get; set; }
         public int ActiveRocketTier { get; set; } = 1;
         public SaveEconomyData Economy { get; set; } = new SaveEconomyData();
@@ -19,6 +19,7 @@ namespace Starbase.Data.Persistence
         public SaveRocketModulesData Modules { get; set; } = new SaveRocketModulesData();
         public SaveMilestoneData Milestones { get; set; } = new SaveMilestoneData();
         public SaveOfflineLedgerData Offline { get; set; } = new SaveOfflineLedgerData();
+        public SavePrecisionRecoveryData PrecisionRecovery { get; set; } = new SavePrecisionRecoveryData();
     }
 
     public sealed class SaveEconomyData
@@ -65,5 +66,13 @@ namespace Starbase.Data.Persistence
         public double BaseCashMantissa { get; set; }
         public long BaseCashExponent { get; set; }
         public double RewardMultiplier { get; set; }
+    }
+
+    /// <summary>Persistent recovery energy and streak. Version-1 saves migrate to all zeroes.</summary>
+    public sealed class SavePrecisionRecoveryData
+    {
+        public int StoredCharges { get; set; }
+        public int LaunchProgress { get; set; }
+        public int ComboCount { get; set; }
     }
 }
