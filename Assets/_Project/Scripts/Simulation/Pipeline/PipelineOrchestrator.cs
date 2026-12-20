@@ -8,6 +8,7 @@ using Starbase.Simulation.Flight;
 using Starbase.Simulation.Recovery;
 using Starbase.Simulation.Crew;
 using Starbase.Simulation.Contracts;
+using Starbase.Simulation.Station;
 
 namespace Starbase.Simulation.Pipeline
 {
@@ -30,6 +31,7 @@ namespace Starbase.Simulation.Pipeline
         private readonly ContractTable _contractTable;
         private AstronautRoster _roster;
         private ContractBoard _contracts;
+        private OrbitalStation _station;
         private const int CrewedComplement = 4;
         private static readonly string[] EmptyMilestoneIds = new string[0];
         private RocketConfig _activeRocket;
@@ -81,6 +83,7 @@ namespace Starbase.Simulation.Pipeline
             _astronautTable = astronauts;
             _contractTable = contracts;
             if (astronauts != null) { _roster = new AstronautRoster(astronauts, _rules.CrewProgram); }
+            _station = new OrbitalStation(_rules.OrbitalStation, _roster);
             if (contracts != null)
             {
                 _contracts = new ContractBoard(contracts, _rules.ContractBoard);
@@ -123,6 +126,7 @@ namespace Starbase.Simulation.Pipeline
             Launch.SelectRocket(_activeRocket);
             RefreshBottleneck(true);
             SyncWorkforce();
+            _station.RefreshUnlocked(Milestones != null && Milestones.IsUnlocked(_rules.OrbitalStation.UnlockMilestoneId));
             if (_contracts != null) { _contracts.FillVacancies(); }
         }
 
@@ -132,11 +136,13 @@ namespace Starbase.Simulation.Pipeline
         public EconomyState Economy { get { return _economy; } }
         public AstronautRoster Roster { get { return _roster; } }
         public ContractBoard Contracts { get { return _contracts; } }
+        public OrbitalStation Station { get { return _station; } }
         public double Reputation { get { return _crewedReputation; } }
         public double FlightToleranceMultiplier { get { return _roster != null ? _roster.FlightManualToleranceMultiplier : 1.0; } }
         public double FlightRecoveryToleranceMultiplier { get { return _roster != null ? _roster.FlightRecoveryToleranceMultiplier : 1.0; } }
         public event Action<ContractClaimReceipt> OnContractClaimed;
         public event Action<string, AstronautActionResult> OnAstronautChanged;
+        public event EventHandler<StationModuleCompletedEventArgs> OnStationModuleCompleted;
         public PipelineRules Rules { get { return _rules; } }
         public RocketTable Rockets { get { return _rockets; } }
         public RocketConfig ActiveRocket { get { return _activeRocket; } }
@@ -429,6 +435,7 @@ namespace Starbase.Simulation.Pipeline
                 factor, hMaxKm, hManualKm, grade, cashReward, creditedScience, newlyUnlocked.Length,
                 newlyUnlocked, overheated);
             _manualFlightSettlements[attemptId] = result;
+            if (!overheated && hManualKm + 1e-9 >= _rules.OrbitalStation.OrbitalDeliveryAltitudeKm) { RegisterStationDelivery(); }
             if (_contracts != null)
             {
                 int progressed;
@@ -628,10 +635,50 @@ namespace Starbase.Simulation.Pipeline
             AstronautRecord record = _roster != null ? _roster.Find(AstronautId) : null;
             if (record == null) { return AstronautActionResult.UnknownAstronaut; }
             if (!record.IsRecruited) { return AstronautActionResult.NotRecruited; }
+            if (assigned && record.IsStationed) { return AstronautActionResult.AlreadyStationed; }
             if (record.IsAssigned == assigned) { return assigned ? AstronautActionResult.AlreadyAssigned : AstronautActionResult.NotAssigned; }
             if (assigned && _roster.AssignedCount >= _roster.MaxAssignedSlots) { return AstronautActionResult.AssignmentSlotsFull; }
             _roster.Assign(record, assigned);
             SyncWorkforce();
+            NotifyPersistentStateChanged();
+            RaiseAstronautChanged(record.Id, AstronautActionResult.Success);
+            return AstronautActionResult.Success;
+        }
+
+        /// <summary>Starts one station module after an atomic cash and research preflight.</summary>
+        public StationModuleActionResult TryStartStationModule(OrbitalStationModuleKind kind)
+        {
+            StationModuleActionResult eligibility = _station.ValidateStart(kind);
+            if (eligibility != StationModuleActionResult.Success) { return eligibility; }
+            OrbitalStationModuleConfig config = _station.Module(kind).Config;
+            if (_economy.Cash < config.CashCost) { return StationModuleActionResult.InsufficientCash; }
+            if (_economy.Science < config.ScienceCost) { return StationModuleActionResult.InsufficientScience; }
+            if (!_economy.TryDebit(config.CashCost) || !_economy.TryDebitScience(config.ScienceCost))
+            { throw new InvalidOperationException("Station module debit failed after preflight checks."); }
+            _station.BeginConstruction(kind);
+            NotifyPersistentStateChanged();
+            return StationModuleActionResult.Success;
+        }
+
+        /// <summary>Posts or recalls an officer for station duty; ground posts and berths are exclusive.</summary>
+        public AstronautActionResult TryStationAstronaut(string astronautId, bool stationed)
+        {
+            AstronautRecord record = _roster != null ? _roster.Find(astronautId) : null;
+            if (record == null) { return AstronautActionResult.UnknownAstronaut; }
+            if (!record.IsRecruited) { return AstronautActionResult.NotRecruited; }
+            if (!stationed)
+            {
+                if (!record.IsStationed) { return AstronautActionResult.NotStationed; }
+                _roster.Station(record, false);
+                NotifyPersistentStateChanged();
+                RaiseAstronautChanged(record.Id, AstronautActionResult.Success);
+                return AstronautActionResult.Success;
+            }
+            if (record.IsStationed) { return AstronautActionResult.AlreadyStationed; }
+            if (!_station.Module(OrbitalStationModuleKind.CoreModule).IsOperational) { return AstronautActionResult.StationLocked; }
+            if (record.IsAssigned) { return AstronautActionResult.AlreadyAssigned; }
+            if (_roster.StationedCount >= _station.StationedCapacity) { return AstronautActionResult.StationSlotsFull; }
+            _roster.Station(record, true);
             NotifyPersistentStateChanged();
             RaiseAstronautChanged(record.Id, AstronautActionResult.Success);
             return AstronautActionResult.Success;
@@ -737,14 +784,20 @@ namespace Starbase.Simulation.Pipeline
             {
                 string id = "offline-" + _nextOfflineOfferSequence.ToString(CultureInfo.InvariantCulture);
                 _nextOfflineOfferSequence++;
-                _pendingOfflineOffer = new OfflineEarningsOffer(id, quote.AccruedSeconds, quote.BaseCash, config.RewardedMultiplier);
+                _pendingOfflineOffer = new OfflineEarningsOffer(id, quote.AccruedSeconds, quote.BaseCash, config.RewardedMultiplier,
+                    quote.BaseScience, quote.BaseReputation);
             }
             else
             {
                 BigDouble merged = _pendingOfflineOffer.BaseCash + quote.BaseCash;
-                if (!merged.IsFinite) { throw new OverflowException("Merging offline earnings produced a non-finite amount."); }
+                double mergedScience = _pendingOfflineOffer.BaseScience + quote.BaseScience;
+                double mergedReputation = _pendingOfflineOffer.BaseReputation + quote.BaseReputation;
+                if (!merged.IsFinite || double.IsNaN(mergedScience) || double.IsInfinity(mergedScience)
+                    || double.IsNaN(mergedReputation) || double.IsInfinity(mergedReputation))
+                { throw new OverflowException("Merging offline earnings produced a non-finite amount."); }
                 _pendingOfflineOffer = new OfflineEarningsOffer(_pendingOfflineOffer.OfferId,
-                    _pendingOfflineOffer.AccruedSeconds + quote.AccruedSeconds, merged, _pendingOfflineOffer.RewardedMultiplier);
+                    _pendingOfflineOffer.AccruedSeconds + quote.AccruedSeconds, merged, _pendingOfflineOffer.RewardedMultiplier,
+                    mergedScience, mergedReputation);
             }
             NotifyPersistentStateChanged();
             return _pendingOfflineOffer;
@@ -761,10 +814,21 @@ namespace Starbase.Simulation.Pipeline
                 return false;
             }
             BigDouble payout = rewarded ? offer.RewardedCash : offer.BaseCash;
+            double sciencePayout = rewarded ? offer.RewardedScience : offer.BaseScience;
+            double reputationPayout = rewarded ? offer.RewardedReputation : offer.BaseReputation;
+            if (!payout.IsFinite || payout.Sign < 0 || double.IsNaN(sciencePayout) || double.IsInfinity(sciencePayout) || sciencePayout < 0.0
+                || double.IsNaN(reputationPayout) || double.IsInfinity(reputationPayout) || reputationPayout < 0.0
+                || !_economy.CanCreditCashAndDirectScience(payout, sciencePayout)
+                || double.IsInfinity(_crewedReputation + reputationPayout) || double.IsNaN(_crewedReputation + reputationPayout))
+            { return false; }
+            // All three resources are preflighted; no ledger is mutated if any payout would overflow.
             _economy.Credit(payout);
+            _economy.CreditDirectScience(sciencePayout);
+            _crewedReputation += reputationPayout;
+            _station.RecordProduction(sciencePayout, reputationPayout);
             _lastClaimedOfflineOfferId = offer.OfferId;
             _pendingOfflineOffer = null;
-            settlement = new OfflineEarningsSettlement(offer.OfferId, payout, rewarded);
+            settlement = new OfflineEarningsSettlement(offer.OfferId, payout, rewarded, sciencePayout, reputationPayout);
             NotifyPersistentStateChanged();
             EventHandler<OfflineEarningsClaimedEventArgs> handler = OnOfflineEarningsClaimed;
             if (handler != null) { handler(this, new OfflineEarningsClaimedEventArgs(settlement)); }
@@ -824,7 +888,9 @@ namespace Starbase.Simulation.Pipeline
                     AccruedSeconds = _pendingOfflineOffer.AccruedSeconds,
                     BaseCashMantissa = _pendingOfflineOffer.BaseCash.Mantissa,
                     BaseCashExponent = _pendingOfflineOffer.BaseCash.Exponent,
-                    RewardMultiplier = _pendingOfflineOffer.RewardedMultiplier
+                    RewardMultiplier = _pendingOfflineOffer.RewardedMultiplier,
+                    BaseScience = _pendingOfflineOffer.BaseScience,
+                    BaseReputation = _pendingOfflineOffer.BaseReputation
                 };
             }
             if (_roster != null)
@@ -840,7 +906,7 @@ namespace Starbase.Simulation.Pipeline
             {
                 data.ContractBoard = new SaveContractBoardData
                 {
-                    NextOfferSerial = _contracts.NextOfferSerial,
+                    NextOfferSerial = Math.Max(1L, _contracts.NextOfferSerial),
                     ClaimedCount = _contracts.CompletedClaimCount,
                     ExpiredCount = _contracts.ExpiredCount,
                     AdRefreshCount = _contracts.AdRefreshCount,
@@ -855,6 +921,28 @@ namespace Starbase.Simulation.Pipeline
                         ContractId = c.Config.Id, OfferId = c.OfferId, Progress = c.Progress,
                         RemainingSeconds = c.RemainingSeconds, Completed = c.IsCompleted
                     });
+                }
+            }
+            data.OrbitalStation = new SaveOrbitalStationData
+            {
+                TotalScienceProduced = _station.TotalScienceProduced,
+                TotalReputationProduced = _station.TotalReputationProduced
+            };
+            for (int i = 0; i < _station.Modules.Count; i++)
+            {
+                StationModuleState module = _station.Modules[i];
+                data.OrbitalStation.Modules.Add(new SaveStationModuleData
+                {
+                    ModuleId = module.Config.Id, Status = (int)module.Status,
+                    DeliveredLaunches = module.DeliveredLaunches, RemainingBuildSeconds = module.RemainingBuildSeconds
+                });
+            }
+            if (_roster != null)
+            {
+                for (int i = 0; i < _roster.Records.Count; i++)
+                {
+                    AstronautRecord r = _roster.Records[i];
+                    if (r.IsRecruited && r.IsStationed) { data.OrbitalStation.StationedAstronautIds.Add(r.Id); }
                 }
             }
             return data;
@@ -920,10 +1008,14 @@ namespace Starbase.Simulation.Pipeline
                 if (string.IsNullOrEmpty(saved.OfferId) || string.Equals(saved.OfferId, ledger.LastClaimedOfferId, StringComparison.Ordinal)
                     || double.IsNaN(saved.AccruedSeconds) || double.IsInfinity(saved.AccruedSeconds)
                     || saved.AccruedSeconds < offlineRules.MinimumOfflineSec || saved.AccruedSeconds > offlineRules.MaximumOfflineSec
-                    || !baseCash.IsFinite || baseCash.Sign <= 0 || double.IsNaN(saved.RewardMultiplier)
-                    || double.IsInfinity(saved.RewardMultiplier) || saved.RewardMultiplier < 1.0)
+                    || !baseCash.IsFinite || baseCash.Sign < 0 || double.IsNaN(saved.RewardMultiplier)
+                    || double.IsInfinity(saved.RewardMultiplier) || saved.RewardMultiplier < 1.0
+                    || double.IsNaN(saved.BaseScience) || double.IsInfinity(saved.BaseScience) || saved.BaseScience < 0.0
+                    || double.IsNaN(saved.BaseReputation) || double.IsInfinity(saved.BaseReputation) || saved.BaseReputation < 0.0
+                    || (baseCash.Sign == 0 && saved.BaseScience == 0.0 && saved.BaseReputation == 0.0))
                 { throw new SaveFormatException("Saved pending offline offer is invalid."); }
-                pending = new OfflineEarningsOffer(saved.OfferId, saved.AccruedSeconds, baseCash, saved.RewardMultiplier);
+                pending = new OfflineEarningsOffer(saved.OfferId, saved.AccruedSeconds, baseCash, saved.RewardMultiplier,
+                    saved.BaseScience, saved.BaseReputation);
             }
             if (snapshot.CrewRoster == null || snapshot.ContractBoard == null || snapshot.ContractBoard.Offers == null)
             { throw new SaveFormatException("Saved crew roster or contract board is missing."); }
@@ -945,6 +1037,33 @@ namespace Starbase.Simulation.Pipeline
                 }
                 if (assignedCount > _roster.MaxAssignedSlots)
                 { throw new SaveFormatException("Saved astronaut assignments exceed the configured active slots."); }
+            }
+            SaveOrbitalStationData savedStation = snapshot.OrbitalStation;
+            if (savedStation == null || savedStation.Modules == null || savedStation.StationedAstronautIds == null)
+            { throw new SaveFormatException("Saved orbital station section is missing."); }
+            bool stationUnlocked = false;
+            for (int i = 0; i < snapshot.Milestones.UnlockedMilestoneIds.Count; i++)
+            { if (string.Equals(snapshot.Milestones.UnlockedMilestoneIds[i], _rules.OrbitalStation.UnlockMilestoneId, StringComparison.Ordinal)) { stationUnlocked = true; break; } }
+            var stationValidator = new OrbitalStation(_rules.OrbitalStation, _roster);
+            stationValidator.ValidateRestore(savedStation, stationUnlocked);
+            if (_roster == null)
+            {
+                if (savedStation.StationedAstronautIds.Count != 0) { throw new SaveFormatException("Saved station crew has no configured roster."); }
+            }
+            else
+            {
+                var stationedSeen = new HashSet<string>(StringComparer.Ordinal);
+                var recruitedById = new Dictionary<string, bool>(StringComparer.Ordinal);
+                for (int i = 0; i < snapshot.CrewRoster.Count; i++) { recruitedById[snapshot.CrewRoster[i].Id] = snapshot.CrewRoster[i].Assigned; }
+                if (savedStation.StationedAstronautIds.Count > stationValidator.StationedCapacity)
+                { throw new SaveFormatException("Saved station crew exceeds the constructed berth capacity."); }
+                for (int i = 0; i < savedStation.StationedAstronautIds.Count; i++)
+                {
+                    string id = savedStation.StationedAstronautIds[i];
+                    bool groundAssigned;
+                    if (string.IsNullOrEmpty(id) || !stationedSeen.Add(id) || !recruitedById.TryGetValue(id, out groundAssigned) || groundAssigned)
+                    { throw new SaveFormatException("Saved station crew contains an unknown, duplicated, unrecruited or ground-assigned astronaut."); }
+                }
             }
             if (_contracts == null)
             {
@@ -1000,8 +1119,11 @@ namespace Starbase.Simulation.Pipeline
                         SaveAstronautRecordData r = snapshot.CrewRoster[i];
                         _roster.RestoreEntry(r.Id, r.Level, r.Assigned);
                     }
+                    for (int i = 0; i < savedStation.StationedAstronautIds.Count; i++) { _roster.RestoreStation(savedStation.StationedAstronautIds[i]); }
                     _roster.EndRestore();
                 }
+                _station.Restore(savedStation);
+                _station.RefreshUnlocked(stationUnlocked);
                 if (_contracts != null)
                 {
                     _contracts.Restore(snapshot.ContractBoard.NextOfferSerial, snapshot.ContractBoard.ClaimedCount,
@@ -1160,6 +1282,7 @@ namespace Starbase.Simulation.Pipeline
                 Vab.Tick(step);
                 _elapsedSec += step;
                 if (_contracts != null) { _contracts.Tick(step); }
+                TickStation(step);
                 remaining -= step;
             }
 
@@ -1167,6 +1290,40 @@ namespace Starbase.Simulation.Pipeline
             Vab.Tick(0.0);
             Launch.Tick(0.0);
             Recovery.Tick(0.0);
+        }
+
+        private void TickStation(double step)
+        {
+            OrbitalStationModuleKind completedKind;
+            if (_station.Tick(step, out completedKind)) { RaiseStationCompleted(completedKind); }
+            double science = _station.SciencePerMinute * step / 60.0;
+            double reputation = _station.ReputationPerMinute * step / 60.0;
+            if (science == 0.0 && reputation == 0.0) { return; }
+            double nextReputation = _crewedReputation + reputation;
+            if (!_economy.CanCreditCashAndDirectScience(BigDouble.Zero, science)
+                || double.IsNaN(nextReputation) || double.IsInfinity(nextReputation))
+            { throw new OverflowException("Orbital production would make a ledger non-finite."); }
+            _economy.CreditDirectScience(science);
+            _crewedReputation = nextReputation;
+            _station.RecordProduction(science, reputation);
+        }
+
+        private void RegisterStationDelivery()
+        {
+            OrbitalStationModuleKind completedKind;
+            if (_station.RegisterOrbitalDelivery(out completedKind)) { RaiseStationCompleted(completedKind); }
+        }
+
+        private void RaiseStationCompleted(OrbitalStationModuleKind kind)
+        {
+            StationModuleState module = _station.Module(kind);
+            EventHandler<StationModuleCompletedEventArgs> handler = OnStationModuleCompleted;
+            if (handler != null)
+            {
+                handler(this, new StationModuleCompletedEventArgs(kind, module.Config.Id, module.Config.DisplayName,
+                    _elapsedSec, _station.SciencePerMinute, _station.ReputationPerMinute));
+            }
+            NotifyPersistentStateChanged();
         }
 
         private void HandleRocketAssembled(RocketInstance rocket, BigDouble assemblyCost, double completedAtSec)
@@ -1268,6 +1425,8 @@ namespace Starbase.Simulation.Pipeline
                 EventHandler<CrewedMissionCompletedEventArgs> done = OnCrewedMissionCompleted;
                 if (done != null) { done(this, completed); }
             }
+            if (args.IsFinalStage && !(args.Rocket.Crewed && args.Rocket.CrewedEscapeAborted)
+                && args.Rocket.AutomaticHeightKm >= _rules.OrbitalStation.OrbitalDeliveryAltitudeKm) { RegisterStationDelivery(); }
             if (args.IsFinalStage && _contracts != null)
             {
                 int contracted;
@@ -1353,6 +1512,7 @@ namespace Starbase.Simulation.Pipeline
                 _suspendDiagnostics = false;
             }
 
+            _station.RefreshUnlocked(Milestones.IsUnlocked(_rules.OrbitalStation.UnlockMilestoneId));
             RefreshBottleneck();
             EventHandler<MilestoneUnlockedEventArgs> handler = OnMilestoneUnlocked;
             if (handler != null) { handler(this, args); }

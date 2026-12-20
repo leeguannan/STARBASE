@@ -73,6 +73,24 @@ namespace Starbase.Simulation.Pipeline
             Science = next;
         }
 
+        /// <summary>Credits research already valued by the orbital production formula, bypassing ground passives.</summary>
+        public void CreditDirectScience(double amount)
+        {
+            double validated = ValidateNonNegativeFinite(amount, nameof(amount));
+            double next = Science + validated;
+            if (double.IsNaN(next) || double.IsInfinity(next)) { throw new OverflowException("Crediting this amount would make science non-finite."); }
+            Science = next;
+        }
+
+        /// <summary>Checks that cash and direct research can both be credited without overflow, before any mutation.</summary>
+        public bool CanCreditCashAndDirectScience(BigDouble cash, double directScience)
+        {
+            if (!cash.IsFinite || cash.Sign < 0) { return false; }
+            double validated = ValidateNonNegativeFinite(directScience, nameof(directScience));
+            BigDouble nextCash = Cash + cash;
+            return nextCash.IsFinite && !double.IsInfinity(Science + validated) && !double.IsNaN(Science + validated);
+        }
+
         /// <summary>Projects the net research credit after assigned scientist passives, without mutating the ledger.</summary>
         public double ScienceRewardValue(double baseAmount)
         {

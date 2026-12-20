@@ -20,7 +20,8 @@ namespace Starbase.Data.Persistence
             }
             if (save.Economy == null || save.Vab == null || save.Launch == null || save.Recovery == null ||
                 save.Modules == null || save.Milestones == null || save.Offline == null || save.PrecisionRecovery == null
-                || save.CrewedProgram == null || save.CrewRoster == null || save.ContractBoard == null || save.ContractBoard.Offers == null)
+                || save.CrewedProgram == null || save.CrewRoster == null || save.ContractBoard == null || save.ContractBoard.Offers == null
+                || save.OrbitalStation == null || save.OrbitalStation.Modules == null || save.OrbitalStation.StationedAstronautIds == null)
             {
                 throw new SaveFormatException("Save data contains a missing required section.");
             }
@@ -61,7 +62,9 @@ namespace Starbase.Data.Persistence
                 b.Append(",\"accruedSeconds\":").Append(Number(p.AccruedSeconds));
                 b.Append(",\"baseCashMantissa\":").Append(Number(p.BaseCashMantissa));
                 b.Append(",\"baseCashExponent\":").Append(Long(p.BaseCashExponent));
-                b.Append(",\"rewardMultiplier\":").Append(Number(p.RewardMultiplier)).Append('}');
+                b.Append(",\"rewardMultiplier\":").Append(Number(p.RewardMultiplier));
+                b.Append(",\"baseScience\":").Append(Number(p.BaseScience));
+                b.Append(",\"baseReputation\":").Append(Number(p.BaseReputation)).Append('}');
             }
             b.Append("},\"precisionRecovery\":{\"storedCharges\":").Append(Int(save.PrecisionRecovery.StoredCharges));
             b.Append(",\"launchProgress\":").Append(Int(save.PrecisionRecovery.LaunchProgress));
@@ -103,7 +106,27 @@ namespace Starbase.Data.Persistence
                 b.Append(",\"remainingSeconds\":").Append(Number(o.RemainingSeconds));
                 b.Append(",\"completed\":").Append(o.Completed ? "true" : "false").Append('}');
             }
-            b.Append("]}}");
+            SaveOrbitalStationData station = save.OrbitalStation;
+            b.Append("]},\"orbitalStation\":{\"modules\":[");
+            for (int i = 0; i < station.Modules.Count; i++)
+            {
+                SaveStationModuleData m = station.Modules[i];
+                if (m == null) { throw new SaveFormatException("Save data contains a null station module."); }
+                if (i > 0) { b.Append(','); }
+                b.Append("{\"moduleId\":");
+                AppendString(b, m.ModuleId ?? "");
+                b.Append(",\"status\":").Append(Int(m.Status));
+                b.Append(",\"deliveredLaunches\":").Append(Long(m.DeliveredLaunches));
+                b.Append(",\"remainingBuildSeconds\":").Append(Number(m.RemainingBuildSeconds)).Append('}');
+            }
+            b.Append("],\"stationedAstronautIds\":[");
+            for (int i = 0; i < station.StationedAstronautIds.Count; i++)
+            {
+                if (i > 0) { b.Append(','); }
+                AppendString(b, station.StationedAstronautIds[i] ?? "");
+            }
+            b.Append("],\"totalScienceProduced\":").Append(Number(station.TotalScienceProduced));
+            b.Append(",\"totalReputationProduced\":").Append(Number(station.TotalReputationProduced)).Append("}}");
             return b.ToString();
         }
 
@@ -169,7 +192,9 @@ namespace Starbase.Data.Persistence
                         AccruedSeconds = Number(pending, "accruedSeconds", "offline.pending"),
                         BaseCashMantissa = Number(pending, "baseCashMantissa", "offline.pending"),
                         BaseCashExponent = Integer64(pending, "baseCashExponent", "offline.pending"),
-                        RewardMultiplier = Number(pending, "rewardMultiplier", "offline.pending")
+                        RewardMultiplier = Number(pending, "rewardMultiplier", "offline.pending"),
+                        BaseScience = version >= 5 ? Number(pending, "baseScience", "offline.pending") : 0.0,
+                        BaseReputation = version >= 5 ? Number(pending, "baseReputation", "offline.pending") : 0.0
                     };
                 }
             }
@@ -245,6 +270,34 @@ namespace Starbase.Data.Persistence
                     });
                 }
                 data.ContractBoard = restoredBoard;
+            }
+            if (version >= 5)
+            {
+                JsonValue station = Object(root, "orbitalStation", "save");
+                var restoredStation = new SaveOrbitalStationData
+                {
+                    TotalScienceProduced = Number(station, "totalScienceProduced", "orbitalStation"),
+                    TotalReputationProduced = Number(station, "totalReputationProduced", "orbitalStation")
+                };
+                IReadOnlyList<JsonValue> stationModules = Array(station, "modules", "orbitalStation");
+                for (int i = 0; i < stationModules.Count; i++)
+                {
+                    if (stationModules[i].Kind != JsonValueKind.Object) { throw new SaveFormatException("orbitalStation.modules[" + i.ToString() + "] must be an object."); }
+                    restoredStation.Modules.Add(new SaveStationModuleData
+                    {
+                        ModuleId = Text(stationModules[i], "moduleId", "orbitalStation.modules"),
+                        Status = Integer(stationModules[i], "status", "orbitalStation.modules"),
+                        DeliveredLaunches = Integer64(stationModules[i], "deliveredLaunches", "orbitalStation.modules"),
+                        RemainingBuildSeconds = Number(stationModules[i], "remainingBuildSeconds", "orbitalStation.modules")
+                    });
+                }
+                IReadOnlyList<JsonValue> stationed = Array(station, "stationedAstronautIds", "orbitalStation");
+                for (int i = 0; i < stationed.Count; i++)
+                {
+                    if (stationed[i].Kind != JsonValueKind.String) { throw new SaveFormatException("orbitalStation.stationedAstronautIds[" + i.ToString() + "] must be a string."); }
+                    restoredStation.StationedAstronautIds.Add(stationed[i].GetString());
+                }
+                data.OrbitalStation = restoredStation;
             }
             try { return Migrations.Migrate(data); }
             catch (SaveFormatException) { throw; }

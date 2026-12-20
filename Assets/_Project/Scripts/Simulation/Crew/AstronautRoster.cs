@@ -19,6 +19,7 @@ namespace Starbase.Simulation.Crew
         public AstronautRole Role { get { return Config.Role; } }
         public bool IsRecruited { get; internal set; }
         public bool IsAssigned { get; internal set; }
+        public bool IsStationed { get; internal set; }
         public int Level { get; internal set; }
         public int MaxLevel { get { return Config.MaxLevel; } }
         public double OverloadTolerance { get { return Config.BaseOverloadTolerance + Config.OverloadTolerancePerLevel * Math.Max(0, Level - 1); } }
@@ -47,7 +48,11 @@ namespace Starbase.Simulation.Crew
         MaxLevel = 8,
         AlreadyAssigned = 9,
         NotAssigned = 10,
-        AssignmentSlotsFull = 11
+        AssignmentSlotsFull = 11,
+        AlreadyStationed = 12,
+        NotStationed = 13,
+        StationSlotsFull = 14,
+        StationLocked = 15
     }
 
     public sealed class ContractClaimReceipt
@@ -93,6 +98,8 @@ namespace Starbase.Simulation.Crew
         public int MaxAssignedSlots { get { return _rules.MaxAssignedSlots; } }
         public int AssignedCount { get; private set; }
         public int RecruitedCount { get; private set; }
+        public int StationedCount { get; private set; }
+        public int StationedScientistCount { get; private set; }
         public double CommanderReliabilityBonus { get { return _commanderReliability; } }
         public double CommanderCrewedRevenueMultiplier { get { return 1.0 + _commanderRevenue; } }
         public double FlightManualToleranceMultiplier { get { return 1.0 + _manualTolerance; } }
@@ -112,7 +119,7 @@ namespace Starbase.Simulation.Crew
         internal void Recruit(AstronautRecord record)
         {
             if (record == null || record.IsRecruited) { throw new InvalidOperationException("Astronaut cannot be recruited."); }
-            record.IsRecruited = true; record.Level = 1; record.IsAssigned = false; Recalculate();
+            record.IsRecruited = true; record.Level = 1; record.IsAssigned = false; record.IsStationed = false; Recalculate();
         }
 
         internal void Train(AstronautRecord record)
@@ -130,9 +137,18 @@ namespace Starbase.Simulation.Crew
             record.IsAssigned = assigned; Recalculate();
         }
 
+        /// <summary>Station duty is exclusive with a ground post; callers validate station capacity.</summary>
+        internal void Station(AstronautRecord record, bool stationed)
+        {
+            if (record == null || !record.IsRecruited) { throw new InvalidOperationException("Astronaut is not recruited."); }
+            if (record.IsStationed == stationed) { return; }
+            if (stationed && record.IsAssigned) { throw new InvalidOperationException("Astronaut already holds a ground post."); }
+            record.IsStationed = stationed; Recalculate();
+        }
+
         private void Recalculate()
         {
-            AssignedCount = 0; RecruitedCount = 0;
+            AssignedCount = 0; RecruitedCount = 0; StationedCount = 0; StationedScientistCount = 0;
             _commanderReliability = _commanderRevenue = _manualTolerance = _manualReward = 0.0;
             _recoveryTolerance = _recoveryReward = _engineerSpeed = 0.0;
             double sciencePercent = 0.0;
@@ -140,6 +156,7 @@ namespace Starbase.Simulation.Crew
             {
                 AstronautRecord r = _records[i]; if (!r.IsRecruited) { continue; }
                 RecruitedCount++;
+                if (r.IsStationed) { StationedCount++; if (r.Role == AstronautRole.PayloadScientist) { StationedScientistCount++; } continue; }
                 if (!r.IsAssigned) { continue; }
                 AssignedCount++;
                 // Mission research output is the Payload Scientist's station duty; line officers do not replace that post.
@@ -167,13 +184,21 @@ namespace Starbase.Simulation.Crew
             AstronautRecord r = Find(id);
             if (r == null || level < 1 || level > r.MaxLevel)
             { throw new ArgumentOutOfRangeException(nameof(id), "Invalid saved astronaut state."); }
-            r.IsRecruited = true; r.Level = level; r.IsAssigned = assigned;
+            r.IsRecruited = true; r.Level = level; r.IsAssigned = assigned; r.IsStationed = false;
         }
 
         internal void ResetForRestore()
         {
             for (int i = 0; i < _records.Length; i++)
             { _records[i].IsRecruited = false; _records[i].IsAssigned = false; _records[i].Level = 0; }
+        }
+
+        internal void RestoreStation(string id)
+        {
+            AstronautRecord r = Find(id);
+            if (r == null || !r.IsRecruited || r.IsAssigned || r.IsStationed)
+            { throw new ArgumentOutOfRangeException(nameof(id), "Invalid saved station duty."); }
+            r.IsStationed = true;
         }
 
         internal void EndRestore() { Recalculate(); }

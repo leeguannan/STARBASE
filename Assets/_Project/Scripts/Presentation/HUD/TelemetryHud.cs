@@ -9,6 +9,7 @@ using Starbase.Presentation.Views;
 using Starbase.Simulation.Pipeline;
 using Starbase.Simulation.Contracts;
 using Starbase.Simulation.Crew;
+using Starbase.Simulation.Station;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -226,6 +227,32 @@ namespace Starbase.Presentation.HUD
         private FixedTextBuffer _recoveryChargeLine;
         private int _recoveryChargesCache = -1;
         private int _recoveryProgressCache = -1;
+        private const int StationModuleCount = 4;
+        private Button _stationTabButton;
+        private TextMeshProUGUI _stationTabLabel;
+        private GameObject _stationPage;
+        private readonly Button[] _stationModuleButtons = new Button[StationModuleCount];
+        private readonly TextMeshProUGUI[] _stationModuleLabels = new TextMeshProUGUI[StationModuleCount];
+        private readonly TextMeshProUGUI[] _stationModuleValues = new TextMeshProUGUI[StationModuleCount];
+        private readonly FixedTextBuffer[] _stationModuleLines = new FixedTextBuffer[StationModuleCount];
+        private TextMeshProUGUI _stationSummaryValue;
+        private TextMeshProUGUI _stationCrewValue;
+        private TextMeshProUGUI _stationCrewNoteValue;
+        private TextMeshProUGUI _stationFeedbackValue;
+        private Button _stationPostButton;
+        private TextMeshProUGUI _stationPostLabel;
+        private FixedTextBuffer _stationSummaryLine;
+        private FixedTextBuffer _stationCrewLine;
+        private FixedTextBuffer _stationCrewNoteLine;
+        private FixedTextBuffer _stationFeedbackLine;
+        private FixedTextBuffer _offlineClaimFeedbackLine;
+        private string _shownOfflineClaimId = "";
+        private bool _hasOfflineClaimFeedback;
+        private StationModuleActionResult _lastStationModuleAction = StationModuleActionResult.Success;
+        private AstronautActionResult _lastStationCrewAction = AstronautActionResult.Success;
+        private bool _hasStationModuleAction;
+        private bool _hasStationCrewAction;
+        private int _stationCompletedWhenOrdered;
 
         /// <summary>Raised by the authored HUD entry; the presentation runtime owns the flight session.</summary>
         public event Action ManualFlightRequested;
@@ -352,7 +379,7 @@ namespace Starbase.Presentation.HUD
 
             float tabHeight = 52f;
             float tabGap = 6f;
-            float tabWidth = ((float)h.ReferenceWidth - 2f * (float)h.SideMargin - 2f * pad - 6f * tabGap) / 7f;
+            float tabWidth = ((float)h.ReferenceWidth - 2f * (float)h.SideMargin - 2f * pad - 7f * tabGap) / 8f;
             float tabFontSize = (float)h.SmallFontSize - 8f;
             // Manual flight leads the rail as the primary amber call to action.
             _manualFlightButton = CreateActionButton(bottom.transform, font, "ManualFlightButton", pad, 18f, tabWidth, tabHeight,
@@ -364,16 +391,18 @@ namespace Starbase.Presentation.HUD
             _manualFlightButton.colors = manualColors;
             _crewTabButton = CreateActionButton(bottom.transform, font, "CrewTabButton", pad + (tabWidth + tabGap), 18f, tabWidth, tabHeight,
                 tabFontSize, "CREW", out _crewTabLabel);
-            _contractsTabButton = CreateActionButton(bottom.transform, font, "ContractsTabButton", pad + 2f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
+            _contractsTabButton = CreateActionButton(bottom.transform, font, "ContractsTabButton", pad + 3f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
                 tabFontSize, "CONTRACTS", out _contractsTabLabel);
-            _humanRatingTabButton = CreateActionButton(bottom.transform, font, "HumanRatingTabButton", pad + 3f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
+            _humanRatingTabButton = CreateActionButton(bottom.transform, font, "HumanRatingTabButton", pad + 4f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
                 tabFontSize, "HUMAN RATING", out _humanRatingTabLabel);
-            _assemblyTabButton = CreateActionButton(bottom.transform, font, "AssemblyTabButton", pad + 4f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
+            _assemblyTabButton = CreateActionButton(bottom.transform, font, "AssemblyTabButton", pad + 5f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
                 tabFontSize, "ASSEMBLER", out _assemblyTabLabel);
-            _facilitiesTabButton = CreateActionButton(bottom.transform, font, "FacilitiesTabButton", pad + 5f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
+            _facilitiesTabButton = CreateActionButton(bottom.transform, font, "FacilitiesTabButton", pad + 6f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
                 tabFontSize, "FACTORIES", out _facilitiesTabLabel);
-            _zoneToggleButton = CreateActionButton(bottom.transform, font, "FlightZoneToggleButton", pad + 6f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
+            _zoneToggleButton = CreateActionButton(bottom.transform, font, "FlightZoneToggleButton", pad + 7f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
                 tabFontSize, "ZONE VIEW", out _zoneToggleLabel);
+            _stationTabButton = CreateActionButton(bottom.transform, font, "OrbitalStationTabButton", pad + 2f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
+                tabFontSize, "STATION", out _stationTabLabel);
 
             RectTransform facilities = CreatePage(bottom.transform, "FacilitiesPage");
             _facilitiesPage = facilities.gameObject;
@@ -470,6 +499,7 @@ namespace Starbase.Presentation.HUD
             CreateHumanRatingPage(bottom.transform, font);
             CreateCrewPage(bottom.transform, font);
             CreateContractsPage(bottom.transform, font);
+            CreateStationPage(bottom.transform, font);
 
             GameObject popupLayer = new GameObject("PooledYieldLayer", typeof(RectTransform));
             popupLayer.transform.SetParent(_canvasRoot.transform, false);
@@ -488,6 +518,7 @@ namespace Starbase.Presentation.HUD
             _recoveryLine = new FixedTextBuffer(48);
             _facilitySummaryLine = new FixedTextBuffer(128);
             _offlineLine = new FixedTextBuffer(128);
+            _offlineClaimFeedbackLine = new FixedTextBuffer(192);
             _zoneLine = new FixedTextBuffer(32);
             _crewRosterSummaryLine = new FixedTextBuffer(128);
             _crewBonusLine = new FixedTextBuffer(256);
@@ -511,6 +542,12 @@ namespace Starbase.Presentation.HUD
             _humanRatingTabButton.onClick.AddListener(ShowHumanRatingPage);
             _crewTabButton.onClick.AddListener(ShowCrewPage);
             _contractsTabButton.onClick.AddListener(ShowContractsPage);
+            _stationTabButton.onClick.AddListener(ShowStationPage);
+            _stationModuleButtons[0].onClick.AddListener(StartStationCore);
+            _stationModuleButtons[1].onClick.AddListener(StartStationSolar);
+            _stationModuleButtons[2].onClick.AddListener(StartStationLab);
+            _stationModuleButtons[3].onClick.AddListener(StartStationDock);
+            _stationPostButton.onClick.AddListener(ToggleStationScientist);
             _officerPrimaryButtons[0].onClick.AddListener(HandleOfficerPrimary0);
             _officerPrimaryButtons[1].onClick.AddListener(HandleOfficerPrimary1);
             _officerPrimaryButtons[2].onClick.AddListener(HandleOfficerPrimary2);
@@ -619,6 +656,7 @@ namespace Starbase.Presentation.HUD
             {
                 if (_drawerPage == 1) { RefreshCrew(orchestrator); }
                 else if (_drawerPage == 2) { RefreshContracts(orchestrator); }
+                else if (_drawerPage == 6) { RefreshStation(orchestrator); }
             }
             UpdatePopups(safeDelta);
             UpdateCelebrations(safeDelta);
@@ -695,6 +733,12 @@ namespace Starbase.Presentation.HUD
                 _humanRatingTabButton.onClick.RemoveListener(ShowHumanRatingPage);
                 _crewTabButton.onClick.RemoveListener(ShowCrewPage);
                 _contractsTabButton.onClick.RemoveListener(ShowContractsPage);
+                _stationTabButton.onClick.RemoveListener(ShowStationPage);
+                _stationModuleButtons[0].onClick.RemoveListener(StartStationCore);
+                _stationModuleButtons[1].onClick.RemoveListener(StartStationSolar);
+                _stationModuleButtons[2].onClick.RemoveListener(StartStationLab);
+                _stationModuleButtons[3].onClick.RemoveListener(StartStationDock);
+                _stationPostButton.onClick.RemoveListener(ToggleStationScientist);
                 _officerPrimaryButtons[0].onClick.RemoveListener(HandleOfficerPrimary0);
                 _officerPrimaryButtons[1].onClick.RemoveListener(HandleOfficerPrimary1);
                 _officerPrimaryButtons[2].onClick.RemoveListener(HandleOfficerPrimary2);
@@ -1023,6 +1067,234 @@ namespace Starbase.Presentation.HUD
                 }
                 _crewActionValue.SetCharArray(_crewActionLine.Raw, 0, _crewActionLine.Length);
             }
+        }
+
+        private void StartStationCore() { StartStation(OrbitalStationModuleKind.CoreModule); }
+        private void StartStationSolar() { StartStation(OrbitalStationModuleKind.SolarArray); }
+        private void StartStationLab() { StartStation(OrbitalStationModuleKind.ScienceLab); }
+        private void StartStationDock() { StartStation(OrbitalStationModuleKind.DockingPort); }
+
+        private void StartStation(OrbitalStationModuleKind kind)
+        {
+            if (_boundOrchestrator == null) { return; }
+            _hasOfflineClaimFeedback = false;
+            _lastStationModuleAction = _boundOrchestrator.TryStartStationModule(kind);
+            if (_lastStationModuleAction == StationModuleActionResult.Success)
+            {
+                _stationCompletedWhenOrdered = _boundOrchestrator.Station.CompletedModuleCount;
+            }
+            _hasStationModuleAction = true;
+            _hasStationCrewAction = false;
+            _forceRefresh = true;
+        }
+
+        private void ToggleStationScientist()
+        {
+            if (_boundOrchestrator == null || _boundOrchestrator.Roster == null) { return; }
+            AstronautRecord scientist = null;
+            IReadOnlyList<AstronautRecord> records = _boundOrchestrator.Roster.Records;
+            for (int i = 0; i < records.Count; i++)
+            {
+                if (records[i].Role == AstronautRole.PayloadScientist) { scientist = records[i]; break; }
+            }
+            if (scientist == null || !scientist.IsRecruited) { return; }
+            _hasOfflineClaimFeedback = false;
+            _lastStationCrewAction = _boundOrchestrator.TryStationAstronaut(scientist.Id, !scientist.IsStationed);
+            _hasStationCrewAction = true;
+            _hasStationModuleAction = false;
+            _forceRefresh = true;
+        }
+
+        private void RefreshStation(PipelineOrchestrator orchestrator)
+        {
+            OrbitalStation station = orchestrator != null ? orchestrator.Station : null;
+            if (station == null || _stationSummaryValue == null) { return; }
+            _stationSummaryLine.Clear();
+            _stationSummaryLine.Append("SCI +");
+            _stationSummaryLine.AppendFixed(station.SciencePerMinute, 3);
+            _stationSummaryLine.Append(" RP/MIN  //  REP +");
+            _stationSummaryLine.AppendFixed(station.ReputationPerMinute, 3);
+            _stationSummaryLine.Append(" REP/MIN");
+            _stationSummaryValue.SetCharArray(_stationSummaryLine.Raw, 0, _stationSummaryLine.Length);
+
+            _stationCrewLine.Clear();
+            _stationCrewLine.Append("STATIONED ");
+            _stationCrewLine.AppendInt(station.StationedCount);
+            _stationCrewLine.Append('/');
+            _stationCrewLine.AppendInt(station.StationedCapacity);
+            _stationCrewLine.Append("  //  SCIENTISTS ");
+            _stationCrewLine.AppendInt(station.StationedScientistCount);
+            _stationCrewLine.Append("  //  CREW SCIENCE +");
+            _stationCrewLine.AppendFixed(station.StationedScientistBonusPercent, 1);
+            _stationCrewLine.Append("%  //  MODULE SCIENCE +");
+            _stationCrewLine.AppendFixed(station.ScienceAmplifierPercent, 1);
+            _stationCrewLine.Append("%");
+            _stationCrewValue.SetCharArray(_stationCrewLine.Raw, 0, _stationCrewLine.Length);
+
+            _stationCrewNoteLine.Clear();
+            _stationCrewNoteLine.Append("JOB: PAYLOAD SCIENTIST  //  CREW SCIENCE AMPLIFIER  //  TOTAL +");
+            _stationCrewNoteLine.AppendFixed(station.TotalScienceProduced, 2);
+            _stationCrewNoteLine.Append(" RP / +");
+            _stationCrewNoteLine.AppendFixed(station.TotalReputationProduced, 2);
+            _stationCrewNoteLine.Append(" REP");
+            _stationCrewNoteValue.SetCharArray(_stationCrewNoteLine.Raw, 0, _stationCrewNoteLine.Length);
+
+            for (int i = 0; i < StationModuleCount && i < station.Modules.Count; i++)
+            {
+                StationModuleState module = station.Modules[i];
+                OrbitalStationModuleConfig config = module.Config;
+                _stationModuleLines[i].Clear();
+                _stationModuleLines[i].Append(config.DisplayName);
+                _stationModuleLines[i].Append("  //  HARDWARE ");
+                _stationModuleLines[i].AppendInt(module.DeliveredLaunches);
+                _stationModuleLines[i].Append('/');
+                _stationModuleLines[i].AppendInt(module.RequiredLaunches);
+                switch (module.Status)
+                {
+                    case OrbitalStationModuleStatus.Completed:
+                        _stationModuleLines[i].Append("  //  ONLINE  //  ");
+                        if (config.SciencePerMinute > 0.0)
+                        {
+                            _stationModuleLines[i].Append('+');
+                            _stationModuleLines[i].AppendFixed(config.SciencePerMinute, 3);
+                            _stationModuleLines[i].Append(" RP/MIN");
+                        }
+                        if (config.ReputationPerMinute > 0.0)
+                        {
+                            if (config.SciencePerMinute > 0.0) { _stationModuleLines[i].Append(' '); }
+                            _stationModuleLines[i].Append('+');
+                            _stationModuleLines[i].AppendFixed(config.ReputationPerMinute, 3);
+                            _stationModuleLines[i].Append(" REP/MIN");
+                        }
+                        if (config.AstronautCapacity > 0)
+                        {
+                            if (config.SciencePerMinute > 0.0 || config.ReputationPerMinute > 0.0) { _stationModuleLines[i].Append("  //  "); }
+                            _stationModuleLines[i].Append("BERTHS ");
+                            _stationModuleLines[i].AppendInt(config.AstronautCapacity);
+                        }
+                        if (config.ScienceAmplifierPercent > 0.0 || config.ReputationAmplifierPercent > 0.0)
+                        {
+                            if (config.SciencePerMinute > 0.0 || config.ReputationPerMinute > 0.0 || config.AstronautCapacity > 0) { _stationModuleLines[i].Append("  //  "); }
+                            _stationModuleLines[i].Append("AMP");
+                            if (config.ScienceAmplifierPercent > 0.0)
+                            {
+                                _stationModuleLines[i].Append(" SCI+");
+                                _stationModuleLines[i].AppendFixed(config.ScienceAmplifierPercent, 0);
+                                _stationModuleLines[i].Append('%');
+                            }
+                            if (config.ReputationAmplifierPercent > 0.0)
+                            {
+                                _stationModuleLines[i].Append(" REP+");
+                                _stationModuleLines[i].AppendFixed(config.ReputationAmplifierPercent, 0);
+                                _stationModuleLines[i].Append('%');
+                            }
+                        }
+                        _stationModuleLabels[i].text = "ONLINE";
+                        _stationModuleButtons[i].interactable = false;
+                        break;
+                    case OrbitalStationModuleStatus.UnderConstruction:
+                        _stationModuleLines[i].Append("  //  BUILDING  //  ");
+                        _stationModuleLines[i].AppendFixed(module.RemainingBuildSeconds, 1);
+                        _stationModuleLines[i].Append(" SEC REMAINING");
+                        _stationModuleLabels[i].text = "BUILDING";
+                        _stationModuleButtons[i].interactable = false;
+                        break;
+                    case OrbitalStationModuleStatus.Available:
+                        _stationModuleLines[i].Append("  //  READY TO BUILD  //  ");
+                        _stationModuleLines[i].AppendCurrency(config.CashCost);
+                        _stationModuleLines[i].Append(" + ");
+                        _stationModuleLines[i].AppendFixed(config.ScienceCost, 0);
+                        _stationModuleLines[i].Append(" RP  //  ");
+                        _stationModuleLines[i].AppendFixed(config.BuildTimeSec, 0);
+                        _stationModuleLines[i].Append(" SEC");
+                        _stationModuleLabels[i].text = "BUILD";
+                        _stationModuleButtons[i].interactable = true;
+                        break;
+                    default:
+                        _stationModuleLines[i].Append("  //  LOCKED  //  COMPLETE PREREQUISITE MODULE");
+                        _stationModuleLabels[i].text = "LOCKED";
+                        _stationModuleButtons[i].interactable = false;
+                        break;
+                }
+                _stationModuleValues[i].SetCharArray(_stationModuleLines[i].Raw, 0, _stationModuleLines[i].Length);
+            }
+
+            AstronautRecord scientistRecord = null;
+            IReadOnlyList<AstronautRecord> records = orchestrator.Roster != null ? orchestrator.Roster.Records : null;
+            if (records != null)
+            {
+                for (int i = 0; i < records.Count; i++)
+                {
+                    if (records[i].Role == AstronautRole.PayloadScientist) { scientistRecord = records[i]; break; }
+                }
+            }
+            bool canToggle = scientistRecord != null && scientistRecord.IsRecruited;
+            _stationPostLabel.text = !canToggle ? "NO SCIENTIST" : scientistRecord.IsStationed ? "RECALL SCIENTIST" : "POST SCIENTIST";
+            _stationPostButton.interactable = canToggle;
+
+            if (_hasOfflineClaimFeedback)
+            {
+                _stationFeedbackLine.Clear();
+                _stationFeedbackLine.Append(_offlineClaimFeedbackLine.Raw, 0, _offlineClaimFeedbackLine.Length);
+                _stationFeedbackValue.color = _green;
+            }
+            else if (!_hasStationModuleAction && !_hasStationCrewAction)
+            {
+                _stationFeedbackLine.Clear();
+                _stationFeedbackLine.Append("DELIVER HARDWARE BY ORBITAL LAUNCHES  //  BUILD MODULES  //  POST CREW FOR BONUSES");
+                _stationFeedbackValue.color = _muted;
+            }
+            else if (_hasStationModuleAction)
+            {
+                _stationFeedbackLine.Clear();
+                switch (_lastStationModuleAction)
+                {
+                    case StationModuleActionResult.Success:
+                        if (station.CompletedModuleCount > _stationCompletedWhenOrdered)
+                        {
+                            _stationFeedbackLine.Append("MODULE ONLINE  //  OUTPUT AND AMPLIFIERS UPDATED");
+                        }
+                        else
+                        {
+                            _stationFeedbackLine.Append("CONSTRUCTION STARTED  //  FUNDS AND RESEARCH DEBITED");
+                        }
+                        _stationFeedbackValue.color = _green; break;
+                    case StationModuleActionResult.StationLocked:
+                        _stationFeedbackLine.Append("STATION LOCKED  //  REACH THE ORBITAL STATION MILESTONE"); _stationFeedbackValue.color = _orange; break;
+                    case StationModuleActionResult.PrerequisiteNotCompleted:
+                        _stationFeedbackLine.Append("BUILD DENIED  //  COMPLETE THE PREREQUISITE MODULE FIRST"); _stationFeedbackValue.color = _orange; break;
+                    case StationModuleActionResult.AlreadyCompleted:
+                        _stationFeedbackLine.Append("MODULE IS ALREADY ONLINE"); _stationFeedbackValue.color = _cyan; break;
+                    case StationModuleActionResult.ConstructionInProgress:
+                        _stationFeedbackLine.Append("ONE BUILD CREW ONLY  //  WAIT FOR THE ACTIVE MODULE"); _stationFeedbackValue.color = _orange; break;
+                    case StationModuleActionResult.InsufficientCash:
+                        _stationFeedbackLine.Append("BUILD DENIED  //  INSUFFICIENT FUNDS"); _stationFeedbackValue.color = _orange; break;
+                    case StationModuleActionResult.InsufficientScience:
+                        _stationFeedbackLine.Append("BUILD DENIED  //  INSUFFICIENT RESEARCH"); _stationFeedbackValue.color = _orange; break;
+                    default:
+                        _stationFeedbackLine.Append("BUILD NOT STARTED  //  CHECK MODULE ELIGIBILITY"); _stationFeedbackValue.color = _orange; break;
+                }
+            }
+            else
+            {
+                _stationFeedbackLine.Clear();
+                switch (_lastStationCrewAction)
+                {
+                    case AstronautActionResult.Success:
+                        _stationFeedbackLine.Append("STATION ORDER ACCEPTED  //  BERTH ASSIGNMENT AND SCIENCE BONUS UPDATED"); _stationFeedbackValue.color = _green; break;
+                    case AstronautActionResult.AlreadyAssigned:
+                        _stationFeedbackLine.Append("TRANSFER DENIED  //  RECALL THE OFFICER FROM THEIR GROUND POST FIRST"); _stationFeedbackValue.color = _orange; break;
+                    case AstronautActionResult.StationSlotsFull:
+                        _stationFeedbackLine.Append("TRANSFER DENIED  //  ALL STATION BERTHS OCCUPIED"); _stationFeedbackValue.color = _orange; break;
+                    case AstronautActionResult.StationLocked:
+                        _stationFeedbackLine.Append("STATION UNPRESSURISED  //  COMPLETE THE CORE MODULE FIRST"); _stationFeedbackValue.color = _orange; break;
+                    case AstronautActionResult.NotRecruited:
+                        _stationFeedbackLine.Append("RECRUIT THE PAYLOAD SCIENTIST BEFORE POSTING"); _stationFeedbackValue.color = _orange; break;
+                    default:
+                        _stationFeedbackLine.Append("STATION ORDER NOT APPLIED  //  CHECK CREW STATUS"); _stationFeedbackValue.color = _orange; break;
+                }
+            }
+            _stationFeedbackValue.SetCharArray(_stationFeedbackLine.Raw, 0, _stationFeedbackLine.Length);
         }
 
         private void RefreshContracts(PipelineOrchestrator orchestrator)
@@ -1389,6 +1661,26 @@ namespace Starbase.Presentation.HUD
                 if (_offlineModal.activeSelf) { _offlineModal.SetActive(false); }
                 return;
             }
+            OfflineEarningsSettlement settlement = _saveManager.LastSettlement;
+            if (_saveManager.OfflineState == OfflineRewardState.Claimed && !string.IsNullOrEmpty(settlement.OfferId)
+                && !string.Equals(_shownOfflineClaimId, settlement.OfferId, StringComparison.Ordinal))
+            {
+                _shownOfflineClaimId = settlement.OfferId;
+                _offlineClaimFeedbackLine.Clear();
+                _offlineClaimFeedbackLine.Append(settlement.WasRewarded ? "OFFLINE REWARD GRANTED  //  +" : "OFFLINE DIRECT CLAIM  //  +");
+                _offlineClaimFeedbackLine.AppendCurrency(settlement.Cash);
+                _offlineClaimFeedbackLine.Append("  //  +");
+                _offlineClaimFeedbackLine.AppendFixed(settlement.Science, 2);
+                _offlineClaimFeedbackLine.Append(" RP  //  +");
+                _offlineClaimFeedbackLine.AppendFixed(settlement.Reputation, 2);
+                _offlineClaimFeedbackLine.Append(" REP");
+                _hasOfflineClaimFeedback = true;
+                if (_boundOrchestrator != null)
+                {
+                    _telemetry.Refresh(_boundOrchestrator);
+                    if (_telemetry.IsDirty) { ApplyTelemetry(_boundOrchestrator); }
+                }
+            }
             OfflineEarningsOffer offer = _saveManager.PendingOffer;
             bool visible = offer != null;
             if (_offlineModal.activeSelf != visible) { _offlineModal.SetActive(visible); }
@@ -1403,13 +1695,13 @@ namespace Starbase.Presentation.HUD
             _offlineOfferIdCache = offer.OfferId;
             OfflineEarningsTelemetry.WriteDuration(ref _offlineLine, offer.AccruedSeconds);
             _offlineDurationValue.SetCharArray(_offlineLine.Raw, 0, _offlineLine.Length);
-            OfflineEarningsTelemetry.WriteBaseAmount(ref _offlineLine, offer.BaseCash);
+            OfflineEarningsTelemetry.WriteBaseAmount(ref _offlineLine, offer.BaseCash, offer.BaseScience, offer.BaseReputation);
             _offlineBaseValue.SetCharArray(_offlineLine.Raw, 0, _offlineLine.Length);
-            OfflineEarningsTelemetry.WriteRewardedAmount(ref _offlineLine, offer.RewardedMultiplier, offer.RewardedCash);
+            OfflineEarningsTelemetry.WriteRewardedAmount(ref _offlineLine, offer.RewardedMultiplier, offer.RewardedCash, offer.RewardedScience, offer.RewardedReputation);
             _offlineRewardedValue.SetCharArray(_offlineLine.Raw, 0, _offlineLine.Length);
-            OfflineEarningsTelemetry.WriteDirectButton(ref _offlineLine, _saveManager.OfflineBaseIncomeShare, offer.BaseCash);
+            OfflineEarningsTelemetry.WriteDirectButton(ref _offlineLine, _saveManager.OfflineBaseIncomeShare, offer.BaseCash, offer.BaseScience, offer.BaseReputation);
             _offlineDirectLabel.SetCharArray(_offlineLine.Raw, 0, _offlineLine.Length);
-            OfflineEarningsTelemetry.WriteRewardedButton(ref _offlineLine, offer.RewardedMultiplier, offer.RewardedCash);
+            OfflineEarningsTelemetry.WriteRewardedButton(ref _offlineLine, offer.RewardedMultiplier, offer.RewardedCash, offer.RewardedScience, offer.RewardedReputation);
             _offlineRewardedLabel.SetCharArray(_offlineLine.Raw, 0, _offlineLine.Length);
             _offlineStatus.text = OfflineEarningsTelemetry.StatusLabel(state);
             _offlineStatus.color = state == OfflineRewardState.Loading ? _cyan : (state == OfflineRewardState.Declined || state == OfflineRewardState.PlatformError ? _orange : _amber);
@@ -1423,6 +1715,7 @@ namespace Starbase.Presentation.HUD
         private void ShowHumanRatingPage() { SetDrawerPage(3); _forceRefresh = true; }
         private void ShowCrewPage() { SetDrawerPage(1); _forceRefresh = true; }
         private void ShowContractsPage() { SetDrawerPage(2); _forceRefresh = true; }
+        private void ShowStationPage() { SetDrawerPage(6); _forceRefresh = true; }
 
         private void SetDrawerPage(bool facilities)
         {
@@ -1438,12 +1731,14 @@ namespace Starbase.Presentation.HUD
             if (_humanRatingPage != null) { _humanRatingPage.SetActive(page == 3); }
             if (_crewPage != null) { _crewPage.SetActive(page == 1); }
             if (_contractsPage != null) { _contractsPage.SetActive(page == 2); }
+            if (_stationPage != null) { _stationPage.SetActive(page == 6); }
             if (_recoveryEnergyStrip != null) { _recoveryEnergyStrip.gameObject.SetActive(page == 5 || page == 4); }
             StyleTab(_facilitiesTabButton, _facilitiesTabLabel, page == 5);
             StyleTab(_assemblyTabButton, _assemblyTabLabel, page == 4);
             StyleTab(_humanRatingTabButton, _humanRatingTabLabel, page == 3);
             StyleTab(_crewTabButton, _crewTabLabel, page == 1);
             StyleTab(_contractsTabButton, _contractsTabLabel, page == 2);
+            StyleTab(_stationTabButton, _stationTabLabel, page == 6);
         }
 
         private void StyleTab(Button button, TextMeshProUGUI label, bool selected)
@@ -2055,12 +2350,12 @@ namespace Starbase.Presentation.HUD
             durationValue.fontStyle = FontStyles.Bold;
             Anchor(durationValue.rectTransform, 0f, 0f, 1f, 1f, 8f, 0f, 8f, 0f);
 
-            baseValue = MakeText(panel.transform, "OfflineBaseValue", font, (float)h.ValueFontSize - 4f, _amber,
-                TextAlignmentOptions.Center, "BASE EARNINGS   $0.00");
+            baseValue = MakeText(panel.transform, "OfflineBaseValue", font, (float)h.SmallFontSize + 3f, _amber,
+                TextAlignmentOptions.Center, "BASE  $0.00  //  +0.00 RP  //  +0.00 REP");
             baseValue.fontStyle = FontStyles.Bold;
             AnchorAt(baseValue.rectTransform, 32f, 218f, 896f, 58f);
-            rewardedValue = MakeText(panel.transform, "OfflineRewardedValue", font, (float)h.ValueFontSize - 4f, _green,
-                TextAlignmentOptions.Center, "FULL PRODUCTION  //  x2.00   $0.00");
+            rewardedValue = MakeText(panel.transform, "OfflineRewardedValue", font, (float)h.SmallFontSize + 3f, _green,
+                TextAlignmentOptions.Center, "FULL x2.00  $0.00  //  +0.00 RP  //  +0.00 REP");
             rewardedValue.fontStyle = FontStyles.Bold;
             AnchorAt(rewardedValue.rectTransform, 32f, 284f, 896f, 58f);
             TextMeshProUGUI terms = MakeText(panel.transform, "OfflineTerms", font, (float)h.SmallFontSize - 5f, _muted,
@@ -2072,9 +2367,9 @@ namespace Starbase.Presentation.HUD
             AnchorAt(status.rectTransform, 32f, 408f, 896f, 42f);
 
             directButton = CreateActionButton(panel.transform, font, "OfflineDirectClaimButton", 32f, 480f, 896f, 76f,
-                (float)h.ButtonFontSize, "CLAIM DIRECT", out directLabel);
+                (float)h.SmallFontSize - 2f, "CLAIM DIRECT", out directLabel);
             rewardedButton = CreateActionButton(panel.transform, font, "OfflineRewardedClaimButton", 32f, 570f, 896f, 76f,
-                (float)h.ButtonFontSize, "WATCH AD x2", out rewardedLabel);
+                (float)h.SmallFontSize - 2f, "WATCH AD x2", out rewardedLabel);
             TextMeshProUGUI footer = MakeText(panel.transform, "OfflineFooter", font, (float)h.SmallFontSize - 4f, _muted,
                 TextAlignmentOptions.Center, "OFFLINE TIME IS CAPPED  //  EACH OFFER CAN BE CLAIMED ONLY ONCE");
             AnchorAt(footer.rectTransform, 32f, 668f, 896f, 28f);
@@ -2165,6 +2460,56 @@ namespace Starbase.Presentation.HUD
             }
             _contractsActionValue = MakeText(page, "ContractsActionFeedback", font, small - 3f, _green, TextAlignmentOptions.Left, "COMPLETE OFFERS TO CLAIM FUNDS, REPUTATION AND SCIENCE");
             AnchorAt(_contractsActionValue.rectTransform, pad, 648f, 964f, 34f);
+        }
+
+        private void CreateStationPage(Transform parent, TMP_FontAsset font)
+        {
+            PresentationHudConfig h = _rules.Hud;
+            float pad = (float)h.Padding;
+            float small = (float)h.SmallFontSize;
+            RectTransform page = CreatePage(parent, "OrbitalStationPage");
+            _stationPage = page.gameObject;
+            TextMeshProUGUI title = MakeText(page, "StationTitle", font, small - 2f, _amber, TextAlignmentOptions.Left,
+                "ORBITAL STATION  //  CONSTRUCTION, CREW & LIVE OUTPUT");
+            AnchorAt(title.rectTransform, pad, 82f, 964f, 30f);
+            _stationSummaryValue = MakeText(page, "StationOutputRates", font, small - 3f, _cyan, TextAlignmentOptions.Left,
+                "SCI +0.000 RP/MIN  //  REP +0.000 REP/MIN");
+            _stationSummaryValue.fontStyle = FontStyles.Bold;
+            AnchorAt(_stationSummaryValue.rectTransform, pad, 116f, 964f, 30f);
+            _stationCrewValue = MakeText(page, "StationCrewAndBonuses", font, small - 6f, _hudText, TextAlignmentOptions.Left,
+                "STATIONED 0/0  //  SCIENTISTS 0  //  CREW SCIENCE +0.0%");
+            AnchorAt(_stationCrewValue.rectTransform, pad, 150f, 964f, 28f);
+            _stationCrewNoteValue = MakeText(page, "StationJobAndTotals", font, small - 7f, _muted, TextAlignmentOptions.Left,
+                "JOB: PAYLOAD SCIENTIST  //  CREW SCIENCE AMPLIFIER  //  TOTAL +0 RP / +0 REP");
+            AnchorAt(_stationCrewNoteValue.rectTransform, pad, 180f, 964f, 28f);
+            _stationSummaryLine = new FixedTextBuffer(160);
+            _stationCrewLine = new FixedTextBuffer(192);
+            _stationCrewNoteLine = new FixedTextBuffer(192);
+            _stationFeedbackLine = new FixedTextBuffer(192);
+
+            for (int i = 0; i < StationModuleCount; i++)
+            {
+                float top = 220f + i * 82f;
+                Image row = MakePanel(page, "StationModule" + (i + 1), _palette.HudButtonDisabled);
+                Color rowColor = row.color; rowColor.a = 0.46f; row.color = rowColor;
+                AnchorAt(row.rectTransform, pad, top, 964f, 76f);
+                _stationModuleButtons[i] = CreateActionButton(row.transform, font, "StationModuleBuild" + (i + 1), 10f, 9f, 158f, 58f,
+                    small - 6f, "LOCKED", out _stationModuleLabels[i]);
+                _stationModuleValues[i] = MakeText(row.transform, "StationModuleState" + (i + 1), font, small - 6f, _hudText, TextAlignmentOptions.Left,
+                    "MODULE  //  WAITING FOR ORBITAL MILESTONE");
+                AnchorAt(_stationModuleValues[i].rectTransform, 184f, 22f, 762f, 32f);
+                _stationModuleValues[i].enableAutoSizing = true;
+                _stationModuleValues[i].fontSizeMin = 14f;
+                _stationModuleValues[i].fontSizeMax = small - 7f;
+                _stationModuleValues[i].fontSize = small - 7f;
+                _stationModuleLines[i] = new FixedTextBuffer(224);
+            }
+
+            _stationPostButton = CreateActionButton(page, font, "StationPostScientistButton", pad, 556f, 260f, 54f,
+                small - 6f, "NO SCIENTIST", out _stationPostLabel);
+            _stationFeedbackValue = MakeText(page, "StationActionFeedback", font, small - 4f, _muted, TextAlignmentOptions.Left,
+                "DELIVER HARDWARE BY ORBITAL LAUNCHES  //  BUILD MODULES  //  POST CREW FOR BONUSES");
+            AnchorAt(_stationFeedbackValue.rectTransform, pad, 632f, 964f, 36f);
         }
 
         private Button CreateActionButton(Transform parent, TMP_FontAsset font, string name, float left, float top, float width, float height,
