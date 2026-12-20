@@ -23,8 +23,24 @@ namespace Starbase.Platform
         /// </summary>
         void ShowRewardedVideoAd(string placementId, Action<bool> onComplete);
 
+        /// <summary>
+        /// Requests one voluntary rewarded video by placement key. The callback runs exactly once
+        /// with a structured outcome; only <see cref="RewardedAdResult.Completed"/> grants a reward.
+        /// Implementations never throw into gameplay code for missing units or SDK failures.
+        /// </summary>
+        void RequestRewardedAd(string placementKey, Action<RewardedAdResult> onComplete);
+
         /// <summary>Opens the platform share sheet for the current game session.</summary>
         void ShareGame(string title, string imageUrl, string query = "");
+
+        /// <summary>Opens the platform share sheet with a structured record title and query.</summary>
+        void ShareAppMessage(string title, string imageUrl, string query);
+
+        /// <summary>Returns the cold-start / foreground launch attribution parsed from the host query.</summary>
+        LaunchAttribution ReadLaunchAttribution();
+
+        /// <summary>Optional asynchronous cloud persistence extension; null means local-only.</summary>
+        ICloudSaveProvider CloudSave { get; }
 
         /// <summary>Plays a short haptic pulse. Unsupported devices ignore the request.</summary>
         void VibrateShort(HapticStyle style);

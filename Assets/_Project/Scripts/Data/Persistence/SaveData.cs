@@ -2,6 +2,13 @@ using System.Collections.Generic;
 
 namespace Starbase.Data.Persistence
 {
+    /// <summary>Hard bounds used by the save codec so a tampered clock or invite string is rejected atomically.</summary>
+    public static class SaveMonetizationLimits
+    {
+        public const double MaximumOverclockSec = 86400.0;
+        public const int MaximumInviteSourceLength = 128;
+    }
+
     /// <summary>
     /// Versioned, lossless progression snapshot. Money is stored as the two
     /// canonical BigDouble fields so reload never re-rounds large balances.
@@ -9,7 +16,7 @@ namespace Starbase.Data.Persistence
     /// </summary>
     public sealed class SaveData
     {
-        public int SchemaVersion { get; set; } = 5;
+        public int SchemaVersion { get; set; } = 6;
         public long LastSavedUnixSec { get; set; }
         public int ActiveRocketTier { get; set; } = 1;
         public SaveEconomyData Economy { get; set; } = new SaveEconomyData();
@@ -24,6 +31,7 @@ namespace Starbase.Data.Persistence
         public List<SaveAstronautRecordData> CrewRoster { get; set; } = new List<SaveAstronautRecordData>();
         public SaveContractBoardData ContractBoard { get; set; } = new SaveContractBoardData();
         public SaveOrbitalStationData OrbitalStation { get; set; } = new SaveOrbitalStationData();
+        public SaveMonetizationData Monetization { get; set; } = new SaveMonetizationData();
     }
 
     public sealed class SaveEconomyData
@@ -136,5 +144,16 @@ namespace Starbase.Data.Persistence
         public int Status { get; set; }
         public long DeliveredLaunches { get; set; }
         public double RemainingBuildSeconds { get; set; }
+    }
+
+    /// <summary>Version-6 voluntary monetization state: overclock clock, haptics and lifetime counters.</summary>
+    public sealed class SaveMonetizationData
+    {
+        public double OverclockRemainingSec { get; set; }
+        public bool HapticsEnabled { get; set; } = true;
+        public long RewardedCompleted { get; set; }
+        public long RewardedDeclined { get; set; }
+        public long SharesCount { get; set; }
+        public string InviteSource { get; set; } = "";
     }
 }

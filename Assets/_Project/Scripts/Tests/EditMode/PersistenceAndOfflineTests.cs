@@ -289,7 +289,7 @@ namespace Starbase.Tests.EditMode
 
             Assert.That(manager.RequestRewardedOffline(), Is.True);
             Assert.That(fake.RewardedRequestCount, Is.EqualTo(2));
-            Action<bool> completed = fake.LastRewardCallback;
+            Action<RewardedAdResult> completed = fake.LastStructuredRewardCallback;
             fake.CompleteReward(true);
             Assert.That(manager.OfflineState, Is.EqualTo(OfflineRewardState.Claimed));
             Assert.That(manager.PendingOffer, Is.Null);
@@ -298,8 +298,8 @@ namespace Starbase.Tests.EditMode
             double rewarded = PipelineTestBed.Finite(offer.RewardedCash);
             Assert.That(rewarded, Is.EqualTo(PipelineTestBed.Finite(offer.BaseCash) * 2.0).Within(1e-8));
             Assert.That(PipelineTestBed.Finite(pipeline.Economy.Cash), Is.EqualTo(before + rewarded).Within(1e-8));
-            completed(true);
-            completed(false);
+            completed(RewardedAdResult.Completed);
+            completed(RewardedAdResult.Cancelled);
             Assert.That(PipelineTestBed.Finite(pipeline.Economy.Cash), Is.EqualTo(before + rewarded).Within(1e-8),
                 "Repeated host callbacks must not pay the same offer again.");
             Assert.That(manager.RequestRewardedOffline(), Is.False);
@@ -415,6 +415,15 @@ namespace Starbase.Tests.EditMode
             public int RewardedRequestCount;
             public string LastPlacementId = "";
             public Action<bool> LastRewardCallback;
+            public Action<RewardedAdResult> LastStructuredRewardCallback;
+            public RewardedAdResult ScriptedOutcome = RewardedAdResult.Completed;
+            public bool DeferRewards = true;
+            public string LastShareTitle = "";
+            public string LastShareImageUrl = "";
+            public string LastShareQuery = "";
+            public int HapticCount;
+            public LaunchAttribution Attribution = LaunchAttribution.Empty;
+            public ICloudSaveProvider CloudProvider;
 
             public void Initialize(Action onReady) { if (onReady != null) { onReady(); } }
             public void SaveString(string key, string value)
@@ -439,9 +448,38 @@ namespace Starbase.Tests.EditMode
                 Action<bool> callback = LastRewardCallback;
                 LastRewardCallback = null;
                 if (callback != null) { callback(granted); }
+                Action<RewardedAdResult> structured = LastStructuredRewardCallback;
+                LastStructuredRewardCallback = null;
+                if (structured != null) { structured(granted ? RewardedAdResult.Completed : RewardedAdResult.Cancelled); }
             }
+            public void CompleteStructured(RewardedAdResult outcome)
+            {
+                Action<RewardedAdResult> structured = LastStructuredRewardCallback;
+                LastStructuredRewardCallback = null;
+                if (structured != null) { structured(outcome); }
+            }
+            public void RequestRewardedAd(string placementKey, Action<RewardedAdResult> onComplete)
+            {
+                RewardedRequestCount++;
+                LastPlacementId = placementKey;
+                if (FailAds) { onComplete?.Invoke(RewardedAdResult.LoadFailed); return; }
+                if (LastStructuredRewardCallback != null && DeferRewards) { onComplete?.Invoke(RewardedAdResult.Busy); return; }
+                LastStructuredRewardCallback = onComplete;
+                if (!DeferRewards)
+                {
+                    Action<RewardedAdResult> pending = LastStructuredRewardCallback;
+                    LastStructuredRewardCallback = null;
+                    pending(ScriptedOutcome);
+                }
+            }
+            public void ShareAppMessage(string title, string imageUrl, string query)
+            {
+                LastShareTitle = title; LastShareImageUrl = imageUrl; LastShareQuery = query;
+            }
+            public LaunchAttribution ReadLaunchAttribution() { return Attribution ?? LaunchAttribution.Empty; }
+            public ICloudSaveProvider CloudSave { get { return CloudProvider; } }
             public void ShareGame(string title, string imageUrl, string query = "") { }
-            public void VibrateShort(HapticStyle style) { }
+            public void VibrateShort(HapticStyle style) { HapticCount++; }
             public void TriggerGC() { }
             public event Action OnAppHide;
             public event Action OnAppShow;

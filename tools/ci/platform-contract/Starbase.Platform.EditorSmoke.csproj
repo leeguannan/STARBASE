@@ -14,5 +14,7 @@
     <Compile Include="../../../Assets/_Project/Scripts/Platform/HapticStyle.cs" Link="Platform/HapticStyle.cs" />
     <Compile Include="../../../Assets/_Project/Scripts/Platform/IPlatformService.cs" Link="Platform/IPlatformService.cs" />
     <Compile Include="../../../Assets/_Project/Scripts/Platform/EditorMockPlatformService.cs" Link="Platform/EditorMockPlatformService.cs" />
+    <Compile Include="../../../Assets/_Project/Scripts/Platform/RewardedAdResult.cs" Link="Platform/RewardedAdResult.cs" />
+    <Compile Include="../../../Assets/_Project/Scripts/Platform/CloudSave.cs" Link="Platform/CloudSave.cs" />
   </ItemGroup>
 </Project>

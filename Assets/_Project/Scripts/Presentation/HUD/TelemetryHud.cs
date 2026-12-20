@@ -21,7 +21,7 @@ namespace Starbase.Presentation.HUD
     /// Runtime-built uGUI drawer. Factory and assembly pages share one canvas;
     /// text changes use preallocated buffers and all pointer targets are pooled or authored once.
     /// </summary>
-    public sealed class TelemetryHud
+    public sealed partial class TelemetryHud
     {
         private enum FacilityTrack { Speed = 0, Benefit = 1, Slot = 2 }
 
@@ -383,7 +383,7 @@ namespace Starbase.Presentation.HUD
             float tabFontSize = (float)h.SmallFontSize - 8f;
             // Manual flight leads the rail as the primary amber call to action.
             _manualFlightButton = CreateActionButton(bottom.transform, font, "ManualFlightButton", pad, 18f, tabWidth, tabHeight,
-                tabFontSize, "MANUAL FLIGHT", out _manualFlightLabel);
+                tabFontSize, "FLIGHT", out _manualFlightLabel);
             ColorBlock manualColors = _manualFlightButton.colors;
             manualColors.normalColor = _amber;
             manualColors.highlightedColor = _orange;
@@ -394,9 +394,9 @@ namespace Starbase.Presentation.HUD
             _contractsTabButton = CreateActionButton(bottom.transform, font, "ContractsTabButton", pad + 3f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
                 tabFontSize, "CONTRACTS", out _contractsTabLabel);
             _humanRatingTabButton = CreateActionButton(bottom.transform, font, "HumanRatingTabButton", pad + 4f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
-                tabFontSize, "HUMAN RATING", out _humanRatingTabLabel);
+                tabFontSize, "RATING", out _humanRatingTabLabel);
             _assemblyTabButton = CreateActionButton(bottom.transform, font, "AssemblyTabButton", pad + 5f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
-                tabFontSize, "ASSEMBLER", out _assemblyTabLabel);
+                tabFontSize, "ASSEMBLY", out _assemblyTabLabel);
             _facilitiesTabButton = CreateActionButton(bottom.transform, font, "FacilitiesTabButton", pad + 6f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
                 tabFontSize, "FACTORIES", out _facilitiesTabLabel);
             _zoneToggleButton = CreateActionButton(bottom.transform, font, "FlightZoneToggleButton", pad + 7f * (tabWidth + tabGap), 18f, tabWidth, tabHeight,
@@ -529,6 +529,7 @@ namespace Starbase.Presentation.HUD
             _vabLine.Append("VAB   ");
             _padLine.Append("PAD   ");
             _recoveryLine.Append("RECOVERY   ");
+            InitializeMonetizationUi(font);
             SetDrawerPage(true);
         }
 
@@ -626,6 +627,7 @@ namespace Starbase.Presentation.HUD
             _offlineDirectButton.onClick.AddListener(ClaimOfflineDirect);
             _offlineRewardedButton.onClick.AddListener(ClaimOfflineRewarded);
             _offlineUiCacheValid = false;
+            WireMonetizationSaveManager();
         }
 
         /// <summary>Connects the authored zone switch to the engine-free camera director.</summary>
@@ -664,6 +666,7 @@ namespace Starbase.Presentation.HUD
             RefreshZoneControl();
             RefreshRecoveryControl(orchestrator);
             UpdateCrewRadio(safeDelta);
+            RefreshMonetizationUi(safeDelta, orchestrator);
         }
 
         public void SpawnPopup(Vector3 worldPosition, string text, PopupTone tone)
@@ -781,6 +784,7 @@ namespace Starbase.Presentation.HUD
             {
                 _offlineDirectButton.onClick.RemoveListener(ClaimOfflineDirect);
                 _offlineRewardedButton.onClick.RemoveListener(ClaimOfflineRewarded);
+                UnwireMonetizationSaveManager();
                 _saveManager = null;
             }
             if (_zoneDirector != null)
@@ -2107,6 +2111,7 @@ namespace Starbase.Presentation.HUD
         private void HandleMilestoneUnlocked(object sender, MilestoneUnlockedEventArgs e)
         {
             if (e == null || e.Milestone == null || _celebrations.IsFull) { return; }
+            if (_saveManager != null) { _saveManager.Vibrate(Starbase.Platform.HapticStyle.Heavy); }
             MilestoneCelebrationSlot slot = _celebrationSlots[_nextCelebrationSlot];
             _nextCelebrationSlot = (_nextCelebrationSlot + 1) % _celebrationSlots.Length;
             MilestoneCelebrationFormatter.Write(ref slot.Text, e.Milestone.DisplayName, e.ScienceReward, e.IncomeMultiplier);

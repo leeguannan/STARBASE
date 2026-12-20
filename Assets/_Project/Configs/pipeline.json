@@ -253,4 +253,24 @@
     ],
     "orbitalDeliveryAltitudeKm": 100.0
   }
+,
+  "monetization": {
+    "overclock": {
+      "durationSec": 900.0,
+      "stackCapSec": 1800.0,
+      "speedMultiplier": 2.0
+    },
+    "flightRewardBonusMultiplier": 2.0,
+    "contractRefreshFallbackSec": 30.0,
+    "maxInviteSourceLength": 96,
+    "maxShareRecordKm": 1000000.0,
+    "shareTitle": "STARBASE  //  I REACHED A NEW ORBITAL RECORD",
+    "ageRatingLabel": "CADPA 12+  //  AGES 12 AND UP",
+    "adUnitIds": {
+      "offline_earnings_x2": "",
+      "facility_overclock_15m": "",
+      "flight_reward_x2": "",
+      "contract_refresh": ""
+    }
+  }
 }

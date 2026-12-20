@@ -19,7 +19,7 @@ namespace Starbase.Data.Persistence
     /// <summary>Ordered, in-memory schema upgrades; no I/O and no implicit economy rewards.</summary>
     public sealed class SaveMigrationPipeline
     {
-        public const int CurrentVersion = 5;
+        public const int CurrentVersion = 6;
         private readonly ISaveMigration[] _migrations;
 
         public SaveMigrationPipeline(IEnumerable<ISaveMigration> migrations)
@@ -43,7 +43,7 @@ namespace Starbase.Data.Persistence
             return new SaveMigrationPipeline(new ISaveMigration[]
             {
                 new LegacyV0ToV1Migration(), new V1ToV2PrecisionRecoveryMigration(), new V2ToV3CrewedProgramMigration(),
-                new V3ToV4CrewProgramMigration(), new V4ToV5OrbitalStationMigration()
+                new V3ToV4CrewProgramMigration(), new V4ToV5OrbitalStationMigration(), new V5ToV6MonetizationMigration()
             });
         }
 
@@ -150,6 +150,19 @@ namespace Starbase.Data.Persistence
                     save.Offline.Pending.BaseReputation = 0.0;
                 }
                 save.SchemaVersion = 5;
+            }
+        }
+
+        private sealed class V5ToV6MonetizationMigration : ISaveMigration
+        {
+            public int FromVersion { get { return 5; } }
+            public int ToVersion { get { return 6; } }
+            public void Apply(SaveData save)
+            {
+                // Legacy profiles start with zero overclock time, haptics on, empty invite
+                // attribution and zero lifetime reward/share counters. Nothing is gifted.
+                save.Monetization = new SaveMonetizationData();
+                save.SchemaVersion = 6;
             }
         }
     }

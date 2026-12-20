@@ -1,5 +1,7 @@
 using System;
+using Starbase.Data;
 using Starbase.Data.Configuration;
+using Starbase.Platform;
 using Starbase.Gameplay;
 using Starbase.Presentation.Telemetry;
 using Starbase.Presentation.Views;
@@ -86,6 +88,17 @@ namespace Starbase.Presentation.HUD
         private PrecisionRecoveryController _controller;
         private PrecisionRecoveryOverlayState _state = PrecisionRecoveryOverlayState.Hidden;
         private long _presentedReceipt = -1L;
+        private SaveManager _saveManager;
+        private Button _bonusButton;
+        private Button _shareButton;
+        private TextMeshProUGUI _bonusLabel;
+        private TextMeshProUGUI _shareLabel;
+        private FixedTextBuffer _bonusLine;
+        private FixedTextBuffer _shareLine;
+        private BigDouble _displayedCash;
+        private double _displayedScience;
+        private int _shownBonusMode = -1;
+        private int _shownShareCount = -1;
         private int _messageCode = -1;
         private bool _disposed;
 
@@ -248,7 +261,7 @@ namespace Starbase.Presentation.HUD
             Image card = Panel(scrim.transform, "TouchdownReceiptCard", _button, true);
             RectTransform cardRect = card.rectTransform;
             cardRect.anchorMin = new Vector2(0.5f, 0.5f); cardRect.anchorMax = new Vector2(0.5f, 0.5f);
-            cardRect.pivot = new Vector2(0.5f, 0.5f); cardRect.anchoredPosition = Vector2.zero; cardRect.sizeDelta = new Vector2(960f, 1080f);
+            cardRect.pivot = new Vector2(0.5f, 0.5f); cardRect.anchoredPosition = Vector2.zero; cardRect.sizeDelta = new Vector2(960f, 1160f);
             Image cardRail = Panel(card.transform, "RecoveryReceiptRail", _cyan);
             TopStretch(cardRail.rectTransform, 0f, 7f, 0f, 0f);
             TextMeshProUGUI receiptTitle = Text(card.transform, "TouchdownReceiptTitle", font, small + 6f, _amber, TextAlignmentOptions.Center,
@@ -282,11 +295,19 @@ namespace Starbase.Presentation.HUD
             TextMeshProUGUI safety = Text(card.transform, "RecoveryNoDeductionNote", font, small - 5f, _muted, TextAlignmentOptions.Center,
                 "RUD NEVER DEDUCTS CASH  //  BASE PRODUCTION AND AUTOSAVE STAY ONLINE", false);
             At(safety.rectTransform, 32f, 838f, 896f, 28f);
-            _returnButton = ActionButton(card.transform, font, "RecoveryReturnToBaseButton", 80f, 880f, 800f, 102f, (float)h.ButtonFontSize + 2f, "RETURN TO BASE");
+            _bonusButton = ActionButton(card.transform, font, "RecoveryOptionalDoubleRewardButton", 80f, 880f, 390f, 88f, 24f, "2x REWARD · OPTIONAL AD");
+            _bonusLabel = _bonusButton.GetComponentInChildren<TextMeshProUGUI>();
+            _bonusButton.onClick.AddListener(HandleBonusClicked);
+            _shareButton = ActionButton(card.transform, font, "RecoveryShareRecordButton", 490f, 880f, 390f, 88f, 24f, "SHARE RECORD");
+            _shareLabel = _shareButton.GetComponentInChildren<TextMeshProUGUI>();
+            _shareButton.onClick.AddListener(HandleShareClicked);
+            _bonusLine = new FixedTextBuffer(64);
+            _shareLine = new FixedTextBuffer(64);
+            _returnButton = ActionButton(card.transform, font, "RecoveryReturnToBaseButton", 80f, 990f, 800f, 100f, (float)h.ButtonFontSize + 2f, "RETURN TO BASE");
             _returnButton.onClick.AddListener(RequestReturn);
             TextMeshProUGUI footer = Text(card.transform, "RecoveryReceiptFooter", font, small - 5f, _muted, TextAlignmentOptions.Center,
                 "ENERGY CELL SPENT ON LAUNCH  //  IDEMPOTENT SETTLEMENT", false);
-            At(footer.rectTransform, 32f, 1002f, 896f, 26f);
+            At(footer.rectTransform, 32f, 1108f, 896f, 26f);
             _settlementRoot.SetActive(false);
 
             _altitudeLine = new FixedTextBuffer(64);
@@ -333,6 +354,16 @@ namespace Starbase.Presentation.HUD
             _controller = new PrecisionRecoveryController(orchestrator);
         }
 
+        /// <summary>Connects the voluntary 2x / share controls to the host-backed save service.</summary>
+        public void BindSaveManager(SaveManager saveManager)
+        {
+            if (saveManager == null) { throw new ArgumentNullException(nameof(saveManager)); }
+            if (_saveManager != null) { throw new InvalidOperationException("The recovery overlay already has a save manager."); }
+            _saveManager = saveManager;
+            _shownBonusMode = -1;
+            _shownShareCount = -1;
+        }
+
         public bool StartRecovery()
         {
             if (_disposed || _controller == null || _state != PrecisionRecoveryOverlayState.Hidden) { return false; }
@@ -340,6 +371,7 @@ namespace Starbase.Presentation.HUD
             _controller.BeginRecovery();
             _presentedReceipt = -1L;
             _messageCode = -1;
+            _shownBonusMode = -1;
             _state = PrecisionRecoveryOverlayState.Descending;
             _canvasRoot.SetActive(true);
             _flightRoot.SetActive(true);
@@ -375,7 +407,7 @@ namespace Starbase.Presentation.HUD
             _director.SetAltitudeKm(Math.Max(0.0, _controller.AltitudeMeters) / 1000.0);
             UpdateVehicleVisual();
             RecoverySettlement result = _controller.Settlement;
-            if (result != null) { PresentSettlement(result); }
+            if (result != null) { PresentSettlement(result); RefreshBonusUi(); }
             else { UpdateLiveView(dt); }
         }
 
@@ -424,6 +456,9 @@ namespace Starbase.Presentation.HUD
             _throttle.Unbind();
             _steering.Unbind();
             _returnButton.onClick.RemoveListener(RequestReturn);
+            _bonusButton.onClick.RemoveListener(HandleBonusClicked);
+            _shareButton.onClick.RemoveListener(HandleShareClicked);
+            _saveManager = null;
             _hud = null;
             _orchestrator = null;
             _controller = null;
@@ -538,6 +573,11 @@ namespace Starbase.Presentation.HUD
         {
             if (_presentedReceipt == result.AttemptId) { return; }
             _presentedReceipt = result.AttemptId;
+            _displayedCash = result.CashReward;
+            _displayedScience = result.ScienceReward;
+            _shownBonusMode = -1;
+            _shownShareCount = -1;
+            if (result.Grade == RecoveryGrade.S && _saveManager != null) { _saveManager.Vibrate(HapticStyle.Heavy); }
             if (_flightRoot.activeSelf)
             {
                 _throttle.Unbind();
@@ -623,6 +663,76 @@ namespace Starbase.Presentation.HUD
                 _settlementOutcome.color = _cyan;
             }
             _settlementOutcome.SetCharArray(_outcomeLine.Raw, 0, _outcomeLine.Length);
+        }
+
+        private void HandleBonusClicked()
+        {
+            if (_saveManager == null || _state != PrecisionRecoveryOverlayState.Descending) { return; }
+            _saveManager.RequestFlightRewardBonus(HandleBonusOutcome);
+        }
+
+        private void HandleBonusOutcome(RewardedAdResult outcome)
+        {
+            if (outcome != RewardedAdResult.Completed || _orchestrator == null) { return; }
+            FlightRewardBonusReceipt receipt = _orchestrator.LastFlightBonusReceipt;
+            if (receipt == null || !receipt.IsRecovery || receipt.AttemptId != _presentedReceipt) { return; }
+            _displayedCash = _displayedCash + receipt.BonusCash;
+            _displayedScience = _displayedScience + receipt.BonusScience;
+            _cashLine.Clear();
+            _cashLine.Append('+');
+            _cashLine.AppendCurrency(_displayedCash);
+            _settlementCash.SetCharArray(_cashLine.Raw, 0, _cashLine.Length);
+            _scienceLine.Clear();
+            _scienceLine.Append('+');
+            _scienceLine.AppendFixed(_displayedScience, 1);
+            _scienceLine.Append(" RP");
+            _settlementScience.SetCharArray(_scienceLine.Raw, 0, _scienceLine.Length);
+            _shownBonusMode = -1;
+            RefreshBonusUi();
+        }
+
+        private void HandleShareClicked()
+        {
+            if (_saveManager == null || _state != PrecisionRecoveryOverlayState.Descending) { return; }
+            _saveManager.ShareRecord();
+            _shownShareCount = -1;
+            RefreshBonusUi();
+        }
+
+        private void RefreshBonusUi()
+        {
+            if (_bonusButton == null) { return; }
+            bool settlementVisible = _state == PrecisionRecoveryOverlayState.Descending && _controller != null && _controller.Settlement != null;
+            int mode = 0;
+            bool canClick = false;
+            if (_saveManager != null && settlementVisible)
+            {
+                bool pending = _orchestrator != null && _orchestrator.PendingRecoveryBonusOffer != null;
+                if (pending) { mode = 1; canClick = !_saveManager.IsAnyAdInFlight; }
+                else if (_saveManager.LastRewardedPlacement == RewardPlacements.FlightRewardX2 && _saveManager.LastRewardedOutcome == RewardedAdResult.Completed) { mode = 2; }
+                else { mode = 3; }
+            }
+            if (mode != _shownBonusMode)
+            {
+                _shownBonusMode = mode;
+                _bonusLine.Clear();
+                if (mode == 1) { _bonusLine.Append("2x REWARD · WATCH AD · OPTIONAL"); }
+                else if (mode == 2) { _bonusLine.Append("2x BONUS CLAIMED"); }
+                else if (mode == 3) { _bonusLine.Append("BASE PAYOUT BANKED · NO OFFER"); }
+                else { _bonusLine.Append("2x REWARD · OPTIONAL AD"); }
+                _bonusLabel.SetCharArray(_bonusLine.Raw, 0, _bonusLine.Length);
+            }
+            _bonusButton.interactable = canClick;
+            _shareButton.interactable = _saveManager != null && settlementVisible && !_saveManager.IsAnyAdInFlight;
+            int shares = _saveManager != null ? (int)_saveManager.ShareCount : 0;
+            if (shares != _shownShareCount)
+            {
+                _shownShareCount = shares;
+                _shareLine.Clear();
+                _shareLine.Append("SHARE RECORD");
+                if (shares > 0) { _shareLine.Append(" · SENT "); _shareLine.AppendInt(shares); }
+                _shareLabel.SetCharArray(_shareLine.Raw, 0, _shareLine.Length);
+            }
         }
 
         private void WriteFeedback(string message, Color color)

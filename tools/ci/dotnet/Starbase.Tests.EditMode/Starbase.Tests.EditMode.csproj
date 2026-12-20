@@ -21,6 +21,9 @@
     <Compile Include="../../../../Assets/_Project/Scripts/Gameplay/Camera/*.cs" Link="Gameplay/Camera/%(Filename)%(Extension)" />
     <Compile Include="../../../../Assets/_Project/Scripts/Platform/IPlatformService.cs" Link="Platform/IPlatformService.cs" />
     <Compile Include="../../../../Assets/_Project/Scripts/Platform/HapticStyle.cs" Link="Platform/HapticStyle.cs" />
+    <Compile Include="../../../../Assets/_Project/Scripts/Platform/RewardedAdResult.cs" Link="Platform/RewardedAdResult.cs" />
+    <Compile Include="../../../../Assets/_Project/Scripts/Platform/CloudSave.cs" Link="Platform/CloudSave.cs" />
+    <Compile Include="../../../../Assets/_Project/Scripts/Gameplay/RewardedAdCoordinator.cs" Link="Gameplay/RewardedAdCoordinator.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />

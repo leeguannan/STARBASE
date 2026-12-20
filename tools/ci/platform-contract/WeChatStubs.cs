@@ -36,6 +36,18 @@ namespace WeChatWASM
         public string adUnitId;
     }
 
+    public sealed class LaunchOptionsGame
+    {
+        public Dictionary<string, string> query;
+    }
+
+    public sealed class WXShareAppMessageParam
+    {
+        public string title;
+        public string imageUrl;
+        public string query;
+    }
+
     public sealed class ShowShareMenuOption
     {
         public string[] menus;
@@ -161,6 +173,12 @@ namespace WeChatWASM
         public static bool ThrowOnShareMenu;
         public static bool ThrowOnLoadForNewAds;
         public static bool ThrowOnShowForNewAds;
+        public static LaunchOptionsGame LaunchOptions = new LaunchOptionsGame { query = new Dictionary<string, string>() };
+        public static Action<Action<WXShareAppMessageParam>> PassiveShareRegistrar;
+        public static WXShareAppMessageParam PassiveShareParam;
+        public static int PassiveShareRegistrations;
+        public static bool ThrowOnLaunchOptions;
+        public static bool ThrowOnPassiveShare;
 
         public static void Reset()
         {
@@ -182,6 +200,34 @@ namespace WeChatWASM
             ThrowOnShareMenu = false;
             ThrowOnLoadForNewAds = false;
             ThrowOnShowForNewAds = false;
+            LaunchOptions = new LaunchOptionsGame { query = new Dictionary<string, string>() };
+            PassiveShareRegistrar = null;
+            PassiveShareParam = null;
+            PassiveShareRegistrations = 0;
+            ThrowOnLaunchOptions = false;
+            ThrowOnPassiveShare = false;
+        }
+
+        public static LaunchOptionsGame GetLaunchOptionsSync()
+        {
+            if (ThrowOnLaunchOptions)
+            {
+                throw new InvalidOperationException("stub GetLaunchOptionsSync failure");
+            }
+
+            return LaunchOptions;
+        }
+
+        public static void OnShareAppMessage(WXShareAppMessageParam param, Action<Action<WXShareAppMessageParam>> callback)
+        {
+            PassiveShareRegistrations++;
+            if (ThrowOnPassiveShare)
+            {
+                throw new InvalidOperationException("stub OnShareAppMessage failure");
+            }
+
+            PassiveShareParam = param;
+            PassiveShareRegistrar = callback;
         }
 
         public static void InitSDK(Action<int> callback)
