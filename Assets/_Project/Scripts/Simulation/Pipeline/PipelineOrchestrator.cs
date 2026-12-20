@@ -4,6 +4,7 @@ using System.Globalization;
 using Starbase.Data;
 using Starbase.Data.Configuration;
 using Starbase.Data.Persistence;
+using Starbase.Simulation.Flight;
 
 namespace Starbase.Simulation.Pipeline
 {
@@ -29,6 +30,10 @@ namespace Starbase.Simulation.Pipeline
         private OfflineEarningsOffer _pendingOfflineOffer;
         private long _nextOfflineOfferSequence = 1L;
         private string _lastClaimedOfflineOfferId = "";
+        private long _nextManualFlightAttemptSequence;
+        private long _openManualFlightAttemptId;
+        private readonly Dictionary<long, ManualFlightSettlement> _manualFlightSettlements =
+            new Dictionary<long, ManualFlightSettlement>();
 
         public PipelineOrchestrator(
             RocketTable rockets,
@@ -155,6 +160,101 @@ namespace Starbase.Simulation.Pipeline
         public event EventHandler<OfflineEarningsClaimedEventArgs> OnOfflineEarningsClaimed;
 
         public OfflineEarningsOffer PendingOfflineOffer { get { return _pendingOfflineOffer; } }
+
+        /// <summary>Reserves the only open manual-flight attempt id. Settlement is a separate one-way commit.</summary>
+        public long BeginManualFlightAttempt()
+        {
+            if (_openManualFlightAttemptId != 0L)
+            {
+                throw new InvalidOperationException("A manual flight attempt is already open.");
+            }
+            _openManualFlightAttemptId = ++_nextManualFlightAttemptSequence;
+            return _openManualFlightAttemptId;
+        }
+
+        /// <summary>
+        /// Single ledger commit for an ascent. Cash, research, altitude progression
+        /// and the persistent dirty notification happen atomically here. Replaying
+        /// the same attempt id returns the original receipt without crediting again.
+        /// </summary>
+        public ManualFlightSettlement CommitManualFlight(long attemptId, double mIgnition, double mMaxQ,
+            double mStaging, double hManualKm, bool overheated = false)
+        {
+            ManualFlightSettlement existing;
+            if (_manualFlightSettlements.TryGetValue(attemptId, out existing))
+            {
+                if (existing == null) { throw new InvalidOperationException("The manual flight settlement is already being committed."); }
+                return existing;
+            }
+            if (attemptId == 0L || attemptId != _openManualFlightAttemptId)
+            {
+                throw new InvalidOperationException("The manual flight attempt is not open.");
+            }
+            RequireFlightCoefficient(mIgnition, nameof(mIgnition));
+            RequireFlightCoefficient(mMaxQ, nameof(mMaxQ));
+            RequireFlightCoefficient(mStaging, nameof(mStaging));
+            if (double.IsNaN(hManualKm) || double.IsInfinity(hManualKm) || hManualKm < 0.0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(hManualKm), "Manual altitude must be finite and non-negative.");
+            }
+
+            ManualFlightRules rules = _rules.ManualFlight;
+            ManualFlightSettlementRules settle = rules.Settlement;
+            double factor = settle.BaseHeightFactor + settle.IgnitionHeightWeight * mIgnition
+                + settle.MaxQHeightWeight * mMaxQ + settle.StagingHeightWeight * mStaging;
+            factor = Math.Max(settle.MinimumHeightFactor, Math.Min(settle.MaximumHeightFactor, factor));
+            double hMaxKm = EvaluateActiveRocketPerformance().TheoreticalMaxHeightKm;
+            double expectedAltitudeKm = hMaxKm * factor;
+            double toleranceKm = Math.Max(1.0, expectedAltitudeKm) * 1e-9;
+            if (Math.Abs(expectedAltitudeKm - hManualKm) > toleranceKm)
+            {
+                throw new ArgumentException("Manual altitude does not match the configured ascent formula.", nameof(hManualKm));
+            }
+
+            double qualityRange = settle.MaximumHeightFactor - settle.MinimumHeightFactor;
+            double quality = qualityRange > 0.0 ? (factor - settle.MinimumHeightFactor) / qualityRange : 1.0;
+            quality = Math.Max(0.0, Math.Min(1.0, quality));
+            ManualFlightGrade grade = factor >= settle.GradeSThreshold ? ManualFlightGrade.S
+                : (factor >= settle.GradeAThreshold ? ManualFlightGrade.A : ManualFlightGrade.B);
+            double cashMultiplier = settle.CashMultiplierMin + (settle.CashMultiplierMax - settle.CashMultiplierMin) * quality;
+            double science = settle.ScienceMin + (settle.ScienceMax - settle.ScienceMin) * quality;
+            BigDouble cashReward = EstimateOfflineLaunchValue() * BigDouble.FromDouble(cashMultiplier);
+            if (!cashReward.IsFinite || cashReward.Sign < 0 || double.IsNaN(science) || double.IsInfinity(science) || science < 0.0)
+            {
+                throw new InvalidOperationException("Manual flight settlement produced an invalid reward.");
+            }
+
+            // Reserve the id before publishing any event so a re-entrant caller cannot pay twice.
+            _manualFlightSettlements.Add(attemptId, null);
+            _openManualFlightAttemptId = 0L;
+            int unlockedBefore = Milestones != null ? Milestones.UnlockedCount : 0;
+            _economy.Credit(cashReward);
+            _economy.CreditScience(science);
+            if (Milestones != null)
+            {
+                Milestones.ReportAltitude(hManualKm, _elapsedSec);
+            }
+            int unlockedAfter = Milestones != null ? Milestones.UnlockedCount : 0;
+            string[] newlyUnlocked = unlockedAfter > unlockedBefore ? new string[unlockedAfter - unlockedBefore] : EmptyMilestoneIds;
+            for (int i = 0; i < newlyUnlocked.Length; i++)
+            {
+                newlyUnlocked[i] = Milestones.UnlockedMilestoneIds[unlockedBefore + i];
+            }
+            ManualFlightSettlement result = new ManualFlightSettlement(attemptId, mIgnition, mMaxQ, mStaging,
+                factor, hMaxKm, hManualKm, grade, cashReward, science, newlyUnlocked.Length,
+                newlyUnlocked, overheated);
+            _manualFlightSettlements[attemptId] = result;
+            NotifyPersistentStateChanged();
+            return result;
+        }
+
+        private static void RequireFlightCoefficient(double value, string parameterName)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value) || value < 0.0 || value > 1.0)
+            {
+                throw new ArgumentOutOfRangeException(parameterName, "Flight coefficient must be within [0, 1].");
+            }
+        }
 
         public void SelectRocket(int tier)
         {

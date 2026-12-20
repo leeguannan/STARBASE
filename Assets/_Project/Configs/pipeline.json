@@ -53,5 +53,51 @@
     "maximumOfflineSec": 28800.0,
     "baseIncomeShare": 0.6,
     "rewardedMultiplier": 2.0
+  },
+  "manualFlight": {
+    "integrationStepSec": 0.01,
+    "ignition": {
+      "durationSec": 5.0,
+      "chargeRatePerSec": 0.55,
+      "greenMin": 0.72,
+      "greenMax": 0.88
+    },
+    "maxQ": {
+      "durationSec": 13.0,
+      "initialPressure": 0.32,
+      "risePerSec": 0.32,
+      "fallPerSec": 0.24,
+      "greenMin": 0.55,
+      "greenMax": 0.78,
+      "overheatRatePerSec": 0.55,
+      "coolRatePerSec": 0.30,
+      "outsidePenaltyPerSec": 0.10,
+      "overheatPenalty": 0.20,
+      "thermalTripScore": 0.20,
+      "tapThrottleSec": 0.12
+    },
+    "staging": {
+      "burnDurationSec": 8.0,
+      "greenMin": 0.76,
+      "greenMax": 0.86,
+      "earlyFloorScore": 0.08,
+      "depletedScore": 0.05,
+      "earlyCurveExponent": 2.5,
+      "lateCurveExponent": 2.0
+    },
+    "settlement": {
+      "baseHeightFactor": 0.85,
+      "ignitionHeightWeight": 0.15,
+      "maxQHeightWeight": 0.20,
+      "stagingHeightWeight": 0.30,
+      "minimumHeightFactor": 0.85,
+      "maximumHeightFactor": 1.50,
+      "gradeSThreshold": 1.38,
+      "gradeAThreshold": 1.15,
+      "cashMultiplierMin": 2.0,
+      "cashMultiplierMax": 3.5,
+      "scienceMin": 6.0,
+      "scienceMax": 18.0
+    }
   }
 }
