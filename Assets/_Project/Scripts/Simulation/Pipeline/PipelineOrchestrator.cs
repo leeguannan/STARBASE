@@ -23,6 +23,8 @@ namespace Starbase.Simulation.Pipeline
         private readonly MilestoneTable _milestones;
         private readonly EconomyState _economy;
         private readonly RocketPerformanceCalculator _performance;
+        private readonly IRandomSource _random;
+        private const int CrewedComplement = 4;
         private static readonly string[] EmptyMilestoneIds = new string[0];
         private RocketConfig _activeRocket;
         private bool _suspendDiagnostics;
@@ -40,6 +42,11 @@ namespace Starbase.Simulation.Pipeline
         private int _recoveryCharges;
         private int _recoveryLaunchProgress;
         private int _recoveryComboCount;
+        private bool _crewedModeEnabled;
+        private long _crewedLaunches;
+        private long _crewedSuccesses;
+        private long _escapeSuccesses;
+        private double _crewedReputation;
         private readonly Dictionary<long, RecoverySettlement> _recoverySettlements =
             new Dictionary<long, RecoverySettlement>();
 
@@ -62,6 +69,7 @@ namespace Starbase.Simulation.Pipeline
             _milestones = milestones;
             _economy = economy ?? new EconomyState(initialCash ?? BigDouble.FromLong(1000));
             _performance = new RocketPerformanceCalculator(_rules);
+            _random = random ?? new SystemRandomSource();
             Milestones = milestones != null ? new MilestoneTracker(milestones, _economy) : null;
             if (Milestones != null) { Milestones.OnMilestoneUnlocked += HandleMilestoneUnlocked; }
 
@@ -116,6 +124,23 @@ namespace Starbase.Simulation.Pipeline
         public double FairingLevel { get; private set; }
         public bool HasCrewPod { get; private set; }
         public bool HasEscapeTower { get; private set; }
+        public bool CrewedModeEnabled { get { return _crewedModeEnabled; } }
+        public long CrewedLaunches { get { return _crewedLaunches; } }
+        public long CrewedSuccesses { get { return _crewedSuccesses; } }
+        public long CrewEscapeSuccesses { get { return _escapeSuccesses; } }
+        public double CrewedReputation { get { return _crewedReputation; } }
+        /// <summary>The LAS contract always resolves to an intact cabin; this counter never increments.</summary>
+        public long CrewedCasualties { get { return 0L; } }
+        public long ZeroCasualties { get { return 0L; } }
+        public bool IsCrewedActiveRocketCertified { get { return CertificationFailure(_activeRocket) == CrewedCertificationFailure.None; } }
+        public double ActiveCrewedRevenueMultiplier
+        {
+            get
+            {
+                RocketPerformanceResult performance = EvaluateActiveRocketPerformance();
+                return _rules.CrewedProgram.Revenue.MultiplierFor(_activeRocket.Tier, performance.Reliability);
+            }
+        }
         public MilestoneTracker Milestones { get; private set; }
         public IReadOnlyList<string> UnlockedMilestones
         {
@@ -162,6 +187,12 @@ namespace Starbase.Simulation.Pipeline
 
         /// <summary>Raised after a milestone reward and its gated recovery feature are committed.</summary>
         public event EventHandler<MilestoneUnlockedEventArgs> OnMilestoneUnlocked;
+        /// <summary>Raised once for every crewed mission whose cabin survived via LAS.</summary>
+        public event EventHandler<CrewEscapeTriggeredEventArgs> OnCrewEscapeTriggered;
+        /// <summary>Raised after a crewed mission's final revenue stage has committed.</summary>
+        public event EventHandler<CrewedMissionCompletedEventArgs> OnCrewedMissionCompleted;
+        /// <summary>Raised after a cash + research purchase commits.</summary>
+        public event Action<CrewedModuleKind> OnCrewedModulePurchased;
 
         /// <summary>Raised after committed progression changes and before the next autosave.</summary>
         public event Action OnPersistentStateChanged;
@@ -613,6 +644,12 @@ namespace Starbase.Simulation.Pipeline
                 PrecisionRecovery = new SavePrecisionRecoveryData
                 {
                     StoredCharges = _recoveryCharges, LaunchProgress = _recoveryLaunchProgress, ComboCount = _recoveryComboCount
+                },
+                CrewedProgram = new SaveCrewedProgramData
+                {
+                    HasCrewPod = HasCrewPod, HasEscapeTower = HasEscapeTower, CrewedModeEnabled = _crewedModeEnabled,
+                    CrewedLaunches = _crewedLaunches, CrewedSuccesses = _crewedSuccesses,
+                    EscapeSuccesses = _escapeSuccesses, Reputation = _crewedReputation
                 }
             };
             if (_pendingOfflineOffer != null)
@@ -673,6 +710,13 @@ namespace Starbase.Simulation.Pipeline
                 || savedRecovery.LaunchProgress < 0 || savedRecovery.LaunchProgress >= _rules.PrecisionRecovery.Charge.LaunchesPerCharge
                 || savedRecovery.ComboCount < 0)
             { throw new SaveFormatException("Saved precision recovery state is outside configured ranges."); }
+            SaveCrewedProgramData savedCrew = snapshot.CrewedProgram;
+            if (savedCrew == null || savedCrew.CrewedLaunches < 0L || savedCrew.CrewedSuccesses < 0L
+                || savedCrew.EscapeSuccesses < 0L || savedCrew.CrewedSuccesses > savedCrew.CrewedLaunches
+                || savedCrew.EscapeSuccesses > savedCrew.CrewedLaunches - savedCrew.CrewedSuccesses
+                || double.IsNaN(savedCrew.Reputation) || double.IsInfinity(savedCrew.Reputation) || savedCrew.Reputation < 0.0
+                || (savedCrew.CrewedModeEnabled && (!savedCrew.HasCrewPod || !savedCrew.HasEscapeTower)))
+            { throw new SaveFormatException("Saved crewed program state is invalid."); }
             OfflineEarningsOffer pending = null;
             if (ledger.Pending != null)
             {
@@ -698,6 +742,13 @@ namespace Starbase.Simulation.Pipeline
                 _recoveryCharges = savedRecovery.StoredCharges;
                 _recoveryLaunchProgress = savedRecovery.LaunchProgress;
                 _recoveryComboCount = savedRecovery.ComboCount;
+                HasCrewPod = savedCrew.HasCrewPod;
+                HasEscapeTower = savedCrew.HasEscapeTower;
+                _crewedModeEnabled = savedCrew.CrewedModeEnabled;
+                _crewedLaunches = savedCrew.CrewedLaunches;
+                _crewedSuccesses = savedCrew.CrewedSuccesses;
+                _escapeSuccesses = savedCrew.EscapeSuccesses;
+                _crewedReputation = savedCrew.Reputation;
                 EngineLevel = snapshot.Modules.Engine;
                 TankLevel = snapshot.Modules.Tank;
                 FairingLevel = snapshot.Modules.Fairing;
@@ -739,10 +790,63 @@ namespace Starbase.Simulation.Pipeline
             PadSafetyLevel = RequireLevel(padSafety, nameof(padSafety));
         }
 
-        public void ConfigureCrewManifest(bool hasCrewPod, bool hasEscapeTower)
+        public CrewedCertificationFailure EvaluateCrewedCertification(RocketConfig rocket)
         {
-            HasCrewPod = hasCrewPod;
-            HasEscapeTower = hasEscapeTower;
+            if (rocket == null) { throw new ArgumentNullException(nameof(rocket)); }
+            if (!rocket.SupportsCrew) { return CrewedCertificationFailure.UnsupportedGeneration; }
+            double reliability = EvaluatePerformance(rocket, false).Reliability;
+            if (reliability < _rules.CrewedReliabilityThreshold) { return CrewedCertificationFailure.ReliabilityBelowThreshold; }
+            if (!HasCrewPod) { return CrewedCertificationFailure.MissingCrewPod; }
+            if (!HasEscapeTower) { return CrewedCertificationFailure.MissingEscapeTower; }
+            return CrewedCertificationFailure.None;
+        }
+
+        private CrewedCertificationFailure CertificationFailure(RocketConfig rocket)
+        {
+            return EvaluateCrewedCertification(rocket);
+        }
+
+        /// <summary>Buys one flight-proven module in a single cash + science commit. No financing or debt.</summary>
+        public CrewedModulePurchaseResult TryUnlockCrewedModule(CrewedModuleKind module)
+        {
+            if (module != CrewedModuleKind.CrewPod && module != CrewedModuleKind.EscapeTower)
+            { throw new ArgumentOutOfRangeException(nameof(module)); }
+            if ((module == CrewedModuleKind.CrewPod && HasCrewPod) || (module == CrewedModuleKind.EscapeTower && HasEscapeTower))
+            { return CrewedModulePurchaseResult.AlreadyOwned; }
+            CrewedResearchRules research = _rules.CrewedProgram.Research;
+            BigDouble cashCost = research.CashCost(module);
+            double scienceCost = research.ScienceCost(module);
+            if (_economy.Cash < cashCost) { return CrewedModulePurchaseResult.InsufficientCash; }
+            if (_economy.Science < scienceCost) { return CrewedModulePurchaseResult.InsufficientScience; }
+            if (!_economy.TryDebit(cashCost) || !_economy.TryDebitScience(scienceCost))
+            { throw new InvalidOperationException("Crewed module purchase failed after preflight checks."); }
+            if (module == CrewedModuleKind.CrewPod) { HasCrewPod = true; } else { HasEscapeTower = true; }
+            Action<CrewedModuleKind> purchased = OnCrewedModulePurchased;
+            if (purchased != null) { purchased(module); }
+            NotifyPersistentStateChanged();
+            return CrewedModulePurchaseResult.Purchased;
+        }
+
+        /// <summary>Disabling is always safe; enabling revalidates all three gates without changing loadout.</summary>
+        public CrewedCertificationFailure TrySetCrewedMode(bool enabled)
+        {
+            if (!enabled)
+            {
+                if (_crewedModeEnabled)
+                {
+                    _crewedModeEnabled = false;
+                    NotifyPersistentStateChanged();
+                }
+                return CrewedCertificationFailure.None;
+            }
+            CrewedCertificationFailure failure = EvaluateCrewedCertification(_activeRocket);
+            if (failure != CrewedCertificationFailure.None) { return failure; }
+            if (!_crewedModeEnabled)
+            {
+                _crewedModeEnabled = true;
+                NotifyPersistentStateChanged();
+            }
+            return CrewedCertificationFailure.None;
         }
 
         public void ConfigureFairingLevel(double fairing)
@@ -808,7 +912,14 @@ namespace Starbase.Simulation.Pipeline
 
         private void HandleRocketAssembled(RocketInstance rocket, BigDouble assemblyCost, double completedAtSec)
         {
-            rocket.AutomaticHeightKm = EvaluatePerformance(rocket.Definition, false).AutomaticHeightKm;
+            RocketPerformanceResult automatic = EvaluatePerformance(rocket.Definition, false);
+            rocket.AutomaticHeightKm = automatic.AutomaticHeightKm;
+            bool crewed = _crewedModeEnabled && automatic.CanLaunchCrewed;
+            rocket.Crewed = crewed;
+            rocket.CrewCount = crewed ? CrewedComplement : 0;
+            rocket.CrewedReliability = crewed ? automatic.Reliability : 0.0;
+            rocket.CrewedRevenueMultiplier = crewed
+                ? _rules.CrewedProgram.Revenue.MultiplierFor(rocket.Definition.Tier, automatic.Reliability) : 1.0;
             rocket.BaseLaunchValue = ComputeLaunchValue(rocket);
             rocket.SupportsRecoveryInUse = rocket.Definition.SupportsRecovery;
             if (!Launch.TryEnqueue(rocket))
@@ -826,10 +937,35 @@ namespace Starbase.Simulation.Pipeline
         private void HandleRocketLaunched(RocketInstance rocket, int padSlot, double launchedAtSec)
         {
             RegisterAutomaticLaunch();
+            CrewEscapeTriggeredEventArgs escape = null;
+            if (rocket.Crewed)
+            {
+                _crewedLaunches++;
+                double failureProbability = 1.0 - rocket.CrewedReliability;
+                double draw = _random.NextUnit();
+                if (draw < failureProbability)
+                {
+                    if (!Launch.AbortFlight(rocket))
+                    { throw new InvalidOperationException("Crewed abort could not release the active flight."); }
+                    rocket.CrewedEscapeAborted = true;
+                    EscapeSystemRules las = _rules.CrewedProgram.EscapeSystem;
+                    BigDouble insurance = rocket.BaseLaunchValue * BigDouble.FromDouble(las.InsurancePayoutCoefficient);
+                    _economy.Credit(insurance);
+                    _economy.CreditScience(las.SafetyTelemetryScience);
+                    _escapeSuccesses++;
+                    escape = new CrewEscapeTriggeredEventArgs(rocket, rocket.CrewedReliability, failureProbability,
+                        draw, insurance, las.SafetyTelemetryScience, launchedAtSec, _escapeSuccesses);
+                }
+            }
             EventHandler<RocketLaunchedEventArgs> handler = OnRocketLaunched;
             if (handler != null)
             {
                 handler(this, new RocketLaunchedEventArgs(rocket, padSlot, launchedAtSec));
+            }
+            if (escape != null)
+            {
+                EventHandler<CrewEscapeTriggeredEventArgs> escaped = OnCrewEscapeTriggered;
+                if (escaped != null) { escaped(this, escape); }
             }
             NotifyPersistentStateChanged();
         }
@@ -848,10 +984,26 @@ namespace Starbase.Simulation.Pipeline
         private void HandleLaunchStageRevenue(LaunchStageRevenueEventArgs args)
         {
             _economy.Credit(args.Amount);
+            CrewedMissionCompletedEventArgs completed = null;
+            if (args.IsFinalStage && args.Rocket.Crewed && !args.Rocket.CrewedEscapeAborted && !args.Rocket.CrewedSuccessRewarded)
+            {
+                args.Rocket.CrewedSuccessRewarded = true;
+                CrewedSuccessRewardRules rewards = _rules.CrewedProgram.SuccessRewards;
+                _economy.CreditScience(rewards.Science);
+                _crewedReputation += rewards.Reputation;
+                _crewedSuccesses++;
+                completed = new CrewedMissionCompletedEventArgs(args.Rocket, args.Rocket.CrewedRevenueMultiplier,
+                    rewards.Reputation, rewards.Science, args.Amount, args.EventTimeSec, _crewedSuccesses);
+            }
             EventHandler<LaunchStageRevenueEventArgs> handler = OnLaunchStageRevenue;
             if (handler != null)
             {
                 handler(this, args);
+            }
+            if (completed != null)
+            {
+                EventHandler<CrewedMissionCompletedEventArgs> done = OnCrewedMissionCompleted;
+                if (done != null) { done(this, completed); }
             }
 
             ReportFlightProgress(args);
@@ -964,7 +1116,8 @@ namespace Starbase.Simulation.Pipeline
 
         private BigDouble ComputeLaunchValue(RocketInstance rocket)
         {
-            return ComputeLaunchValue(rocket.Definition, rocket.QualityMultiplier);
+            BigDouble value = ComputeLaunchValue(rocket.Definition, rocket.QualityMultiplier);
+            return rocket.Crewed ? value * BigDouble.FromDouble(rocket.CrewedRevenueMultiplier) : value;
         }
 
         private BigDouble ComputeLaunchValue(RocketConfig rocket, BigDouble qualityMultiplier)

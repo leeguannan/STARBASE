@@ -32,14 +32,15 @@ namespace Starbase.Tests.EditMode
         public static PipelineOrchestrator Create(
             BigDouble? initialCash = null,
             IRandomSource random = null,
-            bool includeMilestones = true)
+            bool includeMilestones = true,
+            EconomyState economy = null)
         {
             return new PipelineOrchestrator(
                 Rockets,
                 Facilities,
                 Rules,
                 includeMilestones ? Milestones : null,
-                null,
+                economy,
                 random,
                 initialCash ?? BigDouble.FromLong(1000));
         }

@@ -88,6 +88,9 @@ namespace Starbase.Presentation
             _recoveryOverlay.Controller.OnCue += HandleRecoveryCue;
             _hud.ManualFlightRequested += HandleHudManualFlightRequested;
             _hud.RecoveryRequested += HandleHudRecoveryRequested;
+            orchestrator.OnRocketLaunched += HandleCrewedNominalLaunch;
+            orchestrator.OnCrewEscapeTriggered += HandleCrewEscapeTriggered;
+            orchestrator.OnCrewedMissionCompleted += HandleCrewedMissionCompleted;
             _boundOrchestrator = orchestrator;
             _hud.RequestRefresh();
         }
@@ -159,6 +162,12 @@ namespace Starbase.Presentation
                 _saveManager.Dispose();
                 _saveManager = null;
             }
+            if (_boundOrchestrator != null)
+            {
+                _boundOrchestrator.OnRocketLaunched -= HandleCrewedNominalLaunch;
+                _boundOrchestrator.OnCrewEscapeTriggered -= HandleCrewEscapeTriggered;
+                _boundOrchestrator.OnCrewedMissionCompleted -= HandleCrewedMissionCompleted;
+            }
             _boundOrchestrator = null;
             if (_hud != null)
             {
@@ -206,6 +215,31 @@ namespace Starbase.Presentation
         private void HandleHudRecoveryRequested()
         {
             StartPrecisionRecovery();
+        }
+
+        private void HandleCrewedNominalLaunch(object sender, RocketLaunchedEventArgs e)
+        {
+            if (e == null || e.Rocket == null || !e.Rocket.Crewed || e.Rocket.CrewedEscapeAborted) { return; }
+            if (_hud != null) { _hud.AnnounceCrewedNominalLaunch(e.Rocket); }
+            if (_platform != null) { _platform.VibrateShort(HapticStyle.Medium); }
+        }
+
+        private void HandleCrewEscapeTriggered(object sender, CrewEscapeTriggeredEventArgs e)
+        {
+            if (e == null) { return; }
+            if (_hud != null) { _hud.AnnounceCrewEscape(e); }
+            if (_platform != null)
+            {
+                _platform.VibrateShort(HapticStyle.Heavy);
+                _platform.VibrateShort(HapticStyle.Heavy);
+            }
+        }
+
+        private void HandleCrewedMissionCompleted(object sender, CrewedMissionCompletedEventArgs e)
+        {
+            if (e == null) { return; }
+            if (_hud != null) { _hud.AnnounceCrewedMissionComplete(e); }
+            if (_platform != null) { _platform.VibrateShort(HapticStyle.Medium); }
         }
 
         private void HandleRecoveryCue(RecoveryCue cue)

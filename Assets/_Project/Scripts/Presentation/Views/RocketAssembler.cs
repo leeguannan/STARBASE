@@ -52,6 +52,16 @@ namespace Starbase.Presentation.Views
             rig.FairingBand = Part(rig.FairingSocket, "PayloadBand", PrimitiveType.Cylinder, new Vector3(0f, 0.035f, 0f), new Vector3(0.40f, 0.055f, 0.40f), _materials.Orange);
             rig.FairingShell.SetActive(true);
             rig.FairingBand.SetActive(true);
+            // Human-rated hardware is welded into the rig once at pool warm-up.
+            // Crewed flights only switch these sockets; no geometry is created in flight.
+            rig.CrewPod = Part(rig.FairingSocket, "CrewPod", PrimitiveType.Sphere, new Vector3(0f, 0.19f, 0f), new Vector3(0.34f, 0.36f, 0.34f), _materials.Titanium);
+            rig.CrewPortholeRing = Part(rig.FairingSocket, "CrewPortholeRing", PrimitiveType.Cylinder, new Vector3(0f, 0.20f, 0f), new Vector3(0.36f, 0.032f, 0.36f), _materials.Cyan);
+            rig.LaunchAbortTower = Part(rig.FairingSocket, "LaunchAbortTower", PrimitiveType.Cylinder, new Vector3(0f, 0.53f, 0f), new Vector3(0.085f, 0.21f, 0.085f), _materials.Orange);
+            rig.LaunchAbortTip = Part(rig.FairingSocket, "LaunchAbortTip", PrimitiveType.Sphere, new Vector3(0f, 0.78f, 0f), new Vector3(0.095f, 0.105f, 0.095f), _materials.Amber);
+            rig.CrewPod.SetActive(false);
+            rig.CrewPortholeRing.SetActive(false);
+            rig.LaunchAbortTower.SetActive(false);
+            rig.LaunchAbortTip.SetActive(false);
 
             rig.GridFinPort = Part(rig.GridFinsSocket, "TitaniumGridFinPort", PrimitiveType.Cube, new Vector3(-0.31f, 0f, 0f), new Vector3(0.24f, 0.045f, 0.25f), _materials.DarkSteel);
             rig.GridFinStarboard = Part(rig.GridFinsSocket, "TitaniumGridFinStarboard", PrimitiveType.Cube, new Vector3(0.31f, 0f, 0f), new Vector3(0.24f, 0.045f, 0.25f), _materials.DarkSteel);
@@ -76,7 +86,7 @@ namespace Starbase.Presentation.Views
 
         /// <summary>Applies integer thresholds and continuous stretch without constructing or allocating objects.</summary>
         public void Apply(PooledVehicleView view, int tier, double engineLevel, double tankLevel,
-            double fairingLevel, double aerodynamicsLevel, double avionicsLevel)
+            double fairingLevel, double aerodynamicsLevel, double avionicsLevel, bool crewed = false)
         {
             RocketRig rig = view.Rig;
             if (rig == null) { return; }
@@ -92,8 +102,8 @@ namespace Starbase.Presentation.Views
             bool sensor = avionicsLevel >= _config.SensorRingLevel;
             int fairingStretchLevel = Math.Max(0, (int)Math.Floor(fairingLevel - 1.0));
             double fairingStretch = Math.Min(_config.MaxFairingStretch, 1.0 + _config.FairingStretchPerLevel * fairingStretchLevel);
-            if (rig.Matches(tier, engine, boosters, tankStretch, fairingBand, fairingStretch, fins, titanium, antenna, sensor)) { return; }
-            rig.Store(tier, engine, boosters, tankStretch, fairingBand, fairingStretch, fins, titanium, antenna, sensor);
+            if (rig.Matches(tier, engine, boosters, tankStretch, fairingBand, fairingStretch, fins, titanium, antenna, sensor, crewed)) { return; }
+            rig.Store(tier, engine, boosters, tankStretch, fairingBand, fairingStretch, fins, titanium, antenna, sensor, crewed);
 
             float hullWidth = (float)_config.HullWidthForTier(tier);
             float hullHeight = (float)_config.HullHeightForTier(tier);
@@ -135,6 +145,29 @@ namespace Starbase.Presentation.Views
             rig.FairingShell.transform.localPosition = new Vector3(0f, shellY * 0.50f, 0f);
             rig.FairingBand.transform.localScale = new Vector3(shellX + 0.025f, 0.055f, shellX + 0.025f);
             rig.FairingBand.GetComponent<MeshRenderer>().sharedMaterial = fairingBand > 0 ? _materials.Amber : _materials.Orange;
+            // Human-rating appearance: a titanium capsule with an illuminated porthole ring
+            // and an orange launch-abort tower replaces the cargo fairing on the same socket.
+            rig.FairingShell.SetActive(!crewed);
+            rig.FairingBand.SetActive(!crewed);
+            rig.CrewPod.SetActive(crewed);
+            rig.CrewPortholeRing.SetActive(crewed);
+            rig.LaunchAbortTower.SetActive(crewed);
+            rig.LaunchAbortTip.SetActive(crewed);
+            if (crewed)
+            {
+                float podWidth = shellX * 0.96f;
+                float podHeight = shellY * 1.18f;
+                rig.CrewPod.transform.localPosition = new Vector3(0f, podHeight * 0.48f, 0f);
+                rig.CrewPod.transform.localScale = new Vector3(podWidth, podHeight, podWidth);
+                rig.CrewPortholeRing.transform.localPosition = new Vector3(0f, podHeight * 0.55f, 0f);
+                rig.CrewPortholeRing.transform.localScale = new Vector3(podWidth * 1.035f, Math.Max(0.026f, podHeight * 0.075f), podWidth * 1.035f);
+                float towerBase = podHeight * 0.92f;
+                float towerHeight = shellY * 0.62f;
+                rig.LaunchAbortTower.transform.localPosition = new Vector3(0f, towerBase + towerHeight, 0f);
+                rig.LaunchAbortTower.transform.localScale = new Vector3(podWidth * 0.25f, towerHeight, podWidth * 0.25f);
+                rig.LaunchAbortTip.transform.localPosition = new Vector3(0f, towerBase + towerHeight * 2f + shellY * 0.045f, 0f);
+                rig.LaunchAbortTip.transform.localScale = Vector3.one * (podWidth * 0.28f);
+            }
 
             rig.GridFinPort.SetActive(fins);
             rig.GridFinStarboard.SetActive(fins);

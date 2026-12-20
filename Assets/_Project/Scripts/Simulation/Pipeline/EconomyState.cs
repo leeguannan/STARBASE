@@ -71,6 +71,15 @@ namespace Starbase.Simulation.Pipeline
             Science = next;
         }
 
+        /// <summary>Atomic research spend; callers check all costs before committing.</summary>
+        public bool TryDebitScience(double amount)
+        {
+            double validated = ValidateNonNegativeFinite(amount, nameof(amount));
+            if (Science < validated) { return false; }
+            Science -= validated;
+            return true;
+        }
+
         internal void MultiplyMilestoneIncome(double multiplier)
         {
             if (double.IsNaN(multiplier) || double.IsInfinity(multiplier) || multiplier <= 0.0)

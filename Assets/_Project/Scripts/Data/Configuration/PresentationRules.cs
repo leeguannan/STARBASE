@@ -79,13 +79,14 @@ namespace Starbase.Data.Configuration
 
     public sealed class PresentationPoolConfig
     {
-        internal PresentationPoolConfig(int rocketCount, int boosterCount, int mistCount, int burstCount, int popupCount)
-        { RocketCount = rocketCount; BoosterCount = boosterCount; MistCount = mistCount; BurstCount = burstCount; PopupCount = popupCount; }
+        internal PresentationPoolConfig(int rocketCount, int boosterCount, int mistCount, int burstCount, int popupCount, int crewEscapeCount)
+        { RocketCount = rocketCount; BoosterCount = boosterCount; MistCount = mistCount; BurstCount = burstCount; PopupCount = popupCount; CrewEscapeCount = crewEscapeCount; }
         public int RocketCount { get; private set; }
         public int BoosterCount { get; private set; }
         public int MistCount { get; private set; }
         public int BurstCount { get; private set; }
         public int PopupCount { get; private set; }
+        public int CrewEscapeCount { get; private set; }
     }
 
     public sealed class PresentationHudConfig
@@ -334,7 +335,8 @@ namespace Starbase.Data.Configuration
 
             var pc = new PresentationPoolConfig(
                 PoolCount(pools, "rocketCount", Path + ".pools"), PoolCount(pools, "boosterCount", Path + ".pools"),
-                PoolCount(pools, "mistCount", Path + ".pools"), PoolCount(pools, "burstCount", Path + ".pools"), PoolCount(pools, "popupCount", Path + ".pools"));
+                PoolCount(pools, "mistCount", Path + ".pools"), PoolCount(pools, "burstCount", Path + ".pools"), PoolCount(pools, "popupCount", Path + ".pools"),
+                PoolCount(pools, "crewEscapeCount", Path + ".pools"));
 
             var hc = new PresentationHudConfig(
                 Hf(hud, "referenceWidth", Path), Hf(hud, "referenceHeight", Path), Hf(hud, "sideMargin", Path), Hf(hud, "topMargin", Path), Hf(hud, "bottomMargin", Path),

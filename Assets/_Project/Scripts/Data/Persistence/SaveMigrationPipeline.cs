@@ -19,7 +19,7 @@ namespace Starbase.Data.Persistence
     /// <summary>Ordered, in-memory schema upgrades; no I/O and no implicit economy rewards.</summary>
     public sealed class SaveMigrationPipeline
     {
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
         private readonly ISaveMigration[] _migrations;
 
         public SaveMigrationPipeline(IEnumerable<ISaveMigration> migrations)
@@ -40,7 +40,10 @@ namespace Starbase.Data.Persistence
 
         public static SaveMigrationPipeline CreateDefault()
         {
-            return new SaveMigrationPipeline(new ISaveMigration[] { new LegacyV0ToV1Migration(), new V1ToV2PrecisionRecoveryMigration() });
+            return new SaveMigrationPipeline(new ISaveMigration[]
+            {
+                new LegacyV0ToV1Migration(), new V1ToV2PrecisionRecoveryMigration(), new V2ToV3CrewedProgramMigration()
+            });
         }
 
         public SaveData Migrate(SaveData save)
@@ -94,6 +97,19 @@ namespace Starbase.Data.Persistence
             {
                 if (save.PrecisionRecovery == null) { save.PrecisionRecovery = new SavePrecisionRecoveryData(); }
                 save.SchemaVersion = 2;
+            }
+        }
+
+        private sealed class V2ToV3CrewedProgramMigration : ISaveMigration
+        {
+            public int FromVersion { get { return 2; } }
+            public int ToVersion { get { return 3; } }
+            public void Apply(SaveData save)
+            {
+                // Human rating did not exist before v3. Never adopt an injected section
+                // from an older document: every legacy profile starts uncertified.
+                save.CrewedProgram = new SaveCrewedProgramData();
+                save.SchemaVersion = 3;
             }
         }
     }

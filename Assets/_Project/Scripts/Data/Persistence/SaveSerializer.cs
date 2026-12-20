@@ -19,7 +19,8 @@ namespace Starbase.Data.Persistence
                 throw new SaveFormatException("Only the current schema can be written.");
             }
             if (save.Economy == null || save.Vab == null || save.Launch == null || save.Recovery == null ||
-                save.Modules == null || save.Milestones == null || save.Offline == null || save.PrecisionRecovery == null)
+                save.Modules == null || save.Milestones == null || save.Offline == null || save.PrecisionRecovery == null
+                || save.CrewedProgram == null)
             {
                 throw new SaveFormatException("Save data contains a missing required section.");
             }
@@ -64,7 +65,15 @@ namespace Starbase.Data.Persistence
             }
             b.Append("},\"precisionRecovery\":{\"storedCharges\":").Append(Int(save.PrecisionRecovery.StoredCharges));
             b.Append(",\"launchProgress\":").Append(Int(save.PrecisionRecovery.LaunchProgress));
-            b.Append(",\"comboCount\":").Append(Int(save.PrecisionRecovery.ComboCount)).Append("}}");
+            b.Append(",\"comboCount\":").Append(Int(save.PrecisionRecovery.ComboCount));
+            SaveCrewedProgramData crew = save.CrewedProgram;
+            b.Append("},\"crewedProgram\":{\"hasCrewPod\":").Append(crew.HasCrewPod ? "true" : "false");
+            b.Append(",\"hasEscapeTower\":").Append(crew.HasEscapeTower ? "true" : "false");
+            b.Append(",\"crewedModeEnabled\":").Append(crew.CrewedModeEnabled ? "true" : "false");
+            b.Append(",\"crewedLaunches\":").Append(Long(crew.CrewedLaunches));
+            b.Append(",\"crewedSuccesses\":").Append(Long(crew.CrewedSuccesses));
+            b.Append(",\"escapeSuccesses\":").Append(Long(crew.EscapeSuccesses));
+            b.Append(",\"reputation\":").Append(Number(crew.Reputation)).Append("}}");
             return b.ToString();
         }
 
@@ -149,6 +158,25 @@ namespace Starbase.Data.Persistence
             {
                 throw new SaveFormatException("save.precisionRecovery is required.");
             }
+            JsonValue crewed;
+            if (version >= 3 && root.TryGetProperty("crewedProgram", out crewed) && crewed.Kind != JsonValueKind.Null)
+            {
+                crewed = Object(root, "crewedProgram", "save");
+                data.CrewedProgram = new SaveCrewedProgramData
+                {
+                    HasCrewPod = Boolean(crewed, "hasCrewPod", "crewedProgram"),
+                    HasEscapeTower = Boolean(crewed, "hasEscapeTower", "crewedProgram"),
+                    CrewedModeEnabled = Boolean(crewed, "crewedModeEnabled", "crewedProgram"),
+                    CrewedLaunches = Integer64(crewed, "crewedLaunches", "crewedProgram"),
+                    CrewedSuccesses = Integer64(crewed, "crewedSuccesses", "crewedProgram"),
+                    EscapeSuccesses = Integer64(crewed, "escapeSuccesses", "crewedProgram"),
+                    Reputation = Number(crewed, "reputation", "crewedProgram")
+                };
+            }
+            else if (version >= 3)
+            {
+                throw new SaveFormatException("save.crewedProgram is required.");
+            }
             try { return Migrations.Migrate(data); }
             catch (SaveFormatException) { throw; }
             catch (Exception exception) { throw new SaveFormatException("Save migration failed: " + exception.Message, exception); }
@@ -195,6 +223,13 @@ namespace Starbase.Data.Persistence
             JsonValue value = Required(owner, name, path);
             if (value.Kind != JsonValueKind.String) { throw new SaveFormatException(path + "." + name + " must be a string."); }
             return value.GetString();
+        }
+
+        private static bool Boolean(JsonValue owner, string name, string path)
+        {
+            JsonValue value = Required(owner, name, path);
+            if (value.Kind != JsonValueKind.Boolean) { throw new SaveFormatException(path + "." + name + " must be a boolean."); }
+            return value.GetBoolean();
         }
 
         private static double Number(JsonValue owner, string name, string path)

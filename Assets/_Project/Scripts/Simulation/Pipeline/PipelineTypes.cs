@@ -61,6 +61,13 @@ namespace Starbase.Simulation.Pipeline
         public double QualityMultiplier { get; private set; }
         public BigDouble BaseLaunchValue { get; internal set; }
         public bool SupportsRecoveryInUse { get; internal set; }
+        /// <summary>True only for a vehicle assembled while certified crewed mode was active.</summary>
+        public bool Crewed { get; internal set; }
+        public int CrewCount { get; internal set; }
+        public double CrewedReliability { get; internal set; }
+        public double CrewedRevenueMultiplier { get; internal set; } = 1.0;
+        public bool CrewedEscapeAborted { get; internal set; }
+        internal bool CrewedSuccessRewarded { get; set; }
         /// <summary>Automatic flight altitude captured when this vehicle left its assembly bay.</summary>
         public double AutomaticHeightKm { get; internal set; }
     }

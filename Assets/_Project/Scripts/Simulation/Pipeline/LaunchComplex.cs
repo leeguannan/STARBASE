@@ -123,6 +123,28 @@ namespace Starbase.Simulation.Pipeline
             return true;
         }
 
+        /// <summary>
+        /// Removes an in-flight mission before its next stage payout. The pad cooldown
+        /// continues; the pooled flight record is released for reuse.
+        /// </summary>
+        public bool AbortFlight(RocketInstance rocket)
+        {
+            if (rocket == null) { throw new ArgumentNullException(nameof(rocket)); }
+            for (int i = 0; i < _flights.Count; i++)
+            {
+                ActiveFlight flight = _flights[i];
+                if (!ReferenceEquals(flight.Rocket, rocket)) { continue; }
+                _flights.RemoveAt(i);
+                flight.Rocket = null;
+                flight.MissionValue = BigDouble.Zero;
+                flight.ElapsedSec = 0.0;
+                flight.NextStageIndex = 0;
+                _flightPool.Push(flight);
+                return true;
+            }
+            return false;
+        }
+
         public void Tick(double deltaTime)
         {
             ValidateDeltaTime(deltaTime);
