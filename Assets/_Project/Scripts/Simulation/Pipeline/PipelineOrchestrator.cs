@@ -1100,8 +1100,17 @@ namespace Starbase.Simulation.Pipeline
             { throw new SaveFormatException("Saved rocket module levels are outside configured ranges."); }
             if (Milestones == null || !Milestones.CanRestore(snapshot.Milestones.MaxAltitudeReachedKm, snapshot.Milestones.UnlockedMilestoneIds))
             { throw new SaveFormatException("Saved milestone progress is invalid."); }
-            if (selected.Tier > 1 && !Milestones.IsUnlocked(selected.UnlockMilestoneId))
-            { throw new SaveFormatException("Saved active rocket is still locked by milestone progress."); }
+            if (selected.Tier > 1)
+            {
+                bool generationUnlocked = false;
+                for (int i = 0; i < snapshot.Milestones.UnlockedMilestoneIds.Count; i++)
+                {
+                    if (string.Equals(snapshot.Milestones.UnlockedMilestoneIds[i], selected.UnlockMilestoneId, StringComparison.Ordinal))
+                    { generationUnlocked = true; break; }
+                }
+                if (!generationUnlocked)
+                { throw new SaveFormatException("Saved active rocket is still locked by milestone progress."); }
+            }
             SaveOfflineLedgerData ledger = snapshot.Offline;
             if (ledger.NextOfferSequence < 1L || ledger.LastClaimedOfferId == null)
             { throw new SaveFormatException("Saved offline ledger is invalid."); }

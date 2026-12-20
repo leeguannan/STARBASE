@@ -18,6 +18,7 @@ internal static class Program
             TestRewardCompletionAndSlotReuse();
             TestAdRequestGuards();
             TestRewardFailurePaths();
+            TestPlacementConfiguration();
             TestShareAndHapticsAndGc();
             TestLifecycle();
             Console.WriteLine(
@@ -226,6 +227,34 @@ internal static class Program
         Check(Joined(loadFail) == "False", "SDK Show failure denies once");
         failAd.Close(true);
         Check(loadFail.Count == 1, "late close after Show failure cannot grant reward");
+    }
+
+    private static void TestPlacementConfiguration()
+    {
+        WeChatPlatformService service = NewReadyService();
+        Check(service is IRewardedPlacementConfigurator, "WeChat service exposes the host ad-unit configurator contract");
+        IRewardedPlacementConfigurator configurator = service;
+        configurator.ConfigureAdUnits(new Dictionary<string, string>
+        {
+            { "offline_earnings_x2", "adunit-formal-offline" },
+            { "facility_overclock_15m", "  adunit-formal-overclock  " },
+            { "flight_reward_x2", "   " },
+            { "contract_refresh", null }
+        });
+        List<RewardedAdResult> missing = new List<RewardedAdResult>();
+        service.RequestRewardedAd("flight_reward_x2", missing.Add);
+        service.RequestRewardedAd("contract_refresh", missing.Add);
+        service.RequestRewardedAd("unknown_placement", missing.Add);
+        Check(string.Join(",", missing) == "Unavailable,Unavailable,Unavailable" && WxApi.CreatedAds.Count == 0,
+            "unconfigured placement keys settle Unavailable without creating SDK ads");
+
+        List<RewardedAdResult> mapped = new List<RewardedAdResult>();
+        service.RequestRewardedAd("facility_overclock_15m", mapped.Add);
+        Check(WxApi.CreatedAds.Count == 1 && WxApi.CreatedAds[0].AdUnitId == "adunit-formal-overclock" && mapped.Count == 0,
+            "placement key resolves to the trimmed configured WX ad unit id");
+        Check(WxApi.CreatedAds[0].LoadCalls == 1, "configured placement begins the normal rewarded load");
+        WxApi.CreatedAds[0].FailLoad();
+        Check(string.Join(",", mapped) == "LoadFailed", "structured LoadFailed maps a load failure without rewarding");
     }
 
     private static void TestShareAndHapticsAndGc()

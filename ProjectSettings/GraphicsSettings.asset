@@ -37,8 +37,9 @@ GraphicsSettings:
   - {fileID: 10783, guid: 0000000000000000f000000000000000, type: 0}
   - {fileID: 4800000, guid: 8d2bb70cbf9db8d4da26e15b26e74248, type: 3}
   - {fileID: 4800000, guid: 650dd9526735d5b46b79224bc6e94025, type: 3}
-  - {fileID: 4800000, guid: Dn1J5nmoUXoXvauXCwf6deJ+yjeLijQnUc2EyK4wJHi4zTRwIsumeyo=, type: 3}
-  m_PreloadedShaders: []
+  - {fileID: 0}
+  m_PreloadedShaders:
+  - {fileID: 20000000, guid: 602233cb550d34f0ba85905dc15fbe60, type: 2}
   m_PreloadShadersBatchTimeLimit: -1
   m_SpritesDefaultMaterial: {fileID: 10754, guid: 0000000000000000f000000000000000, type: 0}
   m_CustomRenderPipeline: {fileID: 11400000, guid: aa343581e4b9f44c2bc05eacd8c69b79, type: 2}
@@ -62,8 +63,8 @@ GraphicsSettings:
   m_FogKeepExp2: 1
   m_AlbedoSwatchInfos: []
   m_ModelImportDefaultMaterial: {fileID: 0}
-  m_LightsUseLinearIntensity: 0
-  m_LightsUseColorTemperature: 0
+  m_LightsUseLinearIntensity: 1
+  m_LightsUseColorTemperature: 1
   m_DefaultRenderingLayerMask: 1
   m_LogWhenShaderIsCompiled: 0
   m_NoExactGfxBuffer: 0

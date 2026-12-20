@@ -108,6 +108,7 @@ namespace Starbase.Presentation.Runtime
                 GameConfigDocuments documents = new GameConfigDocuments(_texts[0], _texts[1], _texts[2], _texts[3], _texts[4], _texts[5], _texts[6]);
                 PresentationRules presentation;
                 PipelineOrchestrator orchestrator = GameBootFactory.CreateOrchestrator(documents, out presentation, RandomSource);
+                ConfigureRewardedPlacements(_platform, orchestrator.Rules.Monetization);
                 _runtime.Prepare(presentation);
                 SaveManager saveManager = new SaveManager(orchestrator, _platform, presentation);
                 _runtime.Bind(orchestrator, saveManager, _platform);
@@ -120,6 +121,23 @@ namespace Starbase.Presentation.Runtime
                 if (completed != null) { completed(orchestrator); }
             }
             catch (Exception exception) { Fail(exception.Message); }
+        }
+
+        /// <summary>
+        /// Bridges external monetization.adUnitIds to a vendor host before gameplay can request an ad.
+        /// Empty entries are intentionally omitted by the host, so an unconfigured placement stays Unavailable.
+        /// </summary>
+        private static void ConfigureRewardedPlacements(IPlatformService platform, MonetizationConfig monetization)
+        {
+            IRewardedPlacementConfigurator configurator = platform as IRewardedPlacementConfigurator;
+            if (configurator == null || monetization == null) { return; }
+            Dictionary<string, string> mapping = new Dictionary<string, string>(RewardPlacements.All.Length, StringComparer.Ordinal);
+            for (int i = 0; i < RewardPlacements.All.Length; i++)
+            {
+                string placement = RewardPlacements.All[i];
+                mapping[placement] = monetization.AdUnitId(placement);
+            }
+            configurator.ConfigureAdUnits(mapping);
         }
 
         private void Fail(string message)

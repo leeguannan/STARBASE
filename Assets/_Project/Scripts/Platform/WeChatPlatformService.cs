@@ -10,7 +10,7 @@ namespace Starbase.Platform
     /// This file is compiled only into the WeChat Mini Game player, never in the Editor or CI.
     /// All vendor failures are mapped to structured results and never thrown into gameplay code.
     /// </summary>
-    public sealed class WeChatPlatformService : IPlatformService
+    public sealed class WeChatPlatformService : IPlatformService, IRewardedPlacementConfigurator
     {
         private const int SdkReadyCode = 200;
         private const int DefaultShareQueryLength = 256;

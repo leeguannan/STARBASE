@@ -68,6 +68,19 @@ TEST_ALLOWED_REFERENCES = TEST_REQUIRED_REFERENCES | {
     "Starbase.Platform",
 }
 
+# M5-T2 release tooling is editor-only and never ships in the runtime player.
+# Its test assembly may reference only that tooling plus Unity's test/TMP APIs.
+EDITOR_TOOL_ASSEMBLIES = {
+    "Starbase.Editor": {
+        "path": "Assets/_Project/Scripts/Editor/Release/Starbase.Editor.asmdef",
+        "references": {"Unity.TextMeshPro"},
+    },
+    "Starbase.Tests.Editor": {
+        "path": "Assets/_Project/Scripts/Tests/Editor/Starbase.Tests.Editor.asmdef",
+        "references": {"Starbase.Editor", "Unity.TextMeshPro", "UnityEngine.TestRunner", "UnityEditor.TestRunner"},
+    },
+}
+
 LAYER_DIRECTORIES = ("Data", "Simulation", "Platform", "Gameplay", "Presentation")
 PURE_LAYERS = {"Data", "Simulation"}
 
@@ -199,7 +212,30 @@ def check_assemblies(errors):
         if not isinstance(constraints, list) or "UNITY_INCLUDE_TESTS" not in constraints:
             errors.append("{}: defineConstraints must include UNITY_INCLUDE_TESTS".format(TEST_ASSEMBLY))
 
-    for name in sorted(set(found) - set(EXPECTED_ASSEMBLIES) - {TEST_ASSEMBLY}):
+    for name, spec in sorted(EDITOR_TOOL_ASSEMBLIES.items()):
+        entry = found.get(name)
+        if entry is None:
+            errors.append("Missing editor assembly definition '{}' at {}".format(name, spec["path"]))
+            continue
+        relative, data = entry
+        if relative != spec["path"]:
+            errors.append("{}: expected at {}, found at {}".format(name, spec["path"], relative))
+        actual = set(data.get("references", []))
+        if actual != spec["references"]:
+            errors.append("{}: editor references must be exactly {} (found {})".format(name, sorted(spec["references"]), sorted(actual)))
+        if data.get("includePlatforms") != ["Editor"]:
+            errors.append("{}: editor tooling must be Editor-only".format(name))
+        if data.get("allowUnsafeCode") is not False:
+            errors.append("{}: unsafe code is forbidden".format(name))
+    tests_editor = found.get("Starbase.Tests.Editor")
+    if tests_editor is not None:
+        data = tests_editor[1]
+        if data.get("overrideReferences") is not True or data.get("precompiledReferences") != ["nunit.framework.dll"]:
+            errors.append("Starbase.Tests.Editor: NUnit must be the only precompiled reference")
+        if data.get("defineConstraints") != ["UNITY_INCLUDE_TESTS"]:
+            errors.append("Starbase.Tests.Editor: defineConstraints must be exactly ['UNITY_INCLUDE_TESTS']")
+
+    for name in sorted(set(found) - set(EXPECTED_ASSEMBLIES) - {TEST_ASSEMBLY} - set(EDITOR_TOOL_ASSEMBLIES)):
         errors.append("Unexpected assembly definition '{}' at {}".format(name, found[name][0]))
 
     return len(found)

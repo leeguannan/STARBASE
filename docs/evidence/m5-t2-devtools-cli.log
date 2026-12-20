@@ -1,0 +1,6 @@
+$ nc -z 127.0.0.1 9420 / automation port scan
+port 9420 exit=1
+port 246 exit=1
+$ installed CLI
+-rwxr-xr-x@ 1 gary  staff  1794 Nov  6 11:06 /Applications/wechatwebdevtools.app/Contents/MacOS/cli
+$ running app
