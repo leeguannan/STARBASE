@@ -18,6 +18,22 @@ namespace Starbase.Data.Configuration
         public double RevenueShare { get; private set; }
     }
 
+    /// <summary>Away-production bounds and payout rates, expressed in pipeline economy seconds.</summary>
+    public sealed class OfflineEarningsConfig
+    {
+        internal OfflineEarningsConfig(double minimumOfflineSec, double maximumOfflineSec, double baseIncomeShare, double rewardedMultiplier)
+        {
+            MinimumOfflineSec = minimumOfflineSec;
+            MaximumOfflineSec = maximumOfflineSec;
+            BaseIncomeShare = baseIncomeShare;
+            RewardedMultiplier = rewardedMultiplier;
+        }
+        public double MinimumOfflineSec { get; private set; }
+        public double MaximumOfflineSec { get; private set; }
+        public double BaseIncomeShare { get; private set; }
+        public double RewardedMultiplier { get; private set; }
+    }
+
     /// <summary>
     /// Data-driven economy rules used by the pipeline simulation. Balance
     /// coefficients live in pipeline.json; the simulation only applies them.
@@ -51,7 +67,8 @@ namespace Starbase.Data.Configuration
             double salvageScience,
             double fairingIncomePerLevel,
             double initialFairingLevel,
-            RocketModuleRules rocketModules)
+            RocketModuleRules rocketModules,
+            OfflineEarningsConfig offlineEarnings)
         {
             SchemaVersion = schemaVersion;
             BottleneckThresholdRatio = bottleneckThresholdRatio;
@@ -80,6 +97,7 @@ namespace Starbase.Data.Configuration
             FairingIncomePerLevel = fairingIncomePerLevel;
             InitialFairingLevel = initialFairingLevel;
             RocketModules = rocketModules;
+            OfflineEarnings = offlineEarnings;
         }
 
         public int SchemaVersion { get; private set; }
@@ -109,6 +127,7 @@ namespace Starbase.Data.Configuration
         public double FairingIncomePerLevel { get; private set; }
         public double InitialFairingLevel { get; private set; }
         public RocketModuleRules RocketModules { get; private set; }
+        public OfflineEarningsConfig OfflineEarnings { get; private set; }
 
         internal static PipelineRules FromJson(JsonValue root, int schemaVersion)
         {
@@ -235,12 +254,24 @@ namespace Starbase.Data.Configuration
                 ConfigFields.Required(root, "rocketModules", Path), Path + ".rocketModules");
             RocketModuleRules rocketModules = RocketModuleRules.FromJson(
                 modules, initialEngine, initialTank, initialFairing, initialAero, initialAvionics);
+            JsonValue offline = ConfigFields.Object(ConfigFields.Required(root, "offlineEarnings", Path), Path + ".offlineEarnings");
+            string offlinePath = Path + ".offlineEarnings";
+            double minimumOffline = ConfigFields.GreaterThan(
+                ConfigFields.Double(offline, "minimumOfflineSec", offlinePath), 0.0, offlinePath + ".minimumOfflineSec");
+            double maximumOffline = ConfigFields.GreaterThan(
+                ConfigFields.Double(offline, "maximumOfflineSec", offlinePath), minimumOffline, offlinePath + ".maximumOfflineSec");
+            double baseShare = ConfigFields.InRange(
+                ConfigFields.Double(offline, "baseIncomeShare", offlinePath), 0.000001, 1.0, offlinePath + ".baseIncomeShare");
+            double rewardedMultiplier = ConfigFields.AtLeast(
+                ConfigFields.Double(offline, "rewardedMultiplier", offlinePath), 1.0, offlinePath + ".rewardedMultiplier");
+            if (rewardedMultiplier > 10.0) { ConfigFields.Fail(offlinePath + ".rewardedMultiplier", "must not exceed 10.0"); }
+            var offlineEarnings = new OfflineEarningsConfig(minimumOffline, maximumOffline, baseShare, rewardedMultiplier);
 
             return new PipelineRules(schemaVersion, threshold, bonus, capacity, Array.AsReadOnly(stages),
                 engineHeight, tankHeight, aeroHeight, autoFactor, reliabilityCap, avionics, aeroReliability,
                 padSafety, crewThreshold, initialEngine, initialTank, initialAero, initialAvionics,
                 initialPadSafety, buildMultiplier, crewMultiplier, boostMultiplier, salvageShare,
-                salvageScience, fairingIncome, initialFairing, rocketModules);
+                salvageScience, fairingIncome, initialFairing, rocketModules, offlineEarnings);
         }
     }
 }

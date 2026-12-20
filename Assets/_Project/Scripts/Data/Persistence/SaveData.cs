@@ -1,0 +1,69 @@
+using System.Collections.Generic;
+
+namespace Starbase.Data.Persistence
+{
+    /// <summary>
+    /// Versioned, lossless progression snapshot. Money is stored as the two
+    /// canonical BigDouble fields so reload never re-rounds large balances.
+    /// Runtime queues, flights and popup effects are deliberately transient.
+    /// </summary>
+    public sealed class SaveData
+    {
+        public int SchemaVersion { get; set; } = 1;
+        public long LastSavedUnixSec { get; set; }
+        public int ActiveRocketTier { get; set; } = 1;
+        public SaveEconomyData Economy { get; set; } = new SaveEconomyData();
+        public SaveFacilityData Vab { get; set; } = new SaveFacilityData();
+        public SaveFacilityData Launch { get; set; } = new SaveFacilityData();
+        public SaveFacilityData Recovery { get; set; } = new SaveFacilityData();
+        public SaveRocketModulesData Modules { get; set; } = new SaveRocketModulesData();
+        public SaveMilestoneData Milestones { get; set; } = new SaveMilestoneData();
+        public SaveOfflineLedgerData Offline { get; set; } = new SaveOfflineLedgerData();
+    }
+
+    public sealed class SaveEconomyData
+    {
+        public double CashMantissa { get; set; }
+        public long CashExponent { get; set; }
+        public double Science { get; set; }
+        public double MilestoneMultiplier { get; set; } = 1.0;
+    }
+
+    public sealed class SaveFacilityData
+    {
+        public int SpeedLevel { get; set; }
+        public int BenefitLevel { get; set; }
+        public int Slots { get; set; }
+    }
+
+    public sealed class SaveRocketModulesData
+    {
+        public double Engine { get; set; }
+        public double Tank { get; set; }
+        public double Fairing { get; set; }
+        public double Aerodynamics { get; set; }
+        public double Avionics { get; set; }
+    }
+
+    public sealed class SaveMilestoneData
+    {
+        public double MaxAltitudeReachedKm { get; set; }
+        public List<string> UnlockedMilestoneIds { get; set; } = new List<string>();
+    }
+
+    public sealed class SaveOfflineLedgerData
+    {
+        public long NextOfferSequence { get; set; } = 1;
+        public string LastClaimedOfferId { get; set; } = "";
+        public SaveOfflineOfferData Pending { get; set; }
+    }
+
+    public sealed class SaveOfflineOfferData
+    {
+        public string OfferId { get; set; } = "";
+        public double AccruedSeconds { get; set; }
+        public double BaseCashMantissa { get; set; }
+        public long BaseCashExponent { get; set; }
+        public double RewardMultiplier { get; set; }
+    }
+}

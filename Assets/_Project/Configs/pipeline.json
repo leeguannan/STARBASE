@@ -47,5 +47,11 @@
       { "id": "aerodynamics", "baseUpgradeCost": 180, "costGrowthRate": 1.19, "maxLevel": 20 },
       { "id": "avionics", "baseUpgradeCost": 220, "costGrowthRate": 1.21, "maxLevel": 20 }
     ]
+  },
+  "offlineEarnings": {
+    "minimumOfflineSec": 60.0,
+    "maximumOfflineSec": 28800.0,
+    "baseIncomeShare": 0.6,
+    "rewardedMultiplier": 2.0
   }
 }

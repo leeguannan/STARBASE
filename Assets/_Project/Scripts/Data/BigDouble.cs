@@ -104,6 +104,16 @@ namespace Starbase.Data
             return Normalize(value, 0);
         }
 
+        /// <summary>Rebuilds a normalized value from persisted decimal components without double rounding.</summary>
+        public static BigDouble FromComponents(double mantissa, long exponent)
+        {
+            if (double.IsNaN(mantissa) || double.IsInfinity(mantissa))
+            {
+                throw new ArgumentOutOfRangeException(nameof(mantissa), "Mantissa must be finite.");
+            }
+            return Normalize(mantissa, exponent);
+        }
+
         public static BigDouble FromInt(int value)
         {
             return Normalize(value, 0);

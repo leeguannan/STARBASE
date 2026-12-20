@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Starbase.Data;
 using Starbase.Data.Configuration;
+using Starbase.Data.Persistence;
 
 namespace Starbase.Simulation.Pipeline
 {
@@ -22,7 +24,11 @@ namespace Starbase.Simulation.Pipeline
         private static readonly string[] EmptyMilestoneIds = new string[0];
         private RocketConfig _activeRocket;
         private bool _suspendDiagnostics;
+        private bool _restoring;
         private double _elapsedSec;
+        private OfflineEarningsOffer _pendingOfflineOffer;
+        private long _nextOfflineOfferSequence = 1L;
+        private string _lastClaimedOfflineOfferId = "";
 
         public PipelineOrchestrator(
             RocketTable rockets,
@@ -52,9 +58,9 @@ namespace Starbase.Simulation.Pipeline
             Vab = new VabFacility(vabConfig, _economy, _rockets, _rules);
             Launch = new LaunchComplex(launchConfig, _economy, _rockets, _rules);
             Recovery = new RecoveryFacility(recoveryConfig, _economy, _rules, null, random);
-            Vab.BindStateChanged(RefreshBottleneck);
-            Launch.BindStateChanged(RefreshBottleneck);
-            Recovery.BindStateChanged(RefreshBottleneck);
+            Vab.BindStateChanged(HandleFacilityStateChanged);
+            Launch.BindStateChanged(HandleFacilityStateChanged);
+            Recovery.BindStateChanged(HandleFacilityStateChanged);
 
             EngineLevel = _rules.InitialEngineLevel;
             TankLevel = _rules.InitialTankLevel;
@@ -142,6 +148,14 @@ namespace Starbase.Simulation.Pipeline
         /// <summary>Raised after a milestone reward and its gated recovery feature are committed.</summary>
         public event EventHandler<MilestoneUnlockedEventArgs> OnMilestoneUnlocked;
 
+        /// <summary>Raised after committed progression changes and before the next autosave.</summary>
+        public event Action OnPersistentStateChanged;
+
+        /// <summary>Raised only after a pending offline offer is actually credited.</summary>
+        public event EventHandler<OfflineEarningsClaimedEventArgs> OnOfflineEarningsClaimed;
+
+        public OfflineEarningsOffer PendingOfflineOffer { get { return _pendingOfflineOffer; } }
+
         public void SelectRocket(int tier)
         {
             RocketConfig selected = null;
@@ -181,6 +195,7 @@ namespace Starbase.Simulation.Pipeline
                     changed(this, new ActiveRocketTierChangedEventArgs(previous, _activeRocket,
                         EvaluateActiveRocketPerformance(), _elapsedSec));
                 }
+                NotifyPersistentStateChanged();
             }
         }
 
@@ -269,6 +284,7 @@ namespace Starbase.Simulation.Pipeline
                 changed(this, new RocketModuleUpgradedEventArgs(module, previous, next, cost,
                     _economy.Cash, performance, _elapsedSec));
             }
+            NotifyPersistentStateChanged();
             return true;
         }
 
@@ -292,6 +308,196 @@ namespace Starbase.Simulation.Pipeline
         {
             if (Milestones == null) { throw new InvalidOperationException("No milestone table was supplied."); }
             return Milestones.ReportAltitude(altitudeKm, _elapsedSec);
+        }
+
+        /// <summary>
+        /// Adds an absence to the unpaid offer. Away time is bounded by the configured
+        /// cap; reloading and reporting the same absence cannot mint a second offer.
+        /// </summary>
+        public OfflineEarningsOffer AccrueOfflineEarnings(double awaySeconds)
+        {
+            OfflineEarningsConfig config = _rules.OfflineEarnings;
+            double available = _pendingOfflineOffer == null ? config.MaximumOfflineSec
+                : config.MaximumOfflineSec - _pendingOfflineOffer.AccruedSeconds;
+            if (available <= 0.0 || double.IsNaN(awaySeconds) || double.IsInfinity(awaySeconds) || awaySeconds <= 0.0)
+            {
+                return _pendingOfflineOffer;
+            }
+            double requested = Math.Min(awaySeconds, available);
+            OfflineEarningsQuote quote = OfflineEarningsCalculator.Calculate(this, requested);
+            if (!quote.IsEligible) { return _pendingOfflineOffer; }
+            if (_pendingOfflineOffer == null)
+            {
+                string id = "offline-" + _nextOfflineOfferSequence.ToString(CultureInfo.InvariantCulture);
+                _nextOfflineOfferSequence++;
+                _pendingOfflineOffer = new OfflineEarningsOffer(id, quote.AccruedSeconds, quote.BaseCash, config.RewardedMultiplier);
+            }
+            else
+            {
+                BigDouble merged = _pendingOfflineOffer.BaseCash + quote.BaseCash;
+                if (!merged.IsFinite) { throw new OverflowException("Merging offline earnings produced a non-finite amount."); }
+                _pendingOfflineOffer = new OfflineEarningsOffer(_pendingOfflineOffer.OfferId,
+                    _pendingOfflineOffer.AccruedSeconds + quote.AccruedSeconds, merged, _pendingOfflineOffer.RewardedMultiplier);
+            }
+            NotifyPersistentStateChanged();
+            return _pendingOfflineOffer;
+        }
+
+        /// <summary>Credits exactly once for the current offer; ad completion is a caller-supplied boolean.</summary>
+        public bool TryClaimOfflineEarnings(string offerId, bool rewarded, out OfflineEarningsSettlement settlement)
+        {
+            settlement = default(OfflineEarningsSettlement);
+            OfflineEarningsOffer offer = _pendingOfflineOffer;
+            if (offer == null || string.IsNullOrEmpty(offerId) || !string.Equals(offer.OfferId, offerId, StringComparison.Ordinal)
+                || string.Equals(_lastClaimedOfflineOfferId, offerId, StringComparison.Ordinal))
+            {
+                return false;
+            }
+            BigDouble payout = rewarded ? offer.RewardedCash : offer.BaseCash;
+            _economy.Credit(payout);
+            _lastClaimedOfflineOfferId = offer.OfferId;
+            _pendingOfflineOffer = null;
+            settlement = new OfflineEarningsSettlement(offer.OfferId, payout, rewarded);
+            NotifyPersistentStateChanged();
+            EventHandler<OfflineEarningsClaimedEventArgs> handler = OnOfflineEarningsClaimed;
+            if (handler != null) { handler(this, new OfflineEarningsClaimedEventArgs(settlement)); }
+            return true;
+        }
+
+        /// <summary>Captures durable progression only; no live flight or queued presentation state is serialized.</summary>
+        public SaveData ExportSaveSnapshot(long nowUnixSec)
+        {
+            if (nowUnixSec < 0L) { throw new ArgumentOutOfRangeException(nameof(nowUnixSec)); }
+            var data = new SaveData
+            {
+                SchemaVersion = SaveMigrationPipeline.CurrentVersion,
+                LastSavedUnixSec = nowUnixSec,
+                ActiveRocketTier = _activeRocket.Tier,
+                Economy = new SaveEconomyData
+                {
+                    CashMantissa = _economy.Cash.Mantissa,
+                    CashExponent = _economy.Cash.Exponent,
+                    Science = _economy.Science,
+                    MilestoneMultiplier = _economy.MilestoneMultiplier
+                },
+                Vab = new SaveFacilityData { SpeedLevel = Vab.SpeedLevel, BenefitLevel = Vab.BenefitLevel, Slots = Vab.Slots },
+                Launch = new SaveFacilityData { SpeedLevel = Launch.SpeedLevel, BenefitLevel = Launch.BenefitLevel, Slots = Launch.Slots },
+                Recovery = new SaveFacilityData { SpeedLevel = Recovery.SpeedLevel, BenefitLevel = Recovery.BenefitLevel, Slots = Recovery.Slots },
+                Modules = new SaveRocketModulesData
+                {
+                    Engine = EngineLevel, Tank = TankLevel, Fairing = FairingLevel,
+                    Aerodynamics = AerodynamicsLevel, Avionics = AvionicsLevel
+                },
+                Milestones = new SaveMilestoneData
+                {
+                    MaxAltitudeReachedKm = MaxAltitudeReachedKm,
+                    UnlockedMilestoneIds = new List<string>(UnlockedMilestones)
+                },
+                Offline = new SaveOfflineLedgerData
+                {
+                    NextOfferSequence = _nextOfflineOfferSequence,
+                    LastClaimedOfferId = _lastClaimedOfflineOfferId
+                }
+            };
+            if (_pendingOfflineOffer != null)
+            {
+                data.Offline.Pending = new SaveOfflineOfferData
+                {
+                    OfferId = _pendingOfflineOffer.OfferId,
+                    AccruedSeconds = _pendingOfflineOffer.AccruedSeconds,
+                    BaseCashMantissa = _pendingOfflineOffer.BaseCash.Mantissa,
+                    BaseCashExponent = _pendingOfflineOffer.BaseCash.Exponent,
+                    RewardMultiplier = _pendingOfflineOffer.RewardedMultiplier
+                };
+            }
+            return data;
+        }
+
+        /// <summary>Validates the whole snapshot before mutation, then restores without paying rewards twice.</summary>
+        public void RestoreSaveSnapshot(SaveData snapshot)
+        {
+            if (snapshot == null) { throw new ArgumentNullException(nameof(snapshot)); }
+            if (snapshot.SchemaVersion != SaveMigrationPipeline.CurrentVersion)
+            {
+                throw new SaveFormatException("Only migrated current-version snapshots can be restored.");
+            }
+            if (snapshot.Economy == null || snapshot.Vab == null || snapshot.Launch == null || snapshot.Recovery == null
+                || snapshot.Modules == null || snapshot.Milestones == null || snapshot.Offline == null)
+            {
+                throw new SaveFormatException("Save snapshot is missing a required section.");
+            }
+            RocketConfig selected = null;
+            for (int i = 0; i < _rockets.Tiers.Count; i++) { if (_rockets.Tiers[i].Tier == snapshot.ActiveRocketTier) { selected = _rockets.Tiers[i]; break; } }
+            if (selected == null) { throw new SaveFormatException("Saved active rocket tier is unknown."); }
+            BigDouble cash = BigDouble.FromComponents(snapshot.Economy.CashMantissa, snapshot.Economy.CashExponent);
+            if (!cash.IsFinite || cash.Sign < 0) { throw new SaveFormatException("Saved cash is invalid."); }
+            if (double.IsNaN(snapshot.Economy.Science) || double.IsInfinity(snapshot.Economy.Science) || snapshot.Economy.Science < 0.0)
+            { throw new SaveFormatException("Saved science is invalid."); }
+            if (double.IsNaN(snapshot.Economy.MilestoneMultiplier) || double.IsInfinity(snapshot.Economy.MilestoneMultiplier) || snapshot.Economy.MilestoneMultiplier <= 0.0)
+            { throw new SaveFormatException("Saved milestone multiplier is invalid."); }
+            if (!Vab.CanRestore(snapshot.Vab.SpeedLevel, snapshot.Vab.BenefitLevel, snapshot.Vab.Slots)
+                || !Launch.CanRestore(snapshot.Launch.SpeedLevel, snapshot.Launch.BenefitLevel, snapshot.Launch.Slots)
+                || !Recovery.CanRestore(snapshot.Recovery.SpeedLevel, snapshot.Recovery.BenefitLevel, snapshot.Recovery.Slots))
+            { throw new SaveFormatException("Saved facility levels or slots are outside configured ranges."); }
+            if (!ValidModule(snapshot.Modules.Engine, RocketModuleKind.Engine)
+                || !ValidModule(snapshot.Modules.Tank, RocketModuleKind.Tank)
+                || !ValidModule(snapshot.Modules.Fairing, RocketModuleKind.Fairing)
+                || !ValidModule(snapshot.Modules.Aerodynamics, RocketModuleKind.Aerodynamics)
+                || !ValidModule(snapshot.Modules.Avionics, RocketModuleKind.Avionics))
+            { throw new SaveFormatException("Saved rocket module levels are outside configured ranges."); }
+            if (Milestones == null || !Milestones.CanRestore(snapshot.Milestones.MaxAltitudeReachedKm, snapshot.Milestones.UnlockedMilestoneIds))
+            { throw new SaveFormatException("Saved milestone progress is invalid."); }
+            if (selected.Tier > 1 && !Milestones.IsUnlocked(selected.UnlockMilestoneId))
+            { throw new SaveFormatException("Saved active rocket is still locked by milestone progress."); }
+            SaveOfflineLedgerData ledger = snapshot.Offline;
+            if (ledger.NextOfferSequence < 1L || ledger.LastClaimedOfferId == null)
+            { throw new SaveFormatException("Saved offline ledger is invalid."); }
+            OfflineEarningsOffer pending = null;
+            if (ledger.Pending != null)
+            {
+                SaveOfflineOfferData saved = ledger.Pending;
+                OfflineEarningsConfig offlineRules = _rules.OfflineEarnings;
+                BigDouble baseCash = BigDouble.FromComponents(saved.BaseCashMantissa, saved.BaseCashExponent);
+                if (string.IsNullOrEmpty(saved.OfferId) || string.Equals(saved.OfferId, ledger.LastClaimedOfferId, StringComparison.Ordinal)
+                    || double.IsNaN(saved.AccruedSeconds) || double.IsInfinity(saved.AccruedSeconds)
+                    || saved.AccruedSeconds < offlineRules.MinimumOfflineSec || saved.AccruedSeconds > offlineRules.MaximumOfflineSec
+                    || !baseCash.IsFinite || baseCash.Sign <= 0 || double.IsNaN(saved.RewardMultiplier)
+                    || double.IsInfinity(saved.RewardMultiplier) || saved.RewardMultiplier < 1.0)
+                { throw new SaveFormatException("Saved pending offline offer is invalid."); }
+                pending = new OfflineEarningsOffer(saved.OfferId, saved.AccruedSeconds, baseCash, saved.RewardMultiplier);
+            }
+
+            _restoring = true;
+            try
+            {
+                _economy.Restore(cash, snapshot.Economy.Science, snapshot.Economy.MilestoneMultiplier);
+                Vab.Restore(snapshot.Vab.SpeedLevel, snapshot.Vab.BenefitLevel, snapshot.Vab.Slots);
+                Launch.Restore(snapshot.Launch.SpeedLevel, snapshot.Launch.BenefitLevel, snapshot.Launch.Slots);
+                Recovery.Restore(snapshot.Recovery.SpeedLevel, snapshot.Recovery.BenefitLevel, snapshot.Recovery.Slots);
+                EngineLevel = snapshot.Modules.Engine;
+                TankLevel = snapshot.Modules.Tank;
+                FairingLevel = snapshot.Modules.Fairing;
+                AerodynamicsLevel = snapshot.Modules.Aerodynamics;
+                AvionicsLevel = snapshot.Modules.Avionics;
+                Milestones.Restore(snapshot.Milestones.MaxAltitudeReachedKm, snapshot.Milestones.UnlockedMilestoneIds);
+                _pendingOfflineOffer = pending;
+                _nextOfflineOfferSequence = ledger.NextOfferSequence;
+                _lastClaimedOfflineOfferId = ledger.LastClaimedOfferId;
+                _suspendDiagnostics = true;
+                try
+                {
+                    _activeRocket = selected;
+                    Vab.SelectRocket(selected);
+                    Launch.SelectRocket(selected);
+                }
+                finally { _suspendDiagnostics = false; }
+                for (int i = 0; i < Milestones.UnlockedFeatures.Count; i++)
+                {
+                    if (string.Equals(Milestones.UnlockedFeatures[i], "RECOVERY_FACILITY", StringComparison.Ordinal)) { Recovery.Unlock(); break; }
+                }
+                RefreshBottleneck(true);
+            }
+            finally { _restoring = false; }
         }
 
         /// <summary>Updates component levels used by the height and reliability equations.</summary>
@@ -485,6 +691,31 @@ namespace Starbase.Simulation.Pipeline
             RefreshBottleneck();
             EventHandler<MilestoneUnlockedEventArgs> handler = OnMilestoneUnlocked;
             if (handler != null) { handler(this, args); }
+            NotifyPersistentStateChanged();
+        }
+
+        private void HandleFacilityStateChanged()
+        {
+            if (_restoring || _suspendDiagnostics) { return; }
+            RefreshBottleneck();
+            NotifyPersistentStateChanged();
+        }
+
+        private void NotifyPersistentStateChanged()
+        {
+            if (_restoring) { return; }
+            Action handler = OnPersistentStateChanged;
+            if (handler != null) { handler(); }
+        }
+
+        private bool ValidModule(double level, RocketModuleKind kind)
+        {
+            RocketModuleUpgradeConfig config = _rules.RocketModules.For(kind);
+            double initial = InitialModuleLevel(kind);
+            double completed = level - initial;
+            return !double.IsNaN(level) && !double.IsInfinity(level)
+                && Math.Abs(completed - Math.Round(completed)) <= 0.000000001
+                && completed >= 0.0 && completed <= config.MaxLevel - initial;
         }
 
         private bool CanVabStartAssembly()
@@ -494,20 +725,36 @@ namespace Starbase.Simulation.Pipeline
 
         private BigDouble ComputeLaunchValue(RocketInstance rocket)
         {
-            BigDouble value = BigDouble.FromLong(rocket.Definition.BaseValue)
+            return ComputeLaunchValue(rocket.Definition, rocket.QualityMultiplier);
+        }
+
+        private BigDouble ComputeLaunchValue(RocketConfig rocket, BigDouble qualityMultiplier)
+        {
+            BigDouble value = BigDouble.FromLong(rocket.BaseValue)
                 * _rules.DefaultRocketBuildMultiplier
-                * rocket.QualityMultiplier
+                * qualityMultiplier
                 * Launch.BenefitMultiplier
                 * _economy.MilestoneMultiplier
                 * _rules.DefaultCrewMultiplier
                 * _rules.DefaultExternalBoostMultiplier
-                * EvaluatePerformance(rocket.Definition, false).FairingIncomeMultiplier;
+                * EvaluatePerformance(rocket, false).FairingIncomeMultiplier;
             if (!value.IsFinite || value.Sign < 0)
             {
                 throw new InvalidOperationException("Launch valuation produced a non-finite amount.");
             }
 
             return value;
+        }
+
+        internal BigDouble EstimateOfflineLaunchValue()
+        {
+            return ComputeLaunchValue(_activeRocket, BigDouble.FromDouble(Vab.QualityMultiplier));
+        }
+
+        internal double EstimateOfflineRecoveryProbability()
+        {
+            return _performance.Evaluate(_activeRocket, EngineLevel, TankLevel, AerodynamicsLevel,
+                AvionicsLevel, PadSafetyLevel, HasCrewPod, HasEscapeTower, false).Reliability;
         }
 
         private double GetCoordinationMultiplier()

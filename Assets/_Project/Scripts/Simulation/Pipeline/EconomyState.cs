@@ -87,6 +87,25 @@ namespace Starbase.Simulation.Pipeline
             MilestoneMultiplier = next;
         }
 
+        internal void Restore(BigDouble cash, double science, double milestoneMultiplier)
+        {
+            if (!cash.IsFinite || cash.Sign < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(cash), "Restored cash must be finite and non-negative.");
+            }
+            if (double.IsNaN(science) || double.IsInfinity(science) || science < 0.0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(science), "Restored science must be finite and non-negative.");
+            }
+            if (double.IsNaN(milestoneMultiplier) || double.IsInfinity(milestoneMultiplier) || milestoneMultiplier <= 0.0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(milestoneMultiplier), "Restored multiplier must be finite and positive.");
+            }
+            Cash = cash;
+            Science = science;
+            MilestoneMultiplier = milestoneMultiplier;
+        }
+
         private static double ValidateNonNegativeFinite(double value, string parameterName)
         {
             if (double.IsNaN(value) || double.IsInfinity(value) || value < 0.0)

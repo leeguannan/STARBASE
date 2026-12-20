@@ -1,0 +1,89 @@
+using System;
+using System.Collections.Generic;
+
+namespace Starbase.Data.Persistence
+{
+    public sealed class SaveFormatException : Exception
+    {
+        public SaveFormatException(string message) : base(message) { }
+        public SaveFormatException(string message, Exception inner) : base(message, inner) { }
+    }
+
+    public interface ISaveMigration
+    {
+        int FromVersion { get; }
+        int ToVersion { get; }
+        void Apply(SaveData save);
+    }
+
+    /// <summary>Ordered, in-memory schema upgrades; no I/O and no implicit economy rewards.</summary>
+    public sealed class SaveMigrationPipeline
+    {
+        public const int CurrentVersion = 1;
+        private readonly ISaveMigration[] _migrations;
+
+        public SaveMigrationPipeline(IEnumerable<ISaveMigration> migrations)
+        {
+            if (migrations == null) { throw new ArgumentNullException(nameof(migrations)); }
+            var list = new List<ISaveMigration>();
+            foreach (ISaveMigration migration in migrations)
+            {
+                if (migration == null) { throw new ArgumentException("Migration must not be null.", nameof(migrations)); }
+                if (migration.ToVersion <= migration.FromVersion)
+                {
+                    throw new ArgumentException("A migration must advance the schema version.", nameof(migrations));
+                }
+                list.Add(migration);
+            }
+            _migrations = list.ToArray();
+        }
+
+        public static SaveMigrationPipeline CreateDefault()
+        {
+            return new SaveMigrationPipeline(new ISaveMigration[] { new LegacyV0ToV1Migration() });
+        }
+
+        public SaveData Migrate(SaveData save)
+        {
+            if (save == null) { throw new ArgumentNullException(nameof(save)); }
+            if (save.SchemaVersion < 0 || save.SchemaVersion > CurrentVersion)
+            {
+                throw new SaveFormatException("Unsupported save schema version " + save.SchemaVersion.ToString() + ".");
+            }
+            while (save.SchemaVersion < CurrentVersion)
+            {
+                ISaveMigration next = null;
+                for (int i = 0; i < _migrations.Length; i++)
+                {
+                    if (_migrations[i].FromVersion == save.SchemaVersion) { next = _migrations[i]; break; }
+                }
+                if (next == null)
+                {
+                    throw new SaveFormatException("No migration is registered for schema version " + save.SchemaVersion.ToString() + ".");
+                }
+                if (next.ToVersion > CurrentVersion)
+                {
+                    throw new SaveFormatException("Migration advances beyond the supported schema.");
+                }
+                next.Apply(save);
+                if (save.SchemaVersion != next.ToVersion)
+                {
+                    throw new SaveFormatException("Migration did not commit its declared destination version.");
+                }
+            }
+            return save;
+        }
+
+        private sealed class LegacyV0ToV1Migration : ISaveMigration
+        {
+            public int FromVersion { get { return 0; } }
+            public int ToVersion { get { return 1; } }
+            public void Apply(SaveData save)
+            {
+                // v0 predates background production. It restores progression only.
+                if (save.Offline == null) { save.Offline = new SaveOfflineLedgerData(); }
+                save.SchemaVersion = 1;
+            }
+        }
+    }
+}

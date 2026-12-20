@@ -1,6 +1,7 @@
 using System;
 using Starbase.Data;
 using Starbase.Data.Configuration;
+using Starbase.Gameplay;
 using Starbase.Presentation.Pooling;
 using Starbase.Presentation.Telemetry;
 using Starbase.Presentation.Views;
@@ -42,6 +43,15 @@ namespace Starbase.Presentation.HUD
         private readonly MilestoneCelebrationQueue<MilestoneCelebrationSlot> _celebrations;
         private readonly MilestoneCelebrationSlot[] _celebrationSlots;
         private readonly PooledPopupView _celebrationBanner;
+        private readonly GameObject _offlineModal;
+        private readonly TextMeshProUGUI _offlineDurationValue;
+        private readonly TextMeshProUGUI _offlineBaseValue;
+        private readonly TextMeshProUGUI _offlineRewardedValue;
+        private readonly TextMeshProUGUI _offlineStatus;
+        private readonly Button _offlineDirectButton;
+        private readonly Button _offlineRewardedButton;
+        private readonly TextMeshProUGUI _offlineDirectLabel;
+        private readonly TextMeshProUGUI _offlineRewardedLabel;
         private sealed class MilestoneCelebrationSlot
         {
             public FixedTextBuffer Text = new FixedTextBuffer(128);
@@ -63,6 +73,7 @@ namespace Starbase.Presentation.HUD
         private FixedTextBuffer _moduleLine;
         private FixedTextBuffer _rocketStatsLine;
         private FixedTextBuffer _facilitySummaryLine;
+        private FixedTextBuffer _offlineLine;
         private readonly FixedTextBuffer[] _facilityButtonLines = new FixedTextBuffer[FacilityCount * TrackCount];
         private readonly BigDouble[] _facilityCostCache = new BigDouble[FacilityCount * TrackCount];
         private readonly int[] _facilityButtonStateCache = new int[FacilityCount * TrackCount];
@@ -98,6 +109,11 @@ namespace Starbase.Presentation.HUD
         private int _nextCelebrationSlot;
         private bool _celebrationActive;
         private float _celebrationRemaining;
+        private SaveManager _saveManager;
+        private bool _offlineUiCacheValid;
+        private int _offlineStateCache;
+        private int _offlineRevisionCache;
+        private string _offlineOfferIdCache = "";
 
         public TelemetryHud(Transform parent, Camera camera, PresentationRules rules, TMP_FontAsset font)
         {
@@ -297,10 +313,13 @@ namespace Starbase.Presentation.HUD
             for (int i = 0; i < _celebrationSlots.Length; i++) { _celebrationSlots[i] = new MilestoneCelebrationSlot(); }
             _celebrations = new MilestoneCelebrationQueue<MilestoneCelebrationSlot>(milestone.CelebrationQueueCapacity);
             _celebrationBanner = CreateCelebrationBanner(font, milestoneTop + (float)milestone.PanelHeight + (float)milestone.PanelGap);
+            CreateOfflineModal(font, out _offlineModal, out _offlineDurationValue, out _offlineBaseValue, out _offlineRewardedValue,
+                out _offlineStatus, out _offlineDirectButton, out _offlineRewardedButton, out _offlineDirectLabel, out _offlineRewardedLabel);
             _vabLine = new FixedTextBuffer(48);
             _padLine = new FixedTextBuffer(48);
             _recoveryLine = new FixedTextBuffer(48);
             _facilitySummaryLine = new FixedTextBuffer(128);
+            _offlineLine = new FixedTextBuffer(128);
             _vabLine.Append("VAB   ");
             _padLine.Append("PAD   ");
             _recoveryLine.Append("RECOVERY   ");
@@ -338,6 +357,17 @@ namespace Starbase.Presentation.HUD
 
         public void RequestRefresh() { _forceRefresh = true; }
 
+        /// <summary>Connects the modal to the host-backed save service after the HUD is bound.</summary>
+        public void BindSaveManager(SaveManager saveManager)
+        {
+            if (saveManager == null) { throw new ArgumentNullException(nameof(saveManager)); }
+            if (_saveManager != null) { throw new InvalidOperationException("The HUD already has a save manager."); }
+            _saveManager = saveManager;
+            _offlineDirectButton.onClick.AddListener(ClaimOfflineDirect);
+            _offlineRewardedButton.onClick.AddListener(ClaimOfflineRewarded);
+            _offlineUiCacheValid = false;
+        }
+
         public void Tick(float deltaTime, PipelineOrchestrator orchestrator)
         {
             float safeDelta = deltaTime > 0f ? deltaTime : 0f;
@@ -354,6 +384,7 @@ namespace Starbase.Presentation.HUD
             }
             UpdatePopups(safeDelta);
             UpdateCelebrations(safeDelta);
+            RefreshOfflineModal();
         }
 
         public void SpawnPopup(Vector3 worldPosition, string text, PopupTone tone)
@@ -441,7 +472,63 @@ namespace Starbase.Presentation.HUD
                 _boundOrchestrator.OnMilestoneUnlocked -= HandleMilestoneUnlocked;
                 _boundOrchestrator = null;
             }
+            if (_saveManager != null)
+            {
+                _offlineDirectButton.onClick.RemoveListener(ClaimOfflineDirect);
+                _offlineRewardedButton.onClick.RemoveListener(ClaimOfflineRewarded);
+                _saveManager = null;
+            }
             if (_canvasRoot != null) { UnityEngine.Object.Destroy(_canvasRoot); }
+        }
+
+        private void ClaimOfflineDirect()
+        {
+            if (_saveManager != null && _saveManager.ClaimOfflineDirect())
+            {
+                _forceRefresh = true;
+                _offlineUiCacheValid = false;
+            }
+        }
+
+        private void ClaimOfflineRewarded()
+        {
+            if (_saveManager != null && _saveManager.RequestRewardedOffline()) { _offlineUiCacheValid = false; }
+        }
+
+        private void RefreshOfflineModal()
+        {
+            if (_saveManager == null)
+            {
+                if (_offlineModal.activeSelf) { _offlineModal.SetActive(false); }
+                return;
+            }
+            OfflineEarningsOffer offer = _saveManager.PendingOffer;
+            bool visible = offer != null;
+            if (_offlineModal.activeSelf != visible) { _offlineModal.SetActive(visible); }
+            if (!visible) { _offlineUiCacheValid = false; return; }
+            OfflineRewardState state = _saveManager.OfflineState;
+            int revision = _saveManager.Revision;
+            if (_offlineUiCacheValid && _offlineStateCache == (int)state && _offlineRevisionCache == revision
+                && string.Equals(_offlineOfferIdCache, offer.OfferId, StringComparison.Ordinal)) { return; }
+            _offlineUiCacheValid = true;
+            _offlineStateCache = (int)state;
+            _offlineRevisionCache = revision;
+            _offlineOfferIdCache = offer.OfferId;
+            OfflineEarningsTelemetry.WriteDuration(ref _offlineLine, offer.AccruedSeconds);
+            _offlineDurationValue.SetCharArray(_offlineLine.Raw, 0, _offlineLine.Length);
+            OfflineEarningsTelemetry.WriteBaseAmount(ref _offlineLine, offer.BaseCash);
+            _offlineBaseValue.SetCharArray(_offlineLine.Raw, 0, _offlineLine.Length);
+            OfflineEarningsTelemetry.WriteRewardedAmount(ref _offlineLine, offer.RewardedMultiplier, offer.RewardedCash);
+            _offlineRewardedValue.SetCharArray(_offlineLine.Raw, 0, _offlineLine.Length);
+            OfflineEarningsTelemetry.WriteDirectButton(ref _offlineLine, _saveManager.OfflineBaseIncomeShare, offer.BaseCash);
+            _offlineDirectLabel.SetCharArray(_offlineLine.Raw, 0, _offlineLine.Length);
+            OfflineEarningsTelemetry.WriteRewardedButton(ref _offlineLine, offer.RewardedMultiplier, offer.RewardedCash);
+            _offlineRewardedLabel.SetCharArray(_offlineLine.Raw, 0, _offlineLine.Length);
+            _offlineStatus.text = OfflineEarningsTelemetry.StatusLabel(state);
+            _offlineStatus.color = state == OfflineRewardState.Loading ? _cyan : (state == OfflineRewardState.Declined || state == OfflineRewardState.PlatformError ? _orange : _amber);
+            bool interactable = state != OfflineRewardState.Loading && !_saveManager.IsRewardedRequestPending;
+            _offlineDirectButton.interactable = interactable;
+            _offlineRewardedButton.interactable = interactable;
         }
 
         private void ShowFacilitiesPage() { SetDrawerPage(true); _forceRefresh = true; }
@@ -899,6 +986,71 @@ namespace Starbase.Presentation.HUD
             Anchor(label.rectTransform, 0f, 0f, 1f, 1f, (float)h.Padding + 8f, 0f, (float)h.Padding, 0f);
             background.gameObject.SetActive(false);
             return new PooledPopupView(background.gameObject, rect, label);
+        }
+
+        private void CreateOfflineModal(TMP_FontAsset font, out GameObject modal, out TextMeshProUGUI durationValue,
+            out TextMeshProUGUI baseValue, out TextMeshProUGUI rewardedValue, out TextMeshProUGUI status,
+            out Button directButton, out Button rewardedButton, out TextMeshProUGUI directLabel, out TextMeshProUGUI rewardedLabel)
+        {
+            PresentationHudConfig h = _rules.Hud;
+            modal = new GameObject("OfflineEarningsModal", typeof(RectTransform));
+            modal.transform.SetParent(_canvasRoot.transform, false);
+            RectTransform modalRect = modal.GetComponent<RectTransform>();
+            modalRect.anchorMin = Vector2.zero; modalRect.anchorMax = Vector2.one; modalRect.offsetMin = Vector2.zero; modalRect.offsetMax = Vector2.zero;
+            Image scrim = MakePanel(modal.transform, "OfflineScrim", _palette.Background);
+            RectTransform scrimRect = scrim.rectTransform;
+            scrimRect.anchorMin = Vector2.zero; scrimRect.anchorMax = Vector2.one; scrimRect.offsetMin = Vector2.zero; scrimRect.offsetMax = Vector2.zero;
+            Color scrimColor = scrim.color; scrimColor.a = 0.94f; scrim.color = scrimColor;
+            scrim.raycastTarget = true;
+
+            Image panel = MakePanel(modal.transform, "OfflineReportPanel", _palette.HudPanel);
+            panel.raycastTarget = true;
+            RectTransform panelRect = panel.rectTransform;
+            panelRect.anchorMin = new Vector2(0.5f, 0.5f); panelRect.anchorMax = new Vector2(0.5f, 0.5f); panelRect.pivot = new Vector2(0.5f, 0.5f);
+            panelRect.anchoredPosition = Vector2.zero; panelRect.sizeDelta = new Vector2(960f, 720f);
+            Image rail = MakePanel(panel.transform, "OfflineAmberRail", _palette.Amber);
+            rail.rectTransform.anchorMin = new Vector2(0f, 1f); rail.rectTransform.anchorMax = new Vector2(1f, 1f);
+            rail.rectTransform.offsetMin = new Vector2(0f, -6f); rail.rectTransform.offsetMax = Vector2.zero;
+
+            TextMeshProUGUI title = MakeText(panel.transform, "OfflineTitle", font, (float)h.SmallFontSize + 8f, _amber,
+                TextAlignmentOptions.Center, "WELCOME BACK, FLIGHT DIRECTOR");
+            title.fontStyle = FontStyles.Bold;
+            AnchorAt(title.rectTransform, 32f, 32f, 896f, 52f);
+            TextMeshProUGUI subtitle = MakeText(panel.transform, "OfflineSubtitle", font, (float)h.SmallFontSize - 3f, _muted,
+                TextAlignmentOptions.Center, "AUTOMATED FACTORIES KEPT WORKING WHILE YOU WERE AWAY");
+            AnchorAt(subtitle.rectTransform, 32f, 86f, 896f, 30f);
+
+            Image durationPanel = MakePanel(panel.transform, "OfflineDurationPanel", _palette.HudButtonDisabled);
+            AnchorAt(durationPanel.rectTransform, 32f, 130f, 896f, 66f);
+            durationValue = MakeText(durationPanel.transform, "OfflineDurationValue", font, (float)h.SmallFontSize + 10f, _cyan,
+                TextAlignmentOptions.Center, "TIME AWAY  00:00:00  //  OFFLINE PRODUCTION");
+            durationValue.fontStyle = FontStyles.Bold;
+            Anchor(durationValue.rectTransform, 0f, 0f, 1f, 1f, 8f, 0f, 8f, 0f);
+
+            baseValue = MakeText(panel.transform, "OfflineBaseValue", font, (float)h.ValueFontSize - 4f, _amber,
+                TextAlignmentOptions.Center, "BASE EARNINGS   $0.00");
+            baseValue.fontStyle = FontStyles.Bold;
+            AnchorAt(baseValue.rectTransform, 32f, 218f, 896f, 58f);
+            rewardedValue = MakeText(panel.transform, "OfflineRewardedValue", font, (float)h.ValueFontSize - 4f, _green,
+                TextAlignmentOptions.Center, "FULL PRODUCTION  //  x2.00   $0.00");
+            rewardedValue.fontStyle = FontStyles.Bold;
+            AnchorAt(rewardedValue.rectTransform, 32f, 284f, 896f, 58f);
+            TextMeshProUGUI terms = MakeText(panel.transform, "OfflineTerms", font, (float)h.SmallFontSize - 5f, _muted,
+                TextAlignmentOptions.Center, "DIRECT PAYS BASE NOW  //  FULL RATE REQUIRES A COMPLETED AD");
+            AnchorAt(terms.rectTransform, 32f, 354f, 896f, 30f);
+            status = MakeText(panel.transform, "OfflineStatus", font, (float)h.SmallFontSize + 2f, _amber,
+                TextAlignmentOptions.Center, "SELECT A DELIVERY METHOD");
+            status.fontStyle = FontStyles.Bold;
+            AnchorAt(status.rectTransform, 32f, 408f, 896f, 42f);
+
+            directButton = CreateActionButton(panel.transform, font, "OfflineDirectClaimButton", 32f, 480f, 896f, 76f,
+                (float)h.ButtonFontSize, "CLAIM DIRECT", out directLabel);
+            rewardedButton = CreateActionButton(panel.transform, font, "OfflineRewardedClaimButton", 32f, 570f, 896f, 76f,
+                (float)h.ButtonFontSize, "WATCH AD x2", out rewardedLabel);
+            TextMeshProUGUI footer = MakeText(panel.transform, "OfflineFooter", font, (float)h.SmallFontSize - 4f, _muted,
+                TextAlignmentOptions.Center, "OFFLINE TIME IS CAPPED  //  EACH OFFER CAN BE CLAIMED ONLY ONCE");
+            AnchorAt(footer.rectTransform, 32f, 668f, 896f, 28f);
+            modal.SetActive(false);
         }
 
         private Image CreateFacilityBlock(Transform parent, string name, float top, float height)

@@ -62,6 +62,10 @@ TEST_ALLOWED_REFERENCES = TEST_REQUIRED_REFERENCES | {
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",
     "Starbase.Presentation",
+    # Integration fixtures host the real save coordinator with fake platform
+    # contracts; production dependency direction above remains unchanged.
+    "Starbase.Gameplay",
+    "Starbase.Platform",
 }
 
 LAYER_DIRECTORIES = ("Data", "Simulation", "Platform", "Gameplay", "Presentation")

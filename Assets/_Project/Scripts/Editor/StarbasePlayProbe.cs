@@ -3,10 +3,14 @@ using System.Collections.Generic;
 using System.Reflection;
 using Starbase.Data;
 using Starbase.Data.Configuration;
+using Starbase.Data.Persistence;
+using Starbase.Gameplay;
+using Starbase.Platform;
 using Starbase.Presentation;
 using Starbase.Presentation.Runtime;
 using Starbase.Presentation.Telemetry;
 using Starbase.Simulation.Pipeline;
+using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -31,6 +35,11 @@ namespace Starbase.EditorTools
         private const string AssemblerCapturedKey = "Starbase.PlayProbe.AssemblerCaptured";
         private const string MilestoneKey = "Starbase.PlayProbe.MilestoneValidation";
         private const string MilestoneCapturePath = "/tmp/starbase-m2-milestones.png";
+        private const string OfflineValidationKey = "Starbase.PlayProbe.OfflineValidation";
+        private const string OfflineOfferCapturePath = "/tmp/starbase-m2t3-offline-offer.png";
+        private const string OfflineSettledCapturePath = "/tmp/starbase-m2t3-offline-settled.png";
+        private const string OfflineRestartCapturePath = "/tmp/starbase-m2t3-offline-restart.png";
+        private const string SaveKey = "starbase.progression.v1";
         private const string CapturePath = "/tmp/starbase-t4-play.png";
         private const string AssemblerCapturePath = "/tmp/starbase-m2-assembler.png";
         private const string FacilityCapturePath = "/tmp/starbase-m2-facilities.png";
@@ -100,6 +109,11 @@ namespace Starbase.EditorTools
         private static float _steadyPeakBatchesAt;
         private static float _captureSettleUntil = -1f;
         private static int _milestoneEvents;
+        private static int _offlinePhase;
+        private static float _offlinePhaseAt;
+        private static float _offlineBoundAt = -1f;
+        private static string _offlineOfferId = "";
+        private static double _offlineCashBefore;
 
         static StarbasePlayProbe() { EditorApplication.update += Tick; }
 
@@ -142,6 +156,29 @@ namespace Starbase.EditorTools
             SessionState.SetBool(MilestoneKey, true);
         }
 
+        [MenuItem("STARBASE/Run M2-T3 Offline Direct Claim Validation")]
+        public static void BeginOfflineDirectValidation()
+        {
+            Prepare(8f);
+            SessionState.SetString(OfflineValidationKey, "direct");
+            SeedOfflineSave();
+        }
+
+        [MenuItem("STARBASE/Run M2-T3 Offline Rewarded Claim Validation")]
+        public static void BeginOfflineRewardedValidation()
+        {
+            Prepare(8f);
+            SessionState.SetString(OfflineValidationKey, "rewarded");
+            SeedOfflineSave();
+        }
+
+        [MenuItem("STARBASE/Run M2-T3 Saved Progress Restart Validation")]
+        public static void BeginOfflineRestartValidation()
+        {
+            Prepare(5f);
+            SessionState.SetString(OfflineValidationKey, "verify");
+        }
+
         private static void Prepare(float seconds)
         {
             ConfigurePortraitGameView();
@@ -155,6 +192,7 @@ namespace Starbase.EditorTools
             SessionState.SetBool(AssemblerKey, false);
             SessionState.SetBool(MilestoneKey, false);
             SessionState.SetBool(AssemblerCapturedKey, false);
+            SessionState.SetString(OfflineValidationKey, "");
             Array.Clear(FacilityClicks, 0, FacilityClicks.Length);
             Array.Clear(ModuleClicks, 0, ModuleClicks.Length);
             UiHits.Clear();
@@ -193,8 +231,36 @@ namespace Starbase.EditorTools
             _steadyPeakBatchesAt = 0f;
             _captureSettleUntil = -1f;
             _milestoneEvents = 0;
+            _offlinePhase = 0;
+            _offlinePhaseAt = 0f;
+            _offlineBoundAt = -1f;
+            _offlineOfferId = "";
+            _offlineCashBefore = 0.0;
             EditorSceneManager.OpenScene("Assets/_Project/Scenes/00_Bootstrap.unity");
             EditorApplication.EnterPlaymode();
+        }
+
+        private static void SeedOfflineSave()
+        {
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var seed = new SaveData
+            {
+                SchemaVersion = SaveMigrationPipeline.CurrentVersion,
+                LastSavedUnixSec = now - 7200L,
+                ActiveRocketTier = 1,
+                Economy = new SaveEconomyData { CashMantissa = 1.0, CashExponent = 3, Science = 0.0, MilestoneMultiplier = 1.0 },
+                Vab = new SaveFacilityData { SpeedLevel = 1, BenefitLevel = 1, Slots = 1 },
+                Launch = new SaveFacilityData { SpeedLevel = 1, BenefitLevel = 1, Slots = 1 },
+                Recovery = new SaveFacilityData { SpeedLevel = 1, BenefitLevel = 1, Slots = 1 },
+                Modules = new SaveRocketModulesData { Engine = 1.0, Tank = 1.0, Fairing = 1.0, Aerodynamics = 1.0, Avionics = 1.0 },
+                Milestones = new SaveMilestoneData { MaxAltitudeReachedKm = 0.0 },
+                Offline = new SaveOfflineLedgerData { NextOfferSequence = 1, LastClaimedOfferId = "" }
+            };
+            string payload = SaveSerializer.Serialize(seed);
+            PlayerPrefs.SetString(SaveKey, payload);
+            PlayerPrefs.Save();
+            Debug.Log("[STARBASE-M2-T3] seed source=PlayerPrefs key=" + SaveKey + " savedAtUnix=" + seed.LastSavedUnixSec +
+                      " awaySeconds=" + 7200 + " cash=1000 bytes=" + payload.Length);
         }
 
         private static void ConfigurePortraitGameView()
@@ -303,6 +369,11 @@ namespace Starbase.EditorTools
                     runtime.Dispose();
                 }
             }
+            string offlineMode = SessionState.GetString(OfflineValidationKey, "");
+            if (_observed != null && offlineMode.Length > 0)
+            {
+                UpdateOfflineValidation(runtime, offlineMode, elapsed);
+            }
             AccumulateProfiler(elapsed);
             if (SessionState.GetBool(MilestoneKey, false) && _observed != null && elapsed >= 5f)
             {
@@ -394,6 +465,112 @@ namespace Starbase.EditorTools
                 LogWindow("steady_total");
                 EditorApplication.Exit(0);
             }
+        }
+
+        private static void UpdateOfflineValidation(SpaceportRuntime runtime, string mode, float elapsed)
+        {
+            SaveManager manager = runtime.SaveManager;
+            if (manager == null) { return; }
+            if (_offlineBoundAt < 0f)
+            {
+                _offlineBoundAt = elapsed;
+                _offlinePhaseAt = elapsed + 0.9f;
+                OfflineEarningsOffer pending = manager.PendingOffer;
+                string raw = PlayerPrefs.GetString(SaveKey, "");
+                SaveData saved = raw.Length > 0 ? SaveSerializer.Deserialize(raw) : null;
+                Debug.Log("[STARBASE-M2-T3] bound mode=" + mode + " started=" + manager.IsStarted + " loadError='" + manager.LastLoadError +
+                          "' pendingId=" + (pending != null ? pending.OfferId : "none") + " awaySec=" +
+                          (pending != null ? pending.AccruedSeconds.ToString("F1") : "0") + " base=" +
+                          (pending != null ? pending.BaseCash.Format() : "0") + " rewarded=" +
+                          (pending != null ? pending.RewardedCash.Format() : "0") + " cash=" + _observed.Economy.Cash.Format() +
+                          " storedSavedAt=" + (saved != null ? saved.LastSavedUnixSec.ToString() : "none") + " storedLastClaimed='" +
+                          (saved != null ? saved.Offline.LastClaimedOfferId : "") + "' saveCount=" + manager.SaveCount);
+                return;
+            }
+            if (elapsed < _offlinePhaseAt) { return; }
+            if (mode == "verify")
+            {
+                if (_offlinePhase != 0) { return; }
+                _offlinePhase = 1;
+                string raw = PlayerPrefs.GetString(SaveKey, "");
+                SaveData saved = raw.Length > 0 ? SaveSerializer.Deserialize(raw) : null;
+                GameObject verifyModal = GameObject.Find("OfflineEarningsModal");
+                bool modalVisible = verifyModal != null && verifyModal.activeSelf;
+                Debug.Log("[STARBASE-M2-T3] restart mode=verify pending=" + (manager.PendingOffer != null) + " modalVisible=" + modalVisible +
+                          " loadError='" + manager.LastLoadError + "' cash=" + _observed.Economy.Cash.Format() + " storedLastClaimed='" +
+                          (saved != null ? saved.Offline.LastClaimedOfferId : "") + "' storedPending=" + (saved != null && saved.Offline.Pending != null) +
+                          " storedCash=" + (saved != null ? saved.Economy.CashMantissa.ToString("R") + "e" + saved.Economy.CashExponent : "none") +
+                          " saveCount=" + manager.SaveCount + " capture=" + OfflineRestartCapturePath);
+                ScreenCapture.CaptureScreenshot(OfflineRestartCapturePath, 2);
+                return;
+            }
+            if (mode != "direct" && mode != "rewarded") { return; }
+            if (_offlinePhase == 0)
+            {
+                _offlinePhase = 1;
+                _offlinePhaseAt = elapsed + 0.35f;
+                OfflineEarningsOffer offer = manager.PendingOffer;
+                if (offer != null) { _offlineOfferId = offer.OfferId; }
+                _offlineCashBefore = _observed.Economy.Cash.ToDouble();
+                GameObject modal = GameObject.Find("OfflineEarningsModal");
+                Button directButton = FindButton("OfflineDirectClaimButton");
+                Button rewardedButton = FindButton("OfflineRewardedClaimButton");
+                Debug.Log("[STARBASE-M2-T3] offer mode=" + mode + " modalVisible=" + (modal != null && modal.activeSelf) + " id=" + _offlineOfferId +
+                          " duration='" + ProbeText("OfflineDurationValue") + "' base='" + ProbeText("OfflineBaseValue") +
+                          "' rewarded='" + ProbeText("OfflineRewardedValue") + "' status='" + ProbeText("OfflineStatus") +
+                          "' directLabel='" + ProbeText("OfflineDirectClaimButton") + "' rewardedLabel='" + ProbeText("OfflineRewardedClaimButton") +
+                          "' directReady=" + (directButton != null && directButton.interactable) + " rewardedReady=" +
+                          (rewardedButton != null && rewardedButton.interactable) + " cash=" + _observed.Economy.Cash.Format() +
+                          " capture=" + OfflineOfferCapturePath);
+                ScreenCapture.CaptureScreenshot(OfflineOfferCapturePath, 2);
+                return;
+            }
+            if (_offlinePhase == 1)
+            {
+                _offlinePhase = 2;
+                _offlinePhaseAt = elapsed + 0.4f;
+                string buttonName = mode == "direct" ? "OfflineDirectClaimButton" : "OfflineRewardedClaimButton";
+                Button button = FindButton(buttonName);
+                bool raycastHit;
+                bool dispatched = TryPointerClick(button, out raycastHit);
+                OfflineEarningsSettlement settlement = manager.LastSettlement;
+                bool hasSettlement = !string.IsNullOrEmpty(settlement.OfferId);
+                string raw = PlayerPrefs.GetString(SaveKey, "");
+                SaveData saved = raw.Length > 0 ? SaveSerializer.Deserialize(raw) : null;
+                bool persisted = saved != null && saved.Offline.Pending == null && saved.Offline.LastClaimedOfferId == _offlineOfferId;
+                Debug.Log("[STARBASE-M2-T3] claim mode=" + mode + " button=" + buttonName + " dispatched=" + dispatched + " raycastHit=" + raycastHit +
+                          " offerId=" + _offlineOfferId + " settledId=" + (hasSettlement ? settlement.OfferId : "none") + " wasRewarded=" +
+                          (hasSettlement && settlement.WasRewarded) + " payout=" + (hasSettlement ? settlement.Cash.Format() : "0") +
+                          " cashBefore=" + _offlineCashBefore.ToString("R") + " cashAfter=" + _observed.Economy.Cash.Format() +
+                          " pendingAfter=" + (manager.PendingOffer != null) + " state=" + manager.OfflineState + " saves=" + manager.SaveCount +
+                          " persisted=" + persisted + " storedLastClaimed='" + (saved != null ? saved.Offline.LastClaimedOfferId : "") + "'");
+                PlayerPrefs.Save();
+                return;
+            }
+            if (_offlinePhase == 2)
+            {
+                _offlinePhase = 3;
+                _offlinePhaseAt = elapsed + 0.25f;
+                GameObject modal = GameObject.Find("OfflineEarningsModal");
+                Debug.Log("[STARBASE-M2-T3] settled mode=" + mode + " modalVisible=" + (modal != null && modal.activeSelf) + " cash=" +
+                          _observed.Economy.Cash.Format() + " saveCount=" + manager.SaveCount + " capture=" + OfflineSettledCapturePath);
+                ScreenCapture.CaptureScreenshot(OfflineSettledCapturePath, 2);
+                return;
+            }
+            if (_offlinePhase == 3)
+            {
+                _offlinePhase = 4;
+                Debug.Log("[STARBASE-M2-T3] complete mode=" + mode + " offerId=" + _offlineOfferId + " pending=" + (manager.PendingOffer != null) +
+                          " lastRewarded=" + (!string.IsNullOrEmpty(manager.LastSettlement.OfferId) && manager.LastSettlement.WasRewarded) + ".");
+            }
+        }
+
+        private static string ProbeText(string objectName)
+        {
+            GameObject target = GameObject.Find(objectName);
+            if (target == null) { return "<missing>"; }
+            TextMeshProUGUI text = target.GetComponentInChildren<TextMeshProUGUI>(true);
+            return text != null ? text.text : "<no-text>";
         }
 
         private static void TryUiUpgrades(float elapsed)
