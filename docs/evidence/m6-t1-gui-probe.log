@@ -1,0 +1,128 @@
+[STARBASE-M6T1B] queued blueprint capture in real Play Mode.
+[STARBASE-M6T1B] play mode entered
+[STARBASE-M6T1B] BIND save=True hud=True orchField=True matField=True
+[STARBASE-M6T1B] BIND orch=True materials=True worldCamera=True
+[STARBASE-M6T1B] HUD_MASK groups=9 popupLayer=True
+[STARBASE-M6T1B] OFFLINE_CLAIM direct=False state=Idle
+[STARBASE-M6T1B] BOUND screen=1386x788 cameraSize=6 aspect=0.563
+[STARBASE-M6T1B] FLOW t=0.001 cash=$1.00K rockets=0 boosters=0 popups=0 altN=0
+[STARBASE-M6T1B] FLOW t=1.002 cash=$1.00K rockets=0 boosters=0 popups=0 altN=0
+[STARBASE-M6T1B] FLOW t=2.002 cash=$1.00K rockets=0 boosters=0 popups=0 altN=0
+[STARBASE-M6T1B] FLOW t=3.002 cash=$1.00K rockets=0 boosters=0 popups=0 altN=0
+[STARBASE-M6T1B] FLOW t=4.003 cash=$1.00K rockets=0 boosters=0 popups=0 altN=0
+[STARBASE-M6T1B] FLOW t=5.003 cash=$1.00K rockets=0 boosters=0 popups=0 altN=0
+[STARBASE-M6T1B] FLOW t=6.004 cash=$1.00K rockets=0 boosters=0 popups=0 altN=0
+[STARBASE-M6T1B] CAPTURE base_00_t7.png t=7
+[STARBASE-M6T1B] FLOW t=7.207 cash=$1.00K rockets=0 boosters=0 popups=0 altN=0
+[STARBASE-M6T1B] CAPTURE base_01_t8.201.png t=8.201
+[STARBASE-M6T1B] FLOW t=8.393 cash=$1.00K rockets=0 boosters=0 popups=0 altN=0
+[STARBASE-M6T1B] FLOW t=9.393 cash=$1.00K rockets=0 boosters=0 popups=0 altN=0
+[STARBASE-M6T1B] CAPTURE base_02_t9.401.png t=9.401
+[STARBASE-M6T1B] FLOW t=10.394 cash=$1.00K rockets=0 boosters=0 popups=0 altN=0
+[STARBASE-M6T1B] CAPTURE base_03_t10.601.png t=10.601
+[STARBASE-M6T1B] FLOW t=11.394 cash=$1.00K rockets=0 boosters=0 popups=0 altN=0
+[STARBASE-M6T1B] LAUNCH_SEEN rockets=1 t=11.448
+[STARBASE-M6T1B] CAPTURE nat_04_t11.448.png t=11.448
+[STARBASE-M6T1B] CAPTURE nat_05_t11.749.png t=11.749
+[STARBASE-M6T1B] POPUP_STAGED index=1 t=11.999
+[STARBASE-M6T1B] CAPTURE nat_06_t12.049.png t=12.049
+[STARBASE-M6T1B] POPUP_STAGED index=2 t=12.246
+[STARBASE-M6T1B] POPUP_STAGED index=3 t=12.332
+[STARBASE-M6T1B] CAPTURE nat_07_t12.349.png t=12.349
+[STARBASE-M6T1B] FLOW t=12.544 cash=$1.00K rockets=1 boosters=0 popups=3 altN=0
+[STARBASE-M6T1B] POPUP_STAGED index=4 t=12.544
+[STARBASE-M6T1B] POPUP_STAGED index=5 t=12.63
+[STARBASE-M6T1B] CAPTURE nat_08_t12.65.png t=12.65
+[STARBASE-M6T1B] CAPTURE nat_09_t12.95.png t=12.95
+[STARBASE-M6T1B] CAPTURE nat_10_t13.25.png t=13.25
+[STARBASE-M6T1B] FLOW t=13.544 cash=$1.26K rockets=1 boosters=0 popups=5 altN=0
+[STARBASE-M6T1B] CAPTURE nat_11_t13.551.png t=13.551
+[STARBASE-M6T1B] CAPTURE nat_12_t13.851.png t=13.851
+[STARBASE-M6T1B] CAPTURE nat_13_t14.151.png t=14.151
+[STARBASE-M6T1B] CAPTURE nat_14_t14.452.png t=14.452
+[STARBASE-M6T1B] FLOW t=14.644 cash=$1.26K rockets=1 boosters=0 popups=1 altN=0
+[STARBASE-M6T1B] CAPTURE nat_15_t14.752.png t=14.752
+[STARBASE-M6T1B] CAPTURE nat_16_t15.052.png t=15.052
+[STARBASE-M6T1B] CAPTURE nat_17_t15.353.png t=15.353
+[STARBASE-M6T1B] FLOW t=15.644 cash=$1.66K rockets=1 boosters=0 popups=1 altN=0
+[STARBASE-M6T1B] CAPTURE nat_18_t15.653.png t=15.653
+[STARBASE-M6T1B] CAPTURE nat_19_t15.954.png t=15.954
+[STARBASE-M6T1B] CAPTURE nat_20_t16.254.png t=16.254
+[STARBASE-M6T1B] CAPTURE nat_21_t16.554.png t=16.554
+[STARBASE-M6T1B] FLOW t=16.737 cash=$1.66K rockets=1 boosters=0 popups=1 altN=0
+[STARBASE-M6T1B] CAPTURE nat_22_t16.855.png t=16.855
+[STARBASE-M6T1B] CAPTURE nat_23_t17.155.png t=17.155
+[STARBASE-M6T1B] CAPTURE nat_24_t17.455.png t=17.455
+[STARBASE-M6T1B] FLOW t=17.737 cash=$2.19K rockets=1 boosters=0 popups=1 altN=0
+[STARBASE-M6T1B] CAPTURE nat_25_t17.755.png t=17.755
+[STARBASE-M6T1B] CAPTURE nat_26_t18.056.png t=18.056
+[STARBASE-M6T1B] CAPTURE nat_27_t18.356.png t=18.356
+[STARBASE-M6T1B] CAPTURE nat_28_t18.656.png t=18.656
+[STARBASE-M6T1B] FLOW t=18.838 cash=$2.19K rockets=1 boosters=0 popups=1 altN=0
+[STARBASE-M6T1B] CAPTURE nat_29_t18.957.png t=18.957
+[STARBASE-M6T1B] NATURAL_DONE frames=30 t=19.257
+[STARBASE-M6T1B] MANUAL_START ok=True attempt=1 t=19.258
+[STARBASE-M6T1B] FLIGHT t=19.265 phase=Ignition charge=0 down=True staging=0 altKm=0.152 altN=0 reveal=0 orbitalVisible=False stationActive=0 timeScale=1 dt=0.003 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=19.765 phase=Ignition charge=0.277 down=True staging=0 altKm=24.29 altN=0.117 reveal=0 orbitalVisible=False stationActive=0 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] STATION_STAGED completed=4 for four-module orbital panorama
+[STARBASE-M6T1B] FLIGHT t=20.265 phase=Ignition charge=0.552 down=True staging=0 altKm=51.305 altN=0.291 reveal=0 orbitalVisible=False stationActive=0 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=20.766 phase=MaxQ charge=0.8 down=True staging=0 altKm=264 altN=0.576 reveal=0.553 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=21.267 phase=MaxQ charge=0.8 down=True staging=0 altKm=264 altN=0.841 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=21.768 phase=MaxQ charge=0.8 down=True staging=0 altKm=268.266 altN=0.853 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=22.268 phase=MaxQ charge=0.8 down=False staging=0 altKm=270.3 altN=0.855 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=22.769 phase=MaxQ charge=0.8 down=False staging=0 altKm=272.332 altN=0.858 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=23.27 phase=MaxQ charge=0.8 down=False staging=0 altKm=274.366 altN=0.86 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=23.77 phase=MaxQ charge=0.8 down=False staging=0 altKm=276.398 altN=0.862 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=24.27 phase=MaxQ charge=0.8 down=True staging=0 altKm=278.431 altN=0.864 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=24.771 phase=MaxQ charge=0.8 down=True staging=0 altKm=280.463 altN=0.867 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=25.272 phase=MaxQ charge=0.8 down=True staging=0 altKm=282.497 altN=0.869 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=25.772 phase=MaxQ charge=0.8 down=False staging=0 altKm=284.53 altN=0.871 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=26.273 phase=MaxQ charge=0.8 down=False staging=0 altKm=286.563 altN=0.873 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=26.773 phase=MaxQ charge=0.8 down=False staging=0 altKm=288.597 altN=0.876 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=27.274 phase=MaxQ charge=0.8 down=False staging=0 altKm=290.629 altN=0.878 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=27.774 phase=MaxQ charge=0.8 down=False staging=0 altKm=292.66 altN=0.88 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=28.274 phase=MaxQ charge=0.8 down=True staging=0 altKm=294.694 altN=0.882 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=28.775 phase=MaxQ charge=0.8 down=True staging=0 altKm=296.726 altN=0.885 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=29.275 phase=MaxQ charge=0.8 down=True staging=0 altKm=298.759 altN=0.887 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=29.776 phase=MaxQ charge=0.8 down=False staging=0 altKm=300.79 altN=0.889 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=30.276 phase=MaxQ charge=0.8 down=False staging=0 altKm=302.823 altN=0.891 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=30.776 phase=MaxQ charge=0.8 down=False staging=0 altKm=304.854 altN=0.894 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=31.277 phase=MaxQ charge=0.8 down=False staging=0 altKm=306.887 altN=0.896 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=31.777 phase=MaxQ charge=0.8 down=False staging=0 altKm=308.919 altN=0.898 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=32.278 phase=MaxQ charge=0.8 down=True staging=0 altKm=310.951 altN=0.9 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=32.778 phase=MaxQ charge=0.8 down=True staging=0 altKm=312.985 altN=0.903 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=33.279 phase=MaxQ charge=0.8 down=True staging=0 altKm=315.016 altN=0.905 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=33.779 phase=HotStaging charge=0.8 down=False staging=0.008 altKm=323.137 altN=0.91 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=34.279 phase=HotStaging charge=0.8 down=False staging=0.07 altKm=323.324 altN=0.915 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=34.78 phase=HotStaging charge=0.8 down=False staging=0.133 altKm=324.065 altN=0.915 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=35.28 phase=HotStaging charge=0.8 down=False staging=0.195 altKm=325.575 altN=0.917 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] CAPTURE fl_00_s0.2_a0.917_r1.png t=35.318
+[STARBASE-M6T1B] FLIGHT_CAPTURE fl_00_s0.2_a0.917_r1.png t=35.318 phase=HotStaging orbitalVisible=True reveal=1
+[STARBASE-M6T1B] FLIGHT t=35.781 phase=HotStaging charge=0.8 down=False staging=0.258 altKm=328.024 altN=0.919 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.002 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] CAPTURE fl_01_s0.32_a0.923_r1.png t=36.278
+[STARBASE-M6T1B] FLIGHT_CAPTURE fl_01_s0.32_a0.923_r1.png t=36.278 phase=HotStaging orbitalVisible=True reveal=1
+[STARBASE-M6T1B] FLIGHT t=36.508 phase=HotStaging charge=0.8 down=False staging=0.32 altKm=331.539 altN=0.923 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.002 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=37.008 phase=HotStaging charge=0.8 down=False staging=0.411 altKm=338.839 altN=0.93 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] CAPTURE fl_02_s0.44_a0.933_r1.png t=37.238
+[STARBASE-M6T1B] FLIGHT_CAPTURE fl_02_s0.44_a0.933_r1.png t=37.238 phase=HotStaging orbitalVisible=True reveal=1
+[STARBASE-M6T1B] FLIGHT t=37.508 phase=HotStaging charge=0.8 down=False staging=0.474 altKm=345.51 altN=0.938 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=38.009 phase=HotStaging charge=0.8 down=False staging=0.536 altKm=353.636 altN=0.946 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] CAPTURE fl_03_s0.56_a0.95_r1.png t=38.199
+[STARBASE-M6T1B] FLIGHT_CAPTURE fl_03_s0.56_a0.95_r1.png t=38.199 phase=HotStaging orbitalVisible=True reveal=1
+[STARBASE-M6T1B] FLIGHT t=38.509 phase=HotStaging charge=0.8 down=False staging=0.599 altKm=363.321 altN=0.957 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] FLIGHT t=39.01 phase=HotStaging charge=0.8 down=False staging=0.662 altKm=374.645 altN=0.968 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] CAPTURE fl_04_s0.68_a0.972_r1.png t=39.158
+[STARBASE-M6T1B] FLIGHT_CAPTURE fl_04_s0.68_a0.972_r1.png t=39.158 phase=HotStaging orbitalVisible=True reveal=1
+[STARBASE-M6T1B] FLIGHT_HUD_MASKED canvas=ManualFlightCanvas
+[STARBASE-M6T1B] ORBIT_CLEAN_SCHEDULED t=39.158
+[STARBASE-M6T1B] FLIGHT t=39.51 phase=HotStaging charge=0.8 down=False staging=0.724 altKm=387.697 altN=0.983 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] CAPTURE orbit_panorama_clean.png t=39.708
+[STARBASE-M6T1B] CAPTURE fl_05_s0.78_a0.994_r1.png t=39.957
+[STARBASE-M6T1B] FLIGHT_CAPTURE fl_05_s0.78_a0.994_r1.png t=39.957 phase=HotStaging orbitalVisible=True reveal=1
+[STARBASE-M6T1B] FLIGHT t=40.159 phase=HotStaging charge=0.8 down=False staging=0.78 altKm=396 altN=0.994 reveal=1 orbitalVisible=True stationActive=4 timeScale=1 dt=0.001 rtEnabled=True rtBound=True focused=True overlayState=Flying
+[STARBASE-M6T1B] MANUAL_SETTLED grade=S altKm=396 t=40.176
+[STARBASE-M6T1B] GALLERY staged tiers=1..5 slots=-1.04..0.63 scale=0.6 ortho=2.06
+[STARBASE-M6T1B] CAPTURE gallery_fleet.png t=43.328
+[STARBASE-M6T1B] PERF mean=16.308 peak=25 samples=25573 allTickPeak=240 targetMet=True
+[STARBASE-M6T1B] COMPLETE errors=0 errorText= captures=31 flight=7 elapsed=44.629
+[STARBASE-M6T1B] EXIT 0

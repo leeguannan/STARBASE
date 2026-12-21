@@ -8,9 +8,8 @@ using UnityEngine.Rendering;
 namespace Starbase.Presentation.Views
 {
     /// <summary>
-    /// Render-only flight coordinate space. The simulation and save ledger never live here.
-    /// One material-backed quad provides the altitude sky; one socket-built rocket reuses the
-    /// same assembly rig and module state as the production floor.
+    /// Render-only flight coordinate space. The shared screen-space blueprint background switches to its
+    /// deep-space flight palette; one socket-built rocket reuses the same assembly rig as the production floor.
     /// </summary>
     public sealed class FlightZoneView : IDisposable
     {
@@ -22,9 +21,10 @@ namespace Starbase.Presentation.Views
         private readonly Camera _stageCamera;
         private readonly GameObject _root;
         private readonly GameObject _rocketRoot;
-        private readonly MeshRenderer _skyRenderer;
+        private readonly Transform _backdrop;
         private readonly RocketRig _rig;
         private readonly PooledVehicleView _vehicle;
+        private MeshRenderer[] _renderers;
         private PipelineOrchestrator _orchestrator;
         private bool _disposed;
         private bool _thrustActive;
@@ -32,6 +32,7 @@ namespace Starbase.Presentation.Views
         private bool _manualEffectsActive;
         private double _manualPower = 1.0;
         private double _manualShake;
+        private bool _shown;
 
         public FlightZoneView(Transform parent, PresentationRules rules, StageMaterials materials,
             RocketAssembler assembler, ZoneCameraDirector director, Camera stageCamera)
@@ -51,20 +52,20 @@ namespace Starbase.Presentation.Views
             _root.transform.localScale = Vector3.one;
 
             GameObject sky = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            sky.name = "AtmosphereBackdrop";
+            sky.name = "DeepSpaceFlightBackdrop";
             Collider collider = sky.GetComponent<Collider>();
             if (collider != null) { UnityEngine.Object.Destroy(collider); }
-            sky.transform.SetParent(_root.transform, false);
-            sky.transform.localPosition = new Vector3(0f, 0f, (float)_zone.AtmosphereDistance);
-            sky.transform.localRotation = Quaternion.identity;
-            _skyRenderer = sky.GetComponent<MeshRenderer>();
-            _skyRenderer.sharedMaterial = _materials.Atmosphere;
-            _skyRenderer.shadowCastingMode = ShadowCastingMode.Off;
-            _skyRenderer.receiveShadows = false;
-            _skyRenderer.lightProbeUsage = LightProbeUsage.Off;
-            _skyRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
-            _skyRenderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
-            _skyRenderer.allowOcclusionWhenDynamic = false;
+            _backdrop = sky.transform;
+            _backdrop.SetParent(_root.transform, false);
+            _backdrop.localRotation = Quaternion.identity;
+            MeshRenderer skyRenderer = sky.GetComponent<MeshRenderer>();
+            skyRenderer.sharedMaterial = _materials.BackgroundMaterial;
+            skyRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            skyRenderer.receiveShadows = false;
+            skyRenderer.lightProbeUsage = LightProbeUsage.Off;
+            skyRenderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            skyRenderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+            skyRenderer.allowOcclusionWhenDynamic = false;
             FitBackdropToCamera();
 
             _rocketRoot = new GameObject("FlightVehicleStage");
@@ -79,6 +80,7 @@ namespace Starbase.Presentation.Views
                 Mode = VehicleVisualMode.Ascent
             };
             _vehicle.SetThrust(false);
+            _renderers = _root.GetComponentsInChildren<MeshRenderer>(true);
             _root.SetActive(false);
         }
 
@@ -116,15 +118,16 @@ namespace Starbase.Presentation.Views
         {
             if (_disposed) { return; }
             bool show = _director.IsFlightBackdropVisible;
-            if (_root.activeSelf != show) { _root.SetActive(show); }
+            if (show != _shown)
+            {
+                _shown = show;
+                _root.SetActive(show);
+                _materials.SetFlightBlend(show ? 1f : 0f);
+            }
             if (!show) { return; }
             if (!ReferenceEquals(_orchestrator, orchestrator)) { return; }
 
             double eased = _director.EasedProgress;
-            float backdropAltitude = Mathf.Lerp(0f, 1f, (float)_director.SmoothedAltitudeNormalized);
-            // The rig and sky share this authored material; no MaterialPropertyBlock,
-            // texture generation or per-frame material allocation is needed.
-            _materials.Atmosphere.SetFloat("_AltitudeNormalized", backdropAltitude);
             FitBackdropToCamera();
 
             bool thrust = eased > 0.0 && _director.TargetZone == StageZone.Flight;
@@ -144,8 +147,6 @@ namespace Starbase.Presentation.Views
                 _vehicle.SetThrust(lit);
             }
             float lift = (float)_director.VehicleOffsetY;
-            // The column is authored around its engine seat; raise it so the hull sits in the
-            // centre of the flight camera while the fixed sky produces a controlled parallax.
             float jitterX = 0f;
             float jitterY = 0f;
             float roll = 0f;
@@ -163,13 +164,9 @@ namespace Starbase.Presentation.Views
             _rocketRoot.transform.localRotation = jitterX == 0f && jitterY == 0f ? Quaternion.identity : Quaternion.Euler(0f, 0f, roll);
             if (_engineLit)
             {
-                float phase = (float)(_director.ElapsedSec * _zone.ThrustPulseHz);
-                float pulse = 1f + ((float)_zone.ThrustPulseAmplitude) * Mathf.Sin(phase * Mathf.PI * 2f);
-                Vector3 baseline = _vehicle.FlameBaseScale;
-                float power = (float)_manualPower;
-                _rig.Flame.transform.localScale = _manualEffectsActive
-                    ? new Vector3(baseline.x * (1f + (pulse - 1f) * 0.35f) * power, baseline.y * pulse * power, baseline.z)
-                    : new Vector3(baseline.x * (1f + (pulse - 1f) * 0.35f), baseline.y * pulse, baseline.z);
+                _rig.PlumeThickness = _manualEffectsActive ? Mathf.Max(0.06f, (float)_manualPower) : 1f;
+                float phase = (float)(_director.ElapsedSec * _zone.ThrustPulseHz * Mathf.PI * 2f);
+                _rig.Pulse(phase, 0f);
             }
         }
 
@@ -183,6 +180,7 @@ namespace Starbase.Presentation.Views
                 _orchestrator.OnActiveRocketTierChanged -= HandleRocketChanged;
                 _orchestrator = null;
             }
+            if (_shown) { _materials.SetFlightBlend(0f); _shown = false; }
             if (_root != null) { UnityEngine.Object.Destroy(_root); }
         }
 
@@ -208,21 +206,23 @@ namespace Starbase.Presentation.Views
 
         private void FitBackdropToCamera()
         {
-            // Fit to the camera that actually renders the ascent. The authored base
-            // camera uses a wider orthographic size and would push the limb below HUD.
             PresentationCameraConfig camera = _zone.Camera;
-            float height = (float)(camera.OrthographicSize * 2.0 * _zone.AtmosphereMargin);
+            float ortho = (float)camera.OrthographicSize;
             float aspect = 9f / 16f;
-            if (_stageCamera.aspect > 0.01f) { aspect = _stageCamera.aspect; }
-            _skyRenderer.transform.localScale = new Vector3(height * aspect, height, 1f);
+            if (_stageCamera != null && _stageCamera.aspect > 0.01f) { aspect = _stageCamera.aspect; }
+            float margin = (float)_zone.AtmosphereMargin;
+            _backdrop.localPosition = new Vector3((float)camera.X, (float)camera.Y + (float)_director.VehicleOffsetY, (float)_zone.AtmosphereDistance);
+            _backdrop.localScale = new Vector3(ortho * 2f * aspect * margin, ortho * 2f * margin, 1f);
         }
 
         private int CountActiveRenderers()
         {
-            if (_root == null || !_root.activeInHierarchy) { return 0; }
-            MeshRenderer[] renderers = _root.GetComponentsInChildren<MeshRenderer>(false);
+            if (_root == null || !_root.activeInHierarchy || _renderers == null) { return 0; }
             int count = 0;
-            for (int i = 0; i < renderers.Length; i++) { if (renderers[i].enabled) { count++; } }
+            for (int i = 0; i < _renderers.Length; i++)
+            {
+                if (_renderers[i] != null && _renderers[i].enabled) { count++; }
+            }
             return count;
         }
     }

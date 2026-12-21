@@ -14,10 +14,10 @@
     "contractRewardedPlacementId": "contract_board_refresh"
   },
   "layout": {
-    "camera": { "x": 0.0, "y": 0.0, "z": -14.0, "tiltDeg": 8.0, "orthographicSize": 6.0 },
-    "vab": { "x": -1.6, "y": -0.9, "z": -0.72 },
-    "pad": { "x": 0.22, "y": -1.28, "z": -0.6 },
-    "recovery": { "x": 2.08, "y": -1.62, "z": -0.52 },
+    "camera": { "x": -0.2, "y": 0.35, "z": -10.0, "tiltDeg": 0.0, "orthographicSize": 6.0 },
+    "vab": { "x": -2.6, "y": 0.315, "z": -0.55 },
+    "pad": { "x": -0.36, "y": 0.315, "z": -0.6 },
+    "recovery": { "x": 2.24, "y": 1.115, "z": -0.58 },
     "flightTopY": 5.45,
     "flightHorizontalDrift": 0.9
   },
@@ -26,7 +26,7 @@
     "transferDurationSec": 0.85,
     "ascentDurationSec": 10.25,
     "popupDurationSec": 1.45,
-    "popupRise": 0.65,
+    "popupRise": 150.0,
     "landingStartY": 4.7,
     "mistDurationSec": 1.8,
     "burstDurationSec": 0.7,
@@ -39,9 +39,9 @@
   "pools": {
     "rocketCount": 3,
     "boosterCount": 2,
-    "mistCount": 6,
-    "burstCount": 4,
-    "popupCount": 8,
+    "mistCount": 32,
+    "burstCount": 12,
+    "popupCount": 12,
     "crewEscapeCount": 2
   },
   "hud": {
@@ -115,7 +115,7 @@
   },
   "flightZone": {
     "origin": { "x": 0.0, "y": 1000.0, "z": 0.0 },
-    "camera": { "x": 0.0, "y": 0.04, "z": -6.8, "tiltDeg": 0.0, "orthographicSize": 3.35 },
+    "camera": { "x": 0.0, "y": -0.92, "z": -6.8, "tiltDeg": 0.0, "orthographicSize": 3.35 },
     "transitionDurationSec": 0.72,
     "commandDebounceSec": 0.16,
     "baseRevealProgress": 0.24,

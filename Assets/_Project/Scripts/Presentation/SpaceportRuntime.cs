@@ -61,7 +61,7 @@ namespace Starbase.Presentation
             _world = new SpaceportWorldView(transform, rules, _materials);
             _zoneDirector = new ZoneCameraDirector(rules);
             _flightZone = new FlightZoneView(transform, rules, _materials, _world.Assembler, _zoneDirector, _world.Camera);
-            _orbitalStationView = new OrbitalStationView(transform, _materials);
+            _orbitalStationView = new OrbitalStationView(transform, _materials, rules, _zoneDirector);
             TMP_FontAsset font = ResolveTelemetryFont();
             _hud = new TelemetryHud(transform, _world.Camera, rules, font);
             _manualFlightOverlay = new ManualFlightOverlay(transform, _zoneDirector, rules, font);
@@ -286,7 +286,15 @@ namespace Starbase.Presentation
             _flightZone.Tick(deltaTime, orchestrator);
             if (_orbitalStationView != null)
             {
-                _orbitalStationView.Tick(deltaTime, orchestrator.Station, _zoneDirector.IsBaseStageVisible && !guided);
+                bool orbitalVisible = _zoneDirector.IsFlightBackdropVisible;
+                float orbitalReveal = 0f;
+                if (orbitalVisible)
+                {
+                    BlueprintArtConfig.OrbitSpec orbitArt = BlueprintArtConfig.Shared.orbit;
+                    double span = Math.Max(0.0001, orbitArt.revealEnd - orbitArt.revealStart);
+                    orbitalReveal = Mathf.Clamp01((float)((_zoneDirector.SmoothedAltitudeNormalized - orbitArt.revealStart) / span));
+                }
+                _orbitalStationView.Tick(deltaTime, orchestrator.Station, orbitalVisible, orbitalReveal);
             }
             ZoneCameraPose pose = _zoneDirector.CurrentPose;
             Transform view = _world.Camera.transform;

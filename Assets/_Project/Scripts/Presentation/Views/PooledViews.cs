@@ -39,6 +39,7 @@ namespace Starbase.Presentation.Views
         }
         public void SetThrust(bool enabled)
         {
+            if (Rig != null) { Rig.SetThrust(enabled); return; }
             if (ThrustRenderers == null) { Flame.enabled = enabled; return; }
             for (int i = 0; i < ThrustRenderers.Length; i++) { ThrustRenderers[i].enabled = enabled; }
         }
@@ -59,6 +60,17 @@ namespace Starbase.Presentation.Views
         public Vector3 Velocity;
         public Vector3 StartScale;
         public Vector3 EndScale;
+        public int Kind;
+        public float Seed;
+        public float SpinDegreesPerSec;
+        public float SwirlRadius;
+        public float SwirlPhase;
+        public float FadeInFraction;
+        public float FadeOutStart;
+        public float AlphaScale;
+        public Color Tint;
+        public float GlowFalloff;
+        public float GlowIntensity;
         public void Hide()
         {
             if (Root.activeSelf) { Root.SetActive(false); }
@@ -106,6 +118,13 @@ namespace Starbase.Presentation.Views
         public bool IsNotice;
         public Vector2 StartAnchoredPosition;
         public float Rise;
+        public int Tone;
+        public int Lane;
+        public float Delay;
+        public Vector2 Anchor;
+        public float OffsetX;
+        public float FadeOutFraction;
+        public bool Announced;
         public void WriteCurrency(string prefix, BigDouble amount)
         {
             Text.Clear();
@@ -115,7 +134,11 @@ namespace Starbase.Presentation.Views
         }
         public void WriteStagePayout(string stageId, BigDouble amount)
         {
-            LaunchStageTelemetry.WritePayout(ref Text, stageId, amount);
+            // Stage payouts are deliberately amount-only callouts: five staggered
+            // rewards must stay legible above the vehicle without label collisions.
+            Text.Clear();
+            Text.Append('+');
+            Text.AppendCurrency(amount);
             Label.SetCharArray(Text.Raw, 0, Text.Length);
         }
         public static void Hide(PooledPopupView view)
