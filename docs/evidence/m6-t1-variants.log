@@ -1,0 +1,1054 @@
+Tuanjie Editor version:  2022.3.62t20 (cb1d03ff0a43)
+Branch:                  tuanjie/1.11/staging
+Build type:              Release
+Batch mode:              YES
+macOS version:           Version 26.6.2 (Build 25G83)
+Darwin version:          25.6.0
+Architecture:            arm64
+Running under Rosetta:   NO
+Available memory:        16384 MB
+[Licensing::Module] Trying to connect to existing licensing client channel...
+[Licensing::IpcConnector] Successfully connected to the License Client on channel: "LicenseClient-gary" at "2026-12-21T08:16:55.584085Z"
+[Licensing::Client] Successfully send message: {"messageType":"HandshakeRequest","protocolVersion":"1.12","userAgent":"TuanjieEditor/2022.3.62t20 (Macintosh; U; Intel Mac OS X 26.6; zh-Hans-CN)","externalCorrelationId":"6535179784597999635"} at 1797841015
+[Licensing::Client] Successfully receive message: {"protocolVersion":"1.12","sessionId":"71859e884d7d42b481e588ab6cb7b29c","context":{"DeviceName":"MacBook Air","DeviceModel":"Mac15,12","PhysicalMemoryMB":"16384","SystemLanguageISO":"zh-Hans-CN","ProcessorCount":"8","ProcessorType":"Apple M3","OperatingSystem":"Mac OS X 26.6.2","OperatingSystemNumeric":"260602","Legacy.MachineBinding1":"17B0C0F4-5529-528B-8AC6-5649F3BEE692","Legacy.MachineBinding2":"KRHC5VJWRL","Legacy.MachineBinding4":null,"Legacy.MachineBinding5":"9c:58:84:54:e3:5","EnvironmentUser":"gary","EnvironmentDomain":"MacBook-Air","EnvironmentHostname":"MacBook-Air"},"assemblyProductVersion":"1.14.0+3aa7f6b","machineId":"sn/smdr92cxpQoqRKNEkN9QnNdY=","correlationId":"34af16801a93e433921a754cadb09f07","responseCode":200,"responseStatus":"Handshake successful","messageType":"HandshakeResponse"} at 1797841015
+[Licensing::Client] Handshaking with LicensingClient:
+  Version:                 1.14.0+3aa7f6b
+  Session Id:              71859e884d7d42b481e588ab6cb7b29c
+  Correlation Id:          34af16801a93e433921a754cadb09f07
+  External correlation Id: 6535179784597999635
+  Machine Id:              sn/smdr92cxpQoqRKNEkN9QnNdY=
+[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-gary" (connect: 0.00s, validation: 0.22s, handshake: 0.01s)
+[Licensing::IpcConnector] Successfully connected to the License Notification on channel: "LicenseClient-gary-notifications" at "2026-12-21T08:16:55.816744Z"
+[Licensing::Module] Error: Access token is unavailable; failed to update
+[Licensing::Client] Successfully send message: {"messageType":"UpdateLicenseRequest","AccessToken":"","OrgId":"","ProjectId":"","forceUpdateLicense":true} at 1797841015
+[Licensing::Client] Successfully receive message: {"responseCode":200,"responseStatus":"Licenses updated.","messageType":"UpdateLicenseResponse"} at 1797841016
+[Licensing::Client] Successfully updated license
+[Licensing::Client] Successfully send message: {"messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.legacy.pro","com.unity.editor.headless"],"packageEntitlementIds":[],"includeCustomData":false} at 1797841016
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-JGBB-SKYD-N25S-DETE-9W72","entitlementGroupIdHash":"d3cc826416a884076f3883e4c1b1b74aebb9f6e4","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1798103816000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1}]}],"allowedProjects":["com.leeguannan.starbase"],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse"} at 1797841016
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] Serial number assigned to: "F4-JGBB-SKYD-N25S-DETE-XXXX"
+Pro License: NO
+[Licensing::Client] Successfully send message: {"messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.headless","com.unity.editor.ui"],"packageEntitlementIds":[],"includeCustomData":false} at 1797841016
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-JGBB-SKYD-N25S-DETE-9W72","entitlementGroupIdHash":"d3cc826416a884076f3883e4c1b1b74aebb9f6e4","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1798103816000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.ui","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1}]}],"allowedProjects":["com.leeguannan.starbase"],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse"} at 1797841016
+[Licensing::Client] Successfully resolved entitlement details
+Launching external process: /Applications/Tuanjie/Hub/Editor/2022.3.62t20/Tuanjie.app/Contents/Resources/PackageManager/Server/TuanjiePackageManager
+
+COMMAND LINE ARGUMENTS:
+/Applications/Tuanjie/Hub/Editor/2022.3.62t20/Tuanjie.app/Contents/MacOS/Tuanjie
+-batchmode
+-nographics
+-quit
+-projectPath
+/Users/gary/Workspace/STARBASE
+-executeMethod
+Starbase.EditorTools.StarbaseVariantLock.BuildFromCommandLine
+-logFile
+/tmp/m6t1-variants.log
+Successfully changed project path to: /Users/gary/Workspace/STARBASE
+/Users/gary/Workspace/STARBASE
+[Memory] Configuration Parameters - Can be set up in boot.config
+    "memorysetup-bucket-allocator-granularity=16"
+    "memorysetup-bucket-allocator-bucket-count=8"
+    "memorysetup-bucket-allocator-block-size=33554432"
+    "memorysetup-bucket-allocator-block-count=8"
+    "memorysetup-main-allocator-block-size=16777216"
+    "memorysetup-thread-allocator-block-size=16777216"
+    "memorysetup-gfx-main-allocator-block-size=16777216"
+    "memorysetup-gfx-thread-allocator-block-size=16777216"
+    "memorysetup-cache-allocator-block-size=4194304"
+    "memorysetup-typetree-allocator-block-size=2097152"
+    "memorysetup-profiler-bucket-allocator-granularity=16"
+    "memorysetup-profiler-bucket-allocator-bucket-count=8"
+    "memorysetup-profiler-bucket-allocator-block-size=33554432"
+    "memorysetup-profiler-bucket-allocator-block-count=8"
+    "memorysetup-profiler-allocator-block-size=16777216"
+    "memorysetup-profiler-editor-allocator-block-size=1048576"
+    "memorysetup-temp-allocator-size-main=16777216"
+    "memorysetup-job-temp-allocator-block-size=2097152"
+    "memorysetup-job-temp-allocator-block-size-background=1048576"
+    "memorysetup-job-temp-allocator-reduction-small-platforms=262144"
+    "memorysetup-allocator-temp-initial-block-size-main=262144"
+    "memorysetup-allocator-temp-initial-block-size-worker=262144"
+    "memorysetup-temp-allocator-size-gfx=262144"
+    "memorysetup-temp-allocator-size-background-worker=32768"
+    "memorysetup-temp-allocator-size-job-worker=262144"
+    "memorysetup-temp-allocator-size-preload-manager=33554432"
+    "memorysetup-temp-allocator-size-nav-mesh-worker=65536"
+    "memorysetup-temp-allocator-size-audio-worker=65536"
+    "memorysetup-temp-allocator-size-cloud-worker=32768"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gfx=262144"
+Player connection [8509235584]  Target information:
+
+Player connection [8509235584]  * "[IP] 192.168.1.6 [Port] 55504 [Flags] 2 [Guid] 3987304840 [EditorId] 3987304840 [Version] 1048832 [Id] OSXEditor(0,MacBook-Air.local) [Debug] 1 [PackageName] OSXEditor [ProjectName] Editor"
+
+Player connection [8509235584]  * "[IP] 198.18.0.1 [Port] 55504 [Flags] 2 [Guid] 3987304840 [EditorId] 3987304840 [Version] 1048832 [Id] OSXEditor(0,MacBook-Air.local) [Debug] 1 [PackageName] OSXEditor [ProjectName] Editor"
+
+Player connection [8509235584] Host joined multi-casting on [225.0.0.222:54997]...
+Player connection [8509235584] Host joined alternative multi-casting on [225.0.0.222:34997]...
+Input System module state changed to: Initialized.
+AS: AutoStreaming module initializing.
+[LiveLink] LiveLink library is loaded successfully. Initializing...
+Begin write certificate to file.
+Write certificate complete, return 1.
+InitScreenManager.StartServer, cert is /Users/gary/Library/Tuanjie/93529-rest-certificate.pem
+Start HTTP server port 38000, HTTPS server port 38443.
+[Package Manager] UpmClient::Connect -- Connected to IPC stream "Upm-93529" after 0.0 seconds.
+[Licensing::Client] Successfully send message: {"messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.ui","com.unity.editor.headless","com.unity.editor.dark-skin","com.unity.editor.disable-splash-screen","com.unity.editor.legacy.embedded","com.unity.editor.legacy.pro","com.unity.editor.platforms.android","com.unity.editor.platforms.android.pro","com.unity.editor.platforms.ios","com.unity.editor.platforms.ios.pro","com.unity.editor.platforms.nintendo3ds","com.unity.editor.platforms.ps4","com.unity.editor.platforms.pzazz","com.unity.editor.platforms.uwp","com.unity.editor.platforms.uwp.pro","com.unity.editor.platforms.vita","com.unity.editor.platforms.xboxone","com.unity.editor.platforms.switch1","com.unity.editor.platforms.switch2","com.unity.editor.watermarks.disable","com.unity.editor.watermarks.edu","com.unity.editor.watermarks.prototyping","com.unity.editor.watermarks.trial","com.unity.editor.time-limited-license","com.unity.editor.internal-developer","com.unity.tiny","cn.tuanjie.hmirp","com.unity.editor.unity.compliant","com.unity.editor.platforms.minigame","com.unity.editor.watermarks.forcedisable","com.unity.editor.guid.encryption","com.unity.editor.open-harmony.analytics.disabled","com.unity.editor.mini-game.analytics.disabled","com.unity.editor.last.activation.date","com.unity.editor.unity.expiration.2d","com.unity.editor.unity.expiration.7d","com.unity.editor.playableads.watermark","com.unity.editor.android.analytics.enable","com.unity.editor.ios.analytics.enable"],"packageEntitlementIds":[],"includeCustomData":false} at 1797841016
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-JGBB-SKYD-N25S-DETE-9W72","entitlementGroupIdHash":"d3cc826416a884076f3883e4c1b1b74aebb9f6e4","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1798103816000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.platforms.android","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.platforms.uwp","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.platforms.minigame","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.platforms.ios","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.guid.encryption","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.ui","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.unity.expiration.2d","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.ios.analytics.enable","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.android.analytics.enable","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.watermarks.forcedisable","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.last.activation.date","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.unity.compliant","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.mini-game.analytics.disabled","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.time-limited-license","isPackage":false,"count":1}]}],"allowedProjects":["com.leeguannan.starbase"],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse"} at 1797841016
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Client] Successfully send message: {"messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.allow-mix-usage","com.unity.editor.headless"],"packageEntitlementIds":[],"includeCustomData":false} at 1797841016
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-JGBB-SKYD-N25S-DETE-9W72","entitlementGroupIdHash":"d3cc826416a884076f3883e4c1b1b74aebb9f6e4","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1798103816000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1}]}],"allowedProjects":["com.leeguannan.starbase"],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse"} at 1797841016
+[Licensing::Client] Successfully resolved entitlement details
+[Package Manager] Restoring resolved packages state from cache
+[Licensing::Client] Successfully send message: {"messageType":"EntitlementDetailsRequest","entitlementIds":[],"packageEntitlementIds":["com.qq.weixin.minigame","com.tuyoogame.yooasset","com.unity.modules.assetbundle","com.unity.modules.audio","com.unity.modules.imageconversion","com.unity.modules.imgui","com.unity.modules.jsonserialize","com.unity.modules.particlesystem","com.unity.modules.ui","com.unity.modules.uielements","com.unity.modules.unitywebrequest","com.unity.modules.unitywebrequestassetbundle","com.unity.modules.unitywebrequesttexture","com.unity.render-pipelines.universal","com.unity.test-framework","com.unity.textmeshpro","com.unity.ugui","com.unity.ext.nunit","com.unity.mathematics","com.unity.burst","com.unity.modules.tuanjiegi","com.unity.render-pipelines.core","com.unity.shadergraph","com.unity.render-pipelines.universal-config","com.unity.scriptablebuildpipeline","com.unity.searcher","com.unity.modules.physics","com.unity.modules.terrain"],"includeCustomData":false} at 1797841016
+[Licensing::Client] Successfully receive message: {"freeEntitlementIds":["com.qq.weixin.minigame","com.tuyoogame.yooasset","com.unity.modules.assetbundle","com.unity.modules.audio","com.unity.modules.imageconversion","com.unity.modules.imgui","com.unity.modules.jsonserialize","com.unity.modules.particlesystem","com.unity.modules.ui","com.unity.modules.uielements","com.unity.modules.unitywebrequest","com.unity.modules.unitywebrequestassetbundle","com.unity.modules.unitywebrequesttexture","com.unity.render-pipelines.universal","com.unity.test-framework","com.unity.textmeshpro","com.unity.ugui","com.unity.ext.nunit","com.unity.mathematics","com.unity.burst","com.unity.modules.tuanjiegi","com.unity.render-pipelines.core","com.unity.shadergraph","com.unity.render-pipelines.universal-config","com.unity.scriptablebuildpipeline","com.unity.searcher","com.unity.modules.physics","com.unity.modules.terrain"],"allowedProjects":["com.leeguannan.starbase"],"responseCode":200,"responseStatus":"Found 0 entitlement groups and 28 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse"} at 1797841016
+[Licensing::Client] Successfully resolved entitlement details
+[Package Manager] Registered 28 packages:
+  Packages from [https://packages.tuanjie.cn]:
+    com.unity.test-framework@1.1.33 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.test-framework@1.1.33)
+    com.unity.textmeshpro@3.0.9 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.textmeshpro@3.0.9)
+    com.unity.ext.nunit@1.0.6 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.ext.nunit@1.0.6)
+    com.unity.mathematics@1.3.2 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.mathematics@1.3.2)
+    com.unity.burst@1.8.30-t3 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.burst@1.8.30-t3)
+    com.unity.scriptablebuildpipeline@1.21.25 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.scriptablebuildpipeline@1.21.25)
+    com.unity.searcher@4.9.2 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.searcher@4.9.2)
+  Built-in packages:
+    com.unity.modules.assetbundle@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.assetbundle@1.0.0)
+    com.unity.modules.audio@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.audio@1.0.0)
+    com.unity.modules.imageconversion@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.imageconversion@1.0.0)
+    com.unity.modules.imgui@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.imgui@1.0.0)
+    com.unity.modules.jsonserialize@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.jsonserialize@1.0.0)
+    com.unity.modules.particlesystem@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.particlesystem@1.0.0)
+    com.unity.modules.ui@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.ui@1.0.0)
+    com.unity.modules.uielements@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.uielements@1.0.0)
+    com.unity.modules.unitywebrequest@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.unitywebrequest@1.0.0)
+    com.unity.modules.unitywebrequestassetbundle@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.unitywebrequestassetbundle@1.0.0)
+    com.unity.modules.unitywebrequesttexture@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.unitywebrequesttexture@1.0.0)
+    com.unity.render-pipelines.universal@14.2.0-t1 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.render-pipelines.universal@14.2.0-t1)
+    com.unity.ugui@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.ugui@1.0.0)
+    com.unity.modules.tuanjiegi@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.tuanjiegi@1.0.0)
+    com.unity.render-pipelines.core@14.2.0-t1 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.render-pipelines.core@14.2.0-t1)
+    com.unity.shadergraph@14.2.0-t1 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.shadergraph@14.2.0-t1)
+    com.unity.render-pipelines.universal-config@14.2.0-t1 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.render-pipelines.universal-config@14.2.0-t1)
+    com.unity.modules.physics@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.physics@1.0.0)
+    com.unity.modules.terrain@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.terrain@1.0.0)
+  Git packages:
+    com.qq.weixin.minigame@https://github.com/wechat-miniprogram/minigame-tuanjie-transform-sdk.git (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.qq.weixin.minigame@71c054b05c)
+    com.tuyoogame.yooasset@https://github.com/tuyoogame/YooAsset.git?path=Assets/YooAsset#3.0.7 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.tuyoogame.yooasset@8cb910de89)
+[Subsystems] No new subsystems found in resolved package list.
+Package Manager log level set to [2]
+[Package Manager] Could not restore immutable package asset: Packages/com.unity.scriptablebuildpipeline/Editor/Utilities/CommonStrings.cs.
+[Package Manager] Done registering packages in 0.11 seconds
+[Package Manager] Done resolving packages in 0.71 seconds
+[Package Manager] Registered 27 packages:
+  Packages from [https://packages.tuanjie.cn]:
+    com.unity.test-framework@1.1.33 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.test-framework@1.1.33)
+    com.unity.textmeshpro@3.0.9 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.textmeshpro@3.0.9)
+    com.unity.ext.nunit@1.0.6 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.ext.nunit@1.0.6)
+    com.unity.mathematics@1.3.2 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.mathematics@1.3.2)
+    com.unity.burst@1.8.30-t3 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.burst@1.8.30-t3)
+    com.unity.scriptablebuildpipeline@1.21.25 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.scriptablebuildpipeline@1.21.25)
+    com.unity.searcher@4.9.2 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.searcher@4.9.2)
+  Built-in packages:
+    com.unity.modules.assetbundle@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.assetbundle@1.0.0)
+    com.unity.modules.audio@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.audio@1.0.0)
+    com.unity.modules.imageconversion@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.imageconversion@1.0.0)
+    com.unity.modules.imgui@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.imgui@1.0.0)
+    com.unity.modules.jsonserialize@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.jsonserialize@1.0.0)
+    com.unity.modules.particlesystem@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.particlesystem@1.0.0)
+    com.unity.modules.ui@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.ui@1.0.0)
+    com.unity.modules.uielements@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.uielements@1.0.0)
+    com.unity.modules.unitywebrequest@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.unitywebrequest@1.0.0)
+    com.unity.modules.unitywebrequestassetbundle@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.unitywebrequestassetbundle@1.0.0)
+    com.unity.modules.unitywebrequesttexture@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.unitywebrequesttexture@1.0.0)
+    com.unity.render-pipelines.universal@14.2.0-t1 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.render-pipelines.universal@14.2.0-t1)
+    com.unity.ugui@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.ugui@1.0.0)
+    com.unity.modules.tuanjiegi@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.tuanjiegi@1.0.0)
+    com.unity.render-pipelines.core@14.2.0-t1 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.render-pipelines.core@14.2.0-t1)
+    com.unity.shadergraph@14.2.0-t1 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.shadergraph@14.2.0-t1)
+    com.unity.render-pipelines.universal-config@14.2.0-t1 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.render-pipelines.universal-config@14.2.0-t1)
+    com.unity.modules.physics@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.physics@1.0.0)
+    com.unity.modules.terrain@1.0.0 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.unity.modules.terrain@1.0.0)
+  Git packages:
+    com.tuyoogame.yooasset@https://github.com/tuyoogame/YooAsset.git?path=Assets/YooAsset#3.0.7 (location: /Users/gary/Workspace/STARBASE/Library/PackageCache/com.tuyoogame.yooasset@8cb910de89)
+[Subsystems] No new subsystems found in resolved package list.
+[Package Manager] Done registering packages in 0.00 seconds
+Refreshing native plugins compatible for Editor in 41.01 ms, found 5 plugins.
+Preloading 1 native plugins for Editor in 1.75 ms.
+Initialize engine version: 2022.3.62t20 (cb1d03ff0a43)
+THR RenderingThread disabled!
+[Subsystems] Discovering subsystems at path /Applications/Tuanjie/Hub/Editor/2022.3.62t20/Tuanjie.app/Contents/Resources/UnitySubsystems
+[Subsystems] Discovering subsystems at path /Users/gary/Workspace/STARBASE/Assets
+Forcing GfxDevice: Null
+GfxDevice: creating device client; threaded=0; jobified=0
+CreateRealGfxDevice: 4
+NullGfxDevice:
+    Version:  NULL 1.0 [1.0]
+    Renderer: Null Device
+    Vendor:   Unity Technologies
+Shader Hidden/ProbeVolume/VoxelizeScene is not supported: GPU does not support conservative rasterization
+[Licensing::Client] Successfully send message: {"messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.cluster","com.unity.editor.headless"],"packageEntitlementIds":[],"includeCustomData":false} at 1797841017
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-JGBB-SKYD-N25S-DETE-9W72","entitlementGroupIdHash":"d3cc826416a884076f3883e4c1b1b74aebb9f6e4","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1798103816000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1}]}],"allowedProjects":["com.leeguannan.starbase"],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse"} at 1797841017
+[Licensing::Client] Successfully resolved entitlement details
+Initialize mono
+Mono path[0] = '/Applications/Tuanjie/Hub/Editor/2022.3.62t20/Tuanjie.app/Contents/Managed'
+Mono path[1] = '/Applications/Tuanjie/Hub/Editor/2022.3.62t20/Tuanjie.app/Contents/MonoBleedingEdge/lib/mono/unityjit-macos'
+Mono config path = '/Applications/Tuanjie/Hub/Editor/2022.3.62t20/Tuanjie.app/Contents/MonoBleedingEdge/etc'
+Using monoOptions --debugger-agent=transport=dt_socket,embedding=1,server=y,suspend=n,address=0.0.0.0:56529
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+ImportWorker Server TCP listen port: 0
+Begin MonoManager ReloadAssembly
+Registering precompiled tuanjie dll's ...
+Register platform support module: /Applications/Tuanjie/Hub/Editor/2022.3.62t20/PlaybackEngines/WebGLSupport/UnityEditor.WebGL.Extensions.dll
+Register platform support module: /Applications/Tuanjie/Hub/Editor/2022.3.62t20/Tuanjie.app/Contents/PlaybackEngines/MacStandaloneSupport/UnityEditor.OSXStandalone.Extensions.dll
+Register platform support module: /Applications/Tuanjie/Hub/Editor/2022.3.62t20/PlaybackEngines/WeixinMiniGameSupport/UnityEditor.WeixinMiniGame.Extensions.dll
+Registered in 0.002460 seconds.
+- Loaded All Assemblies, in  0.246 seconds
+Native extension for WeixinMiniGame target not found
+Native extension for OSXStandalone target not found
+Native extension for WebGL target not found
+[Licensing::Client] Successfully send message: {"messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.minigame.subplatform.wechat","com.unity.editor.headless"],"packageEntitlementIds":[],"includeCustomData":false} at 1797841018
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-JGBB-SKYD-N25S-DETE-9W72","entitlementGroupIdHash":"d3cc826416a884076f3883e4c1b1b74aebb9f6e4","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1798103816000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.minigame.subplatform.wechat","isPackage":false,"count":1}]}],"allowedProjects":["com.leeguannan.starbase"],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse"} at 1797841018
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Client] Successfully send message: {"messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.minigame.subplatform.douyin","com.unity.editor.headless"],"packageEntitlementIds":[],"includeCustomData":false} at 1797841018
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-JGBB-SKYD-N25S-DETE-9W72","entitlementGroupIdHash":"d3cc826416a884076f3883e4c1b1b74aebb9f6e4","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1798103816000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.minigame.subplatform.douyin","isPackage":false,"count":1}]}],"allowedProjects":["com.leeguannan.starbase"],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse"} at 1797841018
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Client] Successfully send message: {"messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.minigame.subplatform.xiaomi","com.unity.editor.headless"],"packageEntitlementIds":[],"includeCustomData":false} at 1797841018
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-JGBB-SKYD-N25S-DETE-9W72","entitlementGroupIdHash":"d3cc826416a884076f3883e4c1b1b74aebb9f6e4","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1798103816000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.minigame.subplatform.xiaomi","isPackage":false,"count":1}]}],"allowedProjects":["com.leeguannan.starbase"],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse"} at 1797841018
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Client] Successfully send message: {"messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.minigame.subplatform.kuaishou","com.unity.editor.headless"],"packageEntitlementIds":[],"includeCustomData":false} at 1797841018
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-JGBB-SKYD-N25S-DETE-9W72","entitlementGroupIdHash":"d3cc826416a884076f3883e4c1b1b74aebb9f6e4","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1798103816000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.minigame.subplatform.kuaishou","isPackage":false,"count":1}]}],"allowedProjects":["com.leeguannan.starbase"],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse"} at 1797841018
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Client] Successfully send message: {"messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.minigame.subplatform.taptap","com.unity.editor.headless"],"packageEntitlementIds":[],"includeCustomData":false} at 1797841018
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-JGBB-SKYD-N25S-DETE-9W72","entitlementGroupIdHash":"d3cc826416a884076f3883e4c1b1b74aebb9f6e4","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1798103816000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.minigame.subplatform.taptap","isPackage":false,"count":1}]}],"allowedProjects":["com.leeguannan.starbase"],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse"} at 1797841018
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Client] Successfully send message: {"messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.minigame.subplatform.metaapp233","com.unity.editor.headless"],"packageEntitlementIds":[],"includeCustomData":false} at 1797841018
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-JGBB-SKYD-N25S-DETE-9W72","entitlementGroupIdHash":"d3cc826416a884076f3883e4c1b1b74aebb9f6e4","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1798103816000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.minigame.subplatform.metaapp233","isPackage":false,"count":1}]}],"allowedProjects":["com.leeguannan.starbase"],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse"} at 1797841018
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Client] Successfully send message: {"messageType":"EntitlementDetailsRequest","entitlementIds":["com.unity.editor.minigame.subplatform.minihost","com.unity.editor.headless"],"packageEntitlementIds":[],"includeCustomData":false} at 1797841018
+[Licensing::Client] Successfully receive message: {"entitlementGroups":[{"entitlementGroupId":"F4-JGBB-SKYD-N25S-DETE-9W72","entitlementGroupIdHash":"d3cc826416a884076f3883e4c1b1b74aebb9f6e4","productName":"Unity Personal","productType":"TuanjieEditor","licenseType":"ULF","expiration":1798103816000,"matchedEntitlements":[{"entitlementId":"com.unity.editor.headless","isPackage":false,"count":1},{"entitlementId":"com.unity.editor.minigame.subplatform.minihost","isPackage":false,"count":1}]}],"allowedProjects":["com.leeguannan.starbase"],"responseCode":200,"responseStatus":"Found 1 entitlement groups and 0 free entitlements matching requested entitlement ids","messageType":"EntitlementDetailsResponse"} at 1797841018
+[Licensing::Client] Successfully resolved entitlement details
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  0.289 seconds
+Domain Reload Profiling: 535ms
+	BeginReloadAssembly (91ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (0ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (0ms)
+	RebuildCommonClasses (26ms)
+	RebuildNativeTypeToScriptingClass (8ms)
+	initialDomainReloadingComplete (26ms)
+	LoadAllAssembliesAndSetupDomain (94ms)
+		LoadAssemblies (92ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (92ms)
+			TypeCache.Refresh (91ms)
+				TypeCache.ScanAssembly (80ms)
+			ScanForSourceGeneratedMonoScriptInfo (0ms)
+			ResolveRequiredComponents (1ms)
+	FinalizeReload (290ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (262ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (5ms)
+			SetLoadedEditorAssemblies (3ms)
+			RefreshPlugins (0ms)
+			BeforeProcessingInitializeOnLoad (1ms)
+			ProcessInitializeOnLoadAttributes (246ms)
+			ProcessInitializeOnLoadMethodAttributes (7ms)
+			AfterProcessingInitializeOnLoad (0ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (0ms)
+Application.AssetDatabase Initial Refresh Start
+[40m[32minfo[39m[22m[49m: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://unix:/tmp/ilpp.sock-990918ff0652401246f8bff621746939
+[40m[32minfo[39m[22m[49m: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+[40m[32minfo[39m[22m[49m: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Production
+[40m[32minfo[39m[22m[49m: Microsoft.Hosting.Lifetime[0]
+      Content root path: /Users/gary/Workspace/STARBASE/
+[40m[32minfo[39m[22m[49m: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/Ping application/grpc -
+[40m[32minfo[39m[22m[49m: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/Ping'
+[40m[32minfo[39m[22m[49m: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/Ping'
+[40m[32minfo[39m[22m[49m: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/Ping application/grpc - - 200 - application/grpc 39.3876ms
+Starting: /Applications/Tuanjie/Hub/Editor/2022.3.62t20/Tuanjie.app/Contents/bee_backend --dont-print-to-structured-log --ipc --defer-dag-verification --dagfile="Library/Bee/4700b0aE.dag" --continue-on-failure --profile="Library/Bee/backend1.traceevents" ScriptAssemblies
+WorkingDir: /Users/gary/Workspace/STARBASE
+DisplayProgressbar: Compiling Scripts
+ExitCode: 4 Duration: 0s67ms
+Rebuilding DAG because FileSignature timestamp changed: Library/Bee/4700b0aE-inputdata.json
+*** Tundra requires additional run (0.05 seconds), 0 items updated, 38 evaluated
+Starting: /Applications/Tuanjie/Hub/Editor/2022.3.62t20/Tuanjie.app/Contents/Tools/netcorerun/netcorerun "/Applications/Tuanjie/Hub/Editor/2022.3.62t20/Tuanjie.app/Contents/Tools/BuildPipeline/ScriptCompilationBuildProgram.exe" "Library/Bee/4700b0aE.dag.json" "Library/Bee/4700b0aE-inputdata.json" "Library/Bee/buildprogram0.traceevents"
+WorkingDir: /Users/gary/Workspace/STARBASE
+ExitCode: 0 Duration: 0s518ms
+Starting: /Applications/Tuanjie/Hub/Editor/2022.3.62t20/Tuanjie.app/Contents/bee_backend --dont-print-to-structured-log --ipc --defer-dag-verification --dagfile="Library/Bee/4700b0aE.dag" --continue-on-failure --dagfilejson="Library/Bee/4700b0aE.dag.json" --profile="Library/Bee/backend2.traceevents" ScriptAssemblies
+WorkingDir: /Users/gary/Workspace/STARBASE
+[40m[32minfo[39m[22m[49m: Microsoft.AspNetCore.Hosting.Diagnostics[1]
+      Request starting HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/ConfigurePostProcessors application/grpc -
+[40m[32minfo[39m[22m[49m: Microsoft.AspNetCore.Routing.EndpointMiddleware[0]
+      Executing endpoint 'gRPC - /UnityILPP.PostProcessing/ConfigurePostProcessors'
+[40m[1m[33mwarn[39m[22m[49m: Unity.ILPP.Runner.PostProcessingAssemblyLoadContext[0]
+      Assembly system.runtime.interopservices.windowsruntime has duplicate hint path. Ignoring "/Applications/Tuanjie/Hub/Editor/2022.3.62t20/Tuanjie.app/Contents/TuanjieReferenceAssemblies/tuanjie-4.8-api/Facades/System.Runtime.InteropServices.WindowsRuntime.dll" in favor of "/Applications/Tuanjie/Hub/Editor/2022.3.62t20/Tuanjie.app/Contents/NetStandard/Extensions/2.0.0/System.Runtime.InteropServices.WindowsRuntime.dll"
+[40m[1m[33mwarn[39m[22m[49m: Unity.ILPP.Runner.PostProcessingAssemblyLoadContext[0]
+      Assembly system.componentmodel.composition has duplicate hint path. Ignoring "/Applications/Tuanjie/Hub/Editor/2022.3.62t20/Tuanjie.app/Contents/TuanjieReferenceAssemblies/tuanjie-4.8-api/System.ComponentModel.Composition.dll" in favor of "/Applications/Tuanjie/Hub/Editor/2022.3.62t20/Tuanjie.app/Contents/NetStandard/compat/2.1.0/shims/netfx/System.ComponentModel.Composition.dll"
+[40m[32minfo[39m[22m[49m: Unity.ILPP.Runner.PostProcessingAssemblyLoadContext[0]
+      Resolved Unity.Burst.Cecil, Version=0.11.6.0, Culture=neutral, PublicKeyToken=50cebf1cceb9d05e with Library/PackageCache/com.unity.burst@1.8.30-t3/Unity.Burst.CodeGen/Unity.Burst.Cecil.dll
+[40m[32minfo[39m[22m[49m: Microsoft.AspNetCore.Routing.EndpointMiddleware[1]
+      Executed endpoint 'gRPC - /UnityILPP.PostProcessing/ConfigurePostProcessors'
+[40m[32minfo[39m[22m[49m: Microsoft.AspNetCore.Hosting.Diagnostics[2]
+      Request finished HTTP/2 POST http://ilpp/UnityILPP.PostProcessing/ConfigurePostProcessors application/grpc - - 200 - application/grpc 13.5983ms
+ExitCode: 0 Duration: 0s261ms
+Finished compiling graph: 507 nodes, 6437 flattened edges (5219 ToBuild, 82 ToUse), maximum node priority 489
+[389/504    0s] ILPP-Configuration Library/ilpp-configuration.nevergeneratedoutput
+*** Tundra build success (0.25 seconds), 1 items updated, 504 evaluated
+AssetDatabase: script compilation time: 1.413170s
+Total cache size 231052892
+Total cache size after purge 231052892
+Begin MonoManager ReloadAssembly
+- Loaded All Assemblies, in  0.307 seconds
+Refreshing native plugins compatible for Editor in 3.50 ms, found 5 plugins.
+Preloading 1 native plugins for Editor in 0.47 ms.
+Refreshing native plugins compatible for Editor in 3.58 ms, found 5 plugins.
+Native extension for WeixinMiniGame target not found
+Native extension for OSXStandalone target not found
+Native extension for WebGL target not found
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  1.260 seconds
+Domain Reload Profiling: 1567ms
+	BeginReloadAssembly (56ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (2ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (12ms)
+	RebuildCommonClasses (18ms)
+	RebuildNativeTypeToScriptingClass (8ms)
+	initialDomainReloadingComplete (24ms)
+	LoadAllAssembliesAndSetupDomain (200ms)
+		LoadAssemblies (164ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (65ms)
+			TypeCache.Refresh (54ms)
+				TypeCache.ScanAssembly (47ms)
+			ScanForSourceGeneratedMonoScriptInfo (7ms)
+			ResolveRequiredComponents (4ms)
+	FinalizeReload (1261ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (1150ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (2ms)
+			SetLoadedEditorAssemblies (1ms)
+			RefreshPlugins (0ms)
+			BeforeProcessingInitializeOnLoad (23ms)
+			ProcessInitializeOnLoadAttributes (1076ms)
+			ProcessInitializeOnLoadMethodAttributes (47ms)
+			AfterProcessingInitializeOnLoad (1ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (8ms)
+Refreshing native plugins compatible for Editor in 3.43 ms, found 5 plugins.
+Preloading 1 native plugins for Editor in 0.49 ms.
+Asset Pipeline Refresh (id=c078adda1fc6041c68d482bd3b40470c): Total: 5.449 seconds - Initiated by InitialRefreshV2(ForceSynchronousImport)
+	Summary:
+		Imports: total=0 (actual=0, local cache=0, cache server=0)
+		Asset DB Process Time: managed=0 ms, native=1112 ms
+		Asset DB Callback time: managed=1294 ms, native=10 ms
+		Scripting: domain reloads=1, domain reload time=1603 ms, compile time=1414 ms, other=14 ms
+		Project Asset Count: scripts=4679, non-scripts=1817
+		Asset File Changes: new=0, changed=0, moved=0, deleted=1
+		Scan Filter Count: 1
+		OnDemandAssets Count:0
+	InvokeBeforeRefreshCallbacks: 0.140ms
+	ApplyChangesToAssetFolders: 0.020ms
+	Scan: 231.501ms
+	OnSourceAssetsModified: 1.235ms
+	UnregisterDeletedAssets: 0.005ms
+	GetAllGuidsForCategorization: 0.335ms
+	CategorizeAssets: 119.323ms
+	ImportOutOfDateAssets: 1292.495ms (-131.853ms without children)
+		CompileScripts: 1414.113ms
+		ReloadNativeAssets: 0.011ms
+		UnloadImportedAssets: 8.577ms
+		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 1.134ms
+		InitializingProgressBar: 0.000ms
+		PostProcessAllAssetNotificationsAddChangedAssets: 0.000ms
+		OnDemandSchedulerStart: 0.513ms
+	PostProcessAllAssets: 1298.764ms
+	Hotreload: 5.164ms
+	GatherAllCurrentPrimaryArtifactRevisions: 0.000ms
+	UnloadStreamsBegin: 1.347ms
+	PersistCurrentRevisions: 0.229ms
+	UnloadStreamsEnd: 0.009ms
+	GenerateScriptTypeHashes: 0.947ms
+	Untracked: 2498.092ms
+Application.AssetDatabase Initial Refresh End
+Shader Hidden/ProbeVolume/VoxelizeScene is not supported: GPU does not support conservative rasterization
+Scanning for USB devices : 0.208ms
+Initializing Tuanjie extensions:
+Start importing Library/Resources using Guid(1daf5bea04b344b0e97ec226e51db977) Importer(Primary)  -> (artifact id: '2ed26e5e14bd42968a3952289b594eb9') in 0.002304 seconds
+Refreshing native plugins compatible for Editor in 3.79 ms, found 5 plugins.
+Preloading 1 native plugins for Editor in 0.50 ms.
+Asset Pipeline Refresh (id=603659f93b6d74e26879a87b995d8b87): Total: 0.045 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+[Licensing::Client] Successfully send message: {"messageType":"ProductNameRequest","Value":"com.leeguannan.STARBASE"} at 1797841024
+[Licensing::Client] Successfully receive message: {"responseCode":200,"messageType":"ProductNameResponse"} at 1797841024
+[Licensing::Client] Error: ProductNameResponse could not be deserialized
+[MODES] ModeService[none].Initialize
+[MODES] ModeService[none].LoadModes
+[MODES] Loading mode Default (0) for mode-current-id-STARBASE
+Unloading 2 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 1115 unused Assets / (7.2 MB). Loaded Objects now: 4358.
+Memory consumption went from 176.4 MB to 169.1 MB.
+Total: 4.734500 ms (FindLiveObjects: 0.215250 ms CreateObjectMapping: 0.063875 ms MarkObjects: 2.366708 ms  DeleteObjects: 2.088250 ms)
+
+Refreshing native plugins compatible for Editor in 3.55 ms, found 5 plugins.
+Preloading 1 native plugins for Editor in 0.56 ms.
+Asset Pipeline Refresh (id=007352ebf0bef4005bad0c4c2e139b45): Total: 0.043 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/_Project/Shaders/StarbaseLockedVariants.shadervariants using Guid(602233cb550d34f0ba85905dc15fbe60) Importer(Primary)  -> (artifact id: '09b697c5b626b911b93583e3c6247c0a') in 0.000681 seconds
+Refreshing native plugins compatible for Editor in 3.60 ms, found 5 plugins.
+Preloading 1 native plugins for Editor in 0.49 ms.
+Asset Pipeline Refresh (id=01c3374f7bbf4461c9c69388a6dcb86c): Total: 0.040 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing ProjectSettings/GraphicsSettings.asset using Guid(00000000000000006100000000000000) Importer(Primary)  -> (artifact id: 'e3421b5616aa15409d3c7a6fa39dd111') in 0.000598 seconds
+Refreshing native plugins compatible for Editor in 3.73 ms, found 5 plugins.
+Preloading 1 native plugins for Editor in 0.49 ms.
+Asset Pipeline Refresh (id=750a8f98aabca45ca9c655ec02fe86a5): Total: 0.034 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=239d3765c4a054b8bad6d58ac08181a7): Total: 0.040 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+[STARBASE-VARIANTS] LOCKED asset=Assets/_Project/Shaders/StarbaseLockedVariants.shadervariants shaderCount=7 variantCount=7 missingMaterials=0 skippedUnlockable=1
+[STARBASE-VARIANTS][ENTRY] Universal Render Pipeline/Unlit| pass=Normal source=runtime
+[STARBASE-VARIANTS][ENTRY] Universal Render Pipeline/Simple Lit| pass=Normal source=runtime
+[STARBASE-VARIANTS][ENTRY] Universal Render Pipeline/Lit| pass=Normal source=runtime
+[STARBASE-VARIANTS][ENTRY] Starbase/StageAtmosphere| pass=ScriptableRenderPipelineDefaultUnlit source=runtime
+[STARBASE-VARIANTS][ENTRY] Starbase/CleanLit| pass=ScriptableRenderPipelineDefaultUnlit source=runtime
+[STARBASE-VARIANTS][ENTRY] Starbase/CleanGlow| pass=ScriptableRenderPipelineDefaultUnlit source=runtime
+[STARBASE-VARIANTS][ENTRY] TextMeshPro/Mobile/Distance Field| pass=Normal source=runtime
+[STARBASE-VARIANTS][SKIPPED] GUI/Text Shader| source=resources:Assets/_Project/Resources/Fonts/LiberationSans.ttf reason=no-lockable-pass-type
+UnityEngine.StackTraceUtility:ExtractStackTrace () (at /Users/bokken/build/output/dev/tj/Runtime/Export/Scripting/StackTrace.cs:37)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+Starbase.EditorTools.StarbaseVariantLock:BuildFromCommandLine () (at Assets/_Project/Scripts/Editor/Release/StarbaseVariantLock.cs:31)
+
+(Filename: Assets/_Project/Scripts/Editor/Release/StarbaseVariantLock.cs Line: 31)
+
+Curl error 42: Callback aborted
+[ScriptEncryption] plugin_module success
+[ScriptEncryption] g_query_callback success
+[ScriptEncryption] g_get_assembly_csharp load success
+Thread 0x1774cf000 may have been prematurely finalized
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.
+[Licensing::IpcConnector] License Notification channel disconnected successfully.
+[Licensing::IpcConnector] License Client channel disconnected successfully.
+Shutting down server...
+Thread 0x16c6fb000 may have been prematurely finalized
+[40m[32minfo[39m[22m[49m: Microsoft.Hosting.Lifetime[0]
+      Application is shutting down...
+Cleanup mono
+[40m[32minfo[39m[22m[49m: Unity.ILPP.Runner.PostProcessingAssemblyLoadContext[0]
+      ALC ILPP context 1 is unloading
+debugger-agent: Unable to listen on 53
+[Performance] Application.InitializeProject                                                                                   :        1 samples, Peak.  7.63 s (1.0x), Avg.  7.63 s, Total. 7.631 s (82.4%)
+[Performance] Application.PackageManager.StartServer                                                                          :        1 samples, Peak.   869 us (1.0x), Avg.   869 us, Total. 868.9 us (0.0%)
+[Performance] Application.AcquireProjectLock                                                                                  :        1 samples, Peak.  1.24 ms (1.0x), Avg.  1.24 ms, Total. 1.238 ms (0.0%)
+[Performance] Application.InitializeEngineNoGraphics                                                                          :        1 samples, Peak.   149 ms (1.0x), Avg.   149 ms, Total. 148.6 ms (1.6%)
+[Performance] Application.PackageManager.Initialize                                                                           :        1 samples, Peak.   112 us (1.0x), Avg.   112 us, Total. 111.6 us (0.0%)
+[Performance] Connecting to Package Manager                                                                                   :        1 samples, Peak.  37.1 us (1.0x), Avg.  37.1 us, Total. 37.08 us (0.0%)
+[Performance] PackageManager::Api::RunRequestSynchronously                                                                    :       12 samples, Peak.  15.6 us (3.7x), Avg.  4.17 us, Total. 50.04 us (0.0%)
+[Performance] Application.EngineGraphics.Initialize                                                                           :        1 samples, Peak.   129 ms (1.0x), Avg.   129 ms, Total. 128.9 ms (1.4%)
+[Performance] Application.GI.Initialize                                                                                       :        1 samples, Peak.   464 us (1.0x), Avg.   464 us, Total. 464.1 us (0.0%)
+[Performance] Application.LoadAllDefaultResourcesFromEditor                                                                   :        1 samples, Peak.  1.48 ms (1.0x), Avg.  1.48 ms, Total. 1.484 ms (0.0%)
+[Performance] Application.LoadMonoAssemblies                                                                                  :        1 samples, Peak.   540 ms (1.0x), Avg.   540 ms, Total. 540.5 ms (5.8%)
+[Performance] RestoreManagedReferences                                                                                        :        2 samples, Peak.  47.0 ms (2.0x), Avg.  23.5 ms, Total. 47.04 ms (0.5%)
+[Performance] InitializeOnLoad CloudBuild                                                                                     :        2 samples, Peak.   104 us (1.2x), Avg.  87.8 us, Total. 175.5 us (0.0%)
+[Performance] InitializeOnLoad DrivenRectTransformUndo                                                                        :        2 samples, Peak.   148 us (1.1x), Avg.   131 us, Total. 261.5 us (0.0%)
+[Performance] InitializeOnLoad PlayableAdsHtmlChannelManager                                                                  :        2 samples, Peak.   392 us (1.1x), Avg.   369 us, Total. 737.9 us (0.0%)
+[Performance] InitializeOnLoad AddComponentWindow                                                                             :        2 samples, Peak.  54.5 us (1.1x), Avg.  51.4 us, Total. 102.7 us (0.0%)
+[Performance] InitializeOnLoad AssetStoreContext                                                                              :        2 samples, Peak.  12.6 ms (1.7x), Avg.  7.28 ms, Total. 14.56 ms (0.2%)
+[Performance] InitializeOnLoad SceneViewCullingDebugSettings                                                                  :        2 samples, Peak.  1.45 ms (1.2x), Avg.  1.19 ms, Total. 2.381 ms (0.0%)
+[Performance] InitializeOnLoad ProfilerConnectionPopupWindow                                                                  :        2 samples, Peak.  12.9 us (1.2x), Avg.  11.0 us, Total. 21.92 us (0.0%)
+[Performance] InitializeOnLoad SceneSearch                                                                                    :        2 samples, Peak.  47.5 us (1.2x), Avg.  40.8 us, Total. 81.58 us (0.0%)
+[Performance] InitializeOnLoad CacheServerWindow                                                                              :        2 samples, Peak.  5.42 us (1.4x), Avg.  3.81 us, Total. 7.626 us (0.0%)
+[Performance] InitializeOnLoad SearchService                                                                                  :        2 samples, Peak.  40.5 us (1.1x), Avg.  37.3 us, Total. 74.67 us (0.0%)
+[Performance] InitializeOnLoad WindowLayout                                                                                   :        2 samples, Peak.   300 us (1.2x), Avg.   245 us, Total. 490.9 us (0.0%)
+[Performance] InitializeOnLoad BuildProfileHelperManager                                                                      :        2 samples, Peak.   102 ms (1.9x), Avg.  53.2 ms, Total. 106.5 ms (1.1%)
+[Performance] InitializeOnLoad PoolManager                                                                                    :        2 samples, Peak.  54.4 us (1.5x), Avg.  37.2 us, Total. 74.42 us (0.0%)
+[Performance] InitializeOnLoad ObjectSelectorSearch                                                                           :        2 samples, Peak.  26.6 us (1.2x), Avg.  21.9 us, Total. 43.75 us (0.0%)
+[Performance] InitializeOnLoad MenuItems                                                                                      :        2 samples, Peak.  52.3 us (1.2x), Avg.  42.2 us, Total. 84.33 us (0.0%)
+[Performance] InitializeOnLoad PlayModeDownload                                                                               :        2 samples, Peak.   316 us (1.8x), Avg.   180 us, Total. 359.6 us (0.0%)
+[Performance] InitializeOnLoad EditMode                                                                                       :        2 samples, Peak.   182 us (1.2x), Avg.   156 us, Total. 312.8 us (0.0%)
+[Performance] InitializeOnLoad UISystemProfilerRenderService                                                                  :        2 samples, Peak.  3.87 us (1.0x), Avg.  3.71 us, Total. 7.417 us (0.0%)
+[Performance] InitializeOnLoad MixerEffectDefinitionReloader                                                                  :        2 samples, Peak.  1.06 ms (1.2x), Avg.   865 us, Total. 1.729 ms (0.0%)
+[Performance] InitializeOnLoad UnityConnect                                                                                   :        2 samples, Peak.   292 ns (1.3x), Avg.   230 ns, Total. 459.0 ns (0.0%)
+[Performance] InitializeOnLoad SettingsService                                                                                :        2 samples, Peak.  4.54 us (1.1x), Avg.  4.02 us, Total. 8.041 us (0.0%)
+[Performance] InitializeOnLoad ProjectSearch                                                                                  :        2 samples, Peak.  21.6 us (1.1x), Avg.  18.9 us, Total. 37.75 us (0.0%)
+[Performance] InitializeOnLoad ShortcutIntegration                                                                            :        2 samples, Peak.  32.0 us (1.2x), Avg.  27.1 us, Total. 54.17 us (0.0%)
+[Performance] InitializeOnLoad PrefabInstanceChangedListener                                                                  :        2 samples, Peak.  63.3 us (1.1x), Avg.  56.8 us, Total. 113.6 us (0.0%)
+[Performance] InitializeOnLoad ManagedDebugger                                                                                :        2 samples, Peak.   282 us (1.7x), Avg.   163 us, Total. 326.8 us (0.0%)
+[Performance] InitializeOnLoad ManagedDebuggerWindow                                                                          :        2 samples, Peak.  48.6 us (1.1x), Avg.  43.9 us, Total. 87.71 us (0.0%)
+[Performance] InitializeOnLoad TuanjiePathAndNameFix                                                                          :        2 samples, Peak.  62.9 us (1.1x), Avg.  59.6 us, Total. 119.3 us (0.0%)
+[Performance] InitializeOnLoad DllEncryptionProjectChecker                                                                    :        2 samples, Peak.  55.9 ms (1.1x), Avg.  53.1 ms, Total. 106.2 ms (1.1%)
+[Performance] InitializeOnLoad NativeFormatImporterUtility                                                                    :        2 samples, Peak.  1.44 ms (1.2x), Avg.  1.18 ms, Total. 2.365 ms (0.0%)
+[Performance] InitializeOnLoad ThemeRegistry                                                                                  :        2 samples, Peak.  30.5 ms (1.9x), Avg.  16.0 ms, Total. 32.04 ms (0.3%)
+[Performance] EditorResources.Load                                                                                            :        2 samples, Peak.  28.1 ms (2.0x), Avg.  14.0 ms, Total. 28.08 ms (0.3%)
+[Performance] InitializeOnLoad EditorMonitor                                                                                  :        2 samples, Peak.   298 us (1.2x), Avg.   254 us, Total. 507.5 us (0.0%)
+[Performance] InitializeOnLoad RetainedMode                                                                                   :        2 samples, Peak.  1.11 ms (1.1x), Avg.   994 us, Total. 1.989 ms (0.0%)
+[Performance] InitializeOnLoad EditorShaderLoader                                                                             :        2 samples, Peak.   300 us (1.1x), Avg.   275 us, Total. 549.6 us (0.0%)
+[Performance] InitializeOnLoad UxmlElementEditorRegistration                                                                  :        2 samples, Peak.  1.05 ms (1.0x), Avg.  1.03 ms, Total. 2.052 ms (0.0%)
+[Performance] InitializeOnLoad UxmlObjectMigration                                                                            :        2 samples, Peak.  31.5 us (1.0x), Avg.  31.4 us, Total. 62.71 us (0.0%)
+[Performance] InitializeOnLoad EditorDelegateRegistration                                                                     :        2 samples, Peak.   248 us (1.1x), Avg.   221 us, Total. 442.2 us (0.0%)
+[Performance] InitializeOnLoad UIDocumentHierarchyWatcher                                                                     :        2 samples, Peak.  30.4 us (1.0x), Avg.  29.9 us, Total. 59.79 us (0.0%)
+[Performance] InitializeOnLoad LiveReloadTrackerCreator                                                                       :        2 samples, Peak.  89.0 us (1.2x), Avg.  76.0 us, Total. 152.1 us (0.0%)
+[Performance] InitializeOnLoad UxmlObjectEditorFactories                                                                      :        2 samples, Peak.   409 us (1.1x), Avg.   370 us, Total. 739.2 us (0.0%)
+[Performance] InitializeOnLoad UXMLEditorFactories                                                                            :        2 samples, Peak.  28.3 ms (1.1x), Avg.  26.9 ms, Total. 53.89 ms (0.6%)
+[Performance] InitializeOnLoad PurchasingService                                                                              :        2 samples, Peak.  4.01 ms (1.2x), Avg.  3.42 ms, Total. 6.845 ms (0.1%)
+[Performance] InitializeOnLoad CloudBuildPoller                                                                               :        2 samples, Peak.  45.8 us (1.0x), Avg.  44.9 us, Total. 89.71 us (0.0%)
+[Performance] InitializeOnLoad EditorGameServicesAnalytics                                                                    :        2 samples, Peak.   588 us (1.6x), Avg.   371 us, Total. 742.3 us (0.0%)
+[Performance] InitializeOnLoad AnalyticsService                                                                               :        2 samples, Peak.   104 us (1.2x), Avg.  88.6 us, Total. 177.1 us (0.0%)
+[Performance] InitializeOnLoad BuildService                                                                                   :        2 samples, Peak.  76.4 us (1.1x), Avg.  70.5 us, Total. 140.9 us (0.0%)
+[Performance] InitializeOnLoad AdsService                                                                                     :        2 samples, Peak.   199 us (1.1x), Avg.   178 us, Total. 357.0 us (0.0%)
+[Performance] InitializeOnLoad UDPService                                                                                     :        2 samples, Peak.  69.8 us (1.1x), Avg.  65.2 us, Total. 130.5 us (0.0%)
+[Performance] InitializeOnLoad CrashService                                                                                   :        2 samples, Peak.  69.6 us (1.1x), Avg.  65.9 us, Total. 131.8 us (0.0%)
+[Performance] InitializeOnLoad ServicesRepository                                                                             :        2 samples, Peak.   166 ns (1.1x), Avg.   145 ns, Total. 291.0 ns (0.0%)
+[Performance] InitializeOnLoad SearchWindow                                                                                   :        2 samples, Peak.  60.2 us (1.1x), Avg.  57.1 us, Total. 114.3 us (0.0%)
+[Performance] InitializeOnLoad CustomIndexers                                                                                 :        2 samples, Peak.  7.09 ms (1.2x), Avg.  6.15 ms, Total. 12.30 ms (0.1%)
+[Performance] InitializeOnLoad SearchMonitor                                                                                  :        2 samples, Peak.   405 us (1.1x), Avg.   368 us, Total. 735.9 us (0.0%)
+[Performance] InitializeOnLoad ParameterControllerEditor                                                                      :        2 samples, Peak.  8.83 us (1.1x), Avg.  8.38 us, Total. 16.75 us (0.0%)
+[Performance] InitializeOnLoad LayerSettingsWindow                                                                            :        2 samples, Peak.  17.8 us (1.8x), Avg.  9.83 us, Total. 19.67 us (0.0%)
+[Performance] InitializeOnLoad PackageManagerHookGUIDConverter.RegisterPackagesEventHandler                                   :        2 samples, Peak.   320 us (1.6x), Avg.   201 us, Total. 401.2 us (0.0%)
+[Performance] InitializeOnLoad EditorDragAndDrop.RegisterEditorClient                                                         :        2 samples, Peak.   117 us (1.1x), Avg.   103 us, Total. 206.0 us (0.0%)
+[Performance] InitializeOnLoad EditorEventCallbacks.InitializeFontAssetResourceChangeCallBacks                                :        2 samples, Peak.   510 us (1.0x), Avg.   495 us, Total. 990.4 us (0.0%)
+[Performance] InitializeOnLoad SceneTemplateService.Init                                                                      :        2 samples, Peak.   605 us (1.1x), Avg.   554 us, Total. 1.107 ms (0.0%)
+[Performance] InitializeOnLoad DiagnosticSwitchesConsoleMessage.Init                                                          :        2 samples, Peak.  1.35 ms (1.5x), Avg.   916 us, Total. 1.831 ms (0.0%)
+[Performance] InitializeOnLoad PackageManagerWindow.EditorInitializedInSafeMode                                               :        2 samples, Peak.  76.1 us (1.6x), Avg.  46.4 us, Total. 92.83 us (0.0%)
+[Performance] InitializeOnLoad AssetPostprocessingInternal.RefreshCustomDependencies                                          :        2 samples, Peak.  1.18 ms (1.2x), Avg.   958 us, Total. 1.916 ms (0.0%)
+[Performance] InitializeOnLoad SceneVisibilityManager.Initialize                                                              :        2 samples, Peak.  2.31 ms (1.7x), Avg.  1.36 ms, Total. 2.713 ms (0.0%)
+[Performance] InitializeOnLoad ToolShortcutContext.Init                                                                       :        2 samples, Peak.  60.5 us (1.0x), Avg.  57.9 us, Total. 115.7 us (0.0%)
+[Performance] InitializeOnLoad SysrootManager.Initialize                                                                      :        2 samples, Peak.  7.46 us (1.3x), Avg.  5.94 us, Total. 11.88 us (0.0%)
+[Performance] InitializeOnLoad EditorWindow.Initialize                                                                        :        2 samples, Peak.  94.0 us (1.0x), Avg.  91.4 us, Total. 182.7 us (0.0%)
+[Performance] InitializeOnLoad ScopedRegistryAddedPopup.SubscribeToRegistriesAdded                                            :        2 samples, Peak.  58.8 us (1.1x), Avg.  51.4 us, Total. 102.7 us (0.0%)
+[Performance] InitializeOnLoad MemoryProfilerCompilationGuard.InjectCompileGuard                                              :        2 samples, Peak.  73.6 us (1.5x), Avg.  48.6 us, Total. 97.17 us (0.0%)
+[Performance] InitializeOnLoad AssistantServiceRegistry.RegisterShutdown                                                      :        2 samples, Peak.  60.0 us (1.0x), Avg.  59.1 us, Total. 118.3 us (0.0%)
+[Performance] AssemblyReloadEvents.afterAssemblyReload: UnityEditor.PackageManager.TuanjiePathAndNameFix.FixTuanjieNameOrPath :        2 samples, Peak.  4.47 ms (1.4x), Avg.  3.27 ms, Total. 6.534 ms (0.1%)
+[Performance] AssemblyReloadEvents.afterAssemblyReload: UnityEditor.SceneTemplate.SceneTemplateService.AfterAssemblyReload    :        2 samples, Peak.   458 us (1.6x), Avg.   282 us, Total. 564.1 us (0.0%)
+[Performance] ProcessService.EditorAfterLoadAllAssemblies                                                                     :        2 samples, Peak.   146 us (1.2x), Avg.   126 us, Total. 252.5 us (0.0%)
+[Performance] Application.ReadLicenseInfo                                                                                     :        1 samples, Peak.   106 us (1.0x), Avg.   106 us, Total. 105.7 us (0.0%)
+[Performance] Application.InitialRefresh                                                                                      :        1 samples, Peak.  5.45 s (1.0x), Avg.  5.45 s, Total. 5.454 s (58.9%)
+[Performance] ShaderImporter.SourceAssetModified                                                                              :        6 samples, Peak.   417 ns (1.6x), Avg.   257 ns, Total. 1.543 us (0.0%)
+[Performance] ShaderIncludeImporter.SourceAssetModified                                                                       :        6 samples, Peak.   625 ns (1.3x), Avg.   486 ns, Total. 2.916 us (0.0%)
+[Performance] Compiling Scripts                                                                                               :        1 samples, Peak.  1.41 s (1.0x), Avg.  1.41 s, Total. 1.413 s (15.3%)
+[Performance] AssemblyReloadEvents.beforeAssemblyReload: UnityEditor.SceneTemplate.SceneTemplateService.BeforeAssemblyReload  :        1 samples, Peak.   216 us (1.0x), Avg.   216 us, Total. 216.0 us (0.0%)
+[Performance] AssemblyReloadEvents.beforeAssemblyReload: Unity.Profiling.Editor.AssistantServiceRegistry.DisposeAll           :        1 samples, Peak.   181 us (1.0x), Avg.   181 us, Total. 181.3 us (0.0%)
+[Performance] InitializeOnLoad BurstLoader                                                                                    :        1 samples, Peak.   927 ms (1.0x), Avg.   927 ms, Total. 927.5 ms (10.0%)
+[Performance] InitializeOnLoad ShadowCasterGroup2DManager                                                                     :        1 samples, Peak.  42.5 us (1.0x), Avg.  42.5 us, Total. 42.46 us (0.0%)
+[Performance] InitializeOnLoad StarbaseOrbitalStationProbe                                                                    :        1 samples, Peak.   773 us (1.0x), Avg.   773 us, Total. 772.6 us (0.0%)
+[Performance] InitializeOnLoad StarbaseWorkforceProbe                                                                         :        1 samples, Peak.  78.2 us (1.0x), Avg.  78.2 us, Total. 78.21 us (0.0%)
+[Performance] InitializeOnLoad StarbaseMonetizationProbe                                                                      :        1 samples, Peak.  42.5 us (1.0x), Avg.  42.5 us, Total. 42.50 us (0.0%)
+[Performance] InitializeOnLoad StarbaseRecoveryProbe                                                                          :        1 samples, Peak.  56.1 us (1.0x), Avg.  56.1 us, Total. 56.13 us (0.0%)
+[Performance] InitializeOnLoad APP_3be                                                                                        :        1 samples, Peak.   580 us (1.0x), Avg.   580 us, Total. 580.5 us (0.0%)
+[Performance] InitializeOnLoad StarbaseManualFlightProbe                                                                      :        1 samples, Peak.   213 us (1.0x), Avg.   213 us, Total. 213.0 us (0.0%)
+[Performance] InitializeOnLoad M6T1VisualProbe                                                                                :        1 samples, Peak.  84.1 us (1.0x), Avg.  84.1 us, Total. 84.13 us (0.0%)
+[Performance] InitializeOnLoad StarbasePlayProbe                                                                              :        1 samples, Peak.   176 us (1.0x), Avg.   176 us, Total. 176.3 us (0.0%)
+[Performance] InitializeOnLoad StarbaseCrewedProbe                                                                            :        1 samples, Peak.   170 us (1.0x), Avg.   170 us, Total. 170.4 us (0.0%)
+[Performance] InitializeOnLoad ProbeGIBaking                                                                                  :        1 samples, Peak.  1.22 ms (1.0x), Avg.  1.22 ms, Total. 1.221 ms (0.0%)
+[Performance] InitializeOnLoad RenderingDefineManager                                                                         :        1 samples, Peak.   134 us (1.0x), Avg.   134 us, Total. 134.5 us (0.0%)
+[Performance] InitializeOnLoad FilterWindow                                                                                   :        1 samples, Peak.  22.3 us (1.0x), Avg.  22.3 us, Total. 22.29 us (0.0%)
+[Performance] InitializeOnLoad SampleDependencyImporter                                                                       :        1 samples, Peak.   188 us (1.0x), Avg.   188 us, Total. 187.8 us (0.0%)
+[Performance] InitializeOnLoad RealtimeProbeSubdivisionDebug                                                                  :        1 samples, Peak.  82.5 us (1.0x), Avg.  82.5 us, Total. 82.46 us (0.0%)
+[Performance] InitializeOnLoad NodeClassCache                                                                                 :        1 samples, Peak.  7.58 us (1.0x), Avg.  7.58 us, Total. 7.583 us (0.0%)
+[Performance] InitializeOnLoad ShaderGraphMaterialsUpdater                                                                    :        2 samples, Peak.   205 us (1.7x), Avg.   123 us, Total. 245.6 us (0.0%)
+[Performance] InitializeOnLoad PrefabLayoutRebuilder                                                                          :        1 samples, Peak.   108 us (1.0x), Avg.   108 us, Total. 108.1 us (0.0%)
+[Performance] InitializeOnLoad WXExtDef                                                                                       :        1 samples, Peak.  1.31 ms (1.0x), Avg.  1.31 ms, Total. 1.307 ms (0.0%)
+[Performance] InitializeOnLoad WeixinSubTargetManager                                                                         :        1 samples, Peak.  2.69 ms (1.0x), Avg.  2.69 ms, Total. 2.692 ms (0.0%)
+[Performance] InitializeOnLoad WXPlayableSettingsHelperInterface                                                              :        1 samples, Peak.   168 us (1.0x), Avg.   168 us, Total. 168.5 us (0.0%)
+[Performance] InitializeOnLoad WXSettingsHelperInterface                                                                      :        1 samples, Peak.  67.6 us (1.0x), Avg.  67.6 us, Total. 67.58 us (0.0%)
+[Performance] InitializeOnLoad BackgroundWatcher                                                                              :        1 samples, Peak.  73.7 us (1.0x), Avg.  73.7 us, Total. 73.75 us (0.0%)
+[Performance] InitializeOnLoad RerunCallbackInitializer                                                                       :        1 samples, Peak.  4.73 ms (1.0x), Avg.  4.73 ms, Total. 4.730 ms (0.1%)
+[Performance] InitializeOnLoad TestStarter                                                                                    :        1 samples, Peak.   385 us (1.0x), Avg.   385 us, Total. 384.9 us (0.0%)
+[Performance] InitializeOnLoad UnityTestProtocolStarter                                                                       :        1 samples, Peak.  57.9 us (1.0x), Avg.  57.9 us, Total. 57.87 us (0.0%)
+[Performance] InitializeOnLoad Renderer2DAnalytics                                                                            :        1 samples, Peak.  49.9 us (1.0x), Avg.  49.9 us, Total. 49.92 us (0.0%)
+[Performance] InitializeOnLoad V                                                                                              :        1 samples, Peak.   708 us (1.0x), Avg.   708 us, Total. 708.3 us (0.0%)
+[Performance] InitializeOnLoad Y                                                                                              :        1 samples, Peak.  91.4 us (1.0x), Avg.  91.4 us, Total. 91.42 us (0.0%)
+[Performance] InitializeOnLoad j                                                                                              :        1 samples, Peak.   156 us (1.0x), Avg.   156 us, Total. 156.0 us (0.0%)
+[Performance] InitializeOnLoad BS                                                                                             :        1 samples, Peak.  22.1 ms (1.0x), Avg.  22.1 ms, Total. 22.10 ms (0.2%)
+[Performance] InitializeOnLoad CS                                                                                             :        1 samples, Peak.   219 us (1.0x), Avg.   219 us, Total. 219.4 us (0.0%)
+[Performance] InitializeOnLoad Cq                                                                                             :        1 samples, Peak.  64.2 us (1.0x), Avg.  64.2 us, Total. 64.17 us (0.0%)
+[Performance] InitializeOnLoad ca.a                                                                                           :        1 samples, Peak.  12.6 ms (1.0x), Avg.  12.6 ms, Total. 12.65 ms (0.1%)
+[Performance] InitializeOnLoad cB.F                                                                                           :        1 samples, Peak.   865 us (1.0x), Avg.   865 us, Total. 864.9 us (0.0%)
+[Performance] InitializeOnLoad ParticleBakerCli.A                                                                             :        1 samples, Peak.  77.8 us (1.0x), Avg.  77.8 us, Total. 77.83 us (0.0%)
+[Performance] InitializeOnLoad MaterialReimporter.RegisterUpgraderReimport                                                    :        2 samples, Peak.  83.8 us (1.7x), Avg.  50.2 us, Total. 100.3 us (0.0%)
+[Performance] InitializeOnLoad ShaderBuildPreprocessor.RegisterOnValidateCallback                                             :        1 samples, Peak.   201 us (1.0x), Avg.   201 us, Total. 200.6 us (0.0%)
+[Performance] InitializeOnLoad TestJobDataHolder.ResumeRunningJobs                                                            :        1 samples, Peak.   517 us (1.0x), Avg.   517 us, Total. 517.4 us (0.0%)
+[Performance] InitializeOnLoad AnalyticsReporter.RegisterCallbacks                                                            :        1 samples, Peak.   100 us (1.0x), Avg.   100 us, Total. 100.5 us (0.0%)
+[Performance] InitializeOnLoad VolumeGizmoDrawer.InitVolumeGizmoCallbacks                                                     :        1 samples, Peak.   260 us (1.0x), Avg.   260 us, Total. 260.4 us (0.0%)
+[Performance] InitializeOnLoad CoreRenderPipelinePreferences.InitPreferenceProviders                                          :        1 samples, Peak.  21.1 ms (1.0x), Avg.  21.1 ms, Total. 21.15 ms (0.2%)
+[Performance] InitializeOnLoad DebugManagerWindowLifetimeAnalytic.SubscribeToDebugManagerOpenCloseWindows                     :        1 samples, Peak.   666 us (1.0x), Avg.   666 us, Total. 666.0 us (0.0%)
+[Performance] InitializeOnLoad $BurstDirectCallInitializer.Initialize                                                         :        2 samples, Peak.  4.30 ms (1.4x), Avg.  3.15 ms, Total. 6.299 ms (0.1%)
+[Performance] DidReloadScriptsTestRunnerWindow.CompilationCallback                                                            :        1 samples, Peak.   235 us (1.0x), Avg.   235 us, Total. 235.0 us (0.0%)
+[Performance] DidReloadScriptsTestListCache.ScriptReloaded                                                                    :        1 samples, Peak.   693 us (1.0x), Avg.   693 us, Total. 692.6 us (0.0%)
+[Performance] DidReloadScriptsVolumeComponentEditor.OnEditorReload                                                            :        1 samples, Peak.  8.54 ms (1.0x), Avg.  8.54 ms, Total. 8.542 ms (0.1%)
+[Performance] DidReloadScriptsLookDev.OnEditorReload                                                                          :        1 samples, Peak.   106 us (1.0x), Avg.   106 us, Total. 105.6 us (0.0%)
+[Performance] DidReloadScriptsDebugWindow.OnEditorReload                                                                      :        1 samples, Peak.  4.56 ms (1.0x), Avg.  4.56 ms, Total. 4.563 ms (0.0%)
+[Performance] DidReloadScriptsAdvancedDropdownWindow.OnScriptReload                                                           :        1 samples, Peak.   122 us (1.0x), Avg.   122 us, Total. 122.2 us (0.0%)
+[Performance] AssetDatabase.ImportAssets                                                                                      :        7 samples, Peak.  34.0 ms (7.0x), Avg.  4.85 ms, Total. 33.95 ms (0.4%)
+[Performance] VersionControl.Task.Wait                                                                                        :        1 samples, Peak.  4.62 us (1.0x), Avg.  4.62 us, Total. 4.625 us (0.0%)
+[Performance] TMPro_TexturePostProcessor.OnPostprocessAllAssets                                                               :       10 samples, Peak.   216 us (4.4x), Avg.  48.9 us, Total. 488.5 us (0.0%)
+[Performance] BuilderAssetPostprocessor.OnPostprocessAllAssets                                                                :       10 samples, Peak.  1.41 ms (4.0x), Avg.   355 us, Total. 3.547 ms (0.0%)
+[Performance] ArtifactBrowserPostProcessor.OnPostprocessAllAssets                                                             :       10 samples, Peak.   241 us (4.8x), Avg.  50.3 us, Total. 502.6 us (0.0%)
+[Performance] AssetEvents.OnPostprocessAllAssets                                                                              :       20 samples, Peak.  1.47 ms (9.8x), Avg.   150 us, Total. 2.995 ms (0.0%)
+[Performance] AudioMixerPostprocessor.OnPostprocessAllAssets                                                                  :       10 samples, Peak.   126 us (4.7x), Avg.  26.5 us, Total. 264.9 us (0.0%)
+[Performance] DomainReloadPostprocessor.OnPostprocessAllAssets                                                                :       10 samples, Peak.   507 us (4.3x), Avg.   117 us, Total. 1.172 ms (0.0%)
+[Performance] StyleCatalogPostProcessor.OnPostprocessAllAssets                                                                :       10 samples, Peak.  25.3 ms (5.0x), Avg.  5.07 ms, Total. 50.68 ms (0.5%)
+[Performance] BuildCatalog                                                                                                    :        1 samples, Peak.  24.5 ms (1.0x), Avg.  24.5 ms, Total. 24.52 ms (0.3%)
+[Performance] ModelImporterPostProcessor.OnPostprocessAllAssets                                                               :       10 samples, Peak.   664 us (4.3x), Avg.   155 us, Total. 1.552 ms (0.0%)
+[Performance] MaterialPostprocessor.OnPostprocessAllAssets                                                                    :       20 samples, Peak.  6.49 ms (7.9x), Avg.   824 us, Total. 16.48 ms (0.2%)
+[Performance] UniversalRenderPipelineGlobalSettingsPostprocessor.OnPostprocessAllAssets                                       :       10 samples, Peak.  42.5 ms (8.8x), Avg.  4.83 ms, Total. 48.28 ms (0.5%)
+[Performance] RetainedModeAssetPostprocessor.OnPostprocessAllAssets                                                           :       10 samples, Peak.  7.06 ms (5.0x), Avg.  1.42 ms, Total. 14.24 ms (0.2%)
+[Performance] AssetChangedListener.OnPostprocessAllAssets                                                                     :       10 samples, Peak.  36.7 ms (5.0x), Avg.  7.40 ms, Total. 73.99 ms (0.8%)
+[Performance] PostProcessor.OnPostprocessAllAssets                                                                            :       10 samples, Peak.   130 us (4.3x), Avg.  30.1 us, Total. 300.8 us (0.0%)
+[Performance] ShaderFunctionAssetPostProcessor.OnPostprocessAllAssets                                                         :       10 samples, Peak.  1.16 s (5.0x), Avg.   232 ms, Total. 2.323 s (25.1%)
+[Performance] ShaderGraphAssetPostProcessor.OnPostprocessAllAssets                                                            :       10 samples, Peak.   726 us (3.5x), Avg.   207 us, Total. 2.071 ms (0.0%)
+[Performance] SpeedTreePostProcessor.OnPostprocessAllAssets                                                                   :       10 samples, Peak.  65.0 us (4.2x), Avg.  15.4 us, Total. 154.1 us (0.0%)
+[Performance] TextAssetPostProcessor.OnPostprocessAllAssets                                                                   :       10 samples, Peak.   165 us (4.6x), Avg.  35.6 us, Total. 356.3 us (0.0%)
+[Performance] SyncVS.PostprocessSyncProject                                                                                   :        5 samples, Peak.  1.12 ms (5.0x), Avg.   226 us, Total. 1.128 ms (0.0%)
+[Performance] EditorApplication.projectChanged: UnityEditor.Audio.MixerEffectDefinitionReloader.OnProjectChanged              :        4 samples, Peak.   198 us (1.1x), Avg.   188 us, Total. 750.1 us (0.0%)
+[Performance] EditorApplication.projectChanged: UnityEngine.Rendering.RenderingDefineManager.OnProjectChanged                 :        4 samples, Peak.  46.3 us (3.5x), Avg.  13.3 us, Total. 53.08 us (0.0%)
+[Performance] EditorApplication.projectChanged: A.V.Refresh                                                                   :        4 samples, Peak.   599 us (3.4x), Avg.   177 us, Total. 706.4 us (0.0%)
+[Performance] Application.ImportPackagesAndSetTemplateWhenCreatingProject                                                     :        1 samples, Peak.  14.5 ms (1.0x), Avg.  14.5 ms, Total. 14.49 ms (0.2%)
+[Performance] Application.SyncCurrentColorSpace                                                                               :        1 samples, Peak.  15.6 ms (1.0x), Avg.  15.6 ms, Total. 15.58 ms (0.2%)
+[Performance] Application.OnUsbDevicesChanged                                                                                 :        1 samples, Peak.   227 us (1.0x), Avg.   227 us, Total. 227.4 us (0.0%)
+[Performance] Application.AssetInstanceCacheUpdate                                                                            :        1 samples, Peak.   167 ns (1.0x), Avg.   167 ns, Total. 167.0 ns (0.0%)
+[Performance] Application.UnityExtensions.Initialize                                                                          :        1 samples, Peak.  2.84 ms (1.0x), Avg.  2.84 ms, Total. 2.843 ms (0.0%)
+[Performance] CodeEditorProjectSync.SyncEditorProject                                                                         :        1 samples, Peak.  30.7 us (1.0x), Avg.  30.7 us, Total. 30.75 us (0.0%)
+[Performance] Application.ExecuteStartups                                                                                     :        1 samples, Peak.  26.0 ms (1.0x), Avg.  26.0 ms, Total. 26.00 ms (0.3%)
+[Performance] Menu.RegisterMenuInterface                                                                                      :       27 samples, Peak.   292 ns (3.6x), Avg.  81.9 ns, Total. 2.210 us (0.0%)
+[Performance] Gizmo.RebuildRenderers                                                                                          :        1 samples, Peak.  21.2 ms (1.0x), Avg.  21.2 ms, Total. 21.19 ms (0.2%)
+[Performance] Gizmo.AddGizmoRenderers                                                                                         :       86 samples, Peak.   819 us (52.4x), Avg.  15.6 us, Total. 1.344 ms (0.0%)
+[Performance] Application.editorInitializingProject                                                                           :        1 samples, Peak.  45.6 ms (1.0x), Avg.  45.6 ms, Total. 45.62 ms (0.5%)
+[Performance] PresetManagerPostProcessor.OnPreprocessAsset                                                                    :        3 samples, Peak.   147 us (2.7x), Avg.  55.0 us, Total. 165.0 us (0.0%)
+[Performance] CancelSplashScreenOnAssetChange.OnPreprocessAsset                                                               :        3 samples, Peak.  57.7 us (2.9x), Avg.  20.2 us, Total. 60.71 us (0.0%)
+[Performance] ShaderGraphAssetPostProcessor.OnPreprocessAsset                                                                 :        3 samples, Peak.  70.7 us (2.9x), Avg.  24.6 us, Total. 73.67 us (0.0%)
+[Performance] Application.InitializeMenu                                                                                      :        1 samples, Peak.   106 ms (1.0x), Avg.   106 ms, Total. 105.8 ms (1.1%)
+[Performance] Menu.RebuildAll                                                                                                 :        1 samples, Peak.   106 ms (1.0x), Avg.   106 ms, Total. 105.8 ms (1.1%)
+[Performance] Menu.BuildRegisteredMenuInterfaces                                                                              :        1 samples, Peak.   105 ms (1.0x), Avg.   105 ms, Total. 105.5 ms (1.1%)
+[Performance] Menu.FilterMenuItem                                                                                             :      723 samples, Peak.  13.1 ms (716.6x), Avg.  18.2 us, Total. 13.17 ms (0.1%)
+[Performance] UpdateAllMenus                                                                                                  :        1 samples, Peak.   252 us (1.0x), Avg.   252 us, Total. 252.2 us (0.0%)
+[Performance] EditorSceneManager.sceneClosing: UnityEditor.SceneVisibilityManager.EditorSceneManagerOnSceneClosing            :        1 samples, Peak.   109 us (1.0x), Avg.   109 us, Total. 109.2 us (0.0%)
+[Performance] GUIView.RepaintAll.PlayerLoopController                                                                         :        1 samples, Peak.   625 ns (1.0x), Avg.   625 ns, Total. 625.0 ns (0.0%)
+[Performance] EditorSceneManager.newSceneCreated: UnityEditor.SceneTemplate.SceneTemplateService.OnNewSceneCreated            :        1 samples, Peak.   152 us (1.0x), Avg.   152 us, Total. 151.6 us (0.0%)
+[Performance] EditorSceneManager.newSceneCreated: UnityEditor.SceneVisibilityManager.EditorSceneManagerOnNewSceneCreated      :        1 samples, Peak.   107 us (1.0x), Avg.   107 us, Total. 106.6 us (0.0%)
+[Performance] EditorSceneManager.newSceneCreated: UnityEditor.SceneManagement.StageNavigationManager.OnNewSceneCreated        :        1 samples, Peak.  35.2 us (1.0x), Avg.  35.2 us, Total. 35.17 us (0.0%)
+[Performance] Application.InvokeFinishedLoadingProject                                                                        :        1 samples, Peak.  7.08 ms (1.0x), Avg.  7.08 ms, Total. 7.083 ms (0.1%)
+[Performance] ProcessService.OnProjectLoaded                                                                                  :        1 samples, Peak.  38.7 us (1.0x), Avg.  38.7 us, Total. 38.75 us (0.0%)
+[Performance] AssetDatabase.DeleteAssets                                                                                      :        1 samples, Peak.  45.1 ms (1.0x), Avg.  45.1 ms, Total. 45.10 ms (0.5%)
+[Performance] BuilderAssetModificationProcessor.OnWillDeleteAsset                                                             :        1 samples, Peak.   200 us (1.0x), Avg.   200 us, Total. 200.3 us (0.0%)
+[Performance] TMP_FontAssetPostProcessor.OnWillDeleteAsset                                                                    :        1 samples, Peak.  70.5 us (1.0x), Avg.  70.5 us, Total. 70.46 us (0.0%)
+[Performance] AssetWindowModificationProcessor.OnWillDeleteAsset                                                              :        1 samples, Peak.  75.1 us (1.0x), Avg.  75.1 us, Total. 75.13 us (0.0%)
+[Performance] CancelSplashScreenOnAssetDelete.OnWillDeleteAsset                                                               :        1 samples, Peak.  15.8 us (1.0x), Avg.  15.8 us, Total. 15.83 us (0.0%)
+[Performance] MaterialModificationProcessor.OnWillCreateAsset                                                                 :        4 samples, Peak.   110 us (2.4x), Avg.  45.4 us, Total. 181.5 us (0.0%)
+[Performance] BuilderAssetModificationProcessor.OnWillCreateAsset                                                             :        2 samples, Peak.   103 us (1.9x), Avg.  55.3 us, Total. 110.6 us (0.0%)
+[Performance] bb.OnWillSaveAssets                                                                                             :        2 samples, Peak.   154 us (1.9x), Avg.  79.4 us, Total. 158.8 us (0.0%)
+[Performance] BuilderAssetModificationProcessor.OnWillSaveAssets                                                              :        2 samples, Peak.  92.3 us (2.0x), Avg.  46.8 us, Total. 93.54 us (0.0%)
+[Performance] TerrainModificationProcessor.OnWillSaveAssets                                                                   :        2 samples, Peak.   320 us (2.0x), Avg.   160 us, Total. 320.6 us (0.0%)
+[Performance] AssetDatabase.Refresh                                                                                           :        1 samples, Peak.  40.5 ms (1.0x), Avg.  40.5 ms, Total. 40.50 ms (0.4%)
+[Performance] Application.Shutdown.SaveDefaultWindowPreferences                                                               :        1 samples, Peak.  21.4 us (1.0x), Avg.  21.4 us, Total. 21.42 us (0.0%)
+[Performance] Application.Shutdown.SaveSceneManagerSetup                                                                      :        1 samples, Peak.   132 us (1.0x), Avg.   132 us, Total. 132.2 us (0.0%)
+[Performance] Application.Shutdown.CleanupAllContainerWindows                                                                 :        1 samples, Peak.   208 ns (1.0x), Avg.   208 ns, Total. 208.0 ns (0.0%)
+[Performance] EditorApplication.quitting: Unity.Burst.Editor.BurstLoader.OnEditorApplicationQuitting                          :        1 samples, Peak.  11.9 us (1.0x), Avg.  11.9 us, Total. 11.92 us (0.0%)
+[Performance] EditorApplication.quitting: A.V.A                                                                               :        1 samples, Peak.   257 us (1.0x), Avg.   257 us, Total. 256.5 us (0.0%)
+[Performance] EditorApplication.quitting: callback in UnityEditor.TextCore.Text.EditorEventCallbacks                          :        1 samples, Peak.  11.5 ms (1.0x), Avg.  11.5 ms, Total. 11.48 ms (0.1%)
+[Performance] Application.Shutdown.PauseProfilerSession                                                                       :        1 samples, Peak.  23.7 us (1.0x), Avg.  23.7 us, Total. 23.71 us (0.0%)
+[Performance] Application.Shutdown.PauseAssetImportWorkers                                                                    :        1 samples, Peak.  76.0 us (1.0x), Avg.  76.0 us, Total. 76.04 us (0.0%)
+[Performance] Application.Shutdown.SaveAssets                                                                                 :        1 samples, Peak.   281 us (1.0x), Avg.   281 us, Total. 280.9 us (0.0%)
+[Performance] Application.Shutdown.CleanupRenderPipeline                                                                      :        1 samples, Peak.  1.42 us (1.0x), Avg.  1.42 us, Total. 1.417 us (0.0%)
+[Performance] Application.Shutdown.StopPreloadManager                                                                         :        1 samples, Peak.  11.0 ms (1.0x), Avg.  11.0 ms, Total. 11.04 ms (0.1%)
+[Performance] Application.Shutdown.DestroyWorld                                                                               :        1 samples, Peak.   364 us (1.0x), Avg.   364 us, Total. 363.7 us (0.0%)
+[Performance] Application.Shutdown.CleanupAfterLoad                                                                           :        1 samples, Peak.   105 ms (1.0x), Avg.   105 ms, Total. 105.0 ms (1.1%)
+[Performance] Application.Shutdown.Progress                                                                                   :        1 samples, Peak.  2.87 us (1.0x), Avg.  2.87 us, Total. 2.875 us (0.0%)
+[Performance] Application.Shutdown.GICleanupManagers                                                                          :        1 samples, Peak.   389 us (1.0x), Avg.   389 us, Total. 389.1 us (0.0%)
+[Performance] Application.Shutdown.MenuCleanupClass                                                                           :        1 samples, Peak.  73.5 us (1.0x), Avg.  73.5 us, Total. 73.50 us (0.0%)
+[Performance] Application.Shutdown.ADBSaveStateBeforeShutdown                                                                 :        1 samples, Peak.  5.00 us (1.0x), Avg.  5.00 us, Total. 5.000 us (0.0%)
+[Performance] Application.Shutdown.RemoteShutdown                                                                             :        1 samples, Peak.   416 ns (1.0x), Avg.   416 ns, Total. 416.0 ns (0.0%)
+[Performance] Application.Shutdown.CleanupVCProvider                                                                          :        1 samples, Peak.  2.87 us (1.0x), Avg.  2.87 us, Total. 2.875 us (0.0%)
+[Performance] Application.Shutdown.InputShutdown                                                                              :        1 samples, Peak.  49.4 us (1.0x), Avg.  49.4 us, Total. 49.42 us (0.0%)
+[Performance] Application.Shutdown.GizmoManagerDestroy                                                                        :        1 samples, Peak.   412 us (1.0x), Avg.   412 us, Total. 411.8 us (0.0%)
+[Performance] Application.Shutdown.ProfilerSession                                                                            :        1 samples, Peak.  65.0 us (1.0x), Avg.  65.0 us, Total. 65.04 us (0.0%)
+[Performance] Application.Shutdown.ReleaseGfxWindowOnAllGUIViews                                                              :        1 samples, Peak.   250 ns (1.0x), Avg.   250 ns, Total. 250.0 ns (0.0%)
+[Performance] Application.Shutdown.CleanupEngine                                                                              :        1 samples, Peak.   137 ms (1.0x), Avg.   137 ms, Total. 137.2 ms (1.5%)
+[Performance] Application.Shutdown.CleanupAssetDatabase                                                                       :        1 samples, Peak.  5.00 ms (1.0x), Avg.  5.00 ms, Total. 5.005 ms (0.1%)
+[Performance] Application.Shutdown.ScriptCompilationCleanUp                                                                   :        1 samples, Peak.  28.3 us (1.0x), Avg.  28.3 us, Total. 28.33 us (0.0%)
+[Performance] Application.Shutdown.DestroyJobSystem                                                                           :        1 samples, Peak.   260 us (1.0x), Avg.   260 us, Total. 260.3 us (0.0%)
+[Performance] Application.Shutdown.CleanupPersistentManager                                                                   :        1 samples, Peak.  1.18 ms (1.0x), Avg.  1.18 ms, Total. 1.178 ms (0.0%)
+[Performance] Application.Shutdown.CleanupAsyncReadManager                                                                    :        1 samples, Peak.   288 us (1.0x), Avg.   288 us, Total. 288.3 us (0.0%)
+[Performance] Application.Shutdown.CleanupMono                                                                                :        1 samples, Peak.  74.3 ms (1.0x), Avg.  74.3 ms, Total. 74.34 ms (0.8%)
+[Performance] Application.Shutdown.CleanupStdConverters                                                                       :        1 samples, Peak.  7.54 us (1.0x), Avg.  7.54 us, Total. 7.542 us (0.0%)
+[Performance] Application.Shutdown.UnloadAllPlatformSupportModuleNativeDlls                                                   :        1 samples, Peak.   541 ns (1.0x), Avg.   541 ns, Total. 541.0 ns (0.0%)
+[Performance] Application.Shutdown.UnloadAllPlatformSupportNativeLibraries                                                    :        1 samples, Peak.   292 ns (1.0x), Avg.   292 ns, Total. 292.0 ns (0.0%)
+[Performance] Application.Shutdown.CleanupAutoDocumentation                                                                   :        1 samples, Peak.   108 us (1.0x), Avg.   108 us, Total. 107.5 us (0.0%)
+[Performance] Application.Shutdown.ShaderNameManagerDestroy                                                                   :        1 samples, Peak.  28.4 us (1.0x), Avg.  28.4 us, Total. 28.37 us (0.0%)
+[Performance] Application.Shutdown.CleanupCacheServer                                                                         :        1 samples, Peak.   334 ns (1.0x), Avg.   334 ns, Total. 334.0 ns (0.0%)
+[Performance] Application.Shutdown.Virtualization_Shutdown                                                                    :        1 samples, Peak.   166 ns (1.0x), Avg.   166 ns, Total. 166.0 ns (0.0%)
+[Performance] Application.Shutdown.DevConnections                                                                             :        1 samples, Peak.  72.1 us (1.0x), Avg.  72.1 us, Total. 72.08 us (0.0%)
+[Package Manager] Server::Kill -- Server was shutdown
+Checking for leaked weakptr:
+  Found no leaked weakptrs.
+Memory Statistics:
+[ALLOC_TEMP_TLS] TLS Allocator
+  StackAllocators :
+    [ALLOC_TEMP_CurlRequest]
+      Initial Block Size 64.0 KB
+      Current Block Size 64.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_MAIN]
+      Initial Block Size 16.0 MB
+      Current Block Size 16.0 MB
+      Peak Allocated Bytes 11.2 MB
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 8]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 4]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 5.5 KB
+      Overflow Count 1
+    [ALLOC_TEMP_BakingJobs.Worker 5]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 11]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 3]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_BatchDeleteObjects]
+      Initial Block Size 64.0 KB
+      Current Block Size 64.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_CoreBusinessMetricsCache]
+      Initial Block Size 64.0 KB
+      Current Block Size 64.0 KB
+      Peak Allocated Bytes 8.0 KB
+      Overflow Count 0
+    [ALLOC_TEMP_REST Message Handler]
+      Initial Block Size 64.0 KB
+      Current Block Size 64.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_AssetDatabase.IOService]
+      Initial Block Size 64.0 KB
+      Current Block Size 64.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 2]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 69 B
+      Overflow Count 0
+    [ALLOC_TEMP_Loading.PreloadManager]
+      Initial Block Size 32.0 MB
+      Current Block Size 32.0 MB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_Profiler.Dispatcher]
+      Initial Block Size 64.0 KB
+      Current Block Size 64.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 3]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 5.5 KB
+      Overflow Count 1
+    [ALLOC_TEMP_BakingJobs.Worker 7]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 5]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 13]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 2]
+      Initial Block Size 256.0 KB
+      Current Block Size 1.0 MB
+      Peak Allocated Bytes 1.0 MB
+      Overflow Count 1
+    [ALLOC_TEMP_BakingJobs.Worker 6]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 0]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 5.5 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 5]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 5.5 KB
+      Overflow Count 1
+    [ALLOC_TEMP_Job.Worker 6]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 5.5 KB
+      Overflow Count 1
+    [ALLOC_TEMP_Background Job.Worker 9]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_BakingJobs.Worker 1]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_Loading.AsyncRead]
+      Initial Block Size 64.0 KB
+      Current Block Size 64.0 KB
+      Peak Allocated Bytes 128 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 10]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 6]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 1]
+      Initial Block Size 32.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 124.1 KB
+      Overflow Count 19617
+    [ALLOC_TEMP_BakingJobs.Worker 2]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 7]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 15]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_Job.Worker 1]
+      Initial Block Size 256.0 KB
+      Current Block Size 1.0 MB
+      Peak Allocated Bytes 1.0 MB
+      Overflow Count 1
+    [ALLOC_TEMP_BakingJobs.Worker 0]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_BakingJobs.Worker 3]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_EditorTaskManager]
+      Initial Block Size 64.0 KB
+      Current Block Size 80.0 KB
+      Peak Allocated Bytes 64.0 KB
+      Overflow Count 0
+    [ALLOC_TEMP_BakingJobs.Worker 4]
+      Initial Block Size 256.0 KB
+      Current Block Size 256.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 12]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_HTTP REST Server]
+      Initial Block Size 64.0 KB
+      Current Block Size 64.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_AssetGarbageCollectorHelper] x 7
+      Initial Block Size 64.0 KB
+      Current Block Size 64.0 KB
+      Peak Allocated Bytes 145 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 0]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_AUDIO_Audio Mixer Thread]
+      Initial Block Size 64.0 KB
+      Current Block Size 64.0 KB
+      Peak Allocated Bytes 40.0 KB
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 4]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_Background Job.Worker 14]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 0 B
+      Overflow Count 0
+    [ALLOC_TEMP_CloudJob.Worker 0]
+      Initial Block Size 32.0 KB
+      Current Block Size 32.0 KB
+      Peak Allocated Bytes 4.0 KB
+      Overflow Count 0
+[ALLOC_MEMORYPROFILER]
+  Requested Block Size 1.0 MB
+  Peak Block count 1
+  Peak Allocated memory 0.6 MB
+  Peak Large allocation bytes 0 B
+[ALLOC_DEFAULT] Dual Thread Allocator
+  Peak main deferred allocation count 912
+    [ALLOC_BUCKET]
+      Large Block size 32.0 MB
+      Used Block count 1
+      Peak Allocated bytes 9.8 MB
+    [ALLOC_DEFAULT_MAIN]
+      Requested Block Size 16.0 MB
+      Peak Block count 7
+      Peak Allocated memory 98.2 MB
+      Peak Large allocation bytes 0 B
+    [ALLOC_DEFAULT_THREAD]
+      Requested Block Size 16.0 MB
+      Peak Block count 2
+      Peak Allocated memory 85.7 MB
+      Peak Large allocation bytes 85.7 MB
+[ALLOC_TEMP_JOB_1_FRAME]
+  Initial Block Size 2.0 MB
+  Used Block Count 0
+  Overflow Count (too large) 0
+  Overflow Count (full) 0
+[ALLOC_TEMP_JOB_2_FRAMES]
+  Initial Block Size 2.0 MB
+  Used Block Count 0
+  Overflow Count (too large) 0
+  Overflow Count (full) 0
+[ALLOC_TEMP_JOB_4_FRAMES (JobTemp)]
+  Initial Block Size 2.0 MB
+  Used Block Count 1
+  Overflow Count (too large) 0
+  Overflow Count (full) 0
+[ALLOC_TEMP_JOB_ASYNC (Background)]
+  Initial Block Size 1.0 MB
+  Used Block Count 1
+  Overflow Count (too large) 3
+  Overflow Count (full) 0
+[ALLOC_GFX] Dual Thread Allocator
+  Peak main deferred allocation count 0
+    [ALLOC_BUCKET]
+      Large Block size 32.0 MB
+      Used Block count 1
+      Peak Allocated bytes 9.8 MB
+    [ALLOC_GFX_MAIN]
+      Requested Block Size 16.0 MB
+      Peak Block count 1
+      Peak Allocated memory 9.8 MB
+      Peak Large allocation bytes 0 B
+    [ALLOC_GFX_THREAD]
+      Requested Block Size 16.0 MB
+      Peak Block count 1
+      Peak Allocated memory 192 B
+      Peak Large allocation bytes 0 B
+[ALLOC_CACHEOBJECTS] Dual Thread Allocator
+  Peak main deferred allocation count 1925
+    [ALLOC_BUCKET]
+      Large Block size 32.0 MB
+      Used Block count 1
+      Peak Allocated bytes 9.8 MB
+    [ALLOC_CACHEOBJECTS_MAIN]
+      Requested Block Size 4.0 MB
+      Peak Block count 11
+      Peak Allocated memory 43.7 MB
+      Peak Large allocation bytes 10.7 MB
+    [ALLOC_CACHEOBJECTS_THREAD]
+      Requested Block Size 4.0 MB
+      Peak Block count 0
+      Peak Allocated memory 0 B
+      Peak Large allocation bytes 0 B
+[ALLOC_TYPETREE] Dual Thread Allocator
+  Peak main deferred allocation count 520
+    [ALLOC_BUCKET]
+      Large Block size 32.0 MB
+      Used Block count 1
+      Peak Allocated bytes 9.8 MB
+    [ALLOC_TYPETREE_MAIN]
+      Requested Block Size 2.0 MB
+      Peak Block count 10
+      Peak Allocated memory 17.5 MB
+      Peak Large allocation bytes 0 B
+    [ALLOC_TYPETREE_THREAD]
+      Requested Block Size 2.0 MB
+      Peak Block count 0
+      Peak Allocated memory 0 B
+      Peak Large allocation bytes 0 B
+[ALLOC_PROFILER]
+  Requested Block Size 16.0 MB
+  Peak Block count 1
+  Peak Allocated memory 0.7 MB
+  Peak Large allocation bytes 0 B
+    [ALLOC_PROFILER_BUCKET]
+      Large Block size 32.0 MB
+      Used Block count 1
+      Peak Allocated bytes 4.5 KB
+[ALLOC_PROFILER_EDITOR]
+  Requested Block Size 1.0 MB
+  Peak Block count 0
+  Peak Allocated memory 0 B
+  Peak Large allocation bytes 0 B
+    [ALLOC_PROFILER_BUCKET]
+      Large Block size 32.0 MB
+      Used Block count 1
+      Peak Allocated bytes 4.5 KB
+[ Total Memory ] : 15.55MB ( 2022 ) registered: 0.38MB ( 22 ) not-owned: 0.00MB ( 0 ) owned: 0.38MB ( 22 ) [acc: 0.90MB ( 9309u )]
+[ ALLOC_FALLBACK ] : 3182.52KB ( 647 ) registered: 0.00MB ( 0 ) (Requested:3182.52KB, Overhead:56.57KB, Reserved:6.03MB)
+BucketAllocator is shared between allocators for fast small allocations
+[ ALLOC_BUCKET ] : 45.79KB ( 1036 ) registered: [registered with original label] (Requested:45.79KB, Overhead:46.74KB, Reserved:32.00MB)
+[ ALLOC_MEMORYPROFILER ] : 396.46KB ( 27 ) registered: 386.98KB ( 22 ) not-owned: 9.48kB ( 5 ) owned: 386.98kB ( 22 ) [acc: 0.90MB ( 9309 )] (Requested:396.46KB, Overhead:1.03KB, Reserved:1.00MB)
+[ ALLOC_DEFAULT ] : 698.50KB ( 191 ) registered: 0.00KB ( 0 ) not-owned: 698.50kB ( 191 ) owned: 0.00kB ( 0 ) [acc: 0.00MB ( 0 )] (Requested:698.50KB, Overhead:7.27KB, Reserved:144.00MB)
+[ ALLOC_GFX ] : 0.12KB ( 1 ) registered: 0.00KB ( 0 ) not-owned: 0.12kB ( 1 ) owned: 0.00kB ( 0 ) [acc: 0.00MB ( 0 )] (Requested:0.12KB, Overhead:0.04KB, Reserved:32.00MB)
+[ ALLOC_CACHEOBJECTS ] : 140.38KB ( 119 ) registered: 0.00KB ( 0 ) not-owned: 140.38kB ( 119 ) owned: 0.00kB ( 0 ) [acc: 0.00MB ( 0 )] (Requested:140.38KB, Overhead:4.53KB, Reserved:20.00MB)
+[ ALLOC_TYPETREE ] : 0.12KB ( 1 ) registered: 0.00KB ( 0 ) not-owned: 0.12kB ( 1 ) owned: 0.00kB ( 0 ) [acc: 0.00MB ( 0 )] (Requested:0.12KB, Overhead:0.04KB, Reserved:4.00MB)
+[ MemoryProfiler : ALLOC_MEMORYPROFILER ]
+  TotalAllocated : 386.98KB ( 22 ) not-owned: 0.00kB ( 0 ) owned: 386.98kB ( 22 ) [0.90MB ( 9309 )]
+[ MemoryProfiler ]
+[ ./Runtime/Profiler/MemoryProfiler.cpp:93 ]
+  TotalAllocated : 386.99KB ( 23 ) not-owned: 0.00kB ( 0 ) owned: 386.99kB ( 23 ) [0.90MB ( 9310 )]
+##utp:{"type":"MemoryLeaks","version":2,"phase":"Immediate","time":1797841024789,"processId":93529,"allocatedMemory":10543325,"memoryLabels":[{"Default":20707},{"Permanent":15788},{"NewDelete":12},{"MallocFree":12},{"Thread":1083360},{"PVS":12},{"Manager":30906},{"DynamicGeometry":12},{"VertexData":24},{"ImmediateGeometry":12},{"Geometry":292},{"BatchedGeometry":12},{"Particles":12},{"VFX":12},{"Infinity":12},{"Texture":188},{"Shader":89293},{"Material":68},{"TextureCache":12},{"GfxDevice":38668},{"GfxThread":12},{"Animation":428},{"Audio":311618},{"MiniAudio":12},{"AudioData":12},{"AudioProcessing":12},{"AudioTemp":12},{"FMODOther":3100},{"FMODStreamFile":12},{"FMODStreamDecode":12},{"FMODSample":12},{"Font":12},{"FontEngine":340},{"AdvanceTextProcessor":12},{"Physics":525},{"Physics2D":12},{"Serialization":129800},{"Input":9260},{"IO":12},{"IO2":12},{"ThreadStack":12},{"JobScheduler":33204},{"TextAsset":12},{"GarbageCollector":12},{"GLib":12},{"GLibImage":12},{"Mono":52},{"MonoCode":12},{"ScriptingNativeRuntime":193836},{"BaseObject":1628664},{"Resource":1692},{"Renderer":2428},{"Transform":36},{"File":13080},{"Network":12},{"WebCam":52},{"MemoryProfilerString":12},{"Culling":52},{"Skinning":12},{"Terrain":1277},{"TerrainPhysics":12},{"Wind":52},{"Shadow":12},{"STL":175116},{"String":19541},{"StaticString":12},{"DynamicArray":118046},{"HashMap":138170},{"Pair":12},{"UTF16String":12},{"Utility":2790850},{"Curl":1068},{"PoolAlloc":6396},{"AI":84},{"TypeTree":5073},{"ScriptManager":652},{"RuntimeInitializeOnLoadManager":92},{"AncestorCache":12},{"Sprites":12},{"SpriteAtlas":140},{"GI":1756},{"Unet":12},{"ClusterRenderer":12},{"ClusterInput":12},{"Director":7908},{"GPUMemory":12},{"CloudService":1532},{"WebRequest":828},{"VR":45721},{"AR":12},{"SceneManager":588},{"Video":1108},{"LazyScriptCache":52},{"Tilemap":12},{"Speech":12},{"SceneLoad":12},{"ManagedAttributeManager":12},{"TextureStreaming":12},{"iOSReplayKit":12},{"NativeArray":24},{"ScreenCapture":12},{"Camera":37},{"Secure":9637},{"Yoga":12},{"Image":12},{"CrashReporter":12},{"SerializationCache":1588},{"APIUpdating":11868},{"Subsystems":404},{"VirtualTexturing":57524},{"StaticSafetyDebugInfo":327692},{"AssetStore":12},{"Baselib":12},{"NativePlugin":12},{"RenderingWorker":3145900},{"Test":12},{"EditorGui":68},{"EditorUtility":11410},{"VersionControl":16},{"UndoBuffer":12},{"Undo":732},{"AssetDatabase":276},{"AssetUsage":12},{"StreamingManager":12},{"PreviewImage":12},{"AssetImporter":12},{"RestService":1322},{"EditorGi":388},{"ProgressiveLightmapper":12},{"Yaml":12},{"License":3724},{"UnityConnect":25508},{"WebViewCallback":12},{"Collab":653},{"Upm":4811},{"UpmDiagnostics":12},{"DrivenProperties":108},{"HubClient":12},{"ChannelService":12},{"LocalIPC":228},{"ProfilerEditor":11067},{"CoreBusinessMetrics":3753},{"Gizmos":12},{"LiveLink":12},{"Bootstrap":12},{"ShaderUcode":12},{"TLS":12},{"XboxOneGpuOnionMemory":12},{"XboxOneGpuGarlicMemory":12},{"SwitchDynLibMemory":12},{"Licensing":12},{"AssetReference":52},{"CachingManager":12},{"IPCStream":52},{"PhysicalGPUMemory":12},{"TuanjieGI":12}]}

@@ -1,55 +1,34 @@
+using System;
 using UnityEngine;
 
 namespace Starbase.Presentation.Views
 {
-    /// <summary>Preallocated part references owned by one pooled rocket.</summary>
-    public sealed class RocketRig
+    /// <summary>One material family of a pooled rocket. Its mesh is rebuilt only when topology changes.</summary>
+    public sealed class RocketSurface
     {
-        public RocketRig(Transform root) { Root = root; }
+        public CleanMeshBatch Batch;
+        public Mesh Mesh;
+        public MeshRenderer Renderer;
+    }
 
+    /// <summary>Preallocated appearance owner for one pooled vehicle.</summary>
+    public sealed class RocketRig : IDisposable
+    {
+        public RocketRig(Transform root) { Root = root ?? throw new ArgumentNullException(nameof(root)); }
         public Transform Root { get; private set; }
-        public Transform TankSocket;
-        public Transform EngineSocket;
-        public Transform FairingSocket;
-        public Transform GridFinsSocket;
-        public Transform AvionicsSocket;
-        public Transform SideBoosterSocket;
-        public GameObject CoreTank;
-        public GameObject NozzleLeft;
-        public GameObject NozzleCenter;
-        public GameObject NozzleRight;
         public GameObject Flame;
-        public GameObject MachRingLower;
-        public GameObject MachRingUpper;
         public MeshRenderer OuterPlumeRenderer;
         public MeshRenderer[] ThrustRenderers;
-        public GameObject FairingShell;
-        public GameObject FairingBand;
-        public GameObject GridFinPort;
-        public GameObject GridFinStarboard;
-        public GameObject Antenna;
-        public GameObject SensorRing;
-        public GameObject BoosterPort;
-        public GameObject BoosterStarboard;
-        public MeshRenderer PortPlume;
-        public MeshRenderer StarboardPlume;
-        public GameObject CrewPod;
-        public GameObject CrewPortholeRing;
-        public GameObject LaunchAbortTower;
-        public GameObject LaunchAbortTip;
+        public MeshRenderer[] AuxiliaryPlumes;
+        public Mesh FlameMesh;
+        public bool CrewedActive;
+        internal RocketSurface[] Surfaces;
+        internal string[] SurfaceNames;
 
         private bool _hasState;
-        private int _tier;
-        private int _engine;
-        private bool _boosters;
-        private double _tankStretch;
-        private int _fairingBand;
-        private double _fairingStretch;
-        private bool _fins;
-        private bool _titanium;
-        private bool _antenna;
-        private bool _sensor;
-        private bool _crewed;
+        private int _tier, _engine, _fairingBand;
+        private bool _boosters, _fins, _titanium, _antenna, _sensor, _crewed;
+        private double _tankStretch, _fairingStretch;
 
         public void ResetCache() { _hasState = false; }
 
@@ -57,26 +36,34 @@ namespace Starbase.Presentation.Views
             double fairingStretch, bool fins, bool titanium, bool antenna, bool sensor, bool crewed = false)
         {
             return _hasState && tier == _tier && engine == _engine && boosters == _boosters &&
-                tankStretch.Equals(_tankStretch) && fairingBand == _fairingBand &&
-                fairingStretch.Equals(_fairingStretch) && fins == _fins && titanium == _titanium &&
-                antenna == _antenna && sensor == _sensor && crewed == _crewed;
+                tankStretch.Equals(_tankStretch) && fairingBand == _fairingBand && fairingStretch.Equals(_fairingStretch) &&
+                fins == _fins && titanium == _titanium && antenna == _antenna && sensor == _sensor && crewed == _crewed;
         }
 
         public void Store(int tier, int engine, bool boosters, double tankStretch, int fairingBand,
             double fairingStretch, bool fins, bool titanium, bool antenna, bool sensor, bool crewed = false)
         {
-            _hasState = true;
-            _tier = tier;
-            _engine = engine;
-            _boosters = boosters;
-            _tankStretch = tankStretch;
-            _fairingBand = fairingBand;
-            _fairingStretch = fairingStretch;
-            _fins = fins;
-            _titanium = titanium;
-            _antenna = antenna;
-            _sensor = sensor;
-            _crewed = crewed;
+            _hasState = true; _tier = tier; _engine = engine; _boosters = boosters; _tankStretch = tankStretch;
+            _fairingBand = fairingBand; _fairingStretch = fairingStretch; _fins = fins; _titanium = titanium;
+            _antenna = antenna; _sensor = sensor; _crewed = crewed;
+        }
+
+        public void Dispose()
+        {
+            if (Surfaces != null)
+            {
+                for (int i = 0; i < Surfaces.Length; i++)
+                {
+                    RocketSurface surface = Surfaces[i];
+                    if (surface == null) { continue; }
+                    if (surface.Renderer != null) { surface.Renderer.sharedMaterial = null; }
+                    if (surface.Mesh != null) { UnityEngine.Object.Destroy(surface.Mesh); surface.Mesh = null; }
+                    surface.Batch = null; surface.Renderer = null;
+                }
+                Surfaces = null; SurfaceNames = null;
+            }
+            // FlameMesh aliases a shared cached CleanMeshes plume.
+            FlameMesh = null; ThrustRenderers = null; AuxiliaryPlumes = null;
         }
     }
 }

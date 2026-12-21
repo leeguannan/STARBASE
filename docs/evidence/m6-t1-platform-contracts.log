@@ -1,0 +1,3 @@
+PASS EditorMockPlatformService: 27 checks; PlayerPrefs and simulated callbacks verified.
+PASS WeChatPlatformService: 99 checks; init/storage/reward/share/haptic/GC/lifecycle verified against SDK-shaped stubs.
+PASS YooAssetPackageService: 86 checks; init/manifest/load/handle/unload verified against v3.0.7-shaped stubs.

@@ -6,8 +6,8 @@ using UnityEngine.Rendering;
 namespace Starbase.Presentation.Views
 {
     /// <summary>
-    /// Socket-based rocket assembler. Every part is created once while the pool warms;
-    /// module and generation changes only toggle parts and adjust transforms/materials.
+    /// Pooled, socket-free clean-sheet vehicle rig. Five generations share lathed propulsion
+    /// meshes and a small set of baked batches; Apply only changes batch transforms and visibility.
     /// </summary>
     public sealed class RocketAssembler
     {
@@ -22,223 +22,317 @@ namespace Starbase.Presentation.Views
 
         public RocketRig Build(Transform root)
         {
+            if (root == null) { throw new ArgumentNullException(nameof(root)); }
             var rig = new RocketRig(root);
-            rig.TankSocket = Socket(root, "TankSocket", new Vector3(0f, 0.46f, 0f));
-            rig.EngineSocket = Socket(root, "EngineSocket", new Vector3(0f, 0.46f, 0f));
-            rig.FairingSocket = Socket(root, "FairingSocket", new Vector3(0f, 1.66f, 0f));
-            rig.GridFinsSocket = Socket(root, "GridFinsSocket", new Vector3(0f, 1.52f, 0f));
-            rig.AvionicsSocket = Socket(root, "AvionicsSocket", new Vector3(0f, 1.66f, 0f));
-            rig.SideBoosterSocket = Socket(root, "SideBoosterSocket", new Vector3(0f, 0.40f, 0f));
-
-            rig.CoreTank = Part(rig.TankSocket, "CoreTank", PrimitiveType.Cylinder, new Vector3(0f, 0.60f, 0f), new Vector3(0.38f, 0.60f, 0.38f), _materials.Hull);
-
-            rig.NozzleLeft = Part(rig.EngineSocket, "EngineBellPort", PrimitiveType.Cylinder, new Vector3(-0.15f, -0.02f, 0f), new Vector3(0.105f, 0.11f, 0.105f), _materials.DarkSteel);
-            rig.NozzleCenter = Part(rig.EngineSocket, "EngineBellCentre", PrimitiveType.Cylinder, new Vector3(0f, -0.02f, 0f), new Vector3(0.115f, 0.12f, 0.115f), _materials.DarkSteel);
-            rig.NozzleRight = Part(rig.EngineSocket, "EngineBellStarboard", PrimitiveType.Cylinder, new Vector3(0.15f, -0.02f, 0f), new Vector3(0.105f, 0.11f, 0.105f), _materials.DarkSteel);
-
-            rig.Flame = Part(rig.EngineSocket, "EnginePlume", PrimitiveType.Cylinder, new Vector3(0f, -0.61f, 0f), new Vector3(0.25f, 0.57f, 0.25f), _materials.FlameOuter);
-            rig.MachRingLower = Part(rig.EngineSocket, "MachRingLower", PrimitiveType.Cylinder, new Vector3(0f, -0.75f, 0f), new Vector3(0.30f, 0.035f, 0.30f), _materials.FlameCore);
-            rig.MachRingUpper = Part(rig.EngineSocket, "MachRingUpper", PrimitiveType.Cylinder, new Vector3(0f, -0.46f, 0f), new Vector3(0.28f, 0.035f, 0.28f), _materials.FlameCore);
-            rig.OuterPlumeRenderer = rig.Flame.GetComponent<MeshRenderer>();
-            // The two Mach rings remain authored on the engine socket but stay hidden:
-            // one clean plume plus the main and booster bells keeps the upgraded scene
-            // below the presentation batch budget during three-bay production.
-            rig.ThrustRenderers = new[] { rig.OuterPlumeRenderer };
-            rig.OuterPlumeRenderer.enabled = false;
-            rig.MachRingLower.GetComponent<MeshRenderer>().enabled = false;
-            rig.MachRingUpper.GetComponent<MeshRenderer>().enabled = false;
-
-            rig.FairingShell = Part(rig.FairingSocket, "PayloadFairing", PrimitiveType.Sphere, new Vector3(0f, 0.18f, 0f), new Vector3(0.37f, 0.34f, 0.37f), _materials.Hull);
-            rig.FairingBand = Part(rig.FairingSocket, "PayloadBand", PrimitiveType.Cylinder, new Vector3(0f, 0.035f, 0f), new Vector3(0.40f, 0.055f, 0.40f), _materials.Orange);
-            rig.FairingShell.SetActive(true);
-            rig.FairingBand.SetActive(true);
-            // Human-rated hardware is welded into the rig once at pool warm-up.
-            // Crewed flights only switch these sockets; no geometry is created in flight.
-            rig.CrewPod = Part(rig.FairingSocket, "CrewPod", PrimitiveType.Sphere, new Vector3(0f, 0.19f, 0f), new Vector3(0.34f, 0.36f, 0.34f), _materials.Titanium);
-            rig.CrewPortholeRing = Part(rig.FairingSocket, "CrewPortholeRing", PrimitiveType.Cylinder, new Vector3(0f, 0.20f, 0f), new Vector3(0.36f, 0.032f, 0.36f), _materials.Cyan);
-            rig.LaunchAbortTower = Part(rig.FairingSocket, "LaunchAbortTower", PrimitiveType.Cylinder, new Vector3(0f, 0.53f, 0f), new Vector3(0.085f, 0.21f, 0.085f), _materials.Orange);
-            rig.LaunchAbortTip = Part(rig.FairingSocket, "LaunchAbortTip", PrimitiveType.Sphere, new Vector3(0f, 0.78f, 0f), new Vector3(0.095f, 0.105f, 0.095f), _materials.Amber);
-            rig.CrewPod.SetActive(false);
-            rig.CrewPortholeRing.SetActive(false);
-            rig.LaunchAbortTower.SetActive(false);
-            rig.LaunchAbortTip.SetActive(false);
-
-            rig.GridFinPort = Part(rig.GridFinsSocket, "TitaniumGridFinPort", PrimitiveType.Cube, new Vector3(-0.31f, 0f, 0f), new Vector3(0.24f, 0.045f, 0.25f), _materials.DarkSteel);
-            rig.GridFinStarboard = Part(rig.GridFinsSocket, "TitaniumGridFinStarboard", PrimitiveType.Cube, new Vector3(0.31f, 0f, 0f), new Vector3(0.24f, 0.045f, 0.25f), _materials.DarkSteel);
-            rig.GridFinPort.transform.localRotation = Quaternion.Euler(0f, 0f, -12f);
-            rig.GridFinStarboard.transform.localRotation = Quaternion.Euler(0f, 0f, 12f);
-            rig.GridFinPort.SetActive(false);
-            rig.GridFinStarboard.SetActive(false);
-
-            rig.Antenna = Part(rig.AvionicsSocket, "GuidanceAntenna", PrimitiveType.Cube, new Vector3(0.34f, 0.27f, 0f), new Vector3(0.035f, 0.29f, 0.035f), _materials.AvionicsGlow);
-            rig.SensorRing = Part(rig.AvionicsSocket, "AvionicsSensorRing", PrimitiveType.Cylinder, new Vector3(0f, -0.13f, 0f), new Vector3(0.47f, 0.028f, 0.47f), _materials.AvionicsGlow);
-            rig.Antenna.SetActive(false);
-            rig.SensorRing.SetActive(false);
-
-            rig.BoosterPort = CreateBooster(rig.SideBoosterSocket, "SideBoosterPort", -1f, rig);
-            rig.BoosterStarboard = CreateBooster(rig.SideBoosterSocket, "SideBoosterStarboard", 1f, rig);
-            rig.BoosterPort.SetActive(false);
-            rig.BoosterStarboard.SetActive(false);
-            rig.ThrustRenderers = AppendThrust(rig.ThrustRenderers, rig.BoosterPort, rig.BoosterStarboard);
+            rig.Surfaces = new RocketSurface[8];
+            rig.SurfaceNames = new[] { "StageHull", "StageAccent", "StageOrange", "StageSlate", "StageSteel", "StageAzure", "StageCeramic", "StageLamps" };
+            Material[] keys = { _materials.Hull, _materials.Titanium, _materials.Orange, _materials.DarkSteel, _materials.Titanium, _materials.Water, _materials.Hull, _materials.AvionicsGlow };
+            for (int i = 0; i < rig.Surfaces.Length; i++)
+            {
+                GameObject go = new GameObject(rig.SurfaceNames[i]);
+                go.transform.SetParent(root, false);
+                var surface = new RocketSurface { Batch = new CleanMeshBatch(false), Mesh = new Mesh { name = "Starbase." + rig.SurfaceNames[i] }, Renderer = go.AddComponent<MeshRenderer>() };
+                surface.Renderer.sharedMaterial = keys[i];
+                surface.Renderer.shadowCastingMode = ShadowCastingMode.Off;
+                surface.Renderer.receiveShadows = false;
+                surface.Renderer.lightProbeUsage = LightProbeUsage.Off;
+                surface.Renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                surface.Renderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+                surface.Renderer.allowOcclusionWhenDynamic = false;
+                surface.Mesh.MarkDynamic();
+                go.AddComponent<MeshFilter>().sharedMesh = surface.Mesh;
+                rig.Surfaces[i] = surface;
+            }
+            GameObject flame = new GameObject("EnginePlume");
+            flame.transform.SetParent(root, false);
+            rig.Flame = flame;
+            rig.FlameMesh = CleanMeshes.FlameWarm;
+            flame.AddComponent<MeshFilter>().sharedMesh = rig.FlameMesh;
+            MeshRenderer main = flame.AddComponent<MeshRenderer>();
+            main.sharedMaterial = _materials.PlumeWarm;
+            main.shadowCastingMode = ShadowCastingMode.Off; main.receiveShadows = false; main.lightProbeUsage = LightProbeUsage.Off;
+            main.reflectionProbeUsage = ReflectionProbeUsage.Off; main.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+            rig.OuterPlumeRenderer = main;
+            var aux = new MeshRenderer[2];
+            for (int i = 0; i < 2; i++)
+            {
+                GameObject go = new GameObject(i == 0 ? "PortBoosterPlume" : "StarboardBoosterPlume");
+                go.transform.SetParent(root, false);
+                go.AddComponent<MeshFilter>().sharedMesh = rig.FlameMesh;
+                MeshRenderer r = go.AddComponent<MeshRenderer>();
+                r.sharedMaterial = _materials.PlumeWarm;
+                r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = LightProbeUsage.Off;
+                r.reflectionProbeUsage = ReflectionProbeUsage.Off; r.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+                r.enabled = false; go.SetActive(false);
+                aux[i] = r;
+            }
+            rig.AuxiliaryPlumes = aux;
+            rig.ThrustRenderers = new[] { main, aux[0], aux[1] };
+            rig.Flame.transform.localScale = Vector3.one;
             rig.ResetCache();
             return rig;
         }
 
-        /// <summary>Applies integer thresholds and continuous stretch without constructing or allocating objects.</summary>
-        public void Apply(PooledVehicleView view, int tier, double engineLevel, double tankLevel,
-            double fairingLevel, double aerodynamicsLevel, double avionicsLevel, bool crewed = false)
+        /// <summary>Applies generation, upgrade thresholds and crew rating to existing batches only.</summary>
+        public void Apply(PooledVehicleView view, int tier, double engineLevel, double tankLevel, double fairingLevel,
+            double aerodynamicsLevel, double avionicsLevel, bool crewed = false)
         {
             RocketRig rig = view.Rig;
-            if (rig == null) { return; }
+            if (rig == null || rig.Surfaces == null) { return; }
+            tier = Math.Max(1, Math.Min(5, tier));
             int engine = engineLevel >= _config.TripleEngineLevel ? 3 : engineLevel >= _config.TwinEngineLevel ? 2 : 1;
-            // Tier III is the Heavy stack with two side cores. Falcon gains strap-on boosters
-            // from the engine track; Sounder and Starship keep clean core silhouettes.
             bool boosters = tier == 3 || (tier == 2 && engineLevel >= _config.SideBoostersLevel);
             double tankStretch = Math.Min(_config.MaxTankStretch, 1.0 + _config.TankStretchPerLevel * Math.Max(0.0, tankLevel - 1.0));
             int fairingBand = fairingLevel >= _config.HeavyFairingLevel ? 2 : fairingLevel >= _config.CommercialFairingLevel ? 1 : 0;
             bool fins = tier >= 4 || aerodynamicsLevel >= _config.GridFinsLevel;
-            bool titanium = tier >= 4 || aerodynamicsLevel >= _config.TitaniumGridFinsLevel;
+            bool titaniumFins = aerodynamicsLevel >= _config.TitaniumGridFinsLevel;
             bool antenna = avionicsLevel >= _config.AntennaLevel;
             bool sensor = avionicsLevel >= _config.SensorRingLevel;
             int fairingStretchLevel = Math.Max(0, (int)Math.Floor(fairingLevel - 1.0));
             double fairingStretch = Math.Min(_config.MaxFairingStretch, 1.0 + _config.FairingStretchPerLevel * fairingStretchLevel);
-            if (rig.Matches(tier, engine, boosters, tankStretch, fairingBand, fairingStretch, fins, titanium, antenna, sensor, crewed)) { return; }
-            rig.Store(tier, engine, boosters, tankStretch, fairingBand, fairingStretch, fins, titanium, antenna, sensor, crewed);
+            if (rig.Matches(tier, engine, boosters, tankStretch, fairingBand, fairingStretch, fins, titaniumFins, antenna, sensor, crewed)) { return; }
+            rig.Store(tier, engine, boosters, tankStretch, fairingBand, fairingStretch, fins, titaniumFins, antenna, sensor, crewed);
+            rig.CrewedActive = crewed;
 
-            float hullWidth = (float)_config.HullWidthForTier(tier);
-            float hullHeight = (float)_config.HullHeightForTier(tier);
-            float diameterFactor = hullWidth / 0.38f;
-            Material hullMaterial = tier >= 4 ? _materials.Titanium : tier == 1 ? _materials.Orange : _materials.Hull;
-            rig.CoreTank.GetComponent<MeshRenderer>().sharedMaterial = hullMaterial;
-            rig.FairingShell.GetComponent<MeshRenderer>().sharedMaterial = hullMaterial;
-            float tankHalf = 0.60f * (float)tankStretch * hullHeight;
-            rig.CoreTank.transform.localScale = new Vector3(hullWidth, tankHalf, hullWidth);
-            rig.CoreTank.transform.localPosition = new Vector3(0f, tankHalf, 0f);
-            float top = 0.46f + tankHalf * 2f;
-            rig.FairingSocket.localPosition = new Vector3(0f, top, 0f);
-            rig.AvionicsSocket.localPosition = new Vector3(0f, top, 0f);
-            rig.GridFinsSocket.localPosition = new Vector3(0f, top - 0.12f, 0f);
+            float width = (float)_config.HullWidthForTier(tier);
+            float height = (float)_config.HullHeightForTier(tier);
+            float diameter = width / 0.38f;
+            float radius = width * 0.5f;
+            float bottom = 0.305f;
+            float tankHalf = 0.60f * (float)tankStretch * height;
+            float tankCenter = bottom + tankHalf;
+            float top = bottom + tankHalf * 2f;
+            Material hullMaterial = tier == 1 ? _materials.Orange : tier == 2 || tier == 3 ? _materials.Hull : tier == 4 ? _materials.Titanium : _materials.Water;
 
-            rig.NozzleLeft.SetActive(engine >= 2);
-            rig.NozzleRight.SetActive(engine >= 2);
-            rig.NozzleCenter.SetActive(engine != 2);
-            rig.BoosterPort.SetActive(boosters);
-            rig.BoosterStarboard.SetActive(boosters);
-            float podCenter = hullWidth * 0.5f + 0.0525f - 0.014f;
-            rig.BoosterPort.transform.localPosition = new Vector3(-podCenter, 0f, 0f);
-            rig.BoosterStarboard.transform.localPosition = new Vector3(podCenter, 0f, 0f);
-            float width = engine == 3 ? 0.38f : engine == 2 ? 0.33f : 0.25f;
-            rig.Flame.transform.localScale = new Vector3(width, 0.57f, width);
-            rig.MachRingLower.transform.localScale = new Vector3(width + 0.055f, 0.035f, width + 0.055f);
-            rig.MachRingUpper.transform.localScale = new Vector3(width + 0.035f, 0.035f, width + 0.035f);
-            view.FlameBaseScale = rig.Flame.transform.localScale;
+            for (int i = 0; i < rig.Surfaces.Length; i++) { rig.Surfaces[i].Batch.Clear(); }
+            // Slots: 0 white hull/pearl, 1 titanium/machined steel, 2 coral, 3 deep slate, 4 steel alias, 5 azure, 6 ceramic, 7 luminous ports.
+            CleanMeshBatch pearl = rig.Surfaces[0].Batch;
+            CleanMeshBatch steel = rig.Surfaces[1].Batch;
+            CleanMeshBatch orange = rig.Surfaces[2].Batch;
+            CleanMeshBatch slate = rig.Surfaces[3].Batch;
+            CleanMeshBatch azure = rig.Surfaces[5].Batch;
+            CleanMeshBatch ceramic = rig.Surfaces[6].Batch;
+            CleanMeshBatch lamps = rig.Surfaces[7].Batch;
+            CleanMeshBatch hull = tier == 1 ? orange : tier == 2 || tier == 3 ? pearl : tier == 4 ? steel : azure;
+            rig.Surfaces[0].Renderer.sharedMaterial = _materials.Hull;
+            rig.Surfaces[1].Renderer.sharedMaterial = _materials.Titanium;
+            rig.Surfaces[2].Renderer.sharedMaterial = _materials.Orange;
+            rig.Surfaces[3].Renderer.sharedMaterial = _materials.DarkSteel;
+            rig.Surfaces[5].Renderer.sharedMaterial = _materials.Water;
+            rig.Surfaces[6].Renderer.sharedMaterial = _materials.Hull;
+            rig.Surfaces[7].Renderer.sharedMaterial = _materials.AvionicsGlow;
+            // The titanium batch is intentionally bound to steel only when that surface is used;
+            // each surface has one material, so no vertex colour can leak between tiers.
+            rig.Surfaces[4].Renderer.sharedMaterial = _materials.Titanium;
 
-            bool methalox = tier >= _config.MethaloxStartTier;
-            Material outer = methalox ? _materials.MethaloxOuter : _materials.FlameOuter;
-            rig.OuterPlumeRenderer.sharedMaterial = outer;
-            rig.PortPlume.sharedMaterial = outer;
-            rig.StarboardPlume.sharedMaterial = outer;
-
-            float shellX = (fairingBand == 2 ? 0.49f : fairingBand == 1 ? 0.42f : 0.37f) * diameterFactor;
-            float shellY = (fairingBand == 2 ? 0.54f : fairingBand == 1 ? 0.44f : 0.34f) * diameterFactor * (float)fairingStretch;
-            rig.FairingShell.transform.localScale = new Vector3(shellX, shellY, shellX);
-            rig.FairingShell.transform.localPosition = new Vector3(0f, shellY * 0.50f, 0f);
-            rig.FairingBand.transform.localScale = new Vector3(shellX + 0.025f, 0.055f, shellX + 0.025f);
-            rig.FairingBand.GetComponent<MeshRenderer>().sharedMaterial = fairingBand > 0 ? _materials.Amber : _materials.Orange;
-            // Human-rating appearance: a titanium capsule with an illuminated porthole ring
-            // and an orange launch-abort tower replaces the cargo fairing on the same socket.
-            rig.FairingShell.SetActive(!crewed);
-            rig.FairingBand.SetActive(!crewed);
-            rig.CrewPod.SetActive(crewed);
-            rig.CrewPortholeRing.SetActive(crewed);
-            rig.LaunchAbortTower.SetActive(crewed);
-            rig.LaunchAbortTip.SetActive(crewed);
-            if (crewed)
+            // Main propellant tank: lathed hemisphere shoulders, satin metal, a readable waist and crown.
+            hull.Append(CleanMeshes.Tank, new Vector3(0f, tankCenter, 0f), new Vector3(width, tankHalf, width));
+            slate.Cylinder(new Vector3(0f, bottom + 0.012f, 0f), radius * 0.865f, 0.054f);
+            steel.Cylinder(new Vector3(0f, bottom + 0.056f, 0f), radius * 0.91f, 0.018f);
+            float lowerBand = tankCenter - tankHalf * 0.49f;
+            float upperBand = tankCenter + tankHalf * 0.57f;
+            if (tier == 1)
             {
-                float podWidth = shellX * 0.96f;
-                float podHeight = shellY * 1.18f;
-                rig.CrewPod.transform.localPosition = new Vector3(0f, podHeight * 0.48f, 0f);
-                rig.CrewPod.transform.localScale = new Vector3(podWidth, podHeight, podWidth);
-                rig.CrewPortholeRing.transform.localPosition = new Vector3(0f, podHeight * 0.55f, 0f);
-                rig.CrewPortholeRing.transform.localScale = new Vector3(podWidth * 1.035f, Math.Max(0.026f, podHeight * 0.075f), podWidth * 1.035f);
-                float towerBase = podHeight * 0.92f;
-                float towerHeight = shellY * 0.62f;
-                rig.LaunchAbortTower.transform.localPosition = new Vector3(0f, towerBase + towerHeight, 0f);
-                rig.LaunchAbortTower.transform.localScale = new Vector3(podWidth * 0.25f, towerHeight, podWidth * 0.25f);
-                rig.LaunchAbortTip.transform.localPosition = new Vector3(0f, towerBase + towerHeight * 2f + shellY * 0.045f, 0f);
-                rig.LaunchAbortTip.transform.localScale = Vector3.one * (podWidth * 0.28f);
+                pearl.Cylinder(new Vector3(0f, upperBand, 0f), radius * 1.012f, 0.036f);
+                slate.Cylinder(new Vector3(0f, lowerBand, 0f), radius * 1.008f, 0.016f);
+                pearl.Cylinder(new Vector3(0f, lowerBand - 0.060f, 0f), radius * 1.006f, 0.010f);
+            }
+            else if (tier == 2)
+            {
+                orange.Cylinder(new Vector3(0f, upperBand, 0f), radius * 1.012f, 0.029f);
+                slate.Cylinder(new Vector3(0f, lowerBand, 0f), radius * 1.008f, 0.014f);
+                azure.Cylinder(new Vector3(0f, lowerBand - 0.080f, 0f), radius * 1.006f, 0.018f);
+            }
+            else if (tier == 3)
+            {
+                orange.Cylinder(new Vector3(0f, upperBand, 0f), radius * 1.012f, 0.034f);
+                slate.Cylinder(new Vector3(0f, lowerBand, 0f), radius * 1.008f, 0.022f);
+                steel.Cylinder(new Vector3(0f, lowerBand - 0.085f, 0f), radius * 1.006f, 0.018f);
+            }
+            else if (tier == 4)
+            {
+                orange.Cylinder(new Vector3(0f, upperBand, 0f), radius * 1.011f, 0.031f);
+                slate.Cylinder(new Vector3(0f, lowerBand, 0f), radius * 1.008f, 0.023f);
+                azure.Cylinder(new Vector3(0f, lowerBand - 0.078f, 0f), radius * 1.006f, 0.012f);
+            }
+            else
+            {
+                pearl.Cylinder(new Vector3(0f, upperBand, 0f), radius * 1.012f, 0.036f);
+                orange.Cylinder(new Vector3(0f, lowerBand, 0f), radius * 1.009f, 0.023f);
+                pearl.Cylinder(new Vector3(0f, lowerBand - 0.082f, 0f), radius * 1.006f, 0.014f);
+            }
+            // A slim external raceway gives the large smooth cylinder a readable scale cue.
+            slate.Cylinder(new Vector3(radius * 0.935f, tankCenter - tankHalf * 0.035f, -radius * 0.42f), 0.013f * diameter, tankHalf * 0.45f);
+            steel.Cylinder(new Vector3(radius * 0.935f, tankCenter + tankHalf * 0.38f, -radius * 0.42f), 0.018f * diameter, 0.022f);
+
+            // Engine bells: single, twin or triple, all sharing the same closed lathed profile.
+            float bellSize = 0.25f * diameter;
+            float bellHalf = 0.094f * Mathf.Sqrt(diameter);
+            float bellTop = bottom - 0.001f;
+            float bellCenter = bellTop - bellHalf;
+            float lowestBell = bellTop - bellHalf * 2f;
+            if (engine == 1)
+            {
+                slate.Append(CleanMeshes.Bell, new Vector3(0f, bellCenter, 0f), new Vector3(bellSize, bellHalf, bellSize));
+                steel.Cylinder(new Vector3(0f, bellTop - 0.012f, 0f), bellSize * 0.255f, 0.024f);
+            }
+            else if (engine == 2)
+            {
+                for (int i = -1; i <= 1; i += 2)
+                {
+                    float x = i * radius * 0.49f;
+                    slate.Append(CleanMeshes.Bell, new Vector3(x, bellCenter + 0.014f, 0f), new Vector3(bellSize * 0.69f, bellHalf * 0.94f, bellSize * 0.69f));
+                    steel.Cylinder(new Vector3(x, bellTop - 0.008f, 0f), bellSize * 0.185f, 0.024f);
+                }
+                lowestBell = bellTop - bellHalf * 1.88f + 0.014f;
+            }
+            else
+            {
+                for (int i = -1; i <= 1; i++)
+                {
+                    float x = i * radius * 0.68f;
+                    float s = i == 0 ? 0.635f : 0.565f;
+                    float yOff = i == 0 ? 0.016f : 0.028f;
+                    slate.Append(CleanMeshes.Bell, new Vector3(x, bellCenter + yOff, 0f), new Vector3(bellSize * s, bellHalf * s / 0.635f * 0.63f, bellSize * s));
+                    steel.Cylinder(new Vector3(x, bellTop - 0.006f + yOff, 0f), bellSize * s * 0.255f, 0.024f);
+                }
+                lowestBell = bellTop - bellHalf * 1.88f * 0.63f + 0.028f;
+            }
+            // Engine plumbing visible between bells; deliberately restrained, mostly slate.
+            steel.Cylinder(new Vector3(0f, bottom - 0.017f, -radius * 0.54f), 0.012f * diameter, 0.036f);
+
+            // Strap-on boosters: pearl tanks, coral ogives, machined bands and independent nozzles.
+            float podCenter = radius + 0.075f * diameter;
+            float podRadius = 0.104f * diameter;
+            float podHalf = tankHalf * 0.72f;
+            float podBottom = bottom + 0.075f;
+            float podCenterY = podBottom + podHalf;
+            float podTop = podBottom + podHalf * 2f;
+            float podBellHalf = 0.072f * Mathf.Sqrt(diameter);
+            float podBellTop = podBottom + 0.006f;
+            if (boosters)
+            {
+                for (int i = -1; i <= 1; i += 2)
+                {
+                    float x = i * podCenter;
+                    pearl.Append(CleanMeshes.Tank, new Vector3(x, podCenterY, 0f), new Vector3(podRadius * 2f, podHalf, podRadius * 2f));
+                    orange.Append(CleanMeshes.Ogive, new Vector3(x, podTop + podRadius * 1.08f, 0f), new Vector3(podRadius * 2f * 0.97f, podRadius * 1.62f, podRadius * 2f * 0.97f));
+                    slate.Cylinder(new Vector3(x, podTop - 0.006f, 0f), podRadius * 1.022f, 0.020f);
+                    orange.Cylinder(new Vector3(x, podBottom + podHalf * 0.38f, 0f), podRadius * 1.018f, 0.026f);
+                    steel.Cylinder(new Vector3(x, podBottom + 0.025f, 0f), podRadius * 0.88f, 0.032f);
+                    slate.Append(CleanMeshes.Bell, new Vector3(x, podBellTop - podBellHalf, 0f), new Vector3(podRadius * 1.34f, podBellHalf, podRadius * 1.34f));
+                }
             }
 
-            rig.GridFinPort.SetActive(fins);
-            rig.GridFinStarboard.SetActive(fins);
-            Material finMaterial = titanium ? _materials.Titanium : _materials.DarkSteel;
-            rig.GridFinPort.GetComponent<MeshRenderer>().sharedMaterial = finMaterial;
-            rig.GridFinStarboard.GetComponent<MeshRenderer>().sharedMaterial = finMaterial;
-            float finSpan = titanium ? 0.30f : 0.24f;
-            rig.GridFinPort.transform.localPosition = new Vector3(-(shellX * 0.5f + finSpan * 0.5f - 0.06f), 0f, 0f);
-            rig.GridFinStarboard.transform.localPosition = new Vector3(shellX * 0.5f + finSpan * 0.5f - 0.06f, 0f, 0f);
-            rig.GridFinPort.transform.localScale = new Vector3(finSpan, 0.045f, 0.25f);
-            rig.GridFinStarboard.transform.localScale = new Vector3(finSpan, 0.045f, 0.25f);
+            // Fairing and crew-rated upper assemblies share the same tank crown but never overlap visually.
+            float fairingHalf = 0.218f * diameter * (fairingBand == 2 ? 1.24f : fairingBand == 1 ? 1.09f : 0.96f) * (float)fairingStretch;
+            float fairingWidth = width * (fairingBand == 2 ? 1.18f : fairingBand == 1 ? 1.085f : 0.985f);
+            if (!crewed)
+            {
+                float fairingCenter = top + fairingHalf - 0.047f;
+                pearl.Append(CleanMeshes.Ogive, new Vector3(0f, fairingCenter, 0f), new Vector3(fairingWidth, fairingHalf, fairingWidth));
+                slate.Cylinder(new Vector3(0f, top + 0.012f, 0f), fairingWidth * 0.505f, 0.029f);
+                orange.Cylinder(new Vector3(0f, top + 0.062f, 0f), fairingWidth * 0.506f, 0.024f);
+                if (fairingBand >= 1)
+                {
+                    steel.Cylinder(new Vector3(0f, top + fairingHalf * 0.83f, 0f), fairingWidth * 0.39f, 0.012f);
+                }
+                if (fairingBand >= 2)
+                {
+                    orange.Cylinder(new Vector3(0f, top + fairingHalf * 1.16f, 0f), fairingWidth * 0.312f, 0.015f);
+                }
+                // A small serial mark painted on the fairing flank; geometric, no runtime text allocation.
+                orange.RoundedRect(new Vector3(-fairingWidth * 0.224f, top + fairingHalf * 0.46f, -fairingWidth * 0.456f), 0.045f * diameter, 0.018f * diameter, 0.05f, 0.007f * diameter);
+                steel.RoundedRect(new Vector3(-fairingWidth * 0.224f, top + fairingHalf * 0.46f - 0.041f * diameter, -fairingWidth * 0.449f), 0.075f * diameter, 0.010f * diameter, 0.05f, 0.004f * diameter);
+            }
+            else
+            {
+                float podR = 0.173f * diameter * Mathf.Lerp(1f, (float)fairingStretch, 0.55f);
+                float capsuleCenter = top + podR * 1.035f;
+                float capsuleY = podR * 1.115f;
+                slate.Cylinder(new Vector3(0f, top + 0.022f, 0f), radius * 1.015f, 0.037f);
+                steel.Ellipsoid(new Vector3(0f, capsuleCenter, 0f), new Vector3(podR, capsuleY, podR));
+                // Satin titanium capsule has a crisp coral waist ring and a cyan-lit porthole facing camera.
+                orange.Cylinder(new Vector3(0f, capsuleCenter - podR * 0.22f, 0f), podR * 1.008f, 0.022f * diameter);
+                lamps.SoftDisc(new Vector2(0f, capsuleCenter + podR * 0.075f), new Vector2(podR * 0.268f, podR * 0.268f), -podR * 1.016f, Color.white, Color.white);
+                // Narrow enamel glint just below the window keeps the port from reading as a flat dot.
+                pearl.RoundedRect(new Vector3(0f, capsuleCenter - podR * 0.195f, -podR * 0.994f), podR * 0.66f, 0.024f * diameter, 0.035f, 0.011f * diameter);
+                float towerBase = capsuleCenter + capsuleY - 0.010f;
+                float towerHalf = 0.128f * diameter;
+                float towerCenter = towerBase + towerHalf - 0.028f;
+                orange.Cylinder(new Vector3(0f, towerCenter, 0f), 0.023f * diameter, towerHalf);
+                slate.Cylinder(new Vector3(0f, towerCenter - towerHalf * 0.40f, 0f), 0.028f * diameter, 0.014f * diameter);
+                orange.Cylinder(new Vector3(0f, towerCenter + towerHalf * 0.24f, 0f), 0.026f * diameter, 0.012f * diameter);
+                orange.Ellipsoid(new Vector3(0f, towerBase + towerHalf * 2f - 0.022f, 0f), new Vector3(0.034f * diameter, 0.043f * diameter, 0.034f * diameter));
+            }
 
-            // One illuminated guidance instrument per hull: antenna first, then the sensor ring.
-            rig.Antenna.SetActive(antenna && !sensor);
-            rig.SensorRing.SetActive(sensor);
-            rig.Antenna.transform.localPosition = new Vector3(shellX * 0.5f - 0.055f, 0.25f, 0f);
-            float sensorDiameter = (0.47f + (float)(tankStretch - 1.0) * 0.2f) * diameterFactor;
-            rig.SensorRing.transform.localScale = new Vector3(sensorDiameter, 0.028f, sensorDiameter);
-        }
+            // Grid fins: open frame + fine ribs, folded close to the shoulders instead of heavy blocks.
+            if (fins)
+            {
+                CleanMeshBatch finBatch = titaniumFins && tier < 4 ? steel : slate;
+                float finY = top - 0.148f * diameter;
+                float finWidth = 0.248f * diameter;
+                float finHeight = 0.088f * diameter;
+                float bar = 0.025f * diameter;
+                float zFin = -radius * 0.58f;
+                for (int i = -1; i <= 1; i += 2)
+                {
+                    float x = i * (radius + finWidth * 0.405f);
+                    // top and bottom rails, outer rim, two slender cross members
+                    finBatch.RoundedRect(new Vector3(x, finY + (finHeight - bar) * 0.5f, zFin), finWidth, bar, 0.13f * diameter, bar * 0.37f);
+                    finBatch.RoundedRect(new Vector3(x, finY - (finHeight - bar) * 0.5f, zFin), finWidth, bar, 0.13f * diameter, bar * 0.37f);
+                    finBatch.RoundedRect(new Vector3(x + i * (finWidth - bar) * 0.5f, finY, zFin), bar, finHeight, 0.13f * diameter, bar * 0.37f);
+                    finBatch.RoundedRect(new Vector3(x - i * (finWidth - bar) * 0.17f, finY, zFin), bar * 0.67f, finHeight - bar, 0.13f * diameter, bar * 0.29f);
+                    finBatch.RoundedRect(new Vector3(x, finY + 0.006f * diameter, zFin - 0.003f), finWidth - bar, bar * 0.63f, 0.13f * diameter, bar * 0.27f);
+                    steel.RoundedRect(new Vector3(i * radius * 0.997f, finY, -radius * 0.46f), 0.046f * diameter, finHeight * 0.92f, 0.12f * diameter, 0.015f * diameter);
+                }
+            }
+            if (antenna && !sensor)
+            {
+                steel.RoundedRect(new Vector3(radius * 0.62f, top + 0.040f * diameter, -radius * 0.45f), 0.026f * diameter, 0.165f * diameter, 0.055f, 0.011f * diameter);
+                orange.RoundedRect(new Vector3(radius * 0.62f, top + 0.128f * diameter, -radius * 0.47f), 0.039f * diameter, 0.038f * diameter, 0.045f, 0.015f * diameter);
+            }
+            if (sensor)
+            {
+                steel.Cylinder(new Vector3(0f, top + 0.075f, 0f), radius * 1.013f, 0.028f);
+                slate.Cylinder(new Vector3(0f, top + 0.042f, 0f), radius * 1.007f, 0.012f);
+                orange.RoundedRect(new Vector3(radius * 0.54f, top + 0.076f, -radius * 0.855f), 0.055f * diameter, 0.022f * diameter, 0.035f, 0.009f * diameter);
+            }
 
-        private GameObject CreateBooster(Transform socket, string name, float side, RocketRig rig)
-        {
-            GameObject pod = new GameObject(name);
-            pod.transform.SetParent(socket, false);
-            pod.transform.localPosition = new Vector3(side * 0.43f, 0f, 0f);
-            Part(pod.transform, "BoosterBody", PrimitiveType.Cylinder, new Vector3(0f, 0.42f, 0f), new Vector3(0.105f, 0.42f, 0.105f), _materials.Hull);
-            Part(pod.transform, "BoosterNose", PrimitiveType.Sphere, new Vector3(0f, 0.91f, 0f), new Vector3(0.14f, 0.23f, 0.14f), _materials.Orange);
-            GameObject nozzle = Part(pod.transform, "BoosterNozzle", PrimitiveType.Cylinder, new Vector3(0f, -0.035f, 0f), new Vector3(0.082f, 0.065f, 0.082f), _materials.DarkSteel);
-            nozzle.SetActive(false);
-            GameObject plume = Part(pod.transform, "BoosterPlume", PrimitiveType.Cylinder, new Vector3(0f, -0.34f, 0f), new Vector3(0.105f, 0.30f, 0.105f), _materials.FlameOuter);
-            MeshRenderer plumeRenderer = plume.GetComponent<MeshRenderer>();
-            plumeRenderer.enabled = false;
-            if (side < 0f) { rig.PortPlume = plumeRenderer; } else { rig.StarboardPlume = plumeRenderer; }
-            return pod;
-        }
+            // Commit eight small batches once per appearance change, never per frame.
+            for (int i = 0; i < rig.Surfaces.Length; i++)
+            {
+                RocketSurface surface = rig.Surfaces[i];
+                surface.Batch.Upload(surface.Mesh);
+                surface.Renderer.enabled = surface.Batch.TriangleCount > 0;
+            }
 
-        private static MeshRenderer[] AppendThrust(MeshRenderer[] existing, GameObject port, GameObject starboard)
-        {
-            var result = new MeshRenderer[existing.Length + 2];
-            Array.Copy(existing, result, existing.Length);
-            result[existing.Length] = port.transform.Find("BoosterPlume").GetComponent<MeshRenderer>();
-            result[existing.Length + 1] = starboard.transform.Find("BoosterPlume").GetComponent<MeshRenderer>();
-            return result;
-        }
-
-        private static Transform Socket(Transform root, string name, Vector3 localPosition)
-        {
-            GameObject socket = new GameObject(name);
-            socket.transform.SetParent(root, false);
-            socket.transform.localPosition = localPosition;
-            return socket.transform;
-        }
-
-        private static GameObject Part(Transform socket, string name, PrimitiveType type, Vector3 position, Vector3 scale, Material material)
-        {
-            GameObject part = GameObject.CreatePrimitive(type);
-            part.name = name;
-            part.transform.SetParent(socket, false);
-            part.transform.localPosition = position;
-            part.transform.localScale = scale;
-            Collider collider = part.GetComponent<Collider>();
-            if (collider != null) { UnityEngine.Object.Destroy(collider); }
-            MeshRenderer renderer = part.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = material;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            renderer.lightProbeUsage = LightProbeUsage.Off;
-            renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
-            renderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
-            renderer.allowOcclusionWhenDynamic = false;
-            return part;
+            // Main plume and optional booster plumes share a mesh and material; only transforms change.
+            bool methalox = tier >= _config.MethaloxStartTier;
+            Material plumeMaterial = methalox ? _materials.PlumeCool : _materials.PlumeWarm;
+            rig.OuterPlumeRenderer.sharedMaterial = plumeMaterial;
+            float flameWidth = (engine == 3 ? 0.50f : engine == 2 ? 0.47f : 0.385f) * diameter;
+            float flameHalf = 0.44f * diameter * (tier == 1 ? 0.86f : tier >= 4 ? 1.06f : 1f);
+            float flameTop = lowestBell - 0.004f;
+            rig.Flame.transform.localPosition = new Vector3(0f, flameTop - flameHalf, 0f);
+            rig.Flame.transform.localScale = new Vector3(flameWidth, flameHalf, flameWidth);
+            rig.FlameMesh = methalox ? CleanMeshes.FlameCool : CleanMeshes.FlameWarm;
+            rig.Flame.GetComponent<MeshFilter>().sharedMesh = rig.FlameMesh;
+            view.FlameBaseScale = rig.Flame.transform.localScale;
+            view.FlameBasePositionY = rig.Flame.transform.localPosition.y;
+            for (int i = 0; i < rig.AuxiliaryPlumes.Length; i++)
+            {
+                MeshRenderer aux = rig.AuxiliaryPlumes[i];
+                aux.sharedMaterial = plumeMaterial;
+                aux.GetComponent<MeshFilter>().sharedMesh = rig.FlameMesh;
+                float side = i == 0 ? -1f : 1f;
+                float auxWidth = podRadius * 2f * 0.92f;
+                float auxHalf = 0.255f * diameter;
+                aux.transform.localPosition = new Vector3(side * podCenter, podBellTop - podBellHalf * 2f - 0.002f - auxHalf, 0f);
+                aux.transform.localScale = new Vector3(auxWidth, auxHalf, auxWidth);
+                aux.gameObject.SetActive(boosters);
+                if (!boosters) { aux.enabled = false; }
+            }
         }
     }
 }

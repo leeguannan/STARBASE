@@ -76,6 +76,7 @@ namespace Starbase.Presentation.Views
                 Rig = _rig,
                 ThrustRenderers = _rig.ThrustRenderers,
                 FlameBaseScale = _rig.Flame.transform.localScale,
+                FlameBasePositionY = _rig.Flame.transform.localPosition.y,
                 Mode = VehicleVisualMode.Ascent
             };
             _vehicle.SetThrust(false);
@@ -83,6 +84,7 @@ namespace Starbase.Presentation.Views
         }
 
         public bool IsVisible { get { return _root != null && _root.activeSelf; } }
+        public Transform StageTransform { get { return _root.transform; } }
         public RocketRig Rig { get { return _rig; } }
         public Vector3 RootPosition { get { return _root != null ? _root.transform.position : Vector3.zero; } }
         public Vector3 RocketLocalPosition { get { return _rocketRoot != null ? _rocketRoot.transform.localPosition : Vector3.zero; } }
@@ -165,11 +167,10 @@ namespace Starbase.Presentation.Views
             {
                 float phase = (float)(_director.ElapsedSec * _zone.ThrustPulseHz);
                 float pulse = 1f + ((float)_zone.ThrustPulseAmplitude) * Mathf.Sin(phase * Mathf.PI * 2f);
-                Vector3 baseline = _vehicle.FlameBaseScale;
                 float power = (float)_manualPower;
-                _rig.Flame.transform.localScale = _manualEffectsActive
-                    ? new Vector3(baseline.x * (1f + (pulse - 1f) * 0.35f) * power, baseline.y * pulse * power, baseline.z)
-                    : new Vector3(baseline.x * (1f + (pulse - 1f) * 0.35f), baseline.y * pulse, baseline.z);
+                _vehicle.SetFlameThrottle(
+                    _manualEffectsActive ? (1f + (pulse - 1f) * 0.35f) * power : 1f + (pulse - 1f) * 0.35f,
+                    _manualEffectsActive ? pulse * power : pulse);
             }
         }
 
@@ -183,6 +184,7 @@ namespace Starbase.Presentation.Views
                 _orchestrator.OnActiveRocketTierChanged -= HandleRocketChanged;
                 _orchestrator = null;
             }
+            if (_rig != null) { _rig.Dispose(); }
             if (_root != null) { UnityEngine.Object.Destroy(_root); }
         }
 

@@ -21,6 +21,7 @@ namespace Starbase.Presentation.Views
         public RocketRig Rig;
         public MeshRenderer[] ThrustRenderers;
         public Vector3 FlameBaseScale;
+        public float FlameBasePositionY;
         public VehicleVisualMode Mode;
         public object SimulationIdentity;
         public float Age;
@@ -41,6 +42,16 @@ namespace Starbase.Presentation.Views
         {
             if (ThrustRenderers == null) { Flame.enabled = enabled; return; }
             for (int i = 0; i < ThrustRenderers.Length; i++) { ThrustRenderers[i].enabled = enabled; }
+        }
+        // The nozzle is the fixed end of the plume: shortening it must move the tip,
+        // never pull the bright root down into empty space below the bell.
+        public void SetFlameThrottle(float radialScale, float lengthScale)
+        {
+            Transform flame = Flame.transform;
+            flame.localScale = new Vector3(FlameBaseScale.x * radialScale, FlameBaseScale.y * lengthScale, FlameBaseScale.z);
+            Vector3 position = flame.localPosition;
+            position.y = FlameBasePositionY + FlameBaseScale.y * (1f - lengthScale);
+            flame.localPosition = position;
         }
     }
 
@@ -106,6 +117,9 @@ namespace Starbase.Presentation.Views
         public bool IsNotice;
         public Vector2 StartAnchoredPosition;
         public float Rise;
+        public float Delay;
+        public int Lane;
+        public Color BaseColor;
         public void WriteCurrency(string prefix, BigDouble amount)
         {
             Text.Clear();

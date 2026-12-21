@@ -1,0 +1,20 @@
+{
+  "status": "complete",
+  "capture": "Unity Tuanjie Editor Play Mode, GameView STARBASE Portrait 1080x1920, ScreenCapture supersize 2",
+  "screenshots": 8,
+  "errors": 0,
+  "windowStartSec": 1.0,
+  "windowEndSec": 38.392,
+  "allTickSamples": 47056,
+  "allTickMean": 12.32,
+  "allTickPeak": 130,
+  "allTickPeakAtSec": 12.781,
+  "screenCaptureCooldownSec": 0.9,
+  "steadySamples": 43744,
+  "steadyBatchMean": 12.11,
+  "steadyBatchPeak": 25,
+  "steadyBatchPeakAtSec": 11.452,
+  "targetBatches": 50,
+  "targetMet": true,
+  "outliersAtOrAbove30": [{"t":12.448,"batches":125,"screenCapturePass":true},{"t":12.781,"batches":130,"screenCapturePass":true},{"t":13.139,"batches":130,"screenCapturePass":true},{"t":13.555,"batches":100,"screenCapturePass":true},{"t":31.413,"batches":50,"screenCapturePass":true},{"t":34.934,"batches":50,"screenCapturePass":true}]
+}

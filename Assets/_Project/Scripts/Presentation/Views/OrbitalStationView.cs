@@ -57,10 +57,10 @@ namespace Starbase.Presentation.Views
             _materials = materials ?? throw new ArgumentNullException(nameof(materials));
             _root = new GameObject("OrbitalStationDiorama");
             _root.transform.SetParent(parent, false);
-            // Park the diorama in the clear upper-right stage window, below the telemetry
-            // ribbon and above the recovery barge / bottom command drawer.
-            _root.transform.localPosition = new Vector3(1.82f, -0.34f, -0.34f);
-            _root.transform.localScale = new Vector3(1.12f, 1.12f, 1.12f);
+            // Orbital hardware belongs to the flight stage: it is parented under FlightZoneStage
+            // and can never leak into the clean coastal base skyline.
+            _root.transform.localPosition = new Vector3(1.18f, 1.72f, -0.34f);
+            _root.transform.localScale = new Vector3(0.72f, 0.72f, 0.72f);
             _root.transform.localRotation = Quaternion.identity;
             _pool = new Pooling.ObjectPool<Piece>(Capacity, CreatePiece, null, piece => { piece.Root.SetActive(false); });
             _root.SetActive(false);

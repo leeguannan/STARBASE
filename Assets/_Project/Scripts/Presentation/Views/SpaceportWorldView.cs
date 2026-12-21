@@ -27,6 +27,9 @@ namespace Starbase.Presentation.Views
         private readonly Vector3 _recoveryWorld;
         private readonly float _vabDoorLeftX;
         private readonly float _vabDoorWidth;
+        private readonly MaterialPropertyBlock _mistFade = new MaterialPropertyBlock();
+        private readonly CleanCoastArt _cleanArt;
+        private const float RocketDioramaScale = 0.70f;
         private TelemetryHud _hud;
         private PipelineOrchestrator _orchestrator;
         private bool _lastCrewedPreview;
@@ -42,14 +45,21 @@ namespace Starbase.Presentation.Views
             _vabWorld = WorldPoint(layout.Vab, 0f);
             _padWorld = WorldPoint(layout.Pad, 0f);
             _recoveryWorld = WorldPoint(layout.Recovery, 0f);
-            _vabDoorLeftX = _vabWorld.x - 0.24f;
+            _vabDoorLeftX = _vabWorld.x - 0.29f;
             _vabDoorWidth = 0.58f;
 
             _stageRoot = new GameObject("SpaceportStage").transform;
             _stageRoot.SetParent(parent, false);
             _camera = CreateCamera(parent, layout, rules.Palette);
             CreateLighting(parent, rules);
-            BuildStaticStage(layout, out _vabProgress);
+            _cleanArt = new CleanCoastArt(_stageRoot, rules, materials);
+            GameObject progressBlock = Block(_stageRoot, "VabAssemblyProgress", PrimitiveType.Cube,
+                new Vector3(_vabDoorLeftX, _vabWorld.y + 1.16f, _vabWorld.z - 0.10f),
+                new Vector3(0.01f, 0.032f, 0.035f), _materials.LuminousPaint);
+            MeshRenderer progressRenderer = progressBlock.GetComponent<MeshRenderer>();
+            progressRenderer.sharedMaterial = _materials.Cyan;
+            progressRenderer.enabled = false;
+            _vabProgress = progressRenderer;
             _rockets = new ObjectPool<PooledVehicleView>(rules.Pools.RocketCount, CreateRocket, ShowVehicle, HideVehicle);
             _boosters = new ObjectPool<PooledVehicleView>(rules.Pools.BoosterCount, CreateBooster, ShowVehicle, HideVehicle);
             _mist = new ObjectPool<PooledEffectView>(rules.Pools.MistCount, CreateMist, ShowEffect, HideEffect);
@@ -60,6 +70,7 @@ namespace Starbase.Presentation.Views
         public Camera Camera { get { return _camera; } }
         public bool IsStageVisible { get { return _stageRoot != null && _stageRoot.gameObject.activeSelf; } }
         public RocketAssembler Assembler { get { return _assembler; } }
+        public CleanCoastArt CleanArt { get { return _cleanArt; } }
         public int CrewEscapeDispatches { get { return _crewEscapeDispatches; } }
         public int CrewEscapeSafeLandings { get { return _crewEscapeSafeLandings; } }
         public int ActiveCrewEscapeCount { get { return _crewEscapes != null ? _crewEscapes.ActiveCount : 0; } }
@@ -94,6 +105,7 @@ namespace Starbase.Presentation.Views
         public void Tick(float deltaTime)
         {
             float dt = IsFinitePositive(deltaTime) ? deltaTime : 0f;
+            if (_cleanArt != null) { _cleanArt.Tick(dt); }
             UpdateVabAssembly();
             RefreshCrewedPreview();
             for (int i = 0; i < _rockets.Capacity; i++)
@@ -129,6 +141,9 @@ namespace Starbase.Presentation.Views
                 _orchestrator.OnCrewEscapeTriggered -= HandleCrewEscapeTriggered;
                 _orchestrator = null;
             }
+            for (int i = 0; i < _rockets.Capacity; i++) { PooledVehicleView v = _rockets.GetAt(i); if (v != null && v.Rig != null) { v.Rig.Dispose(); } }
+            for (int i = 0; i < _boosters.Capacity; i++) { PooledVehicleView v = _boosters.GetAt(i); if (v != null && !v.IsBooster && v.Rig != null) { v.Rig.Dispose(); } }
+            if (_cleanArt != null) { _cleanArt.Dispose(); }
             _hud = null;
         }
 
@@ -369,7 +384,7 @@ namespace Starbase.Presentation.Views
             Vector3 top = _padWorld + new Vector3((float)_rules.Layout.FlightHorizontalDrift, (float)_rules.Layout.FlightTopY, 0f);
             view.Root.position = Vector3.Lerp(_padWorld, top, flight);
             float pulse = 0.92f + 0.11f * Mathf.Sin(view.Age * (float)_rules.Timing.FlamePulseRadiansPerSec);
-            view.Flame.transform.localScale = new Vector3(view.FlameBaseScale.x, view.FlameBaseScale.y * pulse, view.FlameBaseScale.z);
+            view.SetFlameThrottle(1f, pulse);
         }
 
         private void UpdateDescent(PooledVehicleView view, float dt)
@@ -388,7 +403,7 @@ namespace Starbase.Presentation.Views
             if (thrust)
             {
                 float pulse = 0.86f + 0.10f * Mathf.Sin(view.Age * (float)_rules.Timing.FlamePulseRadiansPerSec);
-                view.Flame.transform.localScale = new Vector3(view.FlameBaseScale.x, view.FlameBaseScale.y * pulse, view.FlameBaseScale.z);
+                view.SetFlameThrottle(1f, pulse);
             }
         }
 
@@ -411,8 +426,8 @@ namespace Starbase.Presentation.Views
             }
             _vabProgress.enabled = progress > 0.0005f;
             float width = _vabDoorWidth * progress;
-            _vabProgress.transform.localScale = new Vector3(Math.Max(0.0001f, width), 0.10f, 0.05f);
-            _vabProgress.transform.localPosition = new Vector3(_vabDoorLeftX + width * 0.5f, _vabWorld.y + 2.52f, _vabWorld.z + 0.04f);
+            _vabProgress.transform.localScale = new Vector3(Math.Max(0.0001f, width), 0.030f, 0.035f);
+            _vabProgress.transform.localPosition = new Vector3(_vabDoorLeftX + width * 0.5f, _vabWorld.y + 1.16f, _vabWorld.z - 0.10f);
         }
 
         private void UpdateEffects(ObjectPool<PooledEffectView> pool, float dt)
@@ -428,6 +443,14 @@ namespace Starbase.Presentation.Views
                 Vector3 position = fx.StartPosition + fx.Velocity * fx.Age;
                 fx.Root.transform.position = position;
                 fx.Root.transform.localScale = Vector3.Lerp(fx.StartScale, fx.EndScale, eased);
+                if (ReferenceEquals(fx.Renderer.sharedMaterial, _materials.Mist))
+                {
+                    // Cool oxygen vapor blooms quickly, then thins out as it widens. The pooled
+                    // renderer keeps its shared material; only per-puff opacity rides the property block.
+                    float bloom = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.08f));
+                    _mistFade.SetFloat("_Opacity", 0.26f * bloom * (1f - t * t));
+                    fx.Renderer.SetPropertyBlock(_mistFade);
+                }
             }
         }
 
@@ -568,11 +591,13 @@ namespace Starbase.Presentation.Views
         {
             GameObject root = new GameObject("PooledRocket");
             root.transform.SetParent(_stageRoot, false);
+            root.transform.localScale = Vector3.one * RocketDioramaScale;
             RocketRig rig = _assembler.Build(root.transform);
             PooledVehicleView view = new PooledVehicleView(root.transform, rig.OuterPlumeRenderer, false);
             view.Rig = rig;
             view.ThrustRenderers = rig.ThrustRenderers;
             view.FlameBaseScale = rig.Flame.transform.localScale;
+            view.FlameBasePositionY = rig.Flame.transform.localPosition.y;
             return view;
         }
 

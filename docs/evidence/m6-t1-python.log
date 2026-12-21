@@ -1,0 +1,14 @@
+............
+----------------------------------------------------------------------
+Ran 12 tests in 0.013s
+
+OK
+[STARBASE-BUNDLE-AUDIT] main=6 total=22 limits=20/40 files=8 failures=0
+[STARBASE-BUNDLE-AUDIT] wasm raw=8 brotli=skipped gzip=28 deployed=16
+[STARBASE-BUNDLE-AUDIT] data raw=7 brotli=skipped gzip=27 deployed=-
+[STARBASE-BUNDLE-AUDIT] yooAssetVersion raw=7 brotli=skipped gzip=27 deployed=-
+[STARBASE-BUNDLE-AUDIT] PASS firstPackageWithinLimit
+[STARBASE-BUNDLE-AUDIT] PASS totalPackageWithinLimit
+[STARBASE-BUNDLE-AUDIT] PASS unityDataUncompressedRawCopy
+[STARBASE-BUNDLE-AUDIT] PASS projectSettingsDisabled
+[STARBASE-BUNDLE-AUDIT] PASS yooAssetSourceMatchesExport

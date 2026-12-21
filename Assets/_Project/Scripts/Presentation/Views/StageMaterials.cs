@@ -1,37 +1,47 @@
 using System;
 using Starbase.Data.Configuration;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Starbase.Presentation.Views
 {
-    /// <summary>Shared opaque URP materials; no Standard shader or per-frame material copies.</summary>
+    /// <summary>Shared authored materials for the clean-coast art direction. No per-frame copies.</summary>
     public sealed class StageMaterials
     {
-        private const string SimpleLitShader = "Universal Render Pipeline/Simple Lit";
-        private const string UnlitShader = "Universal Render Pipeline/Unlit";
+        private const string CleanLitShader = "Starbase/CleanLit";
+        private const string CleanGlowShader = "Starbase/CleanGlow";
         private const string AtmosphereShader = "Starbase/StageAtmosphere";
+
         public StageMaterials(PresentationPaletteConfig palette, PresentationAssemblerConfig assembler, PresentationFlightZoneConfig flightZone)
         {
-            Background = Make(SimpleLitShader, palette.Background, "_BaseColor", false);
-            Water = Make(SimpleLitShader, palette.Water, "_BaseColor", false);
-            Land = Make(SimpleLitShader, palette.Land, "_BaseColor", false);
-            Concrete = Make(SimpleLitShader, palette.Concrete, "_BaseColor", false);
-            Hull = Make(SimpleLitShader, palette.Hull, "_BaseColor", false);
-            DarkSteel = Make(SimpleLitShader, palette.DarkSteel, "_BaseColor", false);
-            Orange = Make(SimpleLitShader, palette.Orange, "_BaseColor", false);
-            Amber = Make(UnlitShader, palette.Amber, "_BaseColor", true);
-            Cyan = Make(UnlitShader, palette.Cyan, "_BaseColor", true);
-            Green = Make(UnlitShader, palette.Green, "_BaseColor", true);
-            Red = Make(UnlitShader, palette.Red, "_BaseColor", true);
-            Mist = Make(UnlitShader, palette.Mist, "_BaseColor", true);
-            FlameCore = Make(UnlitShader, palette.FlameCore, "_BaseColor", true);
-            FlameOuter = Make(UnlitShader, palette.FlameOuter, "_BaseColor", true);
-            MethaloxCore = Make(UnlitShader, assembler.MethaloxCore, "_BaseColor", true);
-            MethaloxOuter = Make(UnlitShader, assembler.MethaloxOuter, "_BaseColor", true);
-            Titanium = Make(SimpleLitShader, assembler.Titanium, "_BaseColor", false);
-            AvionicsGlow = Make(UnlitShader, assembler.AvionicsGlow, "_BaseColor", true);
+            if (palette == null) { throw new ArgumentNullException(nameof(palette)); }
+            if (assembler == null) { throw new ArgumentNullException(nameof(assembler)); }
+            Background = MakeLit(palette.Background);
+            Water = MakeLit(palette.Water);
+            Land = MakeLit(palette.Land);
+            Concrete = MakeLit(palette.Concrete);
+            Hull = MakeLit(palette.Hull);
+            DarkSteel = MakeLit(palette.DarkSteel);
+            Orange = MakeLit(palette.Orange);
+            Titanium = MakeLit(assembler.Titanium);
+            Amber = MakeGlow(palette.Amber, 1f, 1f, 0f, 3100, CullMode.Off);
+            Cyan = MakeGlow(palette.Cyan, 1f, 1f, 0f, 3100, CullMode.Off);
+            Green = MakeGlow(palette.Green, 1f, 1f, 0f, 3100, CullMode.Off);
+            Red = MakeGlow(palette.Red, 1f, 1f, 0f, 3100, CullMode.Off);
+            Mist = MakeGlow(palette.Mist, 0.26f, 1f, 0f, 3150, CullMode.Off);
+            FlameCore = MakeGlow(palette.FlameCore, 1f, 1f, 0f, 3120, CullMode.Off);
+            FlameOuter = MakeGlow(palette.FlameOuter, 1f, 1f, 0f, 3110, CullMode.Off);
+            MethaloxCore = MakeGlow(assembler.MethaloxCore, 1f, 1f, 0f, 3120, CullMode.Off);
+            MethaloxOuter = MakeGlow(assembler.MethaloxOuter, 1f, 1f, 0f, 3110, CullMode.Off);
+            AvionicsGlow = MakeGlow(assembler.AvionicsGlow, 1f, 1f, 0f, 3100, CullMode.Off);
+            SkyPaint = MakeGlow("#FFFFFF", 1f, 1f, 1f, 1000, CullMode.Off);
+            CloudPaint = MakeGlow("#FFFFFF", 1f, 1f, 1f, 3060, CullMode.Off);
+            LuminousPaint = MakeGlow("#FFFFFF", 1f, 1f, 1f, 3090, CullMode.Off);
+            PlumeWarm = MakeGlow("#FFFFFF", 1f, 1f, 1f, 3120, CullMode.Off);
+            PlumeCool = MakeGlow("#FFFFFF", 1f, 1f, 1f, 3120, CullMode.Off);
             Atmosphere = MakeAtmosphere(flightZone ?? throw new ArgumentNullException(nameof(flightZone)));
         }
+
         public Material Background { get; private set; }
         public Material Water { get; private set; }
         public Material Land { get; private set; }
@@ -51,6 +61,11 @@ namespace Starbase.Presentation.Views
         public Material Titanium { get; private set; }
         public Material AvionicsGlow { get; private set; }
         public Material Atmosphere { get; private set; }
+        public Material SkyPaint { get; private set; }
+        public Material CloudPaint { get; private set; }
+        public Material LuminousPaint { get; private set; }
+        public Material PlumeWarm { get; private set; }
+        public Material PlumeCool { get; private set; }
 
         public static Color ParseColor(string hex, string field)
         {
@@ -64,23 +79,34 @@ namespace Starbase.Presentation.Views
 
         public void Dispose()
         {
-            Material[] materials = { Background, Water, Land, Concrete, Hull, DarkSteel, Orange, Amber, Cyan, Green, Red, Mist, FlameCore, FlameOuter, MethaloxCore, MethaloxOuter, Titanium, AvionicsGlow, Atmosphere };
+            Material[] materials = { Background, Water, Land, Concrete, Hull, DarkSteel, Orange, Amber, Cyan, Green, Red, Mist, FlameCore, FlameOuter, MethaloxCore, MethaloxOuter, Titanium, AvionicsGlow, Atmosphere, SkyPaint, CloudPaint, LuminousPaint, PlumeWarm, PlumeCool };
             for (int i = 0; i < materials.Length; i++) { if (materials[i] != null) { UnityEngine.Object.Destroy(materials[i]); } }
         }
 
-        private static Material Make(string shaderName, string hex, string property, bool unlit)
+        private static Material MakeLit(string hex)
         {
-            Shader shader = Shader.Find(shaderName);
-            if (shader == null) { throw new InvalidOperationException("URP shader is unavailable: " + shaderName + ". Install URP before entering Play Mode."); }
+            Shader shader = Shader.Find(CleanLitShader);
+            if (shader == null) { throw new InvalidOperationException("Clean-stage shader is unavailable: " + CleanLitShader); }
             Material material = new Material(shader);
-            material.SetColor(property, ParseColor(hex, property));
-            if (!unlit)
-            {
-                material.SetFloat("_Smoothness", 0.18f);
-                material.SetFloat("_Metallic", 0.08f);
-            }
-            // Every renderer shares these authored materials and the built-in primitive
-            // meshes; enabling instancing keeps repeated stage, plume and hull draws batched.
+            material.SetColor("_BaseColor", ParseColor(hex, "_BaseColor"));
+            material.SetVector("_SunDirection", new Vector4(-0.42f, 0.72f, -0.55f, 0f));
+            material.SetColor("_SunColor", new Color(1.0f, 0.96f, 0.88f, 1f));
+            material.SetColor("_SkyColor", new Color(0.72f, 0.88f, 1.0f, 1f));
+            material.SetColor("_GroundColor", new Color(1.0f, 0.86f, 0.72f, 1f));
+            material.enableInstancing = true;
+            return material;
+        }
+
+        private static Material MakeGlow(string hex, float opacity, float intensity, float vertexTint, int queue, CullMode cull)
+        {
+            Shader shader = Shader.Find(CleanGlowShader);
+            if (shader == null) { throw new InvalidOperationException("Clean-stage glow shader is unavailable: " + CleanGlowShader); }
+            Material material = new Material(shader);
+            material.SetColor("_BaseColor", ParseColor(hex, "_BaseColor"));
+            material.SetFloat("_Opacity", opacity);
+            material.SetFloat("_Intensity", intensity);
+            material.SetFloat("_VertexTint", vertexTint);
+            material.renderQueue = queue;
             material.enableInstancing = true;
             return material;
         }

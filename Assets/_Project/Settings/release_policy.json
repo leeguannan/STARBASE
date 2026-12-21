@@ -18,6 +18,8 @@
     "logPrefix": "[STARBASE-SHADER-STRIP]",
     "protectedShaders": [
       "Starbase/StageAtmosphere",
+      "Starbase/CleanLit",
+      "Starbase/CleanGlow",
       "Universal Render Pipeline/Unlit",
       "Universal Render Pipeline/Simple Lit",
       "Universal Render Pipeline/Lit",
@@ -48,6 +50,8 @@
       {"shader": "Universal Render Pipeline/Simple Lit", "keywords": []},
       {"shader": "Universal Render Pipeline/Lit", "keywords": []},
       {"shader": "Starbase/StageAtmosphere", "keywords": []},
+      {"shader": "Starbase/CleanLit", "keywords": []},
+      {"shader": "Starbase/CleanGlow", "keywords": []},
       {"shader": "TextMeshPro/Mobile/Distance Field", "keywords": []}
     ]
   },

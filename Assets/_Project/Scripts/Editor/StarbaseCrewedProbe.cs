@@ -712,7 +712,7 @@ namespace Starbase.EditorTools
                 PooledVehicleView view = pool.GetAt(i);
                 RocketRig rig = view.Rig;
                 if (rig == null) { continue; }
-                if (rig.CrewPod.activeSelf && rig.CrewPortholeRing.activeSelf && rig.LaunchAbortTower.activeSelf && rig.LaunchAbortTip.activeSelf && !rig.FairingShell.activeSelf && !rig.FairingBand.activeSelf) { return true; }
+                if (rig.CrewedActive) { return true; }
             }
             return false;
         }

@@ -61,7 +61,7 @@ namespace Starbase.Presentation
             _world = new SpaceportWorldView(transform, rules, _materials);
             _zoneDirector = new ZoneCameraDirector(rules);
             _flightZone = new FlightZoneView(transform, rules, _materials, _world.Assembler, _zoneDirector, _world.Camera);
-            _orbitalStationView = new OrbitalStationView(transform, _materials);
+            _orbitalStationView = new OrbitalStationView(_flightZone.StageTransform, _materials);
             TMP_FontAsset font = ResolveTelemetryFont();
             _hud = new TelemetryHud(transform, _world.Camera, rules, font);
             _manualFlightOverlay = new ManualFlightOverlay(transform, _zoneDirector, rules, font);
@@ -196,8 +196,8 @@ namespace Starbase.Presentation
                 _recoveryOverlay.Dispose();
                 _recoveryOverlay = null;
             }
-            if (_flightZone != null) { _flightZone.Dispose(); _flightZone = null; }
             if (_orbitalStationView != null) { _orbitalStationView.Dispose(); _orbitalStationView = null; }
+            if (_flightZone != null) { _flightZone.Dispose(); _flightZone = null; }
             if (_hud != null) { _hud.Dispose(); _hud = null; }
             if (_world != null) { _world.Dispose(); _world = null; }
             if (_materials != null) { _materials.Dispose(); _materials = null; }
@@ -286,7 +286,7 @@ namespace Starbase.Presentation
             _flightZone.Tick(deltaTime, orchestrator);
             if (_orbitalStationView != null)
             {
-                _orbitalStationView.Tick(deltaTime, orchestrator.Station, _zoneDirector.IsBaseStageVisible && !guided);
+                _orbitalStationView.Tick(deltaTime, orchestrator.Station, _zoneDirector.IsFlightBackdropVisible && !guided);
             }
             ZoneCameraPose pose = _zoneDirector.CurrentPose;
             Transform view = _world.Camera.transform;

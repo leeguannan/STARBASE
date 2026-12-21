@@ -722,12 +722,29 @@ namespace Starbase.Presentation.HUD
             Vector3 screen = _camera.WorldToScreenPoint(worldPosition);
             Vector2 local;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(_popupLayer, new Vector2(screen.x, screen.y), null, out local);
+            int lane = 0;
+            for (int i = 0; i < _popups.Capacity; i++)
+            {
+                if (!_popups.IsInUse(i)) { continue; }
+                PooledPopupView active = _popups.GetAt(i);
+                if (active != popup && active.Root.activeSelf && !active.IsNotice && active.Age < active.Duration) { lane++; }
+            }
+            lane %= 5;
+            float delay = tone == PopupTone.Information ? 0f : lane * 0.085f;
+            float spacing = (float)_rules.Hud.ValueFontSize * 0.88f;
+            Vector2 laneStart = local + new Vector2(0f, lane * spacing);
             popup.Age = 0f;
-            popup.Duration = (float)_rules.Timing.PopupDurationSec;
+            popup.Duration = (float)_rules.Timing.PopupDurationSec + delay;
             popup.Rise = (float)_rules.Timing.PopupRise;
-            popup.StartAnchoredPosition = local;
-            popup.Rect.anchoredPosition = local;
-            popup.Label.color = ToneColor(tone);
+            popup.Delay = delay;
+            popup.Lane = lane;
+            popup.StartAnchoredPosition = laneStart;
+            popup.Rect.anchoredPosition = laneStart;
+            popup.Rect.localScale = new Vector3(0.58f, 0.58f, 1f);
+            popup.BaseColor = ToneColor(tone);
+            Color hidden = popup.BaseColor;
+            hidden.a = 0f;
+            popup.Label.color = hidden;
         }
 
         public void Dispose()
@@ -2156,9 +2173,32 @@ namespace Starbase.Presentation.HUD
                     _popups.Release(popup);
                     continue;
                 }
-                float normalized = popup.Age / popup.Duration;
-                float eased = 1f - (1f - normalized) * (1f - normalized);
-                popup.Rect.anchoredPosition = popup.StartAnchoredPosition + new Vector2(0f, popup.Rise * eased);
+                float movingDuration = Mathf.Max(0.05f, popup.Duration - popup.Delay);
+                float normalized = Mathf.Clamp01((popup.Age - popup.Delay) / movingDuration);
+                // Five beats: emerge, settle, accelerate upward, hold at apex, then dissolve.
+                float ease = 1f - (1f - normalized) * (1f - normalized) * (1f - normalized);
+                float drift = popup.Rise * (1.08f * ease + 0.08f * normalized);
+                popup.Rect.anchoredPosition = popup.StartAnchoredPosition + new Vector2(0f, drift);
+                float scale;
+                float alpha;
+                if (normalized < 0.14f)
+                {
+                    float t = normalized / 0.14f;
+                    float soft = 1f - (1f - t) * (1f - t);
+                    scale = Mathf.LerpUnclamped(0.58f, 1.065f, soft);
+                    alpha = soft;
+                }
+                else
+                {
+                    float t = (normalized - 0.14f) / 0.86f;
+                    float breathe = Mathf.SmoothStep(0f, 1f, t);
+                    scale = Mathf.LerpUnclamped(1.065f, 1.18f, breathe);
+                    alpha = t < 0.58f ? 1f : 1f - Mathf.SmoothStep(0f, 1f, (t - 0.58f) / 0.42f);
+                }
+                popup.Rect.localScale = new Vector3(scale, scale, 1f);
+                Color tint = popup.BaseColor;
+                tint.a *= alpha;
+                popup.Label.color = tint;
             }
         }
 
