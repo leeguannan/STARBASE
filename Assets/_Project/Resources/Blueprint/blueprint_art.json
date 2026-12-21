@@ -464,7 +464,7 @@
     },
     "mist": {
       "color": "#E4EFFF",
-      "alpha": 0.078,
+      "alpha": 0.112,
       "count": 6,
       "durationSec": 1.9,
       "lateralBase": 0.12,
@@ -473,13 +473,13 @@
       "startOffsetYBase": 0.02,
       "startOffsetYStep": 0.045,
       "startOffsetZ": -0.18,
-      "velocityXBase": 0.42,
-      "velocityXStep": 0.14,
+      "velocityXBase": 0.50,
+      "velocityXStep": 0.16,
       "velocityYBase": 0.24,
       "velocityYStep": 0.055,
       "startScale": 0.1,
-      "endScaleX": 0.94,
-      "endScaleY": 0.7,
+      "endScaleX": 1.08,
+      "endScaleY": 0.76,
       "endScaleZ": 0.38,
       "endRowShrink": 0.14,
       "puffsPerCloud": 4,
@@ -704,6 +704,7 @@
     "outlineWidth": 0.14,
     "outlineColor": "#04140C",
     "riseStartOffsetX": 0.0,
-    "noticeFadeOutFraction": 0.25
+    "noticeFadeOutFraction": 0.25,
+    "startOffsetY": -130.0
   }
 }

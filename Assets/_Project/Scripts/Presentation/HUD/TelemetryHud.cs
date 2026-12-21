@@ -548,6 +548,7 @@ namespace Starbase.Presentation.HUD
             _padLine.Append("PAD   ");
             _recoveryLine.Append("RECOVERY   ");
             InitializeMonetizationUi(font);
+            InitializeBlueprintUi(font);
             SetDrawerPage(true);
         }
 
@@ -615,6 +616,7 @@ namespace Starbase.Presentation.HUD
             // Stop drawing the factory HUD without tearing down its UGUI layout.
             // Re-activating a full canvas causes a costly one-frame rebuild on return.
             _canvas.enabled = !focused;
+            BpSetChromeVisible(!focused);
             if (!focused) { _forceRefresh = true; }
         }
 
@@ -685,6 +687,7 @@ namespace Starbase.Presentation.HUD
             RefreshRecoveryControl(orchestrator);
             UpdateCrewRadio(safeDelta);
             RefreshMonetizationUi(safeDelta, orchestrator);
+            BpTickBlueprint(safeDelta, orchestrator);
         }
 
         public void SpawnPopup(Vector3 worldPosition, string text, PopupTone tone)
@@ -710,6 +713,9 @@ namespace Starbase.Presentation.HUD
             popup.Label.alpha = 1f;
             popup.Label.text = text;
             popup.Root.SetActive(true);
+            popup.Label.enabled = true;
+            popup.Label.ForceMeshUpdate(true, true);
+            popup.Announced = true;
         }
 
         /// <summary>Presents an event payout without formatting a temporary currency string.</summary>
@@ -719,6 +725,9 @@ namespace Starbase.Presentation.HUD
             if (popup == null) { return; }
             popup.WriteCurrency(prefix, amount);
             popup.Root.SetActive(true);
+            popup.Label.enabled = true;
+            popup.Label.ForceMeshUpdate(true, true);
+            popup.Announced = true;
         }
 
         public void SpawnStageCurrencyPopup(Vector3 worldPosition, string stageId, BigDouble amount)
@@ -754,6 +763,8 @@ namespace Starbase.Presentation.HUD
             Vector3 screen = _camera.WorldToScreenPoint(worldPosition);
             Vector2 local;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(_popupLayer, new Vector2(screen.x, screen.y), null, out local);
+            // Reserve the authored header band: float anchors below the chrome, then rise through open sky.
+            local.y += _popupArt.startOffsetY;
             popup.Age = 0f;
             popup.Duration = (float)_rules.Timing.PopupDurationSec;
             popup.Rise = (float)_rules.Timing.PopupRise;
@@ -772,6 +783,7 @@ namespace Starbase.Presentation.HUD
 
         public void Dispose()
         {
+            if (_bpCanvasRoot != null) { UnityEngine.Object.Destroy(_bpCanvasRoot); _bpCanvasRoot = null; }
             if (_boundOrchestrator != null)
             {
                 _facilitiesTabButton.onClick.RemoveListener(ShowFacilitiesPage);
@@ -2202,6 +2214,12 @@ namespace Starbase.Presentation.HUD
                     if (popup.Label.alpha != 0f) { popup.Label.alpha = 0f; }
                     continue;
                 }
+                if (!popup.Announced)
+                {
+                    popup.Label.enabled = true;
+                    popup.Label.ForceMeshUpdate(true, true);
+                    popup.Announced = true;
+                }
                 float normalized = Mathf.Clamp01(localAge / popup.Duration);
                 float eased = 1f - (1f - normalized) * (1f - normalized);
                 float staggerY = popup.Lane * _popupArt.laneStepY;
@@ -2222,7 +2240,11 @@ namespace Starbase.Presentation.HUD
             RectTransform rect = root.GetComponent<RectTransform>();
             rect.anchorMin = new Vector2(0.5f, 0.5f); rect.anchorMax = new Vector2(0.5f, 0.5f); rect.pivot = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = new Vector2((float)_rules.Hud.ReferenceWidth - 2f * (float)_rules.Hud.SideMargin, (float)_rules.Hud.ValueFontSize * 1.5f);
-            TextMeshProUGUI label = MakeText(root.transform, "Text", font, _popupArt.fontSize, _popupYield, TextAlignmentOptions.Center, "");
+            // Payout strings are runtime-composed ASCII. Keep them on the dynamic telemetry face;
+            // the baked Chinese face serves the console's authored static labels.
+            TMP_FontAsset payoutFont = Resources.Load<TMP_FontAsset>("Fonts/StarbaseTelemetry");
+            if (payoutFont == null) { payoutFont = font; }
+            TextMeshProUGUI label = MakeText(root.transform, "Text", payoutFont, _popupArt.fontSize, _popupYield, TextAlignmentOptions.Center, "");
             label.fontStyle = FontStyles.Bold;
             label.outlineColor = _popupOutline;
             label.outlineWidth = _popupArt.outlineWidth;

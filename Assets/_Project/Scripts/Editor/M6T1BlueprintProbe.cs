@@ -192,13 +192,14 @@ namespace Starbase.EditorTools
                 {
                     if (_elapsed >= _nextLog)
                     {
-                        Debug.Log(Tag + " FLOW t=" + F(_elapsed) + " cash=" + _orch.Economy.Cash + " rockets=" + PoolCount("_rockets") + " boosters=" + PoolCount("_boosters") + " popups=" + PoolCount("_hud_popups") + " altN=" + F(_runtime.ZoneDirector.SmoothedAltitudeNormalized));
+                        Debug.Log(Tag + " FLOW t=" + F(_elapsed) + " cash=" + _orch.Economy.Cash + " rockets=" + PoolCount("_rockets") + " boosters=" + PoolCount("_boosters") + " popups=" + PoolCount("_hud_popups") + " altN=" + F(_runtime.ZoneDirector.SmoothedAltitudeNormalized) + PopupDiagnostics());
                         _nextLog = _elapsed + 1.0;
                     }
                     if (_nextPopupInjectionAt > 0 && _elapsed >= _nextPopupInjectionAt && _popupInjections < 5)
                     {
-                        SpawnShowcasePopup();
-                        _nextPopupInjectionAt = _elapsed + 0.085;
+                        // Stage payouts are emitted together by the revenue event; replay the same burst shape.
+                        while (_popupInjections < 5) { SpawnShowcasePopup(); }
+                        _nextPopupInjectionAt = -1;
                     }
                     int activeRocketsNow = PoolCount("_rockets");
                     if (!_launchSeen && (activeRocketsNow > 0 || PoolCount("_hud_popups") > 0))
@@ -340,6 +341,21 @@ namespace Starbase.EditorTools
             }
             object pool = typeof(SpaceportWorldView).GetField(key, Private).GetValue(_runtime.World);
             return (int)pool.GetType().GetProperty("ActiveCount").GetValue(pool, null);
+        }
+
+        private static string PopupDiagnostics()
+        {
+            if (_popupLayer == null) { return " popupDiag=nullLayer"; }
+            for (int i = 0; i < _popupLayer.childCount; i++)
+            {
+                Transform child = _popupLayer.GetChild(i);
+                if (!child.gameObject.activeSelf) { continue; }
+                TMPro.TextMeshProUGUI text = child.GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
+                RectTransform rt = child as RectTransform;
+                UnityEngine.Canvas c = _popupLayer.GetComponentInParent<UnityEngine.Canvas>();
+                return " popupDiag child=" + i + " parent=" + _popupLayer.name + " canvas=" + (c != null ? c.name + ":" + c.sortingOrder : "none") + " pos=" + rt.anchoredPosition.ToString("F1") + " scale=" + rt.lossyScale.ToString("F2") + " layerActive=" + _popupLayer.gameObject.activeInHierarchy + " childActive=" + child.gameObject.activeInHierarchy + " text=" + (text != null ? text.text + " enabled=" + text.enabled + " active=" + text.gameObject.activeInHierarchy + " alpha=" + F(text.alpha) + " colorA=" + F(text.color.a) + " font=" + text.fontSize + " rect=" + text.rectTransform.rect.size.ToString("F1") + " chars=" + text.textInfo.characterCount + " bounds=" + text.bounds.size.ToString("F1") + " cull=" + text.canvasRenderer.cull : "null");
+            }
+            return " popupDiag=noneActive children=" + _popupLayer.childCount;
         }
 
         private static void SpawnShowcasePopup()

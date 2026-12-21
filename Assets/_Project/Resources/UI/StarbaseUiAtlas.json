@@ -1,0 +1,306 @@
+[
+  {
+    "name": "ui_card_cyan",
+    "x": 8,
+    "y": 880,
+    "w": 136,
+    "h": 136,
+    "border": 44
+  },
+  {
+    "name": "ui_card_green",
+    "x": 152,
+    "y": 880,
+    "w": 136,
+    "h": 136,
+    "border": 44
+  },
+  {
+    "name": "ui_card_gold",
+    "x": 296,
+    "y": 880,
+    "w": 136,
+    "h": 136,
+    "border": 44
+  },
+  {
+    "name": "ui_card_gray",
+    "x": 440,
+    "y": 880,
+    "w": 136,
+    "h": 136,
+    "border": 44
+  },
+  {
+    "name": "ui_card_plain",
+    "x": 584,
+    "y": 880,
+    "w": 136,
+    "h": 136,
+    "border": 42
+  },
+  {
+    "name": "ui_tab_active",
+    "x": 728,
+    "y": 928,
+    "w": 140,
+    "h": 88,
+    "border": 34
+  },
+  {
+    "name": "ui_tab_idle",
+    "x": 876,
+    "y": 928,
+    "w": 140,
+    "h": 88,
+    "border": 34
+  },
+  {
+    "name": "ui_button_green",
+    "x": 8,
+    "y": 780,
+    "w": 136,
+    "h": 92,
+    "border": 34
+  },
+  {
+    "name": "ui_button_cta",
+    "x": 152,
+    "y": 780,
+    "w": 136,
+    "h": 92,
+    "border": 34
+  },
+  {
+    "name": "ui_button_blue",
+    "x": 296,
+    "y": 780,
+    "w": 136,
+    "h": 92,
+    "border": 34
+  },
+  {
+    "name": "ui_button_dark",
+    "x": 440,
+    "y": 780,
+    "w": 136,
+    "h": 92,
+    "border": 34
+  },
+  {
+    "name": "ui_button_gold",
+    "x": 584,
+    "y": 780,
+    "w": 136,
+    "h": 92,
+    "border": 34
+  },
+  {
+    "name": "ui_pill",
+    "x": 728,
+    "y": 808,
+    "w": 132,
+    "h": 64,
+    "border": 32
+  },
+  {
+    "name": "ui_pill_green",
+    "x": 868,
+    "y": 808,
+    "w": 132,
+    "h": 64,
+    "border": 32
+  },
+  {
+    "name": "ui_pill_gold",
+    "x": 8,
+    "y": 708,
+    "w": 132,
+    "h": 64,
+    "border": 32
+  },
+  {
+    "name": "ui_pill_red",
+    "x": 148,
+    "y": 708,
+    "w": 132,
+    "h": 64,
+    "border": 32
+  },
+  {
+    "name": "ui_pill_active",
+    "x": 288,
+    "y": 708,
+    "w": 132,
+    "h": 64,
+    "border": 32
+  },
+  {
+    "name": "ui_circle",
+    "x": 8,
+    "y": 604,
+    "w": 96,
+    "h": 96,
+    "border": 48
+  },
+  {
+    "name": "ui_circle_dashed",
+    "x": 8,
+    "y": 468,
+    "w": 128,
+    "h": 128,
+    "border": 64
+  },
+  {
+    "name": "ui_square",
+    "x": 428,
+    "y": 740,
+    "w": 32,
+    "h": 32,
+    "border": 0
+  },
+  {
+    "name": "ui_bar_track",
+    "x": 468,
+    "y": 752,
+    "w": 64,
+    "h": 20,
+    "border": 9
+  },
+  {
+    "name": "ui_bar_cyan",
+    "x": 540,
+    "y": 752,
+    "w": 64,
+    "h": 20,
+    "border": 9
+  },
+  {
+    "name": "ui_bar_green",
+    "x": 612,
+    "y": 752,
+    "w": 64,
+    "h": 20,
+    "border": 9
+  },
+  {
+    "name": "ui_bar_gold",
+    "x": 684,
+    "y": 752,
+    "w": 64,
+    "h": 20,
+    "border": 9
+  },
+  {
+    "name": "icon_avatar",
+    "x": 144,
+    "y": 468,
+    "w": 128,
+    "h": 128,
+    "border": 0
+  },
+  {
+    "name": "icon_rocket",
+    "x": 280,
+    "y": 468,
+    "w": 128,
+    "h": 128,
+    "border": 0
+  },
+  {
+    "name": "icon_science",
+    "x": 416,
+    "y": 468,
+    "w": 128,
+    "h": 128,
+    "border": 0
+  },
+  {
+    "name": "icon_cash",
+    "x": 552,
+    "y": 468,
+    "w": 128,
+    "h": 128,
+    "border": 0
+  },
+  {
+    "name": "icon_orbit",
+    "x": 688,
+    "y": 468,
+    "w": 128,
+    "h": 128,
+    "border": 0
+  },
+  {
+    "name": "icon_flask",
+    "x": 824,
+    "y": 468,
+    "w": 128,
+    "h": 128,
+    "border": 0
+  },
+  {
+    "name": "icon_terminal",
+    "x": 8,
+    "y": 332,
+    "w": 128,
+    "h": 128,
+    "border": 0
+  },
+  {
+    "name": "icon_gift",
+    "x": 144,
+    "y": 332,
+    "w": 128,
+    "h": 128,
+    "border": 0
+  },
+  {
+    "name": "icon_speed",
+    "x": 280,
+    "y": 332,
+    "w": 128,
+    "h": 128,
+    "border": 0
+  },
+  {
+    "name": "icon_wrench",
+    "x": 416,
+    "y": 332,
+    "w": 128,
+    "h": 128,
+    "border": 0
+  },
+  {
+    "name": "icon_timer",
+    "x": 552,
+    "y": 332,
+    "w": 128,
+    "h": 128,
+    "border": 0
+  },
+  {
+    "name": "icon_recovery",
+    "x": 688,
+    "y": 332,
+    "w": 128,
+    "h": 128,
+    "border": 0
+  },
+  {
+    "name": "icon_play",
+    "x": 824,
+    "y": 332,
+    "w": 128,
+    "h": 128,
+    "border": 0
+  },
+  {
+    "name": "icon_settings",
+    "x": 8,
+    "y": 196,
+    "w": 128,
+    "h": 128,
+    "border": 0
+  }
+]
