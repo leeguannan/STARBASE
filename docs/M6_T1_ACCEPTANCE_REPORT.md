@@ -2,6 +2,7 @@
 
 - **任务**：M6-T1 · Dark Sci-Fi Aerospace Blueprint 视觉重构
 - **分支**：`feat/m6-t1-blueprint-scifi-world`（基于干净的 `main` @ `76696e7`，M5-T2 基线）
+- **PR**：[#19 — feat(presentation): M6-T1 dark aerospace blueprint spaceport, wireframe rockets and orbital Earth](https://github.com/leeguannan/STARBASE/pull/19)，目标分支 `main`
 - **前序处理**：PR #18「蓝天白云 / 圆润塑料」已关闭并注释 `Superseded: pivoting from pastel daylight style to Dark Aerospace Blueprint Sci-Fi aesthetic.`；不合入 main。
 - **结论**：**PASS**。真实团结引擎 GUI Play Mode 四张 2160×3840 证据齐全；稳态 Batches 均值 **16.308**、峰值 **25**（目标 < 50）；Shader error = **0**；真实 EditMode **242/242**；纯 C# **236/236**；架构红线 **0**；ASTC 审计 **PASS**；新 Shader 全部锁定。
 
