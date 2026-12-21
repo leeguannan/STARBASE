@@ -1,6 +1,7 @@
 # M6-T2 验收报告：星港蓝图中文指挥舱 · 全链路交互与合成音频
 
 - **分支**：`feat/m6-t2-blueprint-chinese-ui`
+- **Pull Request**：[leeguannan/STARBASE#20](https://github.com/leeguannan/STARBASE/pull/20)
 - **基线**：`ceacd42`（M6-T1 PR #19 合并后的 `main`）
 - **范围**：只在 Presentation、Editor、配置、美术资源与发布策略内改造；未触碰 `Starbase.Simulation` 与 `Starbase.Data` 的业务逻辑。
 - **目标**：把 M6-T1 的深空蓝图世界包装成可运营、可读、可试听反馈的完整产品界面：全中文主控台、组件化卡片与矢量图标、四页 HUD 证据、手飞/回收中文覆盖层、程序合成音频、启动场与轨道层视觉修正。
