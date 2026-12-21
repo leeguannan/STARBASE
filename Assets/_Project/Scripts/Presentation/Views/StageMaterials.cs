@@ -4,53 +4,145 @@ using UnityEngine;
 
 namespace Starbase.Presentation.Views
 {
-    /// <summary>Shared opaque URP materials; no Standard shader or per-frame material copies.</summary>
-    public sealed class StageMaterials
+    /// <summary>
+    /// Shared Dark Aerospace Blueprint materials: one procedural background, one glowing-stroke material
+    /// for every wireframe mesh, one radial glow material for plumes/halos/smoke, and a single unit disc.
+    /// Runtime animation only touches MaterialPropertyBlocks; no per-frame material or mesh allocation.
+    /// </summary>
+    public sealed class StageMaterials : IDisposable
     {
-        private const string SimpleLitShader = "Universal Render Pipeline/Simple Lit";
-        private const string UnlitShader = "Universal Render Pipeline/Unlit";
-        private const string AtmosphereShader = "Starbase/StageAtmosphere";
+        public const string LineShaderName = "Starbase/BlueprintLine";
+        public const string GlowShaderName = "Starbase/BlueprintGlow";
+        public const string BackgroundShaderName = "Starbase/BlueprintBg";
+
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
+        private static readonly int FalloffId = Shader.PropertyToID("_Falloff");
+        private static readonly int IntensityId = Shader.PropertyToID("_Intensity");
+        private static readonly int OccludeId = Shader.PropertyToID("_Occlude");
+        private static readonly int FlightBlendId = Shader.PropertyToID("_FlightBlend");
+
         public StageMaterials(PresentationPaletteConfig palette, PresentationAssemblerConfig assembler, PresentationFlightZoneConfig flightZone)
         {
-            Background = Make(SimpleLitShader, palette.Background, "_BaseColor", false);
-            Water = Make(SimpleLitShader, palette.Water, "_BaseColor", false);
-            Land = Make(SimpleLitShader, palette.Land, "_BaseColor", false);
-            Concrete = Make(SimpleLitShader, palette.Concrete, "_BaseColor", false);
-            Hull = Make(SimpleLitShader, palette.Hull, "_BaseColor", false);
-            DarkSteel = Make(SimpleLitShader, palette.DarkSteel, "_BaseColor", false);
-            Orange = Make(SimpleLitShader, palette.Orange, "_BaseColor", false);
-            Amber = Make(UnlitShader, palette.Amber, "_BaseColor", true);
-            Cyan = Make(UnlitShader, palette.Cyan, "_BaseColor", true);
-            Green = Make(UnlitShader, palette.Green, "_BaseColor", true);
-            Red = Make(UnlitShader, palette.Red, "_BaseColor", true);
-            Mist = Make(UnlitShader, palette.Mist, "_BaseColor", true);
-            FlameCore = Make(UnlitShader, palette.FlameCore, "_BaseColor", true);
-            FlameOuter = Make(UnlitShader, palette.FlameOuter, "_BaseColor", true);
-            MethaloxCore = Make(UnlitShader, assembler.MethaloxCore, "_BaseColor", true);
-            MethaloxOuter = Make(UnlitShader, assembler.MethaloxOuter, "_BaseColor", true);
-            Titanium = Make(SimpleLitShader, assembler.Titanium, "_BaseColor", false);
-            AvionicsGlow = Make(UnlitShader, assembler.AvionicsGlow, "_BaseColor", true);
-            Atmosphere = MakeAtmosphere(flightZone ?? throw new ArgumentNullException(nameof(flightZone)));
+            if (palette == null) { throw new ArgumentNullException(nameof(palette)); }
+            Art = BlueprintArtConfig.Shared;
+            LineMaterial = Make(LineShaderName);
+            LineMaterial.SetFloat("_CoreHalfWidth", Mathf.Clamp(Art.line.coreHalfWidth, 0.05f, 0.5f));
+            LineMaterial.SetFloat("_GlowStrength", Art.line.glowStrength);
+            LineMaterial.SetFloat("_Intensity", Art.line.intensity);
+            GlowMaterial = Make(GlowShaderName);
+            BackgroundMaterial = Make(BackgroundShaderName);
+            ConfigureBackground();
+            Disc = BlueprintMeshBuilder.BuildUnitDisc(40);
+
+            Vab = Lin(Art.palette.vab);
+            VabDim = Lin(Art.palette.vabDim);
+            Cyan = Lin(Art.palette.factory);
+            Green = Lin(Art.palette.recovered);
+            Red = Lin(Art.palette.alert);
+            Amber = Lin(Art.palette.vab);
+            Orange = Lin(Art.palette.salvage);
+            Mist = Lin(Art.palette.rocket);
+            FlameCore = Lin(Art.effects.flame.hotColor);
+            FlameOuter = Lin(Art.effects.flame.outerColor);
+            Rocket = Lin(Art.palette.rocket);
+            Recovery = Lin(Art.palette.recovery);
+            Arms = Lin(Art.palette.arms);
+            Fill = Lin(Art.palette.rocketFill);
+            Beacon = Lin(Art.palette.beacon);
+            Information = Lin(Art.palette.information);
         }
-        public Material Background { get; private set; }
-        public Material Water { get; private set; }
-        public Material Land { get; private set; }
-        public Material Concrete { get; private set; }
-        public Material Hull { get; private set; }
-        public Material DarkSteel { get; private set; }
-        public Material Orange { get; private set; }
-        public Material Amber { get; private set; }
-        public Material Cyan { get; private set; }
-        public Material Green { get; private set; }
-        public Material Red { get; private set; }
-        public Material Mist { get; private set; }
-        public Material FlameCore { get; private set; }
-        public Material FlameOuter { get; private set; }
-        public Material MethaloxCore { get; private set; }
-        public Material MethaloxOuter { get; private set; }
-        public Material Titanium { get; private set; }
-        public Material AvionicsGlow { get; private set; }
-        public Material Atmosphere { get; private set; }
+
+        public BlueprintArtConfig Art { get; private set; }
+        public Material LineMaterial { get; private set; }
+        public Material GlowMaterial { get; private set; }
+        public Material BackgroundMaterial { get; private set; }
+        public Mesh Disc { get; private set; }
+
+        // Shared logical colors (linear space) for vertex streams and property blocks.
+        public Color Vab { get; private set; }
+        public Color VabDim { get; private set; }
+        public Color Cyan { get; private set; }
+        public Color Green { get; private set; }
+        public Color Red { get; private set; }
+        public Color Amber { get; private set; }
+        public Color Orange { get; private set; }
+        public Color Mist { get; private set; }
+        public Color FlameCore { get; private set; }
+        public Color FlameOuter { get; private set; }
+        public Color Rocket { get; private set; }
+        public Color Recovery { get; private set; }
+        public Color Arms { get; private set; }
+        public Color Fill { get; private set; }
+        public Color Beacon { get; private set; }
+        public Color Information { get; private set; }
+
+        public Color Lin(string hex, float alpha = 1f)
+        {
+            return BlueprintMeshBuilder.Linear(BlueprintArtConfig.Srgb(hex), alpha);
+        }
+
+        public Color Dim(Color linear, float alpha)
+        {
+            linear.a = alpha;
+            return linear;
+        }
+
+        public void SetFlightBlend(float value)
+        {
+            if (BackgroundMaterial != null) { BackgroundMaterial.SetFloat(FlightBlendId, Mathf.Clamp01(value)); }
+        }
+
+        private void ConfigureBackground()
+        {
+            BlueprintArtConfig.BackgroundSpec b = Art.background;
+            BackgroundMaterial.SetColor("_TopColor", Lin(b.topColor));
+            BackgroundMaterial.SetColor("_BottomColor", Lin(b.bottomColor));
+            BackgroundMaterial.SetColor("_FlightTopColor", Lin(b.flightTopColor));
+            BackgroundMaterial.SetColor("_FlightBottomColor", Lin(b.flightBottomColor));
+            BackgroundMaterial.SetColor("_GridMinorColor", Lin(b.gridMinorColor));
+            BackgroundMaterial.SetColor("_GridMajorColor", Lin(b.gridMajorColor));
+            BackgroundMaterial.SetFloat("_GridStep", b.gridStep);
+            BackgroundMaterial.SetFloat("_GridMinorEvery", b.gridMinorEvery);
+            BackgroundMaterial.SetFloat("_GridMajorEvery", b.gridMajorEvery);
+            BackgroundMaterial.SetFloat("_GridMinorAlpha", b.gridMinorAlpha);
+            BackgroundMaterial.SetFloat("_GridMajorAlpha", b.gridMajorAlpha);
+            BackgroundMaterial.SetFloat("_GridFlightAlpha", b.gridFlightAlpha);
+            BackgroundMaterial.SetFloat("_WorldSpan", b.worldSpan);
+            BackgroundMaterial.SetColor("_MoonColor", Lin(b.moonColor));
+            BackgroundMaterial.SetVector("_MoonCenter", new Vector4(b.moonCenterX, b.moonCenterY, 0f, 0f));
+            BackgroundMaterial.SetVector("_MoonCut", new Vector4(b.moonRadius, b.moonCutOffsetX, b.moonCutOffsetY, 0f));
+            BackgroundMaterial.SetFloat("_MoonAlpha", b.moonAlpha);
+            BackgroundMaterial.SetFloat("_MoonHaloAlpha", b.moonHaloAlpha);
+            BackgroundMaterial.SetFloat("_MoonHaloScale", b.moonHaloScale);
+            BackgroundMaterial.SetColor("_StarColor", Lin(b.starColor));
+            BackgroundMaterial.SetFloat("_StarDensity", b.starDensity);
+            BackgroundMaterial.SetFloat("_StarThreshold", b.starThreshold);
+            BackgroundMaterial.SetFloat("_StarSize", b.starSize);
+            BackgroundMaterial.SetFloat("_StarAlpha", b.starAlpha);
+            BackgroundMaterial.SetFloat("_StarFlightAlpha", b.starFlightAlpha);
+            BackgroundMaterial.SetColor("_ArcColor", Lin(b.arcColor));
+            BackgroundMaterial.SetVector("_ArcCenter", new Vector4(b.arcCenterX, b.arcCenterY, 0f, 0f));
+            BackgroundMaterial.SetVector("_ArcRadius", new Vector4(b.arcRadiusX, b.arcRadiusY, 0f, 0f));
+            BackgroundMaterial.SetFloat("_ArcRotation", b.arcRotationDeg);
+            BackgroundMaterial.SetFloat("_ArcAlpha", b.arcAlpha);
+            BackgroundMaterial.SetFloat("_ArcDashCount", b.arcDashCount);
+            BackgroundMaterial.SetFloat(FlightBlendId, 0f);
+        }
+
+        /// <summary>Applies radial-glow parameters without allocating a material instance.</summary>
+        public static void SetGlow(MeshRenderer renderer, MaterialPropertyBlock block, Color srgbColor, float alpha, float intensity, float occlusion, float falloff)
+        {
+            if (renderer == null) { return; }
+            if (block == null) { block = new MaterialPropertyBlock(); }
+            Color linear = srgbColor.linear;
+            linear.a = alpha;
+            renderer.GetPropertyBlock(block);
+            block.SetColor(ColorId, linear);
+            block.SetFloat(FalloffId, Mathf.Max(0.01f, falloff));
+            block.SetFloat(IntensityId, intensity);
+            block.SetFloat(OccludeId, occlusion);
+            renderer.SetPropertyBlock(block);
+        }
 
         public static Color ParseColor(string hex, string field)
         {
@@ -64,66 +156,26 @@ namespace Starbase.Presentation.Views
 
         public void Dispose()
         {
-            Material[] materials = { Background, Water, Land, Concrete, Hull, DarkSteel, Orange, Amber, Cyan, Green, Red, Mist, FlameCore, FlameOuter, MethaloxCore, MethaloxOuter, Titanium, AvionicsGlow, Atmosphere };
-            for (int i = 0; i < materials.Length; i++) { if (materials[i] != null) { UnityEngine.Object.Destroy(materials[i]); } }
+            Destroy(LineMaterial); Destroy(GlowMaterial); Destroy(BackgroundMaterial); Destroy(Disc);
+            LineMaterial = null; GlowMaterial = null; BackgroundMaterial = null; Disc = null;
         }
 
-        private static Material Make(string shaderName, string hex, string property, bool unlit)
+        private static void Destroy(UnityEngine.Object value)
+        {
+            if (value != null) { UnityEngine.Object.Destroy(value); }
+        }
+
+        private static Material Make(string shaderName)
         {
             Shader shader = Shader.Find(shaderName);
-            if (shader == null) { throw new InvalidOperationException("URP shader is unavailable: " + shaderName + ". Install URP before entering Play Mode."); }
-            Material material = new Material(shader);
-            material.SetColor(property, ParseColor(hex, property));
-            if (!unlit)
+            if (shader == null)
             {
-                material.SetFloat("_Smoothness", 0.18f);
-                material.SetFloat("_Metallic", 0.08f);
+                throw new InvalidOperationException("Blueprint shader is unavailable: " + shaderName + ". Import the three Starbase/Blueprint* shaders before entering Play Mode.");
             }
-            // Every renderer shares these authored materials and the built-in primitive
-            // meshes; enabling instancing keeps repeated stage, plume and hull draws batched.
-            material.enableInstancing = true;
-            return material;
-        }
-
-        private static Material MakeAtmosphere(PresentationFlightZoneConfig zone)
-        {
-            Shader shader = Shader.Find(AtmosphereShader);
-            if (shader == null) { throw new InvalidOperationException("Flight-zone shader is unavailable: " + AtmosphereShader); }
             Material material = new Material(shader);
-            material.SetFloat("_AltitudeNormalized", 0f);
-            SetAtmosphereColor(material, "_SeaTop", zone.SeaTop);
-            SetAtmosphereColor(material, "_SeaHorizon", zone.SeaHorizon);
-            SetAtmosphereColor(material, "_StratosphereTop", zone.StratosphereTop);
-            SetAtmosphereColor(material, "_StratosphereHorizon", zone.StratosphereHorizon);
-            SetAtmosphereColor(material, "_NearSpaceTop", zone.NearSpaceTop);
-            SetAtmosphereColor(material, "_NearSpaceHorizon", zone.NearSpaceHorizon);
-            SetAtmosphereColor(material, "_DeepSpaceTop", zone.DeepSpaceTop);
-            SetAtmosphereColor(material, "_DeepSpaceHorizon", zone.DeepSpaceHorizon);
-            SetAtmosphereColor(material, "_LimbCore", zone.LimbCore);
-            SetAtmosphereColor(material, "_LimbGlow", zone.LimbGlow);
-            SetAtmosphereColor(material, "_LimbPlanet", zone.LimbPlanet);
-            SetAtmosphereColor(material, "_StarColor", zone.Star);
-            material.SetFloat("_StarDensity", (float)zone.StarDensity);
-            material.SetFloat("_StarSeed", (float)zone.StarSeed);
-            material.SetFloat("_StarSize", (float)zone.StarSize);
-            material.SetFloat("_StarBrightness", (float)zone.StarBrightness);
-            material.SetFloat("_StarVisibilityStart", (float)zone.StarVisibilityStart);
-            material.SetFloat("_StarVisibilityFull", (float)zone.StarVisibilityFull);
-            material.SetFloat("_LimbRevealStart", (float)zone.LimbRevealStart);
-            material.SetFloat("_LimbRevealEnd", (float)zone.LimbRevealEnd);
-            material.SetFloat("_LimbArcBase", (float)zone.LimbArcBase);
-            material.SetFloat("_LimbArcBulge", (float)zone.LimbArcBulge);
-            material.SetFloat("_LimbGlowWidth", (float)zone.LimbGlowWidth);
-            material.SetFloat("_LimbCoreWidth", (float)zone.LimbCoreWidth);
-            material.SetFloat("_LimbStrength", (float)zone.LimbStrength);
-            material.SetFloat("_PlanetShade", (float)zone.PlanetShade);
-            material.enableInstancing = false;
+            material.name = shaderName;
+            material.hideFlags = HideFlags.None;
             return material;
-        }
-
-        private static void SetAtmosphereColor(Material material, string property, string hex)
-        {
-            material.SetColor(property, ParseColor(hex, property));
         }
     }
 }

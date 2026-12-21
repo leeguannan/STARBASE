@@ -132,6 +132,14 @@ namespace Starbase.Presentation.HUD
         private readonly Color _red;
         private readonly Color _cyan;
         private readonly Color _orange;
+        private readonly BlueprintArtConfig.PopupSpec _popupArt;
+        private readonly Color _popupYield;
+        private readonly Color _popupRecovered;
+        private readonly Color _popupSalvage;
+        private readonly Color _popupAlert;
+        private readonly Color _popupInformation;
+        private readonly Color _popupOutline;
+        private int _yieldLaneCursor;
         private FixedTextBuffer _vabLine;
         private FixedTextBuffer _padLine;
         private FixedTextBuffer _recoveryLine;
@@ -278,6 +286,13 @@ namespace Starbase.Presentation.HUD
             _red = StageMaterials.ParseColor(_palette.Red, "red");
             _cyan = StageMaterials.ParseColor(_palette.Cyan, "cyan");
             _orange = StageMaterials.ParseColor(_palette.Orange, "orange");
+            _popupArt = BlueprintArtConfig.Shared.popup;
+            _popupYield = BlueprintArtConfig.Srgb(_popupArt.yieldColor);
+            _popupRecovered = BlueprintArtConfig.Srgb(_popupArt.recoveredColor);
+            _popupSalvage = BlueprintArtConfig.Srgb(_popupArt.salvageColor);
+            _popupAlert = BlueprintArtConfig.Srgb(_popupArt.alertColor);
+            _popupInformation = BlueprintArtConfig.Srgb(_popupArt.informationColor);
+            _popupOutline = BlueprintArtConfig.Srgb(_popupArt.outlineColor);
 
             _canvasRoot = new GameObject("TelemetryCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             _canvasRoot.transform.SetParent(parent, false);
@@ -687,6 +702,12 @@ namespace Starbase.Presentation.HUD
                 _noticePopup = popup;
             }
             popup.IsNotice = true;
+            popup.FadeOutFraction = _popupArt.noticeFadeOutFraction;
+            popup.Lane = 0;
+            popup.Delay = 0f;
+            popup.OffsetX = 0f;
+            popup.StartAnchoredPosition = popup.Rect.anchoredPosition;
+            popup.Label.alpha = 1f;
             popup.Label.text = text;
             popup.Root.SetActive(true);
         }
@@ -704,6 +725,17 @@ namespace Starbase.Presentation.HUD
         {
             PooledPopupView popup = AcquirePopup(worldPosition, PopupTone.Yield);
             if (popup == null) { return; }
+            int lanes = Mathf.Max(1, _popupArt.maxLanes);
+            int slot = _yieldLaneCursor % lanes;
+            _yieldLaneCursor = (_yieldLaneCursor + 1) % (lanes * 1024);
+            // Rewards arrive top-down: earlier (and therefore higher-rising) callouts
+            // occupy the upper lanes, so staggered ascent only widens lane spacing.
+            int lane = lanes - 1 - slot;
+            popup.Lane = lane;
+            popup.Delay = slot * _popupArt.delayPerLaneSec;
+            popup.OffsetX = _popupArt.columnOffsetX * lane + _popupArt.riseStartOffsetX;
+            popup.FadeOutFraction = _popupArt.fadeOutFraction;
+            popup.Label.alpha = 0f;
             popup.WriteStagePayout(stageId, amount);
             popup.Root.SetActive(true);
         }
@@ -727,7 +759,15 @@ namespace Starbase.Presentation.HUD
             popup.Rise = (float)_rules.Timing.PopupRise;
             popup.StartAnchoredPosition = local;
             popup.Rect.anchoredPosition = local;
+            popup.Lane = 0;
+            popup.Delay = 0f;
+            popup.OffsetX = 0f;
+            popup.FadeOutFraction = _popupArt.fadeOutFraction;
             popup.Label.color = ToneColor(tone);
+            popup.Label.alpha = 1f;
+            popup.Label.fontSize = _popupArt.fontSize;
+            popup.Label.outlineColor = _popupOutline;
+            popup.Label.outlineWidth = _popupArt.outlineWidth;
         }
 
         public void Dispose()
@@ -2151,14 +2191,27 @@ namespace Starbase.Presentation.HUD
                 if (!_popups.IsInUse(i)) { continue; }
                 PooledPopupView popup = _popups.GetAt(i);
                 popup.Age += deltaTime;
-                if (popup.Age >= popup.Duration)
+                if (popup.Age >= popup.Duration + popup.Delay)
                 {
                     _popups.Release(popup);
                     continue;
                 }
-                float normalized = popup.Age / popup.Duration;
+                float localAge = popup.Age - popup.Delay;
+                if (localAge < 0f)
+                {
+                    if (popup.Label.alpha != 0f) { popup.Label.alpha = 0f; }
+                    continue;
+                }
+                float normalized = Mathf.Clamp01(localAge / popup.Duration);
                 float eased = 1f - (1f - normalized) * (1f - normalized);
-                popup.Rect.anchoredPosition = popup.StartAnchoredPosition + new Vector2(0f, popup.Rise * eased);
+                float staggerY = popup.Lane * _popupArt.laneStepY;
+                float driftX = _popupArt.riseStartOffsetX * normalized;
+                popup.Rect.anchoredPosition = popup.StartAnchoredPosition + new Vector2(popup.OffsetX + driftX, staggerY + popup.Rise * eased);
+                float fadeIn = Mathf.Max(0.0001f, _popupArt.fadeInFraction);
+                float fadeOut = Mathf.Max(0.0001f, popup.FadeOutFraction);
+                float alpha = normalized < fadeIn ? normalized / fadeIn
+                    : normalized > 1f - fadeOut ? (1f - normalized) / fadeOut : 1f;
+                popup.Label.alpha = Mathf.Clamp01(alpha);
             }
         }
 
@@ -2169,8 +2222,11 @@ namespace Starbase.Presentation.HUD
             RectTransform rect = root.GetComponent<RectTransform>();
             rect.anchorMin = new Vector2(0.5f, 0.5f); rect.anchorMax = new Vector2(0.5f, 0.5f); rect.pivot = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = new Vector2((float)_rules.Hud.ReferenceWidth - 2f * (float)_rules.Hud.SideMargin, (float)_rules.Hud.ValueFontSize * 1.5f);
-            TextMeshProUGUI label = MakeText(root.transform, "Text", font, (float)_rules.Hud.ValueFontSize, _amber, TextAlignmentOptions.Center, "");
+            TextMeshProUGUI label = MakeText(root.transform, "Text", font, _popupArt.fontSize, _popupYield, TextAlignmentOptions.Center, "");
             label.fontStyle = FontStyles.Bold;
+            label.outlineColor = _popupOutline;
+            label.outlineWidth = _popupArt.outlineWidth;
+            label.enableWordWrapping = false;
             Anchor(label.rectTransform, 0f, 0f, 1f, 1f, 0f, 0f, 0f, 0f);
             root.SetActive(false);
             return new PooledPopupView(root, rect, label);
@@ -2586,11 +2642,11 @@ namespace Starbase.Presentation.HUD
         {
             switch (tone)
             {
-                case PopupTone.Yield: return _amber;
-                case PopupTone.Recovered: return _green;
-                case PopupTone.Salvage: return _orange;
-                case PopupTone.Alert: return _red;
-                default: return _cyan;
+                case PopupTone.Yield: return _popupYield;
+                case PopupTone.Recovered: return _popupRecovered;
+                case PopupTone.Salvage: return _popupSalvage;
+                case PopupTone.Alert: return _popupAlert;
+                default: return _popupInformation;
             }
         }
 

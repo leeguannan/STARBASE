@@ -22,7 +22,10 @@
       "Universal Render Pipeline/Simple Lit",
       "Universal Render Pipeline/Lit",
       "TextMeshPro/Mobile/Distance Field",
-      "TextMeshPro/Distance Field"
+      "TextMeshPro/Distance Field",
+      "Starbase/BlueprintBg",
+      "Starbase/BlueprintLine",
+      "Starbase/BlueprintGlow"
     ],
     "strippedExactKeywords": [
       "FOG_LINEAR", "FOG_EXP", "FOG_EXP2",
@@ -48,7 +51,10 @@
       {"shader": "Universal Render Pipeline/Simple Lit", "keywords": []},
       {"shader": "Universal Render Pipeline/Lit", "keywords": []},
       {"shader": "Starbase/StageAtmosphere", "keywords": []},
-      {"shader": "TextMeshPro/Mobile/Distance Field", "keywords": []}
+      {"shader": "TextMeshPro/Mobile/Distance Field", "keywords": []},
+      {"shader": "Starbase/BlueprintBg", "keywords": []},
+      {"shader": "Starbase/BlueprintLine", "keywords": []},
+      {"shader": "Starbase/BlueprintGlow", "keywords": []}
     ]
   },
   "bundleAudit": {
