@@ -20,6 +20,7 @@ namespace Starbase.Presentation.Views
         private static readonly int IntensityId = Shader.PropertyToID("_Intensity");
         private static readonly int OccludeId = Shader.PropertyToID("_Occlude");
         private static readonly int FlightBlendId = Shader.PropertyToID("_FlightBlend");
+        private static readonly int FlightTravelId = Shader.PropertyToID("_FlightTravel");
 
         public StageMaterials(PresentationPaletteConfig palette, PresentationAssemblerConfig assembler, PresentationFlightZoneConfig flightZone)
         {
@@ -90,6 +91,10 @@ namespace Starbase.Presentation.Views
         public void SetFlightBlend(float value)
         {
             if (BackgroundMaterial != null) { BackgroundMaterial.SetFloat(FlightBlendId, Mathf.Clamp01(value)); }
+        }
+        public void SetFlightTravel(float travel)
+        {
+            if (BackgroundMaterial != null) { BackgroundMaterial.SetFloat(FlightTravelId, float.IsNaN(travel) || float.IsInfinity(travel) ? 0f : travel); }
         }
 
         private void ConfigureBackground()

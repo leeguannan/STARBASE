@@ -12,6 +12,7 @@ namespace Starbase.EditorTools
             int exit = 1;
             try
             {
+                StarbaseYooAssetPackageBuilder.EnsureEmbeddedBootConfigs();
                 StarbaseYooAssetPackageBuilder.PrepareEditorPackage();
                 StarbaseYooAssetPackageBuilder.BuildPlayerPackage();
                 Debug.Log("[STARBASE-RELEASE] YooAsset editor and player packages refreshed.");

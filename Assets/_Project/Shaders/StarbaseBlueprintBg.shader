@@ -36,6 +36,7 @@ Shader "Starbase/BlueprintBg"
         _ArcAlpha ("Arc Alpha", Range(0, 1)) = 0.2
         _ArcDashCount ("Arc Dash Count", Float) = 46
         _FlightBlend ("Flight Blend", Range(0, 1)) = 0
+        _FlightTravel ("Flight Travel", Float) = 0
     }
     SubShader
     {
@@ -87,6 +88,7 @@ Shader "Starbase/BlueprintBg"
                 float _ArcAlpha;
                 float _ArcDashCount;
                 float _FlightBlend;
+                float _FlightTravel;
             CBUFFER_END
 
             struct Attributes
@@ -155,7 +157,7 @@ Shader "Starbase/BlueprintBg"
                 float minor = GridLine(world, _GridStep);
                 float major = GridLine(world, _GridStep * _GridMajorEvery);
                 float majorMask = MajorMask(world, _GridStep);
-                float gridStrength = 1.0 - flight * (1.0 - _GridFlightAlpha);
+                float gridStrength = (1.0 - flight) * (1.0 - flight);
                 half3 minorCol = _GridMinorColor.rgb * (minor * _GridMinorAlpha * gridStrength * (1.0 - 0.45 * majorMask));
                 half3 majorCol = _GridMajorColor.rgb * (major * _GridMajorAlpha * gridStrength);
                 col += minorCol + majorCol;
@@ -168,7 +170,7 @@ Shader "Starbase/BlueprintBg"
                 float carve = 1.0 - smoothstep(mr * 0.92, mr * 1.06, length(cut));
                 float moon = saturate(crescent - carve);
                 float halo = exp(-dot(mc, mc) / (mr * mr * _MoonHaloScale));
-                col += _MoonColor.rgb * (moon * _MoonAlpha + halo * _MoonHaloAlpha);
+                col += _MoonColor.rgb * (moon * _MoonAlpha + halo * _MoonHaloAlpha) * (1.0 - smoothstep(0.0, 0.22, flight));
 
                 // Sparse stars from a cheap deterministic hash; denser at high altitude.
                 float2 sp = float2(uv.x * aspect, uv.y) * _StarDensity;
@@ -197,7 +199,33 @@ Shader "Starbase/BlueprintBg"
                 float ang = atan2(en.y, en.x);
                 float phase = frac(ang * 0.15915494 * _ArcDashCount);
                 float dash = smoothstep(0.0, 0.08, phase) * (1.0 - smoothstep(0.58, 0.66, phase));
-                col += _ArcColor.rgb * (ring * dash * _ArcAlpha * (1.0 - 0.4 * flight));
+                col += _ArcColor.rgb * (ring * dash * _ArcAlpha * (1.0 - flight) * (1.0 - flight));
+
+                // Pure deep-space ascent: three independent star strata drift downward as altitude and speed rise.
+                // At low altitude the layers only breathe; at high speed they elongate into restrained ion streaks.
+                float travel = _FlightTravel;
+                for (int layer = 0; layer < 3; layer++)
+                {
+                    float fi = (float)layer;
+                    float density = 18.0 + fi * 11.0;
+                    float speed = 0.32 + fi * 0.38;
+                    float2 p = float2(uv.x * aspect, uv.y) * density;
+                    p.x += sin(travel * 0.17 + fi * 1.9) * (0.08 + fi * 0.035);
+                    p.y += travel * speed;
+                    float2 id = floor(p);
+                    float2 local = frac(p);
+                    float hash = Hash21(id + fi * 37.17);
+                    float threshold = 0.84 + fi * 0.035;
+                    float2 centre = float2(0.18 + 0.64 * Hash21(id + 11.3 + fi), 0.18 + 0.64 * Hash21(id + 29.7 + fi));
+                    float2 dv = local - centre;
+                    float radius = 0.018 + fi * 0.012 + 0.018 * Hash21(id + 5.1 + fi);
+                    float core = smoothstep(radius, 0.0, length(dv));
+                    float streak = exp(-pow(dv.x / (radius * 0.52), 2.0)) * exp(-pow(dv.y / (0.08 + fi * 0.13), 2.0));
+                    float slow = core * (0.72 + 0.28 * sin(travel * (1.2 + fi * 0.47) + hash * 43.0));
+                    float alphaLayer = lerp(slow, max(slow, streak * step(0.955, hash)), smoothstep(0.15, 0.72, flight));
+                    half3 starTint = lerp(half3(0.62, 0.80, 1.0), half3(1.0, 0.86, 0.68), step(0.92, Hash21(id + 93.1)));
+                    col += starTint * (alphaLayer * step(threshold, hash) * flight * (0.68 - fi * 0.13));
+                }
 
                 return half4(col, 1.0);
             }

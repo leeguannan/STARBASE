@@ -82,10 +82,10 @@ namespace Starbase.Simulation.Pipeline
         {
             get
             {
-                return UpgradeCost(
+                return _economy.CostCash(UpgradeCost(
                     _config.Speed.BaseUpgradeCost,
                     _config.Speed.UpgradeCostGrowthRate,
-                    SpeedLevel - 1);
+                    SpeedLevel - 1));
             }
         }
 
@@ -93,10 +93,10 @@ namespace Starbase.Simulation.Pipeline
         {
             get
             {
-                return UpgradeCost(
+                return _economy.CostCash(UpgradeCost(
                     _config.Benefit.BaseUpgradeCost,
                     _config.Benefit.UpgradeCostGrowthRate,
-                    BenefitLevel - 1);
+                    BenefitLevel - 1));
             }
         }
 
@@ -133,6 +133,16 @@ namespace Starbase.Simulation.Pipeline
             }
         }
 
+        /// <summary>Actual whole-dollar charge for the next work slot, or zero when every slot is owned.</summary>
+        public BigDouble NextSlotUpgradeCost
+        {
+            get
+            {
+                SlotUpgradeConfig next = NextSlotUpgrade;
+                return next == null ? BigDouble.Zero : _economy.CostCash(next.Cost);
+            }
+        }
+
         public bool TryUpgradeSpeed()
         {
             if (Level >= _config.MaxLevel)
@@ -140,8 +150,8 @@ namespace Starbase.Simulation.Pipeline
                 return false;
             }
 
-            BigDouble cost = SpeedUpgradeCost;
-            if (!_economy.TryDebit(cost))
+            BigDouble nominalCost = UpgradeCost(_config.Speed.BaseUpgradeCost, _config.Speed.UpgradeCostGrowthRate, SpeedLevel - 1);
+            if (!_economy.TryDebit(nominalCost))
             {
                 return false;
             }
@@ -159,8 +169,8 @@ namespace Starbase.Simulation.Pipeline
                 return false;
             }
 
-            BigDouble cost = BenefitUpgradeCost;
-            if (!_economy.TryDebit(cost))
+            BigDouble nominalCost = UpgradeCost(_config.Benefit.BaseUpgradeCost, _config.Benefit.UpgradeCostGrowthRate, BenefitLevel - 1);
+            if (!_economy.TryDebit(nominalCost))
             {
                 return false;
             }

@@ -74,6 +74,27 @@ namespace Starbase.EditorTools
             Debug.Log("[STARBASE-YOO] Player package ready source=" + source + " destination=" + destination);
         }
 
+        public const string EmbeddedConfigFolder = "Assets/_Project/Resources/Yoo/Boot";
+
+        /// <summary>Keeps the player's embedded boot documents byte-identical to their authored sources.</summary>
+        public static void EnsureEmbeddedBootConfigs()
+        {
+            string source = Path.GetFullPath(ConfigFolder);
+            string destination = Path.GetFullPath(EmbeddedConfigFolder);
+            Directory.CreateDirectory(destination);
+            bool changed = false;
+            foreach (string file in Directory.GetFiles(source, "*.json", SearchOption.TopDirectoryOnly))
+            {
+                string target = Path.Combine(destination, Path.GetFileName(file));
+                if (!File.Exists(target) || !string.Equals(File.ReadAllText(file), File.Exists(target) ? File.ReadAllText(target) : null, StringComparison.Ordinal))
+                {
+                    File.Copy(file, target, true);
+                    changed = true;
+                }
+            }
+            if (changed) { AssetDatabase.Refresh(); }
+        }
+
         public static void EnsureCollectorSetting()
         {
             BundleCollectorSetting setting = AssetDatabase.LoadAssetAtPath<BundleCollectorSetting>(SettingsPath);

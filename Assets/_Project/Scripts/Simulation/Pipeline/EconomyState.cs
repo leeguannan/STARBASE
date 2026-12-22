@@ -1,12 +1,14 @@
 using System;
 using Starbase.Data;
+using Starbase.Data.Configuration;
 
 namespace Starbase.Simulation.Pipeline
 {
     /// <summary>Cash, research and the permanent milestone income multiplier.</summary>
     public sealed class EconomyState
     {
-        public EconomyState(BigDouble initialCash, double initialScience = 0.0, double milestoneMultiplier = 1.0)
+        public EconomyState(BigDouble initialCash, double initialScience = 0.0, double milestoneMultiplier = 1.0,
+            TestingEconomyConfig testingEconomy = null)
         {
             if (!initialCash.IsFinite || initialCash.Sign < 0)
             {
@@ -21,6 +23,7 @@ namespace Starbase.Simulation.Pipeline
             Cash = initialCash;
             Science = ValidateNonNegativeFinite(initialScience, nameof(initialScience));
             MilestoneMultiplier = milestoneMultiplier;
+            ConfigureTestingEconomy(testingEconomy ?? TestingEconomyConfig.Disabled);
         }
 
         public BigDouble Cash { get; private set; }
@@ -28,15 +31,75 @@ namespace Starbase.Simulation.Pipeline
         public double MilestoneMultiplier { get; private set; }
         /// <summary>Assigned payload scientists modify every research reward at the single ledger boundary.</summary>
         public double ScienceRewardMultiplier { get; private set; } = 1.0;
+        public TestingEconomyConfig TestingEconomy { get; private set; } = TestingEconomyConfig.Disabled;
+
+        internal void ConfigureTestingEconomy(TestingEconomyConfig config)
+        {
+            TestingEconomy = config ?? throw new ArgumentNullException(nameof(config));
+        }
+
+        /// <summary>Value of nominal income after the discovery modifier, before it reaches the ledger.</summary>
+        public BigDouble IncomeCash(BigDouble nominalAmount)
+        {
+            ValidateCash(nominalAmount, nameof(nominalAmount));
+            BigDouble actual = nominalAmount * TestingEconomy.IncomeMultiplier;
+            if (!actual.IsFinite) { throw new OverflowException("Income valuation became non-finite."); }
+            return actual;
+        }
+
+        /// <summary>Value of a nominal scalar reward after the discovery income modifier.</summary>
+        public double IncomeValue(double nominalAmount)
+        {
+            double validated = ValidateNonNegativeFinite(nominalAmount, nameof(nominalAmount));
+            double actual = validated * TestingEconomy.IncomeMultiplier;
+            if (double.IsNaN(actual) || double.IsInfinity(actual))
+            { throw new OverflowException("Income valuation became non-finite."); }
+            return actual;
+        }
+
+        /// <summary>Whole-dollar charge after the cost modifier; positive nominal charges floor at the configured minimum.</summary>
+        public BigDouble CostCash(BigDouble nominalAmount)
+        {
+            ValidateCash(nominalAmount, nameof(nominalAmount));
+            if (!TestingEconomy.Enabled) { return nominalAmount; }
+            if (nominalAmount.IsZero) { return BigDouble.Zero; }
+            BigDouble actual = nominalAmount * TestingEconomy.CostMultiplier;
+            if (!actual.IsFinite) { throw new OverflowException("Cost valuation became non-finite."); }
+            if (actual.Exponent <= 15 && actual.Exponent >= 0) { actual = BigDouble.FromDouble(Math.Floor(actual.ToDouble())); }
+            BigDouble minimum = BigDouble.FromLong(TestingEconomy.MinimumCashCharge);
+            return actual < minimum ? minimum : actual;
+        }
+
+        /// <summary>Scalar form used by research costs and UI projections.</summary>
+        public double CostValue(double nominalAmount)
+        {
+            BigDouble cost = CostCash(BigDouble.FromDouble(ValidateNonNegativeFinite(nominalAmount, nameof(nominalAmount))));
+            double actual = cost.ToDouble();
+            if (double.IsNaN(actual) || double.IsInfinity(actual))
+            { throw new OverflowException("Cost valuation became non-finite."); }
+            return actual;
+        }
+
+        public bool CanAffordCash(BigDouble listedCost)
+        {
+            return Cash >= CostCash(listedCost);
+        }
+
+        public bool CanAffordScience(double listedCost)
+        {
+            return Science >= CostValue(listedCost);
+        }
 
         public void Credit(BigDouble amount)
         {
-            if (amount.Sign < 0 || !amount.IsFinite)
-            {
-                throw new ArgumentOutOfRangeException(nameof(amount), "Credited cash must be finite and non-negative.");
-            }
+            CreditAlreadyAdjusted(IncomeCash(amount));
+        }
 
-            BigDouble next = Cash + amount;
+        /// <summary>Posts a value already valued at the ledger boundary, such as a difference between two quoted payouts.</summary>
+        internal void CreditAlreadyAdjusted(BigDouble actualAmount)
+        {
+            ValidateCash(actualAmount, nameof(actualAmount));
+            BigDouble next = Cash + actualAmount;
             if (!next.IsFinite)
             {
                 throw new OverflowException("Crediting this amount would make cash non-finite.");
@@ -47,23 +110,25 @@ namespace Starbase.Simulation.Pipeline
 
         public bool TryDebit(BigDouble amount)
         {
-            if (amount.Sign < 0 || !amount.IsFinite)
-            {
-                throw new ArgumentOutOfRangeException(nameof(amount), "Debited cash must be finite and non-negative.");
-            }
-
-            if (Cash < amount)
+            BigDouble actual = CostCash(amount);
+            if (Cash < actual)
             {
                 return false;
             }
 
-            Cash -= amount;
+            Cash -= actual;
             return true;
         }
 
         public void CreditScience(double amount)
         {
             double credited = ScienceRewardValue(amount);
+            CreditAlreadyAdjustedScience(credited);
+        }
+
+        internal void CreditAlreadyAdjustedScience(double actualAmount)
+        {
+            double credited = ValidateNonNegativeFinite(actualAmount, nameof(actualAmount));
             double next = Science + credited;
             if (double.IsNaN(next) || double.IsInfinity(next))
             {
@@ -77,9 +142,7 @@ namespace Starbase.Simulation.Pipeline
         public void CreditDirectScience(double amount)
         {
             double validated = ValidateNonNegativeFinite(amount, nameof(amount));
-            double next = Science + validated;
-            if (double.IsNaN(next) || double.IsInfinity(next)) { throw new OverflowException("Crediting this amount would make science non-finite."); }
-            Science = next;
+            CreditAlreadyAdjustedScience(IncomeValue(validated));
         }
 
         /// <summary>Checks that cash and direct research can both be credited without overflow, before any mutation.</summary>
@@ -87,15 +150,25 @@ namespace Starbase.Simulation.Pipeline
         {
             if (!cash.IsFinite || cash.Sign < 0) { return false; }
             double validated = ValidateNonNegativeFinite(directScience, nameof(directScience));
-            BigDouble nextCash = Cash + cash;
-            return nextCash.IsFinite && !double.IsInfinity(Science + validated) && !double.IsNaN(Science + validated);
+            BigDouble actualCash;
+            double actualScience;
+            try
+            {
+                actualCash = IncomeCash(cash);
+                actualScience = IncomeValue(validated);
+            }
+            catch (OverflowException) { return false; }
+            BigDouble nextCash = Cash + actualCash;
+            return nextCash.IsFinite && !double.IsInfinity(Science + actualScience) && !double.IsNaN(Science + actualScience);
         }
 
         /// <summary>Projects the net research credit after assigned scientist passives, without mutating the ledger.</summary>
         public double ScienceRewardValue(double baseAmount)
         {
             double validated = ValidateNonNegativeFinite(baseAmount, nameof(baseAmount));
-            double credited = validated * ScienceRewardMultiplier;
+            double passive = validated * ScienceRewardMultiplier;
+            if (double.IsNaN(passive) || double.IsInfinity(passive)) { throw new OverflowException("Crediting this amount would make science non-finite."); }
+            double credited = IncomeValue(passive);
             if (double.IsNaN(credited) || double.IsInfinity(credited)) { throw new OverflowException("Crediting this amount would make science non-finite."); }
             return credited;
         }
@@ -103,9 +176,9 @@ namespace Starbase.Simulation.Pipeline
         /// <summary>Atomic research spend; callers check all costs before committing.</summary>
         public bool TryDebitScience(double amount)
         {
-            double validated = ValidateNonNegativeFinite(amount, nameof(amount));
-            if (Science < validated) { return false; }
-            Science -= validated;
+            double actual = CostValue(amount);
+            if (Science < actual) { return false; }
+            Science -= actual;
             return true;
         }
 
@@ -159,6 +232,14 @@ namespace Starbase.Simulation.Pipeline
             }
 
             return value;
+        }
+
+        private static void ValidateCash(BigDouble amount, string parameterName)
+        {
+            if (amount.Sign < 0 || !amount.IsFinite)
+            {
+                throw new ArgumentOutOfRangeException(parameterName, "Cash must be finite and non-negative.");
+            }
         }
     }
 }

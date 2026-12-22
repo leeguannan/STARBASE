@@ -23,7 +23,7 @@ namespace Starbase.EditorTools
         [MenuItem("STARBASE/Build WeChat MiniGame Validation")]
         public static void BuildWeChatMiniGame()
         {
-            // Direct player build validates the WEIXINMINIGAME compilation path and official SDK binding.
+            // Direct player build validates the Tuanjie/WeChat defines and official SDK binding.
             Run(BuildTarget.WeixinMiniGame, "/tmp/starbase-wechat-validation/Build");
         }
 
@@ -45,7 +45,15 @@ namespace Starbase.EditorTools
                 object project = config.GetType().GetField("ProjectConf", Instance).GetValue(config);
                 object compile = config.GetType().GetField("CompileOptions", Instance).GetValue(config);
                 project.GetType().GetField("relativeDST", Instance).SetValue(project, "/tmp/starbase-wechat-export");
+                // The generated MiniGameConfig.asset is ignored in git. Pin the shipping
+                // identity and package mode here so every clean checkout exports identically.
+                project.GetType().GetField("Appid", Instance).SetValue(project, StarbaseWeChatExportFinalizer.RequiredAppId);
+                project.GetType().GetField("assetLoadType", Instance).SetValue(project, 1);
+                project.GetType().GetField("compressDataPackage", Instance).SetValue(project, false);
+                project.GetType().GetField("CDN", Instance).SetValue(project, string.Empty);
                 compile.GetType().GetField("Webgl2", Instance).SetValue(compile, true);
+                // Keep developer console diagnostics, but never interrupt play with the best-practice suggestion modal.
+                compile.GetType().GetField("showMonitorSuggestModal", Instance).SetValue(compile, false);
                 EditorUtility.SetDirty((UnityEngine.Object)config);
                 Debug.Log("[STARBASE-WX] Starting official WXConvertCore.DoExport with WebGL2 and output /tmp/starbase-wechat-export");
                 object result = converter.GetMethod("DoExport", Static).Invoke(null, new object[] { true });

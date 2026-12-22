@@ -73,7 +73,8 @@ namespace Starbase.Data.Configuration
             PrecisionRecoveryRules precisionRecovery,
             CrewedProgramRules crewedProgram,
             CrewProgramRules crewProgram,
-            ContractBoardRules contractBoard, OrbitalStationRules orbitalStation, MonetizationConfig monetization)
+            ContractBoardRules contractBoard, OrbitalStationRules orbitalStation, MonetizationConfig monetization,
+            StarportRules starport = null, TestingEconomyConfig testingEconomy = null)
         {
             SchemaVersion = schemaVersion;
             BottleneckThresholdRatio = bottleneckThresholdRatio;
@@ -110,6 +111,8 @@ namespace Starbase.Data.Configuration
             ContractBoard = contractBoard;
             OrbitalStation = orbitalStation;
             Monetization = monetization;
+            Starport = starport;
+            TestingEconomy = testingEconomy ?? TestingEconomyConfig.Disabled;
         }
 
         public int SchemaVersion { get; private set; }
@@ -147,6 +150,8 @@ namespace Starbase.Data.Configuration
         public ContractBoardRules ContractBoard { get; private set; }
         public OrbitalStationRules OrbitalStation { get; private set; }
         public MonetizationConfig Monetization { get; private set; }
+        public StarportRules Starport { get; private set; }
+        public TestingEconomyConfig TestingEconomy { get; private set; }
 
         internal static PipelineRules FromJson(JsonValue root, int schemaVersion)
         {
@@ -296,13 +301,17 @@ namespace Starbase.Data.Configuration
             OrbitalStationRules orbitalStation = new OrbitalStationRules(ConfigFields.Required(root, "orbitalStation", Path));
             MonetizationConfig monetization = MonetizationConfig.FromJson(
                 ConfigFields.Object(ConfigFields.Required(root, "monetization", Path), Path + ".monetization"));
+            StarportRules starport = StarportRules.FromJson(
+                ConfigFields.Object(ConfigFields.Required(root, "starport", Path), Path + ".starport"), Path + ".starport");
+            TestingEconomyConfig testingEconomy = TestingEconomyConfig.FromJson(
+                ConfigFields.Object(ConfigFields.Required(root, "testingEconomy", Path), Path + ".testingEconomy"), Path + ".testingEconomy");
 
             return new PipelineRules(schemaVersion, threshold, bonus, capacity, Array.AsReadOnly(stages),
                 engineHeight, tankHeight, aeroHeight, autoFactor, reliabilityCap, avionics, aeroReliability,
                 padSafety, crewThreshold, initialEngine, initialTank, initialAero, initialAvionics,
                 initialPadSafety, buildMultiplier, crewMultiplier, boostMultiplier, salvageShare,
                 salvageScience, fairingIncome, initialFairing, rocketModules, offlineEarnings, manualFlight, precisionRecovery,
-                crewedProgram, crewProgram, contractBoard, orbitalStation, monetization);
+                crewedProgram, crewProgram, contractBoard, orbitalStation, monetization, starport, testingEconomy);
         }
     }
 }

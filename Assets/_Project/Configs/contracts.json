@@ -64,6 +64,57 @@
       "rewardFunds": 1500000,
       "rewardReputation": 200.0,
       "rewardScience": 1200.0
+    },
+    {
+      "id": "contract_starter_flight_test",
+      "name": "探空火箭飞行验证",
+      "description": "用探空火箭完成两次自动或手动飞行，验证推进、分离与回收流程。",
+      "category": "SATELLITE_CONSTELLATION",
+      "unlockMilestoneId": "",
+      "requiredRocketTier": 1,
+      "requiresHumanRating": false,
+      "requiresCrew": false,
+      "requiredPayloadTons": 0.0,
+      "requiredLaunchCount": 2,
+      "timeLimitSec": 600.0,
+      "rewardFunds": 180,
+      "rewardReputation": 8.0,
+      "rewardScience": 6.0,
+      "introductoryOffer": true
+    },
+    {
+      "id": "contract_starter_weather_sounding",
+      "name": "平流层气象探测",
+      "description": "连续完成三次探空发射，采集平流层风场与气压数据。",
+      "category": "SATELLITE_CONSTELLATION",
+      "unlockMilestoneId": "",
+      "requiredRocketTier": 1,
+      "requiresHumanRating": false,
+      "requiresCrew": false,
+      "requiredPayloadTons": 0.0,
+      "requiredLaunchCount": 3,
+      "timeLimitSec": 900.0,
+      "rewardFunds": 320,
+      "rewardReputation": 14.0,
+      "rewardScience": 12.0,
+      "introductoryOffer": true
+    },
+    {
+      "id": "contract_starter_suborbital_payload",
+      "name": "亚轨道载荷试验",
+      "description": "完成五次探空飞行，为亚轨道微重力载荷积累飞行履历。",
+      "category": "SATELLITE_CONSTELLATION",
+      "unlockMilestoneId": "",
+      "requiredRocketTier": 1,
+      "requiresHumanRating": false,
+      "requiresCrew": false,
+      "requiredPayloadTons": 0.0,
+      "requiredLaunchCount": 5,
+      "timeLimitSec": 1200.0,
+      "rewardFunds": 520,
+      "rewardReputation": 22.0,
+      "rewardScience": 20.0,
+      "introductoryOffer": true
     }
   ]
 }

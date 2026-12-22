@@ -49,6 +49,8 @@ namespace Starbase.Gameplay
         private bool _contractAdActive;
         private int _contractAdSerial;
         private bool _hapticsEnabled = true;
+        private bool _bgmEnabled = true;
+        private bool _sfxEnabled = true;
         private string _inviteSource = "";
         private long _rewardedCompleted;
         private long _rewardedDeclined;
@@ -95,6 +97,8 @@ namespace Starbase.Gameplay
         public RewardedAdResult LastRewardedOutcome { get; private set; } = RewardedAdResult.Completed;
         public int RewardedOutcomeRevision { get; private set; }
         public bool HapticsEnabled { get { return _hapticsEnabled; } }
+        public bool BgmEnabled { get { return _bgmEnabled; } }
+        public bool SfxEnabled { get { return _sfxEnabled; } }
         public string InviteSource { get { return _inviteSource; } }
         public long RewardedCompletedCount { get { return _rewardedCompleted; } }
         public long RewardedDeclinedCount { get { return _rewardedDeclined; } }
@@ -169,6 +173,8 @@ namespace Starbase.Gameplay
             if (saved == null)
             {
                 _hapticsEnabled = true;
+                _bgmEnabled = true;
+                _sfxEnabled = true;
                 _inviteSource = "";
                 _rewardedCompleted = 0L;
                 _rewardedDeclined = 0L;
@@ -176,6 +182,8 @@ namespace Starbase.Gameplay
                 return;
             }
             _hapticsEnabled = saved.HapticsEnabled;
+            _bgmEnabled = saved.BgmEnabled;
+            _sfxEnabled = saved.SfxEnabled;
             _inviteSource = saved.InviteSource ?? "";
             _rewardedCompleted = Math.Max(0L, saved.RewardedCompleted);
             _rewardedDeclined = Math.Max(0L, saved.RewardedDeclined);
@@ -218,6 +226,8 @@ namespace Starbase.Gameplay
                 long now = SafeNow();
                 SaveData data = _orchestrator.ExportSaveSnapshot(now);
                 data.Monetization.HapticsEnabled = _hapticsEnabled;
+                data.Monetization.BgmEnabled = _bgmEnabled;
+                data.Monetization.SfxEnabled = _sfxEnabled;
                 data.Monetization.InviteSource = _inviteSource ?? "";
                 data.Monetization.RewardedCompleted = _rewardedCompleted;
                 data.Monetization.RewardedDeclined = _rewardedDeclined;
@@ -392,6 +402,20 @@ namespace Starbase.Gameplay
         {
             if (_hapticsEnabled == enabled) { return; }
             _hapticsEnabled = enabled;
+            if (_started && !_disposed) { _orchestrator.NotifyExternalPersistentChange(); }
+        }
+
+        public void SetBgmEnabled(bool enabled)
+        {
+            if (_bgmEnabled == enabled) { return; }
+            _bgmEnabled = enabled;
+            if (_started && !_disposed) { _orchestrator.NotifyExternalPersistentChange(); }
+        }
+
+        public void SetSfxEnabled(bool enabled)
+        {
+            if (_sfxEnabled == enabled) { return; }
+            _sfxEnabled = enabled;
             if (_started && !_disposed) { _orchestrator.NotifyExternalPersistentChange(); }
         }
 

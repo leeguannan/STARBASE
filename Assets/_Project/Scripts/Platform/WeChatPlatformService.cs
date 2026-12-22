@@ -1,4 +1,4 @@
-#if WEIXINMINIGAME && !UNITY_EDITOR
+#if (UNITY_WEIXINMINIGAME || UNITY_WEBGL || WEIXINMINIGAME) && !UNITY_EDITOR
 using System;
 using System.Collections.Generic;
 using WeChatWASM;
@@ -44,6 +44,7 @@ namespace Starbase.Platform
 
         private bool _sdkRequested;
         private bool _sdkReady;
+        private bool _gameStartReported;
         private bool _lifecycleRegistered;
         private bool _shareMenuEnabled;
         private bool _passiveShareRegistered;
@@ -256,6 +257,7 @@ namespace Starbase.Platform
             }
 
             _sdkReady = true;
+            ReportGameStartOnce();
             EnsureShareMenu();
             RegisterPassiveShare();
             RefreshLaunchAttribution();
@@ -265,6 +267,28 @@ namespace Starbase.Platform
             for (int index = 0; index < callbacks.Length; index++)
             {
                 callbacks[index]?.Invoke();
+            }
+        }
+
+        /// <summary>
+        /// Reports one successful launch through the official SDK. Telemetry is optional:
+        /// an older host or a transient reporting failure must not block gameplay readiness.
+        /// </summary>
+        private void ReportGameStartOnce()
+        {
+            if (_gameStartReported)
+            {
+                return;
+            }
+
+            _gameStartReported = true;
+            try
+            {
+                WX.ReportGameStart();
+            }
+            catch (Exception error)
+            {
+                UnityEngine.Debug.LogWarning(string.Concat("[WeChatPlatform] Game-start report skipped: ", error.Message));
             }
         }
 

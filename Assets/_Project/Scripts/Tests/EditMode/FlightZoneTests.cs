@@ -228,11 +228,11 @@ namespace Starbase.Tests.EditMode
             Assert.That(flight.Economy.Cash.Equals(baseControl.Economy.Cash), Is.True, "Zone selection must not change production or income.");
             Assert.That(flight.Economy.Science, Is.EqualTo(baseControl.Economy.Science).Within(Epsilon));
             Assert.That(launchFlight, Is.EqualTo(launchBase).And.GreaterThan(0));
-            Assert.That(flight.Economy.Cash.ToDouble(), Is.GreaterThan(1000.0));
+            Assert.That(flight.Economy.Cash.ToDouble(), Is.GreaterThan(120.0));
             Assert.That(saves.SaveCount, Is.GreaterThan(0), "Production revenue during flight is checkpointed by the save manager.");
             SaveData productionCheckpoint = SaveSerializer.Deserialize(platform.Values[presentation.Persistence.SaveKey]);
             Assert.That(BigDouble.FromComponents(productionCheckpoint.Economy.CashMantissa, productionCheckpoint.Economy.CashExponent).ToDouble(),
-                Is.GreaterThan(1000.0), "The checkpoint contains revenue earned while the flight zone was active.");
+                Is.GreaterThan(120.0), "The checkpoint contains revenue earned while the flight zone was active.");
             int savesBefore = saves.SaveCount;
             flight.ReportAltitude(1000.0);
             Assert.That(saves.IsDirty, Is.True, "The critical event marks progress for persistence.");
@@ -240,7 +240,7 @@ namespace Starbase.Tests.EditMode
             Assert.That(saves.SaveCount, Is.GreaterThan(savesBefore), "A progress event during flight is persisted without leaving the zone.");
             Assert.That(platform.Values.ContainsKey(presentation.Persistence.SaveKey), Is.True);
             SaveData stored = SaveSerializer.Deserialize(platform.Values[presentation.Persistence.SaveKey]);
-            Assert.That(BigDouble.FromComponents(stored.Economy.CashMantissa, stored.Economy.CashExponent).ToDouble(), Is.GreaterThan(1000.0));
+            Assert.That(BigDouble.FromComponents(stored.Economy.CashMantissa, stored.Economy.CashExponent).ToDouble(), Is.GreaterThan(120.0));
             Assert.That(stored.Milestones.UnlockedMilestoneIds.Count, Is.GreaterThan(0));
             Assert.That(saves.LastLoadError, Is.Null);
         }

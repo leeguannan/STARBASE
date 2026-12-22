@@ -39,19 +39,23 @@ namespace Starbase.Tests.EditMode
             BigDouble? initialCash = null,
             BigDouble? initialScience = null,
             IRandomSource random = null,
-            bool includeMilestones = true)
+            bool includeMilestones = true,
+            bool legacyStarport = true,
+            bool testingEconomy = false)
         {
             var economy = new EconomyState(initialCash ?? BigDouble.FromLong(1000), initialScience.HasValue ? initialScience.Value.ToDouble() : 0.0);
             return new PipelineOrchestrator(
                 Rockets, Facilities, Rules, includeMilestones ? Milestones : null, economy, random, null,
-                Astronauts, Contracts);
+                Astronauts, Contracts, legacyStarport, testingEconomy ? Rules.TestingEconomy : TestingEconomyConfig.Disabled);
         }
 
         public static PipelineOrchestrator Create(
             BigDouble? initialCash = null,
             IRandomSource random = null,
             bool includeMilestones = true,
-            EconomyState economy = null)
+            EconomyState economy = null,
+            bool legacyStarport = true,
+            bool testingEconomy = false)
         {
             return new PipelineOrchestrator(
                 Rockets,
@@ -60,7 +64,9 @@ namespace Starbase.Tests.EditMode
                 includeMilestones ? Milestones : null,
                 economy,
                 random,
-                initialCash ?? BigDouble.FromLong(1000));
+                initialCash ?? BigDouble.FromLong(1000),
+                legacyStarport: legacyStarport,
+                testingEconomy: testingEconomy ? Rules.TestingEconomy : TestingEconomyConfig.Disabled);
         }
 
         public static void Advance(PipelineOrchestrator pipeline, double seconds, double deltaTime)

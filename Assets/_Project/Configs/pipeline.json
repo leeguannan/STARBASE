@@ -272,5 +272,22 @@
       "flight_reward_x2": "",
       "contract_refresh": ""
     }
+  },
+  "testingEconomy": {
+    "enabled": true,
+    "incomeMultiplier": 10.0,
+    "costMultiplier": 0.1,
+    "minimumCashCharge": 1
+  },
+  "starport": {
+    "manualAssistSeconds": 1.25,
+    "manualAssistCooldownSec": 0.28,
+    "facilities": [
+      { "id": "launch_pad", "displayName": "基础 1 号发射台", "stage": 0, "cost": 0.0, "productionBonus": 0.0, "speedBonus": 0.0, "launchSpeedBonus": 0.0, "revenueBonus": 0.0 },
+      { "id": "manufacturing", "displayName": "核心制造中心", "stage": 1, "cost": 260.0, "productionBonus": 0.45, "speedBonus": 0.15, "launchSpeedBonus": 0.0, "revenueBonus": 0.0 },
+      { "id": "assembly", "displayName": "总装中心与自动化输送带", "stage": 2, "cost": 900.0, "productionBonus": 0.0, "speedBonus": 0.25, "launchSpeedBonus": 0.15, "revenueBonus": 0.0 },
+      { "id": "propellant", "displayName": "装货与脐带加注塔", "stage": 3, "cost": 3200.0, "productionBonus": 0.0, "speedBonus": 0.0, "launchSpeedBonus": 0.65, "revenueBonus": 0.30 },
+      { "id": "offshore", "displayName": "海上精准回收塔与船坞", "stage": 4, "cost": 12000.0, "productionBonus": 0.0, "speedBonus": 0.0, "launchSpeedBonus": 0.0, "revenueBonus": 0.55 }
+    ]
   }
 }

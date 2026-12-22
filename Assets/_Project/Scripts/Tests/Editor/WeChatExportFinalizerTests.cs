@@ -18,7 +18,7 @@ namespace Starbase.Tests.Editor
             {
                 File.WriteAllText(path, "{\n  \"projectname\": \"webgl\",\n  \"compileType\": \"miniprogram\",\n  \"appid\": \"touristappid\"\n}");
                 Assert.That(StarbaseWeChatExportFinalizer.FinalizeExport(root), Is.True);
-                Assert.That(File.ReadAllText(path), Is.EqualTo("{\n  \"projectname\": \"webgl\",\n  \"compileType\": \"game\",\n  \"appid\": \"touristappid\"\n}"));
+                Assert.That(File.ReadAllText(path), Is.EqualTo("{\n  \"projectname\": \"webgl\",\n  \"compileType\": \"game\",\n  \"appid\": \"wxd0a7f1598f38eeaf\"\n}"));
                 Assert.That(StarbaseWeChatExportFinalizer.FinalizeExport(root), Is.False);
             }
             finally
@@ -36,6 +36,17 @@ namespace Starbase.Tests.Editor
             Assert.That(updated, Does.Contain("\"compileType\": \"game\""));
             Assert.That(updated, Does.EndWith("\n}"));
             Assert.That(StarbaseWeChatExportFinalizer.WithGameCompileType("{}"), Is.EqualTo("{\n  \"compileType\": \"game\"\n}"));
+        }
+
+        [Test]
+        public void WithRequiredIdentity_ReplacesPlaceholderAndInsertsMissingAppId()
+        {
+            string updated = StarbaseWeChatExportFinalizer.WithRequiredIdentity("{\n  \"appid\": \"\",\n  \"compileType\": \"miniprogram\"\n}");
+            Assert.That(updated, Is.EqualTo("{\n  \"appid\": \"wxd0a7f1598f38eeaf\",\n  \"compileType\": \"game\"\n}"));
+            string inserted = StarbaseWeChatExportFinalizer.WithRequiredIdentity("{\n  \"projectname\": \"webgl\"\n}");
+            Assert.That(inserted, Does.Contain("\"appid\": \"wxd0a7f1598f38eeaf\""));
+            Assert.That(inserted, Does.Contain("\"compileType\": \"game\""));
+            Assert.That(inserted, Does.EndWith("\n}"));
         }
 
         [Test]

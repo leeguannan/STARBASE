@@ -93,6 +93,7 @@ namespace Starbase.Presentation.HUD
         private int _shownShareCount = -1;
         private int _shownOutcomeRevision = -1;
         private int _lastFeedback = -1;
+        private RectTransform _topBand;
 
         public ManualFlightOverlay(Transform parent, ZoneCameraDirector director, PresentationRules rules, TMP_FontAsset font)
         {
@@ -152,6 +153,7 @@ namespace Starbase.Presentation.HUD
             _flightRoot = StretchObject(_canvasRoot.transform, "FlightControlLayer");
             // The top band belongs to the flight layer; re-parent it so settlement can hide it as one unit.
             top.transform.SetParent(_flightRoot.transform, true);
+            _topBand = top.rectTransform; TopSafeAreaLayout.PlaceFlightBand(_topBand, (float)h.ReferenceWidth, (float)h.ReferenceHeight, 0f);
             Image bottom = Panel(_flightRoot.transform, "ThumbFloor", WithAlpha(background, 0.94f));
             BottomStretch(bottom.rectTransform, 430f, 0f, 0f, 0f);
             Image bottomRail = Panel(bottom.transform, "FlightControlRail", _amber);
@@ -308,6 +310,7 @@ namespace Starbase.Presentation.HUD
 
         public void Tick(float deltaTime, PipelineOrchestrator orchestrator)
         {
+            TopSafeAreaLayout.PlaceFlightBand(_topBand, (float)_rules.Hud.ReferenceWidth, (float)_rules.Hud.ReferenceHeight, 0f);
             if (_controller == null || orchestrator == null || !ReferenceEquals(_orchestrator, orchestrator)) { return; }
             if (_state == ManualFlightOverlayState.Hidden) { return; }
             float dt = deltaTime > 0f && !float.IsNaN(deltaTime) && !float.IsInfinity(deltaTime) ? deltaTime : 0f;

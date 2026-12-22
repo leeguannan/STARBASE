@@ -1,0 +1,64 @@
+[M6-T5 WeChat player binding evidence]
+exportLog errorCS=0
+[STARBASE-WX] Starting official WXConvertCore.DoExport with WebGL2 and output /tmp/starbase-wechat-export
+[STARBASE-WX] Official export result=SUCCEED
+[STARBASE-WX] project.config.json compileType=game ensured rewritten=False
+
+[Player macros from compiler response]
+-define:UNITY_WEBGL
+-define:UNITY_WEIXINMINIGAME
+
+[Player assembly types, written by reflection over metadata]
+Library/Bee/PlayerScriptAssemblies/Starbase.Platform.dll
+  Starbase.Platform.WeChatPlatformService public=True methods=35
+    Initialize
+    HandleSdkInitialized
+    ReportGameStartOnce
+    ShareAppMessage
+    VibrateShort
+    TriggerGC
+Library/Bee/artifacts/WeixinMiniGame/ManagedStripped/Starbase.Platform.dll
+  Starbase.Platform.WeChatPlatformService public=True methods=35
+    Initialize
+    HandleSdkInitialized
+    ReportGameStartOnce
+    ShareAppMessage
+    VibrateShort
+    TriggerGC
+Library/Bee/artifacts/WeixinMiniGame/ManagedStripped/Wx.dll
+  WeChatWASM.WX public=True methods=310
+    OnShow
+    OnHide
+    ShareAppMessage
+    ShowShareMenu
+    GetLaunchOptionsSync
+    VibrateShort
+    TriggerGC
+  WeChatWASM.WXBase public=True methods=102
+    ReportGameStart
+    InitSDK
+    OnShareAppMessage
+    StorageGetStringSync
+    StorageSetStringSync
+    CreateRewardedVideoAd
+
+[IL2CPP generated C++ for WeChatPlatformService]
+Library/Bee/artifacts/WeixinMiniGame/il2cppOutput/cpp/Starbase.Platform.cpp:1624:IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR void WeChatPlatformService_ReportGameStartOnce_mAB84B6B80AFD6C0D262C9CFC09635FA6F93AAEE9 (WeChatPlatformService_tB
+Library/Bee/artifacts/WeixinMiniGame/il2cppOutput/cpp/Starbase.Platform.cpp:5555:		WeChatPlatformService_ReportGameStartOnce_mAB84B6B80AFD6C0D262C9CFC09635FA6F93AAEE9(__this, NULL);
+Library/Bee/artifacts/WeixinMiniGame/il2cppOutput/cpp/Starbase.Platform.cpp:5611:IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR void WeChatPlatformService_ReportGameStartOnce_mAB84B6B80AFD6C0D262C9CFC09635FA6F93AAEE9 (WeChatPlatformService_tB
+
+[Generated C++ launch report body]
+WXBase_ReportGameStart_m12f4475e983ad71e3000ad6285b188c05038ab2d(NULL) is called after the once-guard and inside the generated C++ try/catch. Source: Library/Bee/artifacts/WeixinMiniGame/il2cppOutput/cpp/Starbase.Platform.cpp:5611-5667.
+grep -n 'WXBase_ReportGameStart' Library/Bee/artifacts/WeixinMiniGame/il2cppOutput/cpp/Starbase.Platform.cpp | head -4:
+1635:IL2CPP_EXTERN_C IL2CPP_METHOD_ATTR void WXBase_ReportGameStart_m12F4475E983AD71E3000AD6285B188C05038AB2D (const RuntimeMethod* method) ;
+5632:		WXBase_ReportGameStart_m12F4475E983AD71E3000AD6285B188C05038AB2D(NULL);
+
+[Final export payload]
+compileType=game
+appid=wxd0a7f1598f38eeaf
+subpackages=wasmcode/,data-package/
+loadFromSubpackage=true
+dataBytes=10265140
+dataSha256=0435b68951f9126f969faa8d15e010f8843093df390ff2ef55dbb6e732698b50
+rawSha256=0435b68951f9126f969faa8d15e010f8843093df390ff2ef55dbb6e732698b50
+payloadMatchesRaw=true

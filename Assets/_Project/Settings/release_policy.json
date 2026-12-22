@@ -58,6 +58,8 @@
     ]
   },
   "bundleAudit": {
+    "requiredAppId": "wxd0a7f1598f38eeaf",
+    "minimumDataPayloadBytes": 1,
     "firstPackageLimitBytes": 4194304,
     "totalPackageLimitBytes": 31457280,
     "ignoredDevSuffixes": [".symbols.unityweb", ".symbols.unityweb.br"],
@@ -65,7 +67,7 @@
     "requiredRawArtifacts": ["minigame/game.json", "minigame/game.js", "minigame/framework.js", "webgl/Build/webgl.wasm", "webgl/Build/webgl.framework.js", "webgl/Build/webgl.data"],
     "yooAssetSource": "Assets/StreamingAssets/yoo/Spaceport",
     "yooAssetExport": "webgl/StreamingAssets/yoo/Spaceport",
-    "requiredYooArtifacts": ["Spaceport_v1.bytes", "Spaceport_v1.hash", "Spaceport.version", "cdc4bd1eade36720972a0416e538a39c.bundle"]
+    "requiredYooArtifacts": ["Spaceport_v1.bytes", "Spaceport_v1.hash", "Spaceport.version", "1cfa635ef77affe390447951a131a024.bundle"]
   },
   "releaseGate": {
     "firstPackageLimitBytes": 4194304,

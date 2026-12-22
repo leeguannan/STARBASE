@@ -22,7 +22,9 @@ namespace Starbase.Data.Persistence
                 save.Modules == null || save.Milestones == null || save.Offline == null || save.PrecisionRecovery == null
                 || save.CrewedProgram == null || save.CrewRoster == null || save.ContractBoard == null || save.ContractBoard.Offers == null
                 || save.OrbitalStation == null || save.OrbitalStation.Modules == null || save.OrbitalStation.StationedAstronautIds == null
-                || save.Monetization == null)
+                || save.Monetization == null || save.Starport == null || save.Starport.BuiltFacilityIds == null
+                || save.Starport.UpgradeTiers == null || save.Starport.BuiltFacilityIds.Count != save.Starport.UpgradeTiers.Count
+                || save.Starport.BuiltFacilityIds.Count > 5)
             {
                 throw new SaveFormatException("Save data contains a missing required section.");
             }
@@ -135,12 +137,28 @@ namespace Starbase.Data.Persistence
             { throw new SaveFormatException("Save data contains a negative monetization counter."); }
             b.Append(",\"monetization\":{\"overclockRemainingSec\":").Append(Number(money.OverclockRemainingSec));
             b.Append(",\"hapticsEnabled\":").Append(money.HapticsEnabled ? "true" : "false");
+            b.Append(",\"bgmEnabled\":").Append(money.BgmEnabled ? "true" : "false");
+            b.Append(",\"sfxEnabled\":").Append(money.SfxEnabled ? "true" : "false");
             b.Append(",\"rewardedCompleted\":").Append(Long(money.RewardedCompleted));
             b.Append(",\"rewardedDeclined\":").Append(Long(money.RewardedDeclined));
             b.Append(",\"sharesCount\":").Append(Long(money.SharesCount));
             b.Append(",\"inviteSource\":");
             AppendString(b, money.InviteSource ?? "");
-            b.Append("}}");
+            b.Append("},\"starport\":{\"builtFacilityIds\":[");
+            for (int i = 0; i < save.Starport.BuiltFacilityIds.Count; i++)
+            {
+                if (i > 0) { b.Append(','); }
+                string id = save.Starport.BuiltFacilityIds[i];
+                if (id == null) { throw new SaveFormatException("Save data contains a null starport facility id."); }
+                AppendString(b, id);
+            }
+            b.Append("],\"upgradeTiers\":[");
+            for (int i = 0; i < save.Starport.UpgradeTiers.Count; i++)
+            {
+                if (i > 0) { b.Append(','); }
+                b.Append(Int(save.Starport.UpgradeTiers[i]));
+            }
+            b.Append("]}}");
             return b.ToString();
         }
 
@@ -331,9 +349,34 @@ namespace Starbase.Data.Persistence
                 { throw new SaveFormatException("save.monetization.overclockRemainingSec is outside the supported range."); }
                 if (restoredMoney.RewardedCompleted < 0L || restoredMoney.RewardedDeclined < 0L || restoredMoney.SharesCount < 0L)
                 { throw new SaveFormatException("save.monetization counters must not be negative."); }
+                if (version >= 7)
+                {
+                    restoredMoney.BgmEnabled = Boolean(money, "bgmEnabled", moneyPath);
+                    restoredMoney.SfxEnabled = Boolean(money, "sfxEnabled", moneyPath);
+                }
                 if (restoredMoney.InviteSource.Length > SaveMonetizationLimits.MaximumInviteSourceLength)
                 { throw new SaveFormatException("save.monetization.inviteSource is too long."); }
                 data.Monetization = restoredMoney;
+            }
+            if (version >= 7)
+            {
+                JsonValue starport = Object(root, "starport", "save");
+                const string starportPath = "save.starport";
+                IReadOnlyList<JsonValue> starIds = Array(starport, "builtFacilityIds", starportPath);
+                IReadOnlyList<JsonValue> starTiers = Array(starport, "upgradeTiers", starportPath);
+                if (starIds.Count != starTiers.Count || starIds.Count > 5) { throw new SaveFormatException("save.starport ledger arrays must have equal length up to five."); }
+                var restoredStarport = new SaveStarportData();
+                restoredStarport.BuiltFacilityIds.Clear();
+                restoredStarport.UpgradeTiers.Clear();
+                for (int i = 0; i < starIds.Count; i++)
+                {
+                    if (starIds[i].Kind != JsonValueKind.String) { throw new SaveFormatException("save.starport.builtFacilityIds must contain strings."); }
+                    restoredStarport.BuiltFacilityIds.Add(starIds[i].GetString());
+                    if (starTiers[i].Kind != JsonValueKind.Number) { throw new SaveFormatException("save.starport.upgradeTiers must contain integers."); }
+                    try { restoredStarport.UpgradeTiers.Add(starTiers[i].GetInt32()); }
+                    catch (ConfigException exception) { throw new SaveFormatException("save.starport.upgradeTiers must contain 32-bit integers.", exception); }
+                }
+                data.Starport = restoredStarport;
             }
             try { return Migrations.Migrate(data); }
             catch (SaveFormatException) { throw; }

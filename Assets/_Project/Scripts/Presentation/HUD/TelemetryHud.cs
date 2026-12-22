@@ -1930,7 +1930,7 @@ namespace Starbase.Presentation.HUD
                         SlotUpgradeConfig next = facility.NextSlotUpgrade;
                         maxed = next == null;
                         available = !maxed && facility.Level >= next.RequiredFacilityLevel;
-                        cost = maxed ? BigDouble.Zero : BigDouble.FromLong(next.Cost);
+                        cost = maxed ? BigDouble.Zero : facility.NextSlotUpgradeCost;
                         state = maxed ? 2 : (available ? 1 : 0);
                     }
                     if (!_facilityCacheValid || state != _facilityButtonStateCache[index] || !cost.Equals(_facilityCostCache[index]))
@@ -1972,7 +1972,7 @@ namespace Starbase.Presentation.HUD
                     _moduleCostCache[i] = cost;
                     WriteModuleCost(_moduleButtonLabels[i], ref _moduleCostLines[i], cost, atMax);
                 }
-                _moduleButtons[i].interactable = !atMax && cash >= cost;
+                _moduleButtons[i].interactable = !atMax && cash >= cost && orchestrator.IsRocketModuleUnlocked(kind);
             }
             _moduleCacheValid = true;
         }
@@ -2224,7 +2224,13 @@ namespace Starbase.Presentation.HUD
                 float eased = 1f - (1f - normalized) * (1f - normalized);
                 float staggerY = popup.Lane * _popupArt.laneStepY;
                 float driftX = _popupArt.riseStartOffsetX * normalized;
-                popup.Rect.anchoredPosition = popup.StartAnchoredPosition + new Vector2(popup.OffsetX + driftX, staggerY + popup.Rise * eased);
+                Vector2 position = popup.StartAnchoredPosition + new Vector2(popup.OffsetX + driftX, staggerY + popup.Rise * eased);
+                // Keep reward callouts in the open sky between the command header and the deck.
+                // A thick launch pipeline can fill every lane; without this ceiling the oldest callouts
+                // float over the funds/science cards or the rocket silhouette.
+                float uppermostTextCentre = (float)_rules.Hud.ReferenceHeight * 0.5f - 300f;
+                if (position.y > uppermostTextCentre) { position.y = uppermostTextCentre; }
+                popup.Rect.anchoredPosition = position;
                 float fadeIn = Mathf.Max(0.0001f, _popupArt.fadeInFraction);
                 float fadeOut = Mathf.Max(0.0001f, popup.FadeOutFraction);
                 float alpha = normalized < fadeIn ? normalized / fadeIn

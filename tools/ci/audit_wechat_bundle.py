@@ -120,10 +120,17 @@ def main(argv=None):
         totals[f["category"]] = totals.get(f["category"], 0) + f["bytes"]
     main_bytes = totals.get("mainPackage", 0)
     total_bytes = main_bytes + totals.get("wasmCodeSubpackage", 0) + totals.get("dataSubpackage", 0)
+    data_payloads = [f for f in files if f.get("category") == "dataSubpackage"
+                     and not f["path"].endswith("/game.js") and f["bytes"] >= policy.get("minimumDataPayloadBytes", 1)]
+    data_bytes = sum(f["bytes"] for f in data_payloads)
     checks = {
         "firstPackageWithinLimit": main_bytes <= policy["firstPackageLimitBytes"],
         "totalPackageWithinLimit": total_bytes <= policy["totalPackageLimitBytes"],
         "wechatProjectIsGame": False,
+        "wechatAppIdMatches": False,
+        "dataPackageHasPayload": bool(data_payloads),
+        "dataPackagePayloadMatchesRawData": False,
+        "loadDataPackageFromSubpackage": False,
     }
     if not checks["firstPackageWithinLimit"]:
         failures.append("main package %d > %d" % (main_bytes, policy["firstPackageLimitBytes"]))
@@ -169,6 +176,18 @@ def main(argv=None):
     checks["wechatProjectIsGame"] = wechat_project_is_game(project_config)
     if not checks["wechatProjectIsGame"]:
         failures.append("minigame/project.config.json compileType=%r expected 'game'" % project_config.get("compileType"))
+    required_appid = policy.get("requiredAppId")
+    checks["wechatAppIdMatches"] = bool(required_appid) and project_config.get("appid") == required_appid
+    if not checks["wechatAppIdMatches"]:
+        failures.append("minigame/project.config.json appid=%r expected %r" % (project_config.get("appid"), required_appid))
+    launch_config = deployment.get("minigame/wx-game-kit/config.json", {}).get("json", {})
+    launch_data = launch_config.get("launch", {}).get("data", {}) if isinstance(launch_config, dict) else {}
+    checks["loadDataPackageFromSubpackage"] = launch_data.get("loadFromSubpackage") is True
+    if not checks["loadDataPackageFromSubpackage"]:
+        failures.append("wx-game-kit/config.json launch.data.loadFromSubpackage=%r expected True" % launch_data.get("loadFromSubpackage"))
+    checks["dataPackageHasPayload"] = bool(data_payloads)
+    if not checks["dataPackageHasPayload"]:
+        failures.append("minigame/data-package has no non-empty data payload")
 
     # Compression figures are estimates for raw files. The deployed WASM code package
     # is already Brotli output from WXConvertCore and is measured directly, not recompressed.
@@ -204,6 +223,17 @@ def main(argv=None):
         checks["unityDataUncompressedRawCopy"] = b is not None and a["bytes"] == b["bytes"] and a["sha256"] == b["sha256"]
         if not checks["unityDataUncompressedRawCopy"]:
             failures.append("webgl.data differs from converter raw .data.bin copy")
+        payload_name = str(launch_data.get("fileMD5", "")) + ".data.bin"
+        payload_path = root / "minigame/data-package" / payload_name
+        if payload_path.is_file() and b is not None:
+            if launch_data.get("isCompressed") is True:
+                decoded = subprocess.run([brotli, "-d", "-c", str(payload_path)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                matches = decoded.returncode == 0 and hashlib.sha256(decoded.stdout).hexdigest() == a["sha256"]
+            else:
+                matches = by.get("minigame/data-package/" + payload_name, {}).get("sha256") == a["sha256"]
+            checks["dataPackagePayloadMatchesRawData"] = matches
+        if not checks["dataPackagePayloadMatchesRawData"]:
+            failures.append("data-package payload is missing or does not match webgl/Build/webgl.data")
     checks["projectSettingsDisabled"] = not any(x.startswith("ProjectSettings ") for x in failures)
     checks["yooAssetSourceMatchesExport"] = not mismatches and not missing_export and all(n in export_map for n in policy["requiredYooArtifacts"])
 
@@ -213,7 +243,7 @@ def main(argv=None):
         "generatedAtUtc": dt.datetime.now(dt.timezone.utc).isoformat(),
         "exportRoot": str(root),
         "limits": {"firstPackageLimitBytes": policy["firstPackageLimitBytes"], "totalPackageLimitBytes": policy["totalPackageLimitBytes"]},
-        "summaries": {"mainPackageBytes": main_bytes, "totalPackageBytes": total_bytes, "categories": totals},
+        "summaries": {"mainPackageBytes": main_bytes, "wasmCodeSubpackageBytes": totals.get("wasmCodeSubpackage", 0), "dataSubpackageBytes": totals.get("dataSubpackage", 0), "dataPayloadBytes": data_bytes, "totalPackageBytes": total_bytes, "categories": totals},
         "checks": checks,
         "failures": failures,
         "projectSettings": settings,

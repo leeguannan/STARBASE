@@ -307,7 +307,7 @@ namespace Starbase.Tests.EditMode
             OfflineEarningsOffer offer = p.AccrueOfflineEarnings(1800.0);
             SaveData exported = p.ExportSaveSnapshot(4242L);
             string json = SaveSerializer.Serialize(exported);
-            Assert.That(json, Does.Contain("\"schemaVersion\":6"));
+            Assert.That(json, Does.Contain("\"schemaVersion\":7"));
             SaveData parsed = SaveSerializer.Deserialize(json);
             PipelineOrchestrator restored = Unlocked();
             restored.RestoreSaveSnapshot(parsed);
@@ -370,8 +370,8 @@ namespace Starbase.Tests.EditMode
             int station = current.IndexOf(",\"orbitalStation\":", StringComparison.Ordinal);
             Assert.That(station, Is.GreaterThan(0));
             string legacy = current.Substring(0, station) + "}";
-            Assert.That(legacy, Does.Contain("\"schemaVersion\":6"));
-            legacy = legacy.Replace("\"schemaVersion\":6", "\"schemaVersion\":4");
+            Assert.That(legacy, Does.Contain("\"schemaVersion\":7"));
+            legacy = legacy.Replace("\"schemaVersion\":7", "\"schemaVersion\":4");
             SaveData migrated = SaveSerializer.Deserialize(legacy);
             Assert.That(migrated.SchemaVersion, Is.EqualTo(SaveMigrationPipeline.CurrentVersion));
             Assert.That(migrated.OrbitalStation, Is.Not.Null);

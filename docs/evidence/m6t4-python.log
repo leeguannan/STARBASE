@@ -1,0 +1,35 @@
+..............
+----------------------------------------------------------------------
+Ran 14 tests in 0.011s
+
+OK
+[STARBASE-BUNDLE-AUDIT] main=129 total=152 limits=10000/20000 files=10 failures=0
+[STARBASE-BUNDLE-AUDIT] wasm raw=8 brotli=skipped gzip=28 deployed=16
+[STARBASE-BUNDLE-AUDIT] data raw=7 brotli=skipped gzip=27 deployed=-
+[STARBASE-BUNDLE-AUDIT] yooAssetVersion raw=7 brotli=skipped gzip=27 deployed=-
+[STARBASE-BUNDLE-AUDIT] PASS firstPackageWithinLimit
+[STARBASE-BUNDLE-AUDIT] PASS totalPackageWithinLimit
+[STARBASE-BUNDLE-AUDIT] PASS wechatProjectIsGame
+[STARBASE-BUNDLE-AUDIT] PASS wechatAppIdMatches
+[STARBASE-BUNDLE-AUDIT] PASS dataPackageHasPayload
+[STARBASE-BUNDLE-AUDIT] PASS dataPackagePayloadMatchesRawData
+[STARBASE-BUNDLE-AUDIT] PASS loadDataPackageFromSubpackage
+[STARBASE-BUNDLE-AUDIT] PASS unityDataUncompressedRawCopy
+[STARBASE-BUNDLE-AUDIT] PASS projectSettingsDisabled
+[STARBASE-BUNDLE-AUDIT] PASS yooAssetSourceMatchesExport
+[STARBASE-BUNDLE-AUDIT] main=129 total=145 limits=10000/20000 files=9 failures=2
+[STARBASE-BUNDLE-AUDIT] wasm raw=8 brotli=skipped gzip=28 deployed=16
+[STARBASE-BUNDLE-AUDIT] data raw=7 brotli=skipped gzip=27 deployed=-
+[STARBASE-BUNDLE-AUDIT] yooAssetVersion raw=7 brotli=skipped gzip=27 deployed=-
+[STARBASE-BUNDLE-AUDIT] PASS firstPackageWithinLimit
+[STARBASE-BUNDLE-AUDIT] PASS totalPackageWithinLimit
+[STARBASE-BUNDLE-AUDIT] PASS wechatProjectIsGame
+[STARBASE-BUNDLE-AUDIT] PASS wechatAppIdMatches
+[STARBASE-BUNDLE-AUDIT] FAIL dataPackageHasPayload
+[STARBASE-BUNDLE-AUDIT] FAIL dataPackagePayloadMatchesRawData
+[STARBASE-BUNDLE-AUDIT] PASS loadDataPackageFromSubpackage
+[STARBASE-BUNDLE-AUDIT] PASS unityDataUncompressedRawCopy
+[STARBASE-BUNDLE-AUDIT] PASS projectSettingsDisabled
+[STARBASE-BUNDLE-AUDIT] PASS yooAssetSourceMatchesExport
+[STARBASE-BUNDLE-AUDIT] FAILURE minigame/data-package has no non-empty data payload
+[STARBASE-BUNDLE-AUDIT] FAILURE data-package payload is missing or does not match webgl/Build/webgl.data

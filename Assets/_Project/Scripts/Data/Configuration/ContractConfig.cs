@@ -17,7 +17,7 @@ namespace Starbase.Data.Configuration
         internal ContractConfig(string id, string name, string description, ContractCategory category,
             string unlockMilestoneId, int requiredRocketTier, bool requiresHumanRating, bool requiresCrew,
             double requiredPayloadTons, int requiredLaunchCount, double timeLimitSec,
-            BigDouble rewardFunds, double rewardReputation, double rewardScience)
+            BigDouble rewardFunds, double rewardReputation, double rewardScience, bool introductoryOffer = false)
         {
             Id = id;
             Name = name;
@@ -33,6 +33,7 @@ namespace Starbase.Data.Configuration
             RewardFunds = rewardFunds;
             RewardReputation = rewardReputation;
             RewardScience = rewardScience;
+            IntroductoryOffer = introductoryOffer;
         }
 
         public string Id { get; private set; }
@@ -49,6 +50,8 @@ namespace Starbase.Data.Configuration
         public BigDouble RewardFunds { get; private set; }
         public double RewardReputation { get; private set; }
         public double RewardScience { get; private set; }
+        /// <summary>Repeatable introductory work offered on progressive starport profiles from the opening.</summary>
+        public bool IntroductoryOffer { get; private set; }
 
         internal static ContractConfig FromJson(JsonValue owner, string path)
         {
@@ -58,7 +61,14 @@ namespace Starbase.Data.Configuration
             string description = ConfigFields.OptionalString(owner, "description", path, string.Empty);
             ContractCategory category = ReadCategory(
                 ConfigFields.String(owner, "category", path), path + ".category");
-            string unlockId = ConfigFields.NonEmpty(
+            bool introductory = false;
+            JsonValue introductoryValue = ConfigFields.Optional(owner, "introductoryOffer");
+            if (introductoryValue != null)
+            {
+                try { introductory = introductoryValue.GetBoolean(); }
+                catch (ConfigException exception) { throw new ConfigException(path + ".introductoryOffer: " + exception.Message, exception); }
+            }
+            string unlockId = introductory ? string.Empty : ConfigFields.NonEmpty(
                 ConfigFields.String(owner, "unlockMilestoneId", path), path + ".unlockMilestoneId");
             int requiredTier = ConfigFields.AtLeast(
                 ConfigFields.Int(owner, "requiredRocketTier", path), 1, path + ".requiredRocketTier");
@@ -87,7 +97,7 @@ namespace Starbase.Data.Configuration
             double rewardScience = ConfigFields.AtLeast(
                 ConfigFields.Double(owner, "rewardScience", path), 0.0, path + ".rewardScience");
             return new ContractConfig(id, name, description, category, unlockId, requiredTier, humanRating, crew,
-                payloadTons, launchCount, timeLimitSec, rewardFunds, rewardReputation, rewardScience);
+                payloadTons, launchCount, timeLimitSec, rewardFunds, rewardReputation, rewardScience, introductory);
         }
 
         private static ContractCategory ReadCategory(string raw, string path)

@@ -90,6 +90,16 @@ namespace Starbase.Presentation
             _world.Bind(orchestrator, _hud);
             _hud.BindZoneDirector(_zoneDirector);
             if (_saveManager != null) { _hud.BindSaveManager(_saveManager); }
+            if (_audio != null && _saveManager != null)
+            {
+                _audio.SetBgmMuted(!_saveManager.BgmEnabled);
+                _audio.SetSfxMuted(!_saveManager.SfxEnabled);
+            }
+            if (_platform != null)
+            {
+                _platform.OnAppHide += HandlePlatformHide;
+                _platform.OnAppShow += HandlePlatformShow;
+            }
             _manualFlightOverlay.Bind(orchestrator, _hud);
             _manualFlightOverlay.Controller.OnCue += HandleManualFlightCue;
             _recoveryOverlay.Bind(orchestrator, _hud);
@@ -161,6 +171,7 @@ namespace Starbase.Presentation
 
         private void OnApplicationPause(bool paused)
         {
+            if (_audio != null) { _audio.SetAppPaused(paused); }
             if (_disposed || _saveManager == null) { return; }
             if (paused) { _saveManager.OnApplicationHidden(); }
             else { _saveManager.OnApplicationShown(); }
@@ -180,6 +191,7 @@ namespace Starbase.Presentation
             _disposed = true;
             if (_saveManager != null)
             {
+                if (_platform != null) { _platform.OnAppHide -= HandlePlatformHide; _platform.OnAppShow -= HandlePlatformShow; }
                 _saveManager.OnApplicationHidden();
                 _saveManager.Dispose();
                 _saveManager = null;
@@ -231,11 +243,21 @@ namespace Starbase.Presentation
             if (_platform == null) { return; }
             switch (cue)
             {
-                case ManualFlightCue.IgnitionSuccess: _platform.VibrateShort(HapticStyle.Light); break;
-                case ManualFlightCue.MaxQGreen: _platform.VibrateShort(HapticStyle.Medium); break;
-                case ManualFlightCue.StagingPerfect: _platform.VibrateShort(HapticStyle.Heavy); break;
-                case ManualFlightCue.Settled: _platform.VibrateShort(HapticStyle.Medium); break;
+                case ManualFlightCue.IgnitionSuccess: Haptic(HapticStyle.Light); break;
+                case ManualFlightCue.MaxQGreen: Haptic(HapticStyle.Medium); break;
+                case ManualFlightCue.StagingPerfect: Haptic(HapticStyle.Heavy); break;
+                case ManualFlightCue.Settled: Haptic(HapticStyle.Medium); break;
             }
+        }
+
+        private void HandlePlatformHide() { if (_audio != null) { _audio.SetAppPaused(true); } }
+        private void HandlePlatformShow() { if (_audio != null) { _audio.SetAppPaused(false); } }
+
+        /// <summary>Every gameplay pulse passes the persisted haptic preference exactly once.</summary>
+        private void Haptic(HapticStyle style)
+        {
+            if (_saveManager != null) { _saveManager.Vibrate(style); }
+            else if (_platform != null) { _platform.VibrateShort(style); }
         }
 
         private void HandleHudManualFlightRequested()
@@ -283,17 +305,17 @@ namespace Starbase.Presentation
         {
             if (e == null || e.Rocket == null || !e.Rocket.Crewed || e.Rocket.CrewedEscapeAborted) { return; }
             if (_hud != null) { _hud.AnnounceCrewedNominalLaunch(e.Rocket); }
-            if (_platform != null) { _platform.VibrateShort(HapticStyle.Medium); }
+            Haptic(HapticStyle.Medium);
         }
 
         private void HandleCrewEscapeTriggered(object sender, CrewEscapeTriggeredEventArgs e)
         {
             if (e == null) { return; }
             if (_hud != null) { _hud.AnnounceCrewEscape(e); }
-            if (_platform != null)
+            if (_platform != null || _saveManager != null)
             {
-                _platform.VibrateShort(HapticStyle.Heavy);
-                _platform.VibrateShort(HapticStyle.Heavy);
+                Haptic(HapticStyle.Heavy);
+                Haptic(HapticStyle.Heavy);
             }
         }
 
@@ -301,21 +323,21 @@ namespace Starbase.Presentation
         {
             if (e == null) { return; }
             if (_hud != null) { _hud.AnnounceCrewedMissionComplete(e); }
-            if (_platform != null) { _platform.VibrateShort(HapticStyle.Medium); }
+            Haptic(HapticStyle.Medium);
         }
 
         private void HandleRecoveryCue(RecoveryCue cue)
         {
             if (_recoveryOverlay != null) { _recoveryOverlay.HandleCue(cue); }
-            if (_platform == null) { return; }
+            if (_platform == null && _saveManager == null) { return; }
             switch (cue)
             {
-                case RecoveryCue.ReentryStarted: _platform.VibrateShort(HapticStyle.Light); break;
-                case RecoveryCue.BurnGateReached: _platform.VibrateShort(HapticStyle.Medium); break;
-                case RecoveryCue.FuelEmpty: _platform.VibrateShort(HapticStyle.Heavy); break;
-                case RecoveryCue.GradeS: _platform.VibrateShort(HapticStyle.Heavy); break;
-                case RecoveryCue.GradeA: _platform.VibrateShort(HapticStyle.Medium); break;
-                case RecoveryCue.Rud: _platform.VibrateShort(HapticStyle.Heavy); break;
+                case RecoveryCue.ReentryStarted: Haptic(HapticStyle.Light); break;
+                case RecoveryCue.BurnGateReached: Haptic(HapticStyle.Medium); break;
+                case RecoveryCue.FuelEmpty: Haptic(HapticStyle.Heavy); break;
+                case RecoveryCue.GradeS: Haptic(HapticStyle.Heavy); break;
+                case RecoveryCue.GradeA: Haptic(HapticStyle.Medium); break;
+                case RecoveryCue.Rud: Haptic(HapticStyle.Heavy); break;
             }
         }
 
@@ -332,7 +354,8 @@ namespace Starbase.Presentation
             if (_hud != null) { _hud.SetBlueprintChromeVisible(!guided); }
             if (_orbitalStationView != null)
             {
-                bool orbitalVisible = _zoneDirector.IsFlightBackdropVisible;
+                // Earth and station belong exclusively to the orbital-station showcase, never to manual ascent.
+                bool orbitalVisible = _zoneDirector.IsFlightBackdropVisible && !guided && _hud != null && _hud.IsOrbitShowcaseActive;
                 float orbitalReveal = 0f;
                 if (orbitalVisible)
                 {
