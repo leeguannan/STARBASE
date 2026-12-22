@@ -1,0 +1,276 @@
+{
+  "schemaVersion": 1,
+  "bottleneckThresholdRatio": 0.85,
+  "balancedBonusMultiplier": 1.10,
+  "transferQueueCapacity": 128,
+  "launchStages": [
+    { "id": "ignition", "offsetSec": 2, "revenueShare": 0.10 },
+    { "id": "mach_1", "offsetSec": 4, "revenueShare": 0.15 },
+    { "id": "max_q", "offsetSec": 6, "revenueShare": 0.20 },
+    { "id": "staging", "offsetSec": 8, "revenueShare": 0.25 },
+    { "id": "orbit_insertion", "offsetSec": 10, "revenueShare": 0.30 }
+  ],
+  "rocketPerformance": {
+    "engineHeightPerLevel": 0.25,
+    "tankHeightPerLevel": 0.20,
+    "aerodynamicsHeightPerLevel": 0.10,
+    "automaticHeightFactor": 0.80,
+    "reliabilityCap": 0.995,
+    "avionicsReliabilityPerLevel": 0.015,
+    "aerodynamicsReliabilityPerLevel": 0.01,
+    "padSafetyReliabilityPerLevel": 0.01,
+    "fairingIncomePerLevel": 0.12,
+    "crewedReliabilityThreshold": 0.85
+  },
+  "initialLevels": {
+    "engine": 1,
+    "tank": 1,
+    "aerodynamics": 1,
+    "avionics": 1,
+    "fairing": 1,
+    "padSafety": 1
+  },
+  "revenueDefaults": {
+    "rocketBuildMultiplier": 1.0,
+    "crewMultiplier": 1.0,
+    "externalBoostMultiplier": 1.0
+  },
+  "recovery": {
+    "salvageValueShare": 0.25,
+    "salvageScience": 5.0
+  },
+  "rocketModules": {
+    "upgrades": [
+      { "id": "engine", "baseUpgradeCost": 120, "costGrowthRate": 1.18, "maxLevel": 20 },
+      { "id": "tank", "baseUpgradeCost": 100, "costGrowthRate": 1.17, "maxLevel": 20 },
+      { "id": "fairing", "baseUpgradeCost": 160, "costGrowthRate": 1.20, "maxLevel": 20 },
+      { "id": "aerodynamics", "baseUpgradeCost": 180, "costGrowthRate": 1.19, "maxLevel": 20 },
+      { "id": "avionics", "baseUpgradeCost": 220, "costGrowthRate": 1.21, "maxLevel": 20 }
+    ]
+  },
+  "offlineEarnings": {
+    "minimumOfflineSec": 60.0,
+    "maximumOfflineSec": 28800.0,
+    "baseIncomeShare": 0.6,
+    "rewardedMultiplier": 2.0
+  },
+  "precisionRecovery": {
+    "charge": {
+      "launchesPerCharge": 5,
+      "maximumCharges": 3,
+      "initialCharges": 0
+    },
+    "descent": {
+      "integrationStepSec": 0.01,
+      "initialAltitudeMeters": 5000.0,
+      "initialDownwardVelocityMps": 180.0,
+      "gravityMps2": 9.81,
+      "terminalVelocityMps": 180.0,
+      "burnGateAltitudeMeters": 2200.0,
+      "initialLateralOffsetMeters": 18.0,
+      "initialLateralVelocityMps": 5.0,
+      "windAccelerationMps2": 5.2,
+      "windPeriodSec": 5.4,
+      "windSecondaryRatio": 0.28,
+      "windSecondaryPeriodSec": 2.15,
+      "finAuthorityMps2": 8.0,
+      "lateralDampingPerSec": 0.08,
+      "fuelCapacity": 160.0,
+      "fuelBurnPerSec": 20.0,
+      "thrustAccelerationMps2": 32.0,
+      "splashdownOffsetMeters": 30.0
+    },
+    "grading": {
+      "gradeSMaxOffsetMeters": 1.5,
+      "gradeSMaxSpeedMps": 3.0,
+      "gradeAMaxOffsetMeters": 4.0,
+      "gradeAMaxSpeedMps": 7.0,
+      "avionicsBaseTolerance": 0.8,
+      "avionicsPerLevelBonus": 0.2,
+      "maximumAvionicsTolerance": 1.6
+    },
+    "rewards": {
+      "gradeSCashMultiplier": 4.0,
+      "gradeACashMultiplier": 2.2,
+      "rudCashMultiplier": 0.5,
+      "gradeSScience": 15.0,
+      "gradeAScience": 6.0,
+      "rudScience": 20.0,
+      "comboStepBonus": 0.15,
+      "maximumComboBonus": 0.60
+    }
+  },
+  "manualFlight": {
+    "integrationStepSec": 0.01,
+    "ignition": {
+      "durationSec": 5.0,
+      "chargeRatePerSec": 0.55,
+      "greenMin": 0.72,
+      "greenMax": 0.88
+    },
+    "maxQ": {
+      "durationSec": 13.0,
+      "initialPressure": 0.32,
+      "risePerSec": 0.32,
+      "fallPerSec": 0.24,
+      "greenMin": 0.55,
+      "greenMax": 0.78,
+      "overheatRatePerSec": 0.55,
+      "coolRatePerSec": 0.30,
+      "outsidePenaltyPerSec": 0.10,
+      "overheatPenalty": 0.20,
+      "thermalTripScore": 0.20,
+      "tapThrottleSec": 0.12
+    },
+    "staging": {
+      "burnDurationSec": 8.0,
+      "greenMin": 0.76,
+      "greenMax": 0.86,
+      "earlyFloorScore": 0.08,
+      "depletedScore": 0.05,
+      "earlyCurveExponent": 2.5,
+      "lateCurveExponent": 2.0
+    },
+    "settlement": {
+      "baseHeightFactor": 0.85,
+      "ignitionHeightWeight": 0.15,
+      "maxQHeightWeight": 0.20,
+      "stagingHeightWeight": 0.30,
+      "minimumHeightFactor": 0.85,
+      "maximumHeightFactor": 1.50,
+      "gradeSThreshold": 1.38,
+      "gradeAThreshold": 1.15,
+      "cashMultiplierMin": 2.0,
+      "cashMultiplierMax": 3.5,
+      "scienceMin": 6.0,
+      "scienceMax": 18.0
+    }
+  },
+  "crewedProgram": {
+    "research": {
+      "crewPodCashCost": 4500.0,
+      "crewPodScienceCost": 45.0,
+      "escapeTowerCashCost": 7500.0,
+      "escapeTowerScienceCost": 65.0
+    },
+    "revenue": {
+      "minimumMultiplier": 1.8,
+      "maximumMultiplier": 3.5,
+      "tiers": [
+        { "tier": 2, "atThresholdMultiplier": 1.8, "atReliabilityCapMultiplier": 2.8 },
+        { "tier": 3, "atThresholdMultiplier": 2.0, "atReliabilityCapMultiplier": 3.1 },
+        { "tier": 4, "atThresholdMultiplier": 2.3, "atReliabilityCapMultiplier": 3.5 },
+        { "tier": 5, "atThresholdMultiplier": 2.5, "atReliabilityCapMultiplier": 3.5 }
+      ]
+    },
+    "successRewards": { "reputation": 12.0, "science": 25.0 },
+    "escapeSystem": { "insurancePayoutCoefficient": 0.65, "safetyTelemetryScience": 25.0 }
+  },
+  "crewProgram": {
+    "maxAssignedSlots": 3,
+    "commanderReliabilityBonusPerLevel": 0.004,
+    "maxCommanderReliabilityBonus": 0.04,
+    "commanderCrewedRevenueBonusPerLevel": 0.025,
+    "maxCommanderCrewedRevenueBonus": 0.25,
+    "flightManualToleranceBonusPerLevel": 0.02,
+    "maxFlightManualToleranceBonus": 0.20,
+    "flightManualRewardBonusPerLevel": 0.02,
+    "maxFlightManualRewardBonus": 0.25,
+    "flightRecoveryToleranceBonusPerLevel": 0.025,
+    "maxFlightRecoveryToleranceBonus": 0.25,
+    "flightRecoveryRewardBonusPerLevel": 0.02,
+    "maxFlightRecoveryRewardBonus": 0.25,
+    "engineerCycleSpeedBonusPerLevel": 0.03,
+    "maxEngineerCycleSpeedBonus": 0.30
+  },
+  "contractBoard": {
+    "activeSlots": 3,
+    "adRefreshCooldownSec": 30.0,
+    "payloadCapacityTonsByTier": [0.0, 2.0, 8.0, 16.0, 120.0, 1000.0]
+  },
+  "orbitalStation": {
+    "unlockMilestoneId": "ms_leo",
+    "maxStationedAstronauts": 4,
+    "scienceBonusPerStationedScientistPercent": 15.0,
+    "maxStationedScientistScienceBonusPercent": 30.0,
+    "modules": [
+      {
+        "id": "core_module",
+        "displayName": "CORE MODULE",
+        "cashCost": 30000.0,
+        "scienceCost": 60.0,
+        "requiredSuccessfulLaunches": 3,
+        "buildTimeSec": 30.0,
+        "prerequisiteModuleId": "",
+        "sciencePerMinute": 0.3,
+        "reputationPerMinute": 0.05,
+        "scienceAmplifierPercent": 0.0,
+        "reputationAmplifierPercent": 0.0,
+        "stationedAstronautCapacity": 2
+      },
+      {
+        "id": "solar_array",
+        "displayName": "SOLAR ARRAY",
+        "cashCost": 18000.0,
+        "scienceCost": 45.0,
+        "requiredSuccessfulLaunches": 4,
+        "buildTimeSec": 40.0,
+        "prerequisiteModuleId": "core_module",
+        "sciencePerMinute": 0.0,
+        "reputationPerMinute": 0.0,
+        "scienceAmplifierPercent": 25.0,
+        "reputationAmplifierPercent": 0.0,
+        "stationedAstronautCapacity": 0
+      },
+      {
+        "id": "science_lab",
+        "displayName": "SCIENCE LAB",
+        "cashCost": 48000.0,
+        "scienceCost": 100.0,
+        "requiredSuccessfulLaunches": 6,
+        "buildTimeSec": 60.0,
+        "prerequisiteModuleId": "core_module",
+        "sciencePerMinute": 0.6,
+        "reputationPerMinute": 0.1,
+        "scienceAmplifierPercent": 50.0,
+        "reputationAmplifierPercent": 20.0,
+        "stationedAstronautCapacity": 0
+      },
+      {
+        "id": "docking_port",
+        "displayName": "DOCKING PORT",
+        "cashCost": 24000.0,
+        "scienceCost": 70.0,
+        "requiredSuccessfulLaunches": 5,
+        "buildTimeSec": 45.0,
+        "prerequisiteModuleId": "core_module",
+        "sciencePerMinute": 0.0,
+        "reputationPerMinute": 0.05,
+        "scienceAmplifierPercent": 0.0,
+        "reputationAmplifierPercent": 25.0,
+        "stationedAstronautCapacity": 2
+      }
+    ],
+    "orbitalDeliveryAltitudeKm": 100.0
+  }
+,
+  "monetization": {
+    "overclock": {
+      "durationSec": 900.0,
+      "stackCapSec": 1800.0,
+      "speedMultiplier": 2.0
+    },
+    "flightRewardBonusMultiplier": 2.0,
+    "contractRefreshFallbackSec": 30.0,
+    "maxInviteSourceLength": 96,
+    "maxShareRecordKm": 1000000.0,
+    "shareTitle": "STARBASE  //  I REACHED A NEW ORBITAL RECORD",
+    "ageRatingLabel": "CADPA 12+  //  AGES 12 AND UP",
+    "adUnitIds": {
+      "offline_earnings_x2": "",
+      "facility_overclock_15m": "",
+      "flight_reward_x2": "",
+      "contract_refresh": ""
+    }
+  }
+}

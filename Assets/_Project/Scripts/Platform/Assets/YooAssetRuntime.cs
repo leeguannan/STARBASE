@@ -5,8 +5,8 @@ namespace Starbase.Platform
 {
     /// <summary>
     /// Owns the player/editor provider choice. Editor Play uses YooAsset's real virtual
-    /// bundles and manifest from a simulated build. Web players read the built package
-    /// by its pinned version through YooAsset's web server file system.
+    /// bundles and manifest from a simulated build. Web players read the exact boot
+    /// documents compiled into Resources, avoiding a second HTTP/StreamingAssets fetch.
     /// </summary>
     public static class YooAssetRuntime
     {
@@ -31,13 +31,7 @@ namespace Starbase.Platform
                 PackageName, editorOptions,
                 new LoadPackageManifestOptions(EditorPackageVersion, 60));
 #else
-            var webOptions = new WebPlayModeOptions
-            {
-                WebServerFileSystemParameters = FileSystemParameters.CreateDefaultWebServerFileSystemParameters(),
-            };
-            return new YooAssetPackageService(
-                PackageName, webOptions,
-                new LoadPackageManifestOptions(PlayerPackageVersion, 60));
+            return new EmbeddedConfigAssetService(PackageName);
 #endif
         }
     }

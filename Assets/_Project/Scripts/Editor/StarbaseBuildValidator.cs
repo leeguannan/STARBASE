@@ -45,6 +45,12 @@ namespace Starbase.EditorTools
                 object project = config.GetType().GetField("ProjectConf", Instance).GetValue(config);
                 object compile = config.GetType().GetField("CompileOptions", Instance).GetValue(config);
                 project.GetType().GetField("relativeDST", Instance).SetValue(project, "/tmp/starbase-wechat-export");
+                // The generated MiniGameConfig.asset is ignored in git. Pin the shipping
+                // identity and package mode here so every clean checkout exports identically.
+                project.GetType().GetField("Appid", Instance).SetValue(project, StarbaseWeChatExportFinalizer.RequiredAppId);
+                project.GetType().GetField("assetLoadType", Instance).SetValue(project, 1);
+                project.GetType().GetField("compressDataPackage", Instance).SetValue(project, false);
+                project.GetType().GetField("CDN", Instance).SetValue(project, string.Empty);
                 compile.GetType().GetField("Webgl2", Instance).SetValue(compile, true);
                 EditorUtility.SetDirty((UnityEngine.Object)config);
                 Debug.Log("[STARBASE-WX] Starting official WXConvertCore.DoExport with WebGL2 and output /tmp/starbase-wechat-export");

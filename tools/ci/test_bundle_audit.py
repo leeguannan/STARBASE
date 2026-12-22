@@ -27,7 +27,8 @@ class BundleAuditTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             repo, root = Path(tmp) / "repo", Path(tmp) / "export"
             policy = {
-                "firstPackageLimitBytes": 30, "totalPackageLimitBytes": 50,
+                "requiredAppId": "wx1", "minimumDataPayloadBytes": 1,
+                "firstPackageLimitBytes": 10000, "totalPackageLimitBytes": 20000,
                 "ignoredDevSuffixes": [".symbols.unityweb"], "declaredSubpackages": ["wasmcode", "data-package"],
                 "requiredRawArtifacts": ["minigame/game.json", "webgl/Build/webgl.wasm", "webgl/Build/webgl.data"],
                 "yooAssetSource": "Assets/StreamingAssets/yoo/Spaceport", "yooAssetExport": "webgl/StreamingAssets/yoo/Spaceport", "requiredYooArtifacts": ["Spaceport_v1.bytes"],
@@ -38,7 +39,8 @@ class BundleAuditTests(unittest.TestCase):
             (repo / "Assets/_Project/Settings/release_policy.json").write_text(json.dumps({"bundleAudit": policy}))
             (repo / "Assets/StreamingAssets/yoo/Spaceport").mkdir(parents=True)
             (repo / "Assets/StreamingAssets/yoo/Spaceport/Spaceport_v1.bytes").write_bytes(b"version")
-            for rel, data in [("minigame/game.json", b"{}"), ("minigame/project.config.json", b"{\"compileType\":\"game\"}"), ("minigame/wx-game-kit/config.json", b"{}"), ("minigame/wasmcode/code.wasm.br", b"br" * 8), ("webgl/Build/webgl.wasm", b"\x00asm\x01\x00\x00\x00")]:
+            config = {"launch": {"data": {"loadFromSubpackage": True, "fileMD5": "abc", "isCompressed": False}}}
+            for rel, data in [("minigame/game.json", b"{}"), ("minigame/project.config.json", b'{"compileType":"game","appid":"wx1"}'), ("minigame/wx-game-kit/config.json", json.dumps(config).encode()), ("minigame/data-package/abc.data.bin", b"rawdata"), ("minigame/data-package/game.js", b""), ("minigame/wasmcode/code.wasm.br", b"br" * 8), ("webgl/Build/webgl.wasm", b"\x00asm\x01\x00\x00\x00")]:
                 (root / rel).parent.mkdir(parents=True, exist_ok=True)
                 (root / rel).write_bytes(data)
             (root / "webgl/Build/webgl.data").write_bytes(b"rawdata")
@@ -49,14 +51,23 @@ class BundleAuditTests(unittest.TestCase):
             code = audit.main(["--root", str(root), "--repo", str(repo), "--policy", str(repo / "Assets/_Project/Settings/release_policy.json"), "--report", str(report), "--skip-compress-estimates"])
             self.assertEqual(code, 0)
             result = json.loads(report.read_text())
-            self.assertEqual(result["summaries"]["mainPackageBytes"], 26)
-            self.assertEqual(result["summaries"]["totalPackageBytes"], 42)
+            self.assertEqual(result["summaries"]["dataSubpackageBytes"], 7)
+            self.assertEqual(result["summaries"]["totalPackageBytes"], result["summaries"]["mainPackageBytes"] + 16 + 7)
             self.assertTrue(result["checks"]["firstPackageWithinLimit"])
             self.assertTrue(result["checks"]["totalPackageWithinLimit"])
             self.assertTrue(result["checks"]["unityDataUncompressedRawCopy"])
             self.assertTrue(result["checks"]["yooAssetSourceMatchesExport"])
             self.assertTrue(result["checks"]["wechatProjectIsGame"])
-            self.assertEqual(len([f for f in result["files"] if f["sha256"]]), 8)
+            self.assertTrue(result["checks"]["wechatAppIdMatches"])
+            self.assertTrue(result["checks"]["loadDataPackageFromSubpackage"])
+            self.assertTrue(result["checks"]["dataPackageHasPayload"])
+            self.assertTrue(result["checks"]["dataPackagePayloadMatchesRawData"])
+            self.assertEqual(len([f for f in result["files"] if f["sha256"]]), 10)
+            # A valid archive with the payload stripped out must not pass the local-run contract.
+            (root / "minigame/data-package/abc.data.bin").unlink()
+            audit.main(["--root", str(root), "--repo", str(repo), "--policy", str(repo / "Assets/_Project/Settings/release_policy.json"), "--report", str(report), "--skip-compress-estimates"])
+            self.assertFalse(json.loads(report.read_text())["checks"]["dataPackageHasPayload"])
+            self.assertIn("data-package payload is missing or does not match webgl/Build/webgl.data", json.loads(report.read_text())["failures"])
 
     def test_audit_rejects_miniprogram_project_type(self):
         self.assertTrue(audit.wechat_project_is_game({"compileType": "game"}))

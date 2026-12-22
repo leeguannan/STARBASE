@@ -58,6 +58,8 @@
     ]
   },
   "bundleAudit": {
+    "requiredAppId": "wxd0a7f1598f38eeaf",
+    "minimumDataPayloadBytes": 1,
     "firstPackageLimitBytes": 4194304,
     "totalPackageLimitBytes": 31457280,
     "ignoredDevSuffixes": [".symbols.unityweb", ".symbols.unityweb.br"],

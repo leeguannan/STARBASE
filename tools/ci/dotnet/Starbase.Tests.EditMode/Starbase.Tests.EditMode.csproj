@@ -13,6 +13,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../../../Assets/_Project/Scripts/Tests/EditMode/**/*.cs" />
+    <!-- This test exercises UnityEngine.Resources and executes in the Tuanjie EditMode runner. -->
+    <Compile Remove="../../../../Assets/_Project/Scripts/Tests/EditMode/EmbeddedConfigAssetServiceTests.cs" />
     <!-- Engine-free presentation logic is linked so real NUnit can execute it without Unity. -->
     <Compile Include="../../../../Assets/_Project/Scripts/Presentation/Pooling/*.cs" Link="Presentation/Pooling/%(Filename)%(Extension)" />
     <Compile Include="../../../../Assets/_Project/Scripts/Presentation/Telemetry/*.cs" Link="Presentation/Telemetry/%(Filename)%(Extension)" />

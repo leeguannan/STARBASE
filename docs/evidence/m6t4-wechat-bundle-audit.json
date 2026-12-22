@@ -1,0 +1,1427 @@
+{
+  "schemaVersion": 1,
+  "tool": "tools/ci/audit_wechat_bundle.py",
+  "generatedAtUtc": "2026-12-22T09:28:59.347166+00:00",
+  "exportRoot": "/private/tmp/starbase-wechat-export",
+  "limits": {
+    "firstPackageLimitBytes": 4194304,
+    "totalPackageLimitBytes": 31457280
+  },
+  "summaries": {
+    "mainPackageBytes": 1503390,
+    "wasmCodeSubpackageBytes": 6614487,
+    "dataSubpackageBytes": 10259521,
+    "dataPayloadBytes": 10259521,
+    "totalPackageBytes": 18377398,
+    "categories": {
+      "converterMetadata": 196,
+      "mainPackage": 1503390,
+      "ignoredDevelopment": 7913908,
+      "dataSubpackage": 10259521,
+      "wasmCodeSubpackage": 6614487,
+      "webglStaging": 65374616
+    }
+  },
+  "checks": {
+    "firstPackageWithinLimit": true,
+    "totalPackageWithinLimit": true,
+    "wechatProjectIsGame": true,
+    "wechatAppIdMatches": true,
+    "dataPackageHasPayload": true,
+    "dataPackagePayloadMatchesRawData": true,
+    "loadDataPackageFromSubpackage": true,
+    "unityDataUncompressedRawCopy": true,
+    "projectSettingsDisabled": true,
+    "yooAssetSourceMatchesExport": true
+  },
+  "failures": [],
+  "projectSettings": {
+    "webGLCompressionFormat": 0,
+    "webGLWasmArithmeticExceptions": 0,
+    "webGLThreadsSupport": 0,
+    "weixinMiniGameCompressionFormat": 0,
+    "weixinMiniGameWasmArithmeticExceptions": 0,
+    "weixinMiniGameThreadsSupport": 0
+  },
+  "compressionEstimates": [
+    {
+      "item": "wasm",
+      "source": "webgl/Build/webgl.wasm",
+      "rawBytes": 29620641,
+      "gzipBytes": 8957709,
+      "brotliBytes": 6580044,
+      "deployedBrotliBytes": 6614487,
+      "deployedPath": "minigame/wasmcode/5946353b8bb46354.wasm.br"
+    },
+    {
+      "item": "frameworkJs",
+      "source": "webgl/Build/webgl.framework.js",
+      "rawBytes": 606914,
+      "gzipBytes": 123257,
+      "brotliBytes": 99955
+    },
+    {
+      "item": "data",
+      "source": "webgl/Build/webgl.data",
+      "rawBytes": 10259521,
+      "gzipBytes": 6076306,
+      "brotliBytes": 5154469
+    },
+    {
+      "item": "yooAssetVersion",
+      "source": "webgl/StreamingAssets/yoo/Spaceport/Spaceport_v1.bytes",
+      "rawBytes": 500,
+      "gzipBytes": 305,
+      "brotliBytes": 260
+    },
+    {
+      "item": "yooAssetBundle",
+      "source": "webgl/StreamingAssets/yoo/Spaceport/cdc4bd1eade36720972a0416e538a39c.bundle",
+      "rawBytes": 29472,
+      "gzipBytes": 8056,
+      "brotliBytes": 6670
+    }
+  ],
+  "yooAsset": {
+    "source": "Assets/StreamingAssets/yoo/Spaceport",
+    "export": "webgl/StreamingAssets/yoo/Spaceport",
+    "sourceFiles": {
+      "OutputCache": {
+        "bytes": 4368,
+        "sha256": "339c26f6343af23c6a8153816f6019b066a52117f7d952b2bb4cc117d118d0d4"
+      },
+      "OutputCache.manifest": {
+        "bytes": 158,
+        "sha256": "a5cec28bdb583495ae101c9f27d9d954fba6aac2ee66fda6905a6a6869df1806"
+      },
+      "Spaceport.version": {
+        "bytes": 2,
+        "sha256": "3bfc269594ef649228e9a74bab00f042efc91d5acc6fbee31a382e80d42388fe"
+      },
+      "Spaceport_v1.bytes": {
+        "bytes": 500,
+        "sha256": "06fc589e211b5091887485d7855406bc38b43eb1b5337e2ca63c71326844454f"
+      },
+      "Spaceport_v1.hash": {
+        "bytes": 8,
+        "sha256": "2efa4ddf3daa685bf37dbf7f230161183ff3fa4c28791586300557c41a140d78"
+      },
+      "Spaceport_v1.report": {
+        "bytes": 6580,
+        "sha256": "3f58e74eeeec18ce02b75bae2ce8618e2ce8c8bb68d5814477749b75546eef36"
+      },
+      "cdc4bd1eade36720972a0416e538a39c.bundle": {
+        "bytes": 29472,
+        "sha256": "7addb88f802002b99eb34c1fd916979b863d2ad19accf3ed85ddbef34c1efae2"
+      }
+    },
+    "exportFiles": {
+      "OutputCache": {
+        "bytes": 4368,
+        "sha256": "339c26f6343af23c6a8153816f6019b066a52117f7d952b2bb4cc117d118d0d4"
+      },
+      "OutputCache.manifest": {
+        "bytes": 158,
+        "sha256": "a5cec28bdb583495ae101c9f27d9d954fba6aac2ee66fda6905a6a6869df1806"
+      },
+      "Spaceport.version": {
+        "bytes": 2,
+        "sha256": "3bfc269594ef649228e9a74bab00f042efc91d5acc6fbee31a382e80d42388fe"
+      },
+      "Spaceport_v1.bytes": {
+        "bytes": 500,
+        "sha256": "06fc589e211b5091887485d7855406bc38b43eb1b5337e2ca63c71326844454f"
+      },
+      "Spaceport_v1.hash": {
+        "bytes": 8,
+        "sha256": "2efa4ddf3daa685bf37dbf7f230161183ff3fa4c28791586300557c41a140d78"
+      },
+      "Spaceport_v1.report": {
+        "bytes": 6580,
+        "sha256": "3f58e74eeeec18ce02b75bae2ce8618e2ce8c8bb68d5814477749b75546eef36"
+      },
+      "cdc4bd1eade36720972a0416e538a39c.bundle": {
+        "bytes": 29472,
+        "sha256": "7addb88f802002b99eb34c1fd916979b863d2ad19accf3ed85ddbef34c1efae2"
+      }
+    },
+    "mismatches": []
+  },
+  "deployment": {
+    "minigame/game.json": {
+      "bytes": 663,
+      "sha256": "83876758190a570fc091530e7cd96b4826b65bdd69582c4a7a1b4d6c6d99ee47",
+      "json": {
+        "deviceOrientation": "portrait",
+        "iOSHighPerformance": true,
+        "iOSHighPerformance+": false,
+        "subpackages": [
+          {
+            "name": "wasmcode",
+            "root": "wasmcode/"
+          },
+          {
+            "name": "data-package",
+            "root": "data-package/"
+          }
+        ],
+        "parallelPreloadSubpackages": [
+          {
+            "name": "wasmcode"
+          },
+          {
+            "name": "data-package"
+          }
+        ],
+        "plugins": {
+          "WXGameKit": {
+            "version": "1.3.21",
+            "provider": "wxe5a48f1ed5f544b7",
+            "contexts": [
+              {
+                "type": "isolatedContext"
+              }
+            ]
+          }
+        },
+        "workers": "workers"
+      }
+    },
+    "minigame/project.config.json": {
+      "bytes": 1641,
+      "sha256": "163c4acde9b406ec90cdff371914054bb5031370f2cf77609d2d85537d77c14c",
+      "json": {
+        "description": "项目配置文件",
+        "setting": {
+          "urlCheck": false,
+          "es6": true,
+          "enhance": true,
+          "postcss": true,
+          "preloadBackgroundData": false,
+          "minified": true,
+          "newFeature": true,
+          "coverView": true,
+          "nodeModules": false,
+          "autoAudits": false,
+          "showShadowRootInWxmlPanel": true,
+          "scopeDataCheck": false,
+          "uglifyFileName": false,
+          "checkInvalidKey": true,
+          "checkSiteMap": true,
+          "uploadWithSourceMap": true,
+          "compileHotReLoad": false,
+          "useMultiFrameRuntime": true,
+          "useApiHook": false,
+          "disableUseStrict": false,
+          "babelSetting": {
+            "ignore": [
+              "framework.js"
+            ],
+            "disablePlugins": [],
+            "outputPath": ""
+          },
+          "useIsolateContext": true,
+          "useCompilerModule": true,
+          "userConfirmedUseCompilerModuleSwitch": false,
+          "packNpmManually": false,
+          "packNpmRelationList": []
+        },
+        "compileType": "game",
+        "libVersion": "latest",
+        "appid": "wxd0a7f1598f38eeaf",
+        "projectname": "webgl",
+        "simulatorType": "wechat",
+        "simulatorPluginLibVersion": {},
+        "packOptions": {
+          "ignore": [
+            {
+              "type": "folder",
+              "value": ".plugincache"
+            },
+            {
+              "type": "suffix",
+              "value": ".symbols.unityweb"
+            },
+            {
+              "type": "suffix",
+              "value": ".symbols.unityweb.br"
+            }
+          ]
+        },
+        "condition": {
+          "search": {
+            "current": -1,
+            "list": []
+          },
+          "conversation": {
+            "current": -1,
+            "list": []
+          },
+          "game": {
+            "currentL": -1,
+            "list": []
+          },
+          "miniprogram": {
+            "current": -1,
+            "list": []
+          }
+        }
+      }
+    },
+    "minigame/wx-game-kit/config.json": {
+      "bytes": 3183,
+      "sha256": "360542dff8f65fb6a749c23d796876bce9fec70750f51519b6ea2ad822c97550",
+      "json": {
+        "project": {
+          "app": {
+            "name": "webgl",
+            "appID": "wxd0a7f1598f38eeaf"
+          },
+          "engine": {
+            "name": "Unity",
+            "version": "2022.3.62t20"
+          },
+          "convertPluginVersion": "202612190918"
+        },
+        "feature": {},
+        "launch": {
+          "code": {
+            "fileMD5": "5946353b8bb46354",
+            "useWasmCodeSplit": false
+          },
+          "data": {
+            "loadFromSubpackage": true,
+            "fileMD5": "27ef056e8e94c74c",
+            "fileSize": 10259521,
+            "optFileSize": 10259521,
+            "isCompressed": false,
+            "subPrefix": ""
+          }
+        },
+        "network": {
+          "dataFileCDN": "",
+          "streamingCDN": "",
+          "usedAutoStreaming": false,
+          "preload": {
+            "preloadList": [],
+            "maxConcurrent": 10
+          }
+        },
+        "fileSystem": {
+          "maxStorage": 200,
+          "releaseMemorySize": 31457280,
+          "streamingPrefix": "",
+          "assetPrefix": "Assets",
+          "assetBundle": {
+            "hashLength": 32
+          },
+          "texture": {
+            "hashLength": 8,
+            "subPrefix": "Assets/Textures"
+          }
+        },
+        "runtime": {
+          "colorSpace": "Linear",
+          "contextConfig": {
+            "contextType": 2,
+            "contextAttributes": {
+              "alpha": false,
+              "stencil": true,
+              "antialias": false,
+              "powerPreference": "high-performance"
+            },
+            "contextExt": {
+              "enableGLX": false,
+              "enableMetal": false
+            }
+          },
+          "usedTextureCompression": false,
+          "useDotnetRuntime": false,
+          "bootConfig": "player-connection-ip=192.168.1.6"
+        },
+        "develop": {
+          "hideTimeLogModal": true,
+          "enableDebugLog": false,
+          "enableRenderAnalysisLog": false,
+          "monitor": {
+            "showSuggestModal": true,
+            "enable": true,
+            "fps": 10,
+            "showResultAfterLaunch": true,
+            "duration": 30000
+          }
+        },
+        "sdk": {
+          "preloadWXFont": false
+        },
+        "wasmSplit": {
+          "subVersion": 0,
+          "pluginVersion": "",
+          "apiVersion": 0,
+          "redirBasePtr": 0
+        },
+        "unity": {
+          "useBrotliMT": false,
+          "unityHeapReservedMemory": 256,
+          "sendDataToPerfStream": false
+        },
+        "loadingPage": {
+          "using": true,
+          "hideAfterCallMain": true,
+          "totalLaunchTime": 7000,
+          "animationDuration": 100,
+          "designWidth": 0,
+          "designHeight": 0,
+          "scaleMode": "EXACT_FIT",
+          "visible": true,
+          "textConfig": {
+            "firstStartText": "首次加载请耐心等待",
+            "downloadingText": [
+              "正在加载资源"
+            ],
+            "compilingText": "编译中",
+            "initText": "初始化中",
+            "completeText": "开始游戏",
+            "textDuration": 1500,
+            "style": {
+              "bottom": 64,
+              "height": 24,
+              "width": 240,
+              "lineHeight": 24,
+              "color": "#ffffff",
+              "fontSize": 12
+            }
+          },
+          "barConfig": {
+            "style": {
+              "width": 240,
+              "height": 24,
+              "padding": 2,
+              "bottom": 64,
+              "backgroundColor": "#07C160"
+            }
+          },
+          "iconConfig": {
+            "visible": true,
+            "style": {
+              "width": 64,
+              "height": 23,
+              "bottom": 20
+            }
+          },
+          "materialConfig": {
+            "backgroundImage": "wx-game-kit/images/background.jpg",
+            "backgroundVideo": "",
+            "iconImage": "wx-game-kit/images/unity_logo.png"
+          }
+        }
+      }
+    },
+    "minigame/unity-namespace.js": {
+      "bytes": 9135,
+      "sha256": "e049d40157fae569fba3fa519a62f00b714b6d8de722250e57d32a88ec4628d1"
+    },
+    "minigame/texture-config.js": {
+      "bytes": 122,
+      "sha256": "7f7726142203ab208fd7a062af4bb04951ab8296d634b28dff7a63a65688e515"
+    }
+  },
+  "files": [
+    {
+      "path": "wx-wasm-obfuscation-markers.json",
+      "bytes": 111,
+      "sha256": "3782d0829885d53d33032839f80c596604b3524922b3456a777fc6bb2b914886",
+      "category": "converterMetadata"
+    },
+    {
+      "path": "wx-wasm-obfuscation-wasm.json",
+      "bytes": 85,
+      "sha256": "7b06429be2ada88e4a55702031d99e5b8cb23a0b5f48c4613a6c0e1f599bfa86",
+      "category": "converterMetadata"
+    },
+    {
+      "path": "minigame/check-version.js",
+      "bytes": 8264,
+      "sha256": "0cd6a4e91506b41a7d1cf1b87474e79685fe577ffe1e8c3f0b3b66f75c8e8242",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/events.js",
+      "bytes": 1545,
+      "sha256": "0e8d53bd4cd51e8833018558abf50a27e28c6294faf16da100142e7b27a41681",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/framework.js",
+      "bytes": 602361,
+      "sha256": "79c3e43ee28b32c342e01afb2e166aea7ce831401bc6afe9f180d4f265f66e22",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/game.js",
+      "bytes": 388,
+      "sha256": "fbe51da8ad629a2a4089b8457f86741afbea259550f08efcde399b46a82efc81",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/game.json",
+      "bytes": 663,
+      "sha256": "83876758190a570fc091530e7cd96b4826b65bdd69582c4a7a1b4d6c6d99ee47",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/plugin-config.js",
+      "bytes": 487,
+      "sha256": "00fc1c1d6765f328b5cea31de6aa093e493a78bb6c70fc1ff4f20f2f5b47d658",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/project.config.json",
+      "bytes": 1641,
+      "sha256": "163c4acde9b406ec90cdff371914054bb5031370f2cf77609d2d85537d77c14c",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/texture-config.js",
+      "bytes": 122,
+      "sha256": "7f7726142203ab208fd7a062af4bb04951ab8296d634b28dff7a63a65688e515",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-namespace.js",
+      "bytes": 9135,
+      "sha256": "e049d40157fae569fba3fa519a62f00b714b6d8de722250e57d32a88ec4628d1",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/weapp-adapter.js",
+      "bytes": 74701,
+      "sha256": "2823cce28ea12bcdc8739eb174bfc85ca85007d540c275630913b2c3a8931a45",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/webgl.wasm.symbols.unityweb",
+      "bytes": 6712388,
+      "sha256": "d1341d6ac59df3a0abee8c576f69393ebcdb6a54f4012b222af506e6bbd66174",
+      "category": "ignoredDevelopment"
+    },
+    {
+      "path": "minigame/webgl.wasm.symbols.unityweb.br",
+      "bytes": 1201520,
+      "sha256": "80d446972607e23cef65450497dcbdb231d6dc9b3fb2ee1efe59941a9929dd63",
+      "category": "ignoredDevelopment"
+    },
+    {
+      "path": "minigame/data-package/27ef056e8e94c74c.data.bin",
+      "bytes": 10259521,
+      "sha256": "80bfa22329e8d843110fdbc7adc36e7cd514ef809396f2485d448e1cc3eec919",
+      "category": "dataSubpackage"
+    },
+    {
+      "path": "minigame/data-package/game.js",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "category": "dataSubpackage"
+    },
+    {
+      "path": "minigame/images/background.jpg",
+      "bytes": 8917,
+      "sha256": "ee88b4672db843d57b164c5deeaf62e096e3bf91881bdba71a85dd980687db80",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/images/unity_logo.png",
+      "bytes": 1216,
+      "sha256": "34799ce1b7a341e39c6c6ea7fa439f170989f3ecc5d0cd3681573569b4b6d239",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/ad.js",
+      "bytes": 8884,
+      "sha256": "1dafdbe346ef838cd421f3ff887612bcb6c9a7d2f44c1cce26cf3e6e2f005ecd",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/authorize.js",
+      "bytes": 734,
+      "sha256": "36f6acce3576ef206fbd7ab7e41adc3613522c987bab8bd16344cef99ad25656",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/camera.js",
+      "bytes": 2958,
+      "sha256": "d745f848ef62da3a0a0052c518647301375437493b4e6e56422f570dd76ef09f",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/canvas-context.js",
+      "bytes": 330,
+      "sha256": "dfdc1d383529c529afd74d61eb3555ebce0303eae5dddf585c611b27fb783334",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/canvas.js",
+      "bytes": 829,
+      "sha256": "8e4a0fd95e0ab4c4935f58a6201e23468a8ec74c9e3efaeef36329397aef8af5",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/chat.js",
+      "bytes": 5058,
+      "sha256": "8cc33a6475217e9fe9fca8ca8a7078b235258defd0e1dd03bb05dbb25365f496",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/cloud.js",
+      "bytes": 8972,
+      "sha256": "7fa5ff8c105a7b45efbc97a288eb7c82470d8c8f255bff46ae956dfc313d7d52",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/conf.js",
+      "bytes": 50,
+      "sha256": "b1dd63338c3f2689ae3077902a39f3720d45e40db163e4f1979cde4f10f03d36",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/file-info.js",
+      "bytes": 1574,
+      "sha256": "f0db1cc7c28a00bf1647325d2ade29f9175c3889d97e58a9f4cf5762b2162c4d",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/fix.js",
+      "bytes": 2776,
+      "sha256": "221fbd407c603fed4592ca6df54a4b696ce05eaff97c515caf78bb38fa60aadb",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/fs.js",
+      "bytes": 16218,
+      "sha256": "d28ff7791372fcdf6ab40c1390131d57b256625e7b7288ca5aa7e3bbc6e95d08",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/game-club.js",
+      "bytes": 2503,
+      "sha256": "67c3a4032fe27b02e515455858c9cab59d1c2a8142bd7c060d45f135cda16c90",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/game-recorder.js",
+      "bytes": 3166,
+      "sha256": "7ae459dd5ac89586b8c595b50b1d525312cba0381297132eff0ed821cc9cb8ba",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/index.js",
+      "bytes": 3016,
+      "sha256": "e1fd0f0b10d50c6810749fca34240a0048ce25ccb509f34e36fe3dd5c5952880",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/logger.js",
+      "bytes": 620,
+      "sha256": "7d765a2c857a05424d08fc4cca83ba32393558f79fbc46c653a98bf440b03013",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/module-helper.js",
+      "bytes": 355,
+      "sha256": "5be6623e72561c69479b279dbb423b09e70041c914a465d9ff2837d03cb8e913",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/open-data.js",
+      "bytes": 7648,
+      "sha256": "40848eeddcfaa064c65c269640a438e86ffa244411806a55d7d6311d8cf2b8a9",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/recorder.js",
+      "bytes": 4469,
+      "sha256": "eaba87090f60fb22bb59bf1e82dd16a5aae134b2e9dc08c403f79c61652b51cf",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/resType.js",
+      "bytes": 30137,
+      "sha256": "e2135586c03404792b961ea032e53d7000f552a4b61cb066896d149b13b6d2cf",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/resTypeOther.js",
+      "bytes": 2293,
+      "sha256": "af5e7538fad8f6640239322cdfc7a6c5181995551cd7a6772b8311b2df55b247",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/response.js",
+      "bytes": 1891,
+      "sha256": "9bf4b44ef758ec8917aac3a1827de70f27bacc881849bf985cafaab313216304",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/sdk.js",
+      "bytes": 17209,
+      "sha256": "8377aca08a51213a937cd6fe0b49837dccaa607e1d73dd1c955d7181324811f1",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/share.js",
+      "bytes": 808,
+      "sha256": "d97cc99e4cb4d86a2b55c0a0bcc0f4a331cd64a582c24b11c61161843dbf16c4",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/storage.js",
+      "bytes": 4285,
+      "sha256": "17bdfc50d2aef3f61ad34a94dadbb3989a96f4fb148713315c464261c6291948",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/texture.js",
+      "bytes": 11059,
+      "sha256": "f353d9867cf476771572b65fe24a4bd99eb026f721ac98f9a37e58eaa4b9c7a0",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/upload-file.js",
+      "bytes": 2657,
+      "sha256": "3dbfd0ea7257b5c9e7191fd27f9783d86ecfec4e7d9220ebc4c9cf8d6ec4c3d4",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/userinfo.js",
+      "bytes": 2922,
+      "sha256": "8c9373e5f77ee9b64b08e643e81bc45344d2b57e3aa78c582d2c0c53e099f06c",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/util.js",
+      "bytes": 6407,
+      "sha256": "a54a33bb6894e642d3cd36f79c506c8a827c51bbdd56f61f0e230aaf1523f24f",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/utils.js",
+      "bytes": 13273,
+      "sha256": "96bfd23dbd18b840fad664c3e1c5263cb11674c4e0cadc7511637ae166a61c32",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/video.js",
+      "bytes": 2552,
+      "sha256": "b2d156cb1b437508d55bf8a32a9096f6d370ddf196f63bf5113d9c4597e2e128",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/TCPSocket/index.js",
+      "bytes": 5369,
+      "sha256": "03616ad9e25e19aede3e7256e894e5b12c6847aec2fc2002b93bf44c8e439852",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/UDPSocket/index.js",
+      "bytes": 6255,
+      "sha256": "681a1bfdabbdc65ef8c4e8ef389b2844fd3f9a457ea1876c9c19a0b18620fae3",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/audio/common.js",
+      "bytes": 2230,
+      "sha256": "daebe0c943184912dbbdfb9abd32fe58cfdfc2fc502a9df869e44b5cf617dc10",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/audio/const.js",
+      "bytes": 231,
+      "sha256": "31a941dae51b6e28bd78520284ce896dae4307f91e1c70ea2311826e4fcf79b9",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/audio/index.js",
+      "bytes": 184,
+      "sha256": "596885e8def00ca4cbc47421b94d4a9e1d9d8f666c0444733ada04a33f0b27b1",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/audio/inner-audio.js",
+      "bytes": 12247,
+      "sha256": "41657bb73852f50f7e996d663ce1184fea4b4c5819fec459680db52152588425",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/audio/store.js",
+      "bytes": 659,
+      "sha256": "d52bb7e2ed9de12b8182d48341e15fddd9c36e2f42484c878401206e90624dc7",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/audio/unity-audio.js",
+      "bytes": 47093,
+      "sha256": "a3a17656bcf86a851287e60f3cbe52119b9c413c94ece1ee11ad052540fcf648",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/audio/utils.js",
+      "bytes": 2059,
+      "sha256": "45d4cc6d39e17301bacf4b00cc8f79491cf5eb6e3a5997493324870e5a66ad98",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/bluetooth/index.js",
+      "bytes": 1288,
+      "sha256": "1f664af1d27a75db3a306a1297508584cf4080fc9000d5fb5db67d4195dea09f",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/font/fix-cmap.js",
+      "bytes": 2239,
+      "sha256": "c56997b41d07c3c09dd1fb222314533c42a3b1fe3878346adb0b1b378bf280bd",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/font/index.js",
+      "bytes": 7025,
+      "sha256": "4cf142ac29ce039b770ab59c007b8831e0994870f42b64e04a9f1fd42a6a57ee",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/font/read-metrics.js",
+      "bytes": 1352,
+      "sha256": "1d6e8c0adcda57d1dbca8c2cec56914dc166141ef669d96a8d182b0501d079b7",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/font/split-sc.js",
+      "bytes": 4615,
+      "sha256": "33f2ae12164e594d13558b28be20a37d148bc591ba05fa6a9e7943bb935be8a1",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/font/util.js",
+      "bytes": 462,
+      "sha256": "e49657878099a688efaea330fb913a1d174c4523a8a25ab67d4206ee7aba0baa",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/gyroscope/index.js",
+      "bytes": 2549,
+      "sha256": "a335e1885729ecd6ee5a4aee1fac32822dc23f8c03c40aab5bb89fcbd7f92d12",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/mobileKeyboard/index.js",
+      "bytes": 4273,
+      "sha256": "fff32a092621032170bd2ef8f92bf95d0a2607a239634e659e6b9bee6f01be0b",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/touch/index.js",
+      "bytes": 2301,
+      "sha256": "a5917a61534de7bc2f5224a9c9402863a264cf6bd2106d5536eb6018299de53f",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/unity-sdk/video/index.js",
+      "bytes": 23528,
+      "sha256": "de109cc788e8b94020aaa9bc48a8fe38565570962a70791f622e2cc9b2381ff8",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wasmcode/5946353b8bb46354.wasm.br",
+      "bytes": 6614487,
+      "sha256": "22eccda8e592a96d311c41452fddcc3615722278cc4ddbc6b84cfcaa176ef362",
+      "category": "wasmCodeSubpackage"
+    },
+    {
+      "path": "minigame/wasmcode/game.js",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "category": "wasmCodeSubpackage"
+    },
+    {
+      "path": "minigame/workers/response/index.js",
+      "bytes": 2203,
+      "sha256": "095fe2b7d7252ccd9bd5da0de81143f730a50aea25b1ceb32d796eca1ef1f028",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/check-version.js",
+      "bytes": 8395,
+      "sha256": "e3c976b8d27f094d19a0be41edb618c1834218f8e4331302bf8661844ffb8d77",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/config.json",
+      "bytes": 3183,
+      "sha256": "360542dff8f65fb6a749c23d796876bce9fec70750f51519b6ea2ad822c97550",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/index.js",
+      "bytes": 239,
+      "sha256": "1f0b76deb3831bab35c8946dfb4a9b58f2ebe0065f53444db3c26746a8a8cbf5",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/init.js",
+      "bytes": 2736,
+      "sha256": "20d11768927933b0df1e6777daffd997c4d222a1531cc2b13c933cfefc466ead",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/loader-config.js",
+      "bytes": 138,
+      "sha256": "94e6d989fe42ea2cb28ed827c9e7c1a5860732b5f987abc33781b4a7aebd02ad",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/module-loader.js",
+      "bytes": 224,
+      "sha256": "511b90eee04156d2832f4c6cdd5491bd37d04b2d18b8f3c0c560b08a5a4b8ab1",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/multithread-config.js",
+      "bytes": 3670,
+      "sha256": "c84a03bdfb10525d16db89af850b4677c04c48c8c851eea5c8a1c2cb7d034be0",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/plugin.js",
+      "bytes": 574,
+      "sha256": "55875bc5fed530af89036bece953e68c08a63afc838434731126fcd817911647",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/texture-config.js",
+      "bytes": 202,
+      "sha256": "ed642b21f0306a7b73b1137b2292ad923d9041b145b48f69aaba5b0349aef2b6",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/weapp-adapter.js",
+      "bytes": 62651,
+      "sha256": "2b53e297ebd70b722d655b424ec9f3ea951a427127cbbe8119a8374784d24a54",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/custom/bind-events.js",
+      "bytes": 3300,
+      "sha256": "96dba11ffcf3ec716413626b67f6e94dc93bc18e5f5157bac338d14e06e9a455",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/custom/custom-instance.js",
+      "bytes": 699,
+      "sha256": "d741b8c9ca5f819800928e4d04f413c9e63190b2e04c98f00838229d80766aa5",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/custom/handlers.js",
+      "bytes": 1835,
+      "sha256": "6578c07404d96af10ce483b46542b761158251faa2952472b914c68320b1a351",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/custom/index.js",
+      "bytes": 73,
+      "sha256": "3a4595cbfb04b957bc368b4f65c877a550f07d072c24dadbcbe2e1aed33e497e",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/images/background.jpg",
+      "bytes": 8917,
+      "sha256": "ee88b4672db843d57b164c5deeaf62e096e3bf91881bdba71a85dd980687db80",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/images/unity_logo.png",
+      "bytes": 1216,
+      "sha256": "34799ce1b7a341e39c6c6ea7fa439f170989f3ecc5d0cd3681573569b4b6d239",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/ad.js",
+      "bytes": 8884,
+      "sha256": "1dafdbe346ef838cd421f3ff887612bcb6c9a7d2f44c1cce26cf3e6e2f005ecd",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/authorize.js",
+      "bytes": 734,
+      "sha256": "36f6acce3576ef206fbd7ab7e41adc3613522c987bab8bd16344cef99ad25656",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/camera.js",
+      "bytes": 2958,
+      "sha256": "d745f848ef62da3a0a0052c518647301375437493b4e6e56422f570dd76ef09f",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/canvas-context.js",
+      "bytes": 330,
+      "sha256": "dfdc1d383529c529afd74d61eb3555ebce0303eae5dddf585c611b27fb783334",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/canvas.js",
+      "bytes": 829,
+      "sha256": "8e4a0fd95e0ab4c4935f58a6201e23468a8ec74c9e3efaeef36329397aef8af5",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/chat.js",
+      "bytes": 5058,
+      "sha256": "8cc33a6475217e9fe9fca8ca8a7078b235258defd0e1dd03bb05dbb25365f496",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/cloud.js",
+      "bytes": 8972,
+      "sha256": "7fa5ff8c105a7b45efbc97a288eb7c82470d8c8f255bff46ae956dfc313d7d52",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/conf.js",
+      "bytes": 50,
+      "sha256": "b1dd63338c3f2689ae3077902a39f3720d45e40db163e4f1979cde4f10f03d36",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/file-info.js",
+      "bytes": 1493,
+      "sha256": "0497ad5cefd6bee6523399409bb7046eb2c5241cba4d0e1e9ea1f02a3880edbe",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/fix.js",
+      "bytes": 2776,
+      "sha256": "221fbd407c603fed4592ca6df54a4b696ce05eaff97c515caf78bb38fa60aadb",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/fs.js",
+      "bytes": 16218,
+      "sha256": "d28ff7791372fcdf6ab40c1390131d57b256625e7b7288ca5aa7e3bbc6e95d08",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/game-club.js",
+      "bytes": 2503,
+      "sha256": "67c3a4032fe27b02e515455858c9cab59d1c2a8142bd7c060d45f135cda16c90",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/game-recorder.js",
+      "bytes": 3166,
+      "sha256": "7ae459dd5ac89586b8c595b50b1d525312cba0381297132eff0ed821cc9cb8ba",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/index.js",
+      "bytes": 2874,
+      "sha256": "945e77f315ab9ad72e76e48184a7bb39d8f092bdc7adb4472e3b8ce8abd1bc90",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/logger.js",
+      "bytes": 392,
+      "sha256": "f9aba57eecad320b2e0736ac34872fc71ec1c42d7c284f7ad152f79a70aaf277",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/module-helper.js",
+      "bytes": 361,
+      "sha256": "4cf4f7ea6cf9ee09a2fb65ddedc788aee54146ff317395518bb4b4e218f2314e",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/open-data.js",
+      "bytes": 6747,
+      "sha256": "ae41e4f136de7a3ef1e5d800e5471b053da2fa109537787b007968f7c998ad76",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/recorder.js",
+      "bytes": 4469,
+      "sha256": "eaba87090f60fb22bb59bf1e82dd16a5aae134b2e9dc08c403f79c61652b51cf",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/resType.js",
+      "bytes": 26701,
+      "sha256": "2f1c0c3f8cec340309346f5f1ab9010681dee9af64ab7a7ae5eabd0f256d1dd5",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/resTypeOther.js",
+      "bytes": 2137,
+      "sha256": "0d0a8cdfaa91b1a9071206b8db3fb5c898b6eda95ec2f747e02f0ff05d9d5ba5",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/response.js",
+      "bytes": 1891,
+      "sha256": "9bf4b44ef758ec8917aac3a1827de70f27bacc881849bf985cafaab313216304",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/sdk.js",
+      "bytes": 150876,
+      "sha256": "823c7d40d827d15db6d1fe70f8ab471a51d8312cefd1f82da3e65d7ad37dd7b6",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/share.js",
+      "bytes": 808,
+      "sha256": "d97cc99e4cb4d86a2b55c0a0bcc0f4a331cd64a582c24b11c61161843dbf16c4",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/storage.js",
+      "bytes": 3535,
+      "sha256": "714fb2590f81b7b26c355c0694923bb0f56004d7fc9d5b5aff53f414bd5535bb",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/texture.js",
+      "bytes": 10076,
+      "sha256": "f1cbfb6845ba166614a3349bac2756faa540ebc5aee5fc0366081e01ab7541c9",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/upload-file.js",
+      "bytes": 2657,
+      "sha256": "3dbfd0ea7257b5c9e7191fd27f9783d86ecfec4e7d9220ebc4c9cf8d6ec4c3d4",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/userinfo.js",
+      "bytes": 2922,
+      "sha256": "8c9373e5f77ee9b64b08e643e81bc45344d2b57e3aa78c582d2c0c53e099f06c",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/util.js",
+      "bytes": 5299,
+      "sha256": "8051ef818537adfd76a9b4765e1e952350e9afce23b7258fed4e0c20399a88b8",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/utils.js",
+      "bytes": 11930,
+      "sha256": "fd6fea670f76853a7698fa22320be57e73da45450538a2e924e4968a682458c3",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/video.js",
+      "bytes": 2775,
+      "sha256": "3cbf64096aa090e5e101bd83da309fd859e0b1e8c8e66bd7bdd335c260bc81dc",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/TCPSocket/index.js",
+      "bytes": 107,
+      "sha256": "5040fe94a26c48afbb179554faf06d33160023380087e6b8ca178c06e10edab6",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/TCPSocket/main.js",
+      "bytes": 5050,
+      "sha256": "e79032da0e6c9dfb12329547a2a7ba69572b1312d0a0b2cd9e51462072840a52",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/UDPSocket/index.js",
+      "bytes": 107,
+      "sha256": "5040fe94a26c48afbb179554faf06d33160023380087e6b8ca178c06e10edab6",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/UDPSocket/main.js",
+      "bytes": 11076,
+      "sha256": "2ec66c51c174876f957947be53ae7e02b075384707250a6ecefcffe7e82e5129",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/audio/common.js",
+      "bytes": 2071,
+      "sha256": "68ef961c4b4f335b931f8b30d252c5ee53c0586e565c5317c31a1ec360513809",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/audio/const.js",
+      "bytes": 231,
+      "sha256": "31a941dae51b6e28bd78520284ce896dae4307f91e1c70ea2311826e4fcf79b9",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/audio/download.js",
+      "bytes": 3701,
+      "sha256": "7f00974da6c98e566c97170c25585af3fdd885c236266825c1fee3de5f71bffe",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/audio/index.js",
+      "bytes": 179,
+      "sha256": "ff7a241aa4948dad342a8ffb88ba6d5cb14dd1162394564c0f171c13046a064f",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/audio/inner-audio.js",
+      "bytes": 6976,
+      "sha256": "964678121aac0e8a2608ad10366ce185ad021afdce15d87c13d964a6975b9abf",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/audio/store.js",
+      "bytes": 659,
+      "sha256": "d52bb7e2ed9de12b8182d48341e15fddd9c36e2f42484c878401206e90624dc7",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/audio/unity-audio.js",
+      "bytes": 39020,
+      "sha256": "f3431bb533ad029d7dad9a309d22048a8429952f1b212c81f16a48d3f550b1d5",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/audio/utils.js",
+      "bytes": 1508,
+      "sha256": "62f0451d6436f312e6404cc5899e1f8ac11fd4d86f36f0548284ab9ccf981fb1",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/bluetooth/index.js",
+      "bytes": 1318,
+      "sha256": "d47ab4239de34214cac55a41be208652cf2a93836a5f3b6491461f441f9daae5",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/font/fix-cmap.js",
+      "bytes": 2203,
+      "sha256": "d722b848790de33349b68e7718552bfc86ad8cc85c0b2af00fa9f0a67ad48fad",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/font/index.js",
+      "bytes": 5688,
+      "sha256": "698960e53fc12aa507dba741377850638f848beee39cdf1d4fefd32ad74be29a",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/font/read-metrics.js",
+      "bytes": 1352,
+      "sha256": "1d6e8c0adcda57d1dbca8c2cec56914dc166141ef669d96a8d182b0501d079b7",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/font/split-sc.js",
+      "bytes": 4588,
+      "sha256": "3ead85713da9adf7bb4df262d2a6c6236ffe3587b46876a8f40db983bc654034",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/font/util.js",
+      "bytes": 462,
+      "sha256": "e49657878099a688efaea330fb913a1d174c4523a8a25ab67d4206ee7aba0baa",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/gyroscope/index.js",
+      "bytes": 2591,
+      "sha256": "ab50649e10363e0f854dcdb9410d2512280977ea788d20da45b3a8d398157994",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/mobileKeyboard/index.js",
+      "bytes": 4273,
+      "sha256": "fff32a092621032170bd2ef8f92bf95d0a2607a239634e659e6b9bee6f01be0b",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/touch/index.js",
+      "bytes": 2313,
+      "sha256": "302c23126ca67d6beb3c66407dd5f270eaf04b00da8012ec30e06f9d4f93acf7",
+      "category": "mainPackage"
+    },
+    {
+      "path": "minigame/wx-game-kit/wx-wasm-sdk/video/index.js",
+      "bytes": 16189,
+      "sha256": "270b1666b620d6cd4a06cfe84c4565ded222a9957527a248f22d975668839c89",
+      "category": "mainPackage"
+    },
+    {
+      "path": "webgl/27ef056e8e94c74c.data.bin",
+      "bytes": 10259521,
+      "sha256": "80bfa22329e8d843110fdbc7adc36e7cd514ef809396f2485d448e1cc3eec919",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/5946353b8bb46354.wasm.br",
+      "bytes": 6614487,
+      "sha256": "22eccda8e592a96d311c41452fddcc3615722278cc4ddbc6b84cfcaa176ef362",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/index.html",
+      "bytes": 29164,
+      "sha256": "865c28ee6a29ceb72d049255097a338918cc95e1b575a978bb29bc9bb28579cb",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/webgl.wasm.symbols.unityweb.br",
+      "bytes": 1201520,
+      "sha256": "80d446972607e23cef65450497dcbdb231d6dc9b3fb2ee1efe59941a9929dd63",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/Build/webgl.data",
+      "bytes": 10259521,
+      "sha256": "80bfa22329e8d843110fdbc7adc36e7cd514ef809396f2485d448e1cc3eec919",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/Build/webgl.framework.js",
+      "bytes": 606914,
+      "sha256": "7f3f86cee3101d49dd572dd81aaf4586e7fd8d81f10d42ad60c70eb08b8e6d18",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/Build/webgl.loader.js",
+      "bytes": 13660,
+      "sha256": "14fd36819c598501dd36608092539aaf35481859d876950372228a32b92546aa",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/Build/webgl.symbols.json",
+      "bytes": 6712388,
+      "sha256": "d1341d6ac59df3a0abee8c576f69393ebcdb6a54f4012b222af506e6bbd66174",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/Build/webgl.wasm",
+      "bytes": 29620641,
+      "sha256": "342a9f996ea5c565be768dab5aef1c4a67a7c2f85b436191f866b55d8a27602b",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/StreamingAssets/yoo/Spaceport/OutputCache",
+      "bytes": 4368,
+      "sha256": "339c26f6343af23c6a8153816f6019b066a52117f7d952b2bb4cc117d118d0d4",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/StreamingAssets/yoo/Spaceport/OutputCache.manifest",
+      "bytes": 158,
+      "sha256": "a5cec28bdb583495ae101c9f27d9d954fba6aac2ee66fda6905a6a6869df1806",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/StreamingAssets/yoo/Spaceport/Spaceport.version",
+      "bytes": 2,
+      "sha256": "3bfc269594ef649228e9a74bab00f042efc91d5acc6fbee31a382e80d42388fe",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/StreamingAssets/yoo/Spaceport/Spaceport_v1.bytes",
+      "bytes": 500,
+      "sha256": "06fc589e211b5091887485d7855406bc38b43eb1b5337e2ca63c71326844454f",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/StreamingAssets/yoo/Spaceport/Spaceport_v1.hash",
+      "bytes": 8,
+      "sha256": "2efa4ddf3daa685bf37dbf7f230161183ff3fa4c28791586300557c41a140d78",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/StreamingAssets/yoo/Spaceport/Spaceport_v1.report",
+      "bytes": 6580,
+      "sha256": "3f58e74eeeec18ce02b75bae2ce8618e2ce8c8bb68d5814477749b75546eef36",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/StreamingAssets/yoo/Spaceport/cdc4bd1eade36720972a0416e538a39c.bundle",
+      "bytes": 29472,
+      "sha256": "7addb88f802002b99eb34c1fd916979b863d2ad19accf3ed85ddbef34c1efae2",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/TemplateData/MemoryProfiler.png",
+      "bytes": 665,
+      "sha256": "0ce87be20d0c24ab6cb73b57de2004da261cc2a641e69319c6ae3fe11fc85483",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/TemplateData/favicon.ico",
+      "bytes": 2305,
+      "sha256": "9c13beb90ee8f70580d52a21d5233970d1c89e71e4a34a462c22610941c3c77f",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/TemplateData/fullscreen-button.png",
+      "bytes": 175,
+      "sha256": "21221581673a54b8139d408d4a3f8d2b879e86827d4b6fc53b995ff7a99ee3e9",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/TemplateData/progress-bar-empty-dark.png",
+      "bytes": 96,
+      "sha256": "bbee7131afe8a3365906240d89184dc86234c119467f390bc4bc6802328fdb4d",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/TemplateData/progress-bar-empty-light.png",
+      "bytes": 109,
+      "sha256": "143696c060ad43d6c30f19ff5f49000927a139a2a1e4c9f45fafaa2b90d7d2be",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/TemplateData/progress-bar-full-dark.png",
+      "bytes": 74,
+      "sha256": "3306a6244dcb3926fca38a28e3ced589df8ff1beed955eb17c0bbf01c918bc62",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/TemplateData/progress-bar-full-light.png",
+      "bytes": 84,
+      "sha256": "12395ea785480c5cdf12fade6e6cbf49666d5bb1cef7240c113dbcba6bdc5c87",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/TemplateData/style.css",
+      "bytes": 1468,
+      "sha256": "e8f921fba47cd09e8e752c1dd99305feebfed8f0f04d69e61877b45c6eed6414",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/TemplateData/tuanjie-logo-dark.png",
+      "bytes": 3042,
+      "sha256": "c1b72d26c096487dabc948b54bc203f8dac7ed4e3f5733918798e858acb4b159",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/TemplateData/tuanjie-logo-light.png",
+      "bytes": 3077,
+      "sha256": "002990aea0d946833cadc1519d5b7e50a4570bd537a0517dd79a59d3eec84da7",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/TemplateData/webgl-logo.png",
+      "bytes": 2947,
+      "sha256": "b30c3af2a4538c6edf5f2411953760641dfa257f2a4cc5b88d671aa243b1f12f",
+      "category": "webglStaging"
+    },
+    {
+      "path": "webgl/TemplateData/webmemd-icon.png",
+      "bytes": 1670,
+      "sha256": "c56f5494640cedda273aad38d58e6ab9da625d5b3f4d875c0ff92c6192a569c2",
+      "category": "webglStaging"
+    }
+  ]
+}
