@@ -64,6 +64,16 @@ def classify_minigame(relative, policy):
     return "mainPackage"
 
 
+def compression_candidates(root, policy):
+    """YooAsset names bundles by content hash; follow the lock rather than a stale literal."""
+    yoo_export = policy["yooAssetExport"].rstrip("/")
+    yoo_bundles = [name for name in policy["requiredYooArtifacts"] if name.endswith(".bundle")]
+    rows = [("yooAssetVersion", yoo_export + "/Spaceport_v1.bytes", None)]
+    rows += [("yooAssetBundle" if index == 0 else "yooAssetBundle:" + name, yoo_export + "/" + name, None)
+             for index, name in enumerate(yoo_bundles)]
+    return [row for row in rows if (root / row[1]).is_file()]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", required=True)
@@ -156,9 +166,7 @@ def main(argv=None):
         ("wasm", "webgl/Build/webgl.wasm", next((f["path"] for f in files if f["path"].startswith("minigame/wasmcode/") and f["path"].endswith(".wasm.br")), None)),
         ("frameworkJs", "webgl/Build/webgl.framework.js", None),
         ("data", "webgl/Build/webgl.data", None),
-        ("yooAssetBundle", "webgl/StreamingAssets/yoo/Spaceport/c58e4f4feccb30ac5df48a3248b62824.bundle", None),
-        ("yooAssetVersion", "webgl/StreamingAssets/yoo/Spaceport/Spaceport_v1.bytes", None),
-    ]
+    ] + compression_candidates(root, policy)
     compression = []
     for label, rel, deployed in candidates:
         path = root / rel

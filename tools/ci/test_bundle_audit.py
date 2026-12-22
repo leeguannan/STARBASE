@@ -57,6 +57,19 @@ class BundleAuditTests(unittest.TestCase):
             self.assertTrue(result["checks"]["yooAssetSourceMatchesExport"])
             self.assertEqual(len([f for f in result["files"] if f["sha256"]]), 8)
 
+    def test_compression_estimates_follow_the_content_addressed_yoo_bundle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "export"
+            bundle = root / "webgl/StreamingAssets/yoo/Spaceport/0123456789abcdef.bundle"
+            bundle.parent.mkdir(parents=True)
+            bundle.write_bytes(b"yoo-bundle")
+            (bundle.parent / "Spaceport_v1.bytes").write_bytes(b"1")
+            policy = {"requiredYooArtifacts": ["Spaceport_v1.bytes", "0123456789abcdef.bundle"], "yooAssetExport": "webgl/StreamingAssets/yoo/Spaceport"}
+            self.assertEqual(audit.compression_candidates(root, policy), [
+                ("yooAssetVersion", "webgl/StreamingAssets/yoo/Spaceport/Spaceport_v1.bytes", None),
+                ("yooAssetBundle", "webgl/StreamingAssets/yoo/Spaceport/0123456789abcdef.bundle", None),
+            ])
+
 
 if __name__ == "__main__":
     unittest.main()
