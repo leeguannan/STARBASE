@@ -145,7 +145,7 @@ namespace Starbase.Presentation.HUD
             Image reflectionB = Panel(_flightRoot.transform, "SeaGlintB", WithAlpha(_cyan, 0.045f));
             At(reflectionB.rectTransform, 250f, 1150f, 580f, 2f);
             TextMeshProUGUI shipCaption = Text(_flightRoot.transform, "DroneShipCaption", font, small - 5f, _muted, TextAlignmentOptions.Center,
-                "AUTONOMOUS DRONE SHIP  //  LANDING TARGET LZ-07", false);
+                "自主无人回收船  //  着陆目标 LZ-07", false);
             At(shipCaption.rectTransform, pad, 1242f, width - 2f * pad, 28f);
             Image hull = Panel(_flightRoot.transform, "DroneShipHull", WithAlpha(_disabled, 0.94f));
             At(hull.rectTransform, 104f, 1290f, 872f, 92f);
@@ -167,27 +167,27 @@ namespace Starbase.Presentation.HUD
             Image topRail = Panel(top.transform, "RecoveryCyanRail", _cyan);
             TopStretch(topRail.rectTransform, 0f, 5f, 0f, 0f);
             TextMeshProUGUI title = Text(top.transform, "RecoveryTitle", font, small + 1f, _amber, TextAlignmentOptions.Left,
-                "PRECISION RECOVERY  //  BOOSTER RETURN", true);
+                "精准回收  //  助推器返航", true);
             At(title.rectTransform, pad, 22f, width - 2f * pad, 36f);
             TextMeshProUGUI guidance = Text(top.transform, "GuidanceStatus", font, small - 3f, _muted, TextAlignmentOptions.Left,
-                "AUTONOMOUS GUIDANCE ONLINE  //  DRONESHIP LOCK ACQUIRED", false);
+                "自主制导在线  //  已锁定无人回收船", false);
             At(guidance.rectTransform, pad, 62f, width - 2f * pad, 28f);
-            _altitudeLabel = Text(top.transform, "RecoveryAltitude", font, (float)h.ValueFontSize + 22f, _hudText, TextAlignmentOptions.Left, "5000.0 M AGL", true);
+            _altitudeLabel = Text(top.transform, "RecoveryAltitude", font, (float)h.ValueFontSize + 22f, _hudText, TextAlignmentOptions.Left, "5000.0 m 离地高度", true);
             At(_altitudeLabel.rectTransform, pad, 96f, 540f, 96f);
-            _velocityLabel = Text(top.transform, "RecoveryVelocity", font, (float)h.ValueFontSize + 2f, _cyan, TextAlignmentOptions.Right, "V/S 180.0 M/S", true);
+            _velocityLabel = Text(top.transform, "RecoveryVelocity", font, (float)h.ValueFontSize + 2f, _cyan, TextAlignmentOptions.Right, "垂速 180.0 m/s", true);
             At(_velocityLabel.rectTransform, 536f, 116f, width - pad - 536f, 62f);
-            _stageLabel = Text(top.transform, "RecoveryStage", font, small + 4f, _cyan, TextAlignmentOptions.Left, "01  REENTRY COAST", true);
+            _stageLabel = Text(top.transform, "RecoveryStage", font, small + 4f, _cyan, TextAlignmentOptions.Left, "01  再入滑行", true);
             At(_stageLabel.rectTransform, pad, 196f, width - 2f * pad, 40f);
             TextMeshProUGUI scaleCaption = Text(top.transform, "RecoveryScaleCaption", font, small - 4f, _muted, TextAlignmentOptions.Left,
-                "LIVE GUIDANCE  //  ALTITUDE ABOVE THE DECK  //  FIN / PROPELLANT TELEMETRY", false);
+                "实时制导  //  距甲板高度  //  舵面 / 推进剂遥测", false);
             At(scaleCaption.rectTransform, pad, 244f, width - 2f * pad, 28f);
 
             Image alignment = Panel(_flightRoot.transform, "LateralAlignmentPanel", WithAlpha(background, 0.72f));
             At(alignment.rectTransform, pad, 326f, width - 2f * pad, 136f);
-            _lateralLabel = Text(alignment.transform, "LateralGuidance", font, small - 2f, _amber, TextAlignmentOptions.Left, "LATERAL ALIGNMENT", true);
+            _lateralLabel = Text(alignment.transform, "LateralGuidance", font, small - 2f, _amber, TextAlignmentOptions.Left, "横向对准", true);
             At(_lateralLabel.rectTransform, 18f, 9f, width - 2f * pad - 36f, 28f);
             TextMeshProUGUI centreCaption = Text(alignment.transform, "CentreCaption", font, small - 5f, _muted, TextAlignmentOptions.Right,
-                "DRAG RIGHT TO MOVE THE TARGET MARKER OVER CENTRE", false);
+                "在右侧拖动，使目标标记移回中心", false);
             centreCaption.alignment = TextAlignmentOptions.Left;
             At(centreCaption.rectTransform, 18f, 39f, width - 2f * pad - 36f, 24f);
             Image lateralTrack = Panel(alignment.transform, "LateralAlignmentTrack", WithAlpha(_disabled, 0.9f));
@@ -207,10 +207,10 @@ namespace Starbase.Presentation.HUD
             marker.anchorMin = new Vector2(0.5f, 0.5f); marker.anchorMax = new Vector2(0.5f, 0.5f);
             marker.pivot = new Vector2(0.5f, 0.5f); marker.sizeDelta = new Vector2(18f, 40f); marker.anchoredPosition = Vector2.zero;
             TextMeshProUGUI spanCaption = Text(alignment.transform, "SplashLimitCaption", font, small - 5f, _muted, TextAlignmentOptions.Left,
-                "-30 M  //  SPLASH BOUNDARY", false);
+                "-30 m  //  溅落边界", false);
             At(spanCaption.rectTransform, 22f, 106f, 400f, 24f);
             TextMeshProUGUI targetCaption = Text(alignment.transform, "TargetOffsetCaption", font, small - 5f, _green, TextAlignmentOptions.Right,
-                "GREEN: NOMINAL OFFSET WINDOW  //  +30 M", false);
+                "绿色：正常偏差窗口  //  +30 m", false);
             At(targetCaption.rectTransform, 520f, 106f, width - 2f * pad - 542f, 24f);
 
             // The deck image is the steering surface; nested buttons consume their own pointer gestures first.
@@ -218,7 +218,7 @@ namespace Starbase.Presentation.HUD
             BottomStretch(bottom.rectTransform, DeckHeight, 0f, 0f, 0f);
             Image bottomRail = Panel(bottom.transform, "RecoveryControlRail", _cyan);
             TopStretch(bottomRail.rectTransform, 0f, 4f, 0f, 0f);
-            _gateLabel = Text(bottom.transform, "RecoveryGuidancePrompt", font, small + 1f, _amber, TextAlignmentOptions.Left, "GUIDANCE STARTING", true);
+            _gateLabel = Text(bottom.transform, "RecoveryGuidancePrompt", font, small + 1f, _amber, TextAlignmentOptions.Left, "制导启动中", true);
             At(_gateLabel.rectTransform, pad + 4f, 16f, width - 2f * pad - 8f, 38f);
             _fuelLabel = Text(bottom.transform, "PropellantReadout", font, small - 1f, _cyan, TextAlignmentOptions.Right, "", true);
             At(_fuelLabel.rectTransform, pad + 4f, 54f, width - 2f * pad - 8f, 32f);
@@ -229,7 +229,7 @@ namespace Starbase.Presentation.HUD
             fuelRect.anchorMin = new Vector2(0f, 0f); fuelRect.anchorMax = new Vector2(1f, 1f);
             fuelRect.offsetMin = Vector2.zero; fuelRect.offsetMax = Vector2.zero;
             TextMeshProUGUI burnHint = Text(bottom.transform, "BurnGuidanceHint", font, small - 3f, _hudText, TextAlignmentOptions.Center,
-                "COAST UNTIL THE BURN GATE  //  HOLD THE THRUSTER TO BRAKE  //  RELEASE TO TRIM SPEED", false);
+                "滑行至点火窗口  //  按住推进器减速  //  松开微调速度", false);
             At(burnHint.rectTransform, pad + 4f, 134f, width - 2f * pad - 8f, 30f);
             _gimbalLabel = Text(bottom.transform, "FinGimbalReadout", font, small - 1f, _cyan, TextAlignmentOptions.Center, "", true);
             At(_gimbalLabel.rectTransform, pad + 4f, 172f, width - 2f * pad - 8f, 34f);
@@ -249,11 +249,11 @@ namespace Starbase.Presentation.HUD
             At(_primaryImage.rectTransform, pad + 92f, 286f, width - 2f * pad - 184f, 112f);
             _primaryImage.raycastTarget = true;
             TextMeshProUGUI primaryCaption = Text(_primaryImage.transform, "RecoveryThrusterCaption", font, (float)h.ButtonFontSize - 4f, Color.white,
-                TextAlignmentOptions.Center, "HOLD TO BURN  //  RELEASE TO TRIM", true);
+                TextAlignmentOptions.Center, "按住反推  //  松开微调", true);
             At(primaryCaption.rectTransform, 12f, 0f, width - 2f * pad - 208f, 112f);
             _throttle = _primaryImage.gameObject.AddComponent<ManualFlightThrottleButton>();
             TextMeshProUGUI gestureHint = Text(bottom.transform, "RecoveryGestureHint", font, small - 5f, _muted, TextAlignmentOptions.Center,
-                "ONE THUMB: DRAG THIS DECK LEFT / RIGHT TO MOVE THE FIN  //  HOLD THE THRUSTER TO BURN", false);
+                "单指：左右拖动此面板调整舵面  //  按住推进器反推减速", false);
             At(gestureHint.rectTransform, pad + 4f, 410f, width - 2f * pad - 8f, 30f);
             _steering = bottom.gameObject.AddComponent<RecoverySteeringPad>();
 
@@ -267,9 +267,9 @@ namespace Starbase.Presentation.HUD
             Image cardRail = Panel(card.transform, "RecoveryReceiptRail", _cyan);
             TopStretch(cardRail.rectTransform, 0f, 7f, 0f, 0f);
             TextMeshProUGUI receiptTitle = Text(card.transform, "TouchdownReceiptTitle", font, small + 6f, _amber, TextAlignmentOptions.Center,
-                "RECOVERY COMPLETE  //  TOUCHDOWN RECEIPT", true);
+                "回收完成  //  着陆结算单", true);
             At(receiptTitle.rectTransform, 32f, 34f, 896f, 52f);
-            TextMeshProUGUI gradeCaption = Text(card.transform, "RecoveryGradeCaption", font, small - 3f, _muted, TextAlignmentOptions.Center, "TOUCHDOWN GRADE", false);
+            TextMeshProUGUI gradeCaption = Text(card.transform, "RecoveryGradeCaption", font, small - 3f, _muted, TextAlignmentOptions.Center, "着陆评级", false);
             At(gradeCaption.rectTransform, 32f, 98f, 896f, 32f);
             _settlementGrade = Text(card.transform, "RecoveryGradeLetter", font, 148f, _green, TextAlignmentOptions.Center, "S", true);
             At(_settlementGrade.rectTransform, 32f, 128f, 896f, 202f);
@@ -284,31 +284,31 @@ namespace Starbase.Presentation.HUD
             _settlementTolerance = Text(card.transform, "RecoveryToleranceAndMultiplier", font, small - 2f, _cyan, TextAlignmentOptions.Center, "", true);
             At(_settlementTolerance.rectTransform, 32f, 514f, 896f, 34f);
             TextMeshProUGUI payoutCaption = Text(card.transform, "RecoveryPayoutCaption", font, small - 4f, _muted, TextAlignmentOptions.Center,
-                "RECOVERY PAYOUT  //  CREDITED ONCE TO THE LEDGER", false);
+                "回收收益  //  仅入账一次", false);
             At(payoutCaption.rectTransform, 32f, 568f, 896f, 30f);
             _settlementCash = Text(card.transform, "RecoveryCashReward", font, (float)h.ValueFontSize + 8f, _green, TextAlignmentOptions.Center, "$0.00", true);
             At(_settlementCash.rectTransform, 32f, 602f, 896f, 68f);
-            _settlementScience = Text(card.transform, "RecoveryScienceReward", font, small + 8f, _cyan, TextAlignmentOptions.Center, "+0.0 RP", true);
+            _settlementScience = Text(card.transform, "RecoveryScienceReward", font, small + 8f, _cyan, TextAlignmentOptions.Center, "+0.0 科研点", true);
             At(_settlementScience.rectTransform, 32f, 674f, 896f, 48f);
             Image outcomeBack = Panel(card.transform, "RecoveryOutcomeBannerBack", WithAlpha(background, 0.8f));
             At(outcomeBack.rectTransform, 54f, 744f, 852f, 76f);
             _settlementOutcome = Text(outcomeBack.transform, "RecoveryOutcomeBanner", font, small - 4f, _amber, TextAlignmentOptions.Center, "", true);
             Fill(_settlementOutcome.rectTransform);
             TextMeshProUGUI safety = Text(card.transform, "RecoveryNoDeductionNote", font, small - 5f, _muted, TextAlignmentOptions.Center,
-                "RUD NEVER DEDUCTS CASH  //  BASE PRODUCTION AND AUTOSAVE STAY ONLINE", false);
+                "回收失败不扣资金  //  基地生产与自动存档保持在线", false);
             At(safety.rectTransform, 32f, 838f, 896f, 28f);
-            _bonusButton = ActionButton(card.transform, font, "RecoveryOptionalDoubleRewardButton", 80f, 880f, 390f, 88f, 24f, "2x REWARD · OPTIONAL AD");
+            _bonusButton = ActionButton(card.transform, font, "RecoveryOptionalDoubleRewardButton", 80f, 880f, 390f, 88f, 24f, "双倍奖励 · 自愿观看广告");
             _bonusLabel = _bonusButton.GetComponentInChildren<TextMeshProUGUI>();
             _bonusButton.onClick.AddListener(HandleBonusClicked);
-            _shareButton = ActionButton(card.transform, font, "RecoveryShareRecordButton", 490f, 880f, 390f, 88f, 24f, "SHARE RECORD");
+            _shareButton = ActionButton(card.transform, font, "RecoveryShareRecordButton", 490f, 880f, 390f, 88f, 24f, "分享战绩");
             _shareLabel = _shareButton.GetComponentInChildren<TextMeshProUGUI>();
             _shareButton.onClick.AddListener(HandleShareClicked);
             _bonusLine = new FixedTextBuffer(64);
             _shareLine = new FixedTextBuffer(64);
-            _returnButton = ActionButton(card.transform, font, "RecoveryReturnToBaseButton", 80f, 990f, 800f, 100f, (float)h.ButtonFontSize + 2f, "RETURN TO BASE");
+            _returnButton = ActionButton(card.transform, font, "RecoveryReturnToBaseButton", 80f, 990f, 800f, 100f, (float)h.ButtonFontSize + 2f, "返回星港");
             _returnButton.onClick.AddListener(RequestReturn);
             TextMeshProUGUI footer = Text(card.transform, "RecoveryReceiptFooter", font, small - 5f, _muted, TextAlignmentOptions.Center,
-                "ENERGY CELL SPENT ON LAUNCH  //  IDEMPOTENT SETTLEMENT", false);
+                "本次返航消耗回收充能  //  幂等结算", false);
             At(footer.rectTransform, 32f, 1108f, 896f, 26f);
             _settlementRoot.SetActive(false);
 
@@ -382,7 +382,7 @@ namespace Starbase.Presentation.HUD
             _director.RequestZone(StageZone.Flight);
             _throttle.Bind(HandleThrusterPressed, HandleThrusterReleased);
             _steering.Bind(HandleSteeringDrag);
-            WriteFeedback("GUIDANCE ONLINE  //  HOLD COURSE UNTIL THE BURN GATE", _green);
+            WriteFeedback("制导在线  //  保持航向至点火窗口", _green);
             UpdateLiveView(0f);
             UpdateVehicleVisual();
             return true;
@@ -418,27 +418,27 @@ namespace Starbase.Presentation.HUD
             if (_disposed) { return; }
             if (cue == RecoveryCue.ReentryStarted)
             {
-                WriteFeedback("GUIDANCE ONLINE  //  TRACK CROSSWIND, THEN ARM THE RETRO BURN", _green);
+                WriteFeedback("制导在线  //  跟踪侧风，准备反推", _green);
             }
             else if (cue == RecoveryCue.BurnGateReached)
             {
-                WriteFeedback("BURN GATE REACHED  //  HOLD THE THRUSTER TO BRAKE", _amber);
+                WriteFeedback("到达反推窗口  //  按住推进器减速", _amber);
             }
             else if (cue == RecoveryCue.FuelEmpty)
             {
-                WriteFeedback("PROPELLANT DEPLETED  //  COASTING TO TOUCHDOWN", _red);
+                WriteFeedback("推进剂耗尽  //  惯性滑行至着陆", _red);
             }
             else if (cue == RecoveryCue.GradeS)
             {
-                WriteFeedback("TOUCHDOWN  //  NOMINAL CATCH ON THE DRONESHIP", _green);
+                WriteFeedback("已着陆  //  无人回收船正常捕获", _green);
             }
             else if (cue == RecoveryCue.GradeA)
             {
-                WriteFeedback("TOUCHDOWN  //  WITHIN THE A-GRADE WINDOWS", _cyan);
+                WriteFeedback("已着陆  //  落入 A 级窗口", _cyan);
             }
             else if (cue == RecoveryCue.Rud)
             {
-                WriteFeedback("VEHICLE LOST  //  RECOVERY PAYOUT CREDITED, NEVER A DEBIT", _red);
+                WriteFeedback("箭体损毁  //  回收收益照常入账，绝不扣款", _red);
             }
         }
 
@@ -484,24 +484,24 @@ namespace Starbase.Presentation.HUD
         {
             _altitudeLine.Clear();
             _altitudeLine.AppendFixed(_controller.AltitudeMeters, 1);
-            _altitudeLine.Append(" M AGL");
+            _altitudeLine.Append(" m 离地高度");
             _altitudeLabel.SetCharArray(_altitudeLine.Raw, 0, _altitudeLine.Length);
 
             _velocityLine.Clear();
             _velocityLine.Append("V/S ");
             _velocityLine.AppendFixed(_controller.DownwardVelocityMps, 1);
-            _velocityLine.Append(" M/S");
+            _velocityLine.Append(" m/s");
             _velocityLabel.SetCharArray(_velocityLine.Raw, 0, _velocityLine.Length);
             _velocityLabel.color = _controller.DownwardVelocityMps > _gradingRules.BaseGradeAMaxSpeedMps ? _amber : _cyan;
 
             _lateralLine.Clear();
             _lateralLine.Append("X ");
             _lateralLine.AppendFixed(_controller.LateralOffsetMeters, 1);
-            _lateralLine.Append(" M  //  VX ");
+            _lateralLine.Append(" m  //  水平速度 ");
             _lateralLine.AppendFixed(_controller.LateralVelocityMps, 2);
-            _lateralLine.Append(" M/S  //  WIND ");
+            _lateralLine.Append(" m/s  //  风速 ");
             _lateralLine.AppendFixed(_controller.WindAccelerationMps2, 2);
-            _lateralLine.Append(" M/S2");
+            _lateralLine.Append(" m/s2");
             _lateralLabel.color = Math.Abs(_controller.LateralOffsetMeters) >= _controller.SplashdownLimitMeters ? _red : _amber;
             _lateralLabel.SetCharArray(_lateralLine.Raw, 0, _lateralLine.Length);
             double normalizedX = Math.Max(-1.0, Math.Min(1.0, _controller.LateralOffsetMeters / _lateralSpanMeters));
@@ -516,11 +516,11 @@ namespace Starbase.Presentation.HUD
             double fuel = _controller.Fuel;
             double fuelFraction = _controller.FuelNormalized;
             _fuelLine.Clear();
-            _fuelLine.Append("PROPELLANT ");
+            _fuelLine.Append("推进剂 ");
             _fuelLine.AppendFixed(fuel, 1);
             _fuelLine.Append(" / ");
             _fuelLine.AppendInt((long)Math.Round(_descentRules.FuelCapacity));
-            _fuelLine.Append(" KG");
+            _fuelLine.Append(" kg");
             _fuelLabel.SetCharArray(_fuelLine.Raw, 0, _fuelLine.Length);
             Vector2 fuelMax = _fuelFill.rectTransform.anchorMax;
             fuelMax.x = (float)fuelFraction;
@@ -531,9 +531,9 @@ namespace Starbase.Presentation.HUD
             _fuelLabel.color = fuelColor;
 
             _gimbalLine.Clear();
-            _gimbalLine.Append("FIN DEFLECTION ");
+            _gimbalLine.Append("舵面偏转 ");
             _gimbalLine.AppendFixed(_controller.Gimbal, 2);
-            _gimbalLine.Append("  //  DRAG LEFT / RIGHT TO STEER");
+            _gimbalLine.Append("  //  左右拖动调整舵面");
             _gimbalLabel.SetCharArray(_gimbalLine.Raw, 0, _gimbalLine.Length);
             Vector2 gimbalAnchors = _gimbalMarker.rectTransform.anchorMin;
             gimbalAnchors.x = (float)(0.5 + 0.5 * Math.Max(-1.0, Math.Min(1.0, _controller.Gimbal)));
@@ -549,23 +549,23 @@ namespace Starbase.Presentation.HUD
                 _messageCode = code;
                 if (phase == RecoveryPhase.Reentry)
                 {
-                    _stageLabel.text = "01  REENTRY COAST  //  GUIDANCE LOCKED";
+                    _stageLabel.text = "01  再入滑行  //  制导锁定";
                     _stageLabel.color = _cyan;
-                    _gateLabel.text = "RETRO BURN GATE AT 2200 M  //  FIN TRIM ACTIVE";
+                    _gateLabel.text = "2200 m 反推窗口  //  舵面配平生效";
                     _gateLabel.color = _amber;
                 }
                 else if (phase == RecoveryPhase.RetroBurn)
                 {
-                    _stageLabel.text = burning ? "02  RETRO BURN  //  THRUSTER FIRING" : "02  RETRO BURN WINDOW  //  THRUSTER ARMED";
+                    _stageLabel.text = burning ? "02  反推制动  //  推进器点火" : "02  反推窗口  //  推进器待命";
                     _stageLabel.color = burning ? _amber : _green;
-                    _gateLabel.text = burning ? "RETRO BURN ACTIVE  //  RELEASE TO TRIM TOUCHDOWN SPEED" : "RETRO BURN ARMED  //  HOLD THE THRUSTER TO BRAKE";
+                    _gateLabel.text = burning ? "反推进行中  //  松开以配平着陆速度" : "反推待命  //  按住推进器减速";
                     _gateLabel.color = burning ? _green : _amber;
                 }
                 else
                 {
-                    _stageLabel.text = "03  TOUCHDOWN  //  GRADE CONFIRMED";
+                    _stageLabel.text = "03  着陆  //  评级确认";
                     _stageLabel.color = _green;
-                    _gateLabel.text = "TOUCHDOWN CAPTURE  //  RECOVERY COMPLETE";
+                    _gateLabel.text = "已捕获着陆  //  回收完成";
                     _gateLabel.color = _green;
                 }
             }
@@ -595,44 +595,44 @@ namespace Starbase.Presentation.HUD
             _detailLine.Clear();
             if (result.Grade == RecoveryGrade.S)
             {
-                _detailLine.Append("TOUCHDOWN CONFIRMED  //  CAUGHT BY THE DRONESHIP");
+                _detailLine.Append("着陆确认  //  已被无人回收船捕获");
                 _settlementDetail.color = _green;
             }
             else if (result.Grade == RecoveryGrade.A)
             {
-                _detailLine.Append("TOUCHDOWN CONFIRMED  //  INSIDE A-GRADE LIMITS");
+                _detailLine.Append("着陆确认  //  符合 A 级精度限制");
                 _settlementDetail.color = _cyan;
             }
             else
             {
-                _detailLine.Append("VEHICLE LOST  //  RESCUE AND SALVAGE COMPLETE");
+                _detailLine.Append("箭体损毁  //  搜救与残骸回收完成");
                 _settlementDetail.color = _red;
             }
             _settlementDetail.SetCharArray(_detailLine.Raw, 0, _detailLine.Length);
 
             _receiptLateralLine.Clear();
-            _receiptLateralLine.Append("LATERAL OFFSET  ");
+            _receiptLateralLine.Append("横向偏差  ");
             _receiptLateralLine.AppendFixed(result.LateralOffsetMeters, 2);
-            _receiptLateralLine.Append(" M");
+            _receiptLateralLine.Append(" m");
             _settlementLateral.SetCharArray(_receiptLateralLine.Raw, 0, _receiptLateralLine.Length);
             _receiptSpeedLine.Clear();
-            _receiptSpeedLine.Append("TOUCHDOWN SPEED  ");
+            _receiptSpeedLine.Append("着陆速度  ");
             _receiptSpeedLine.AppendFixed(result.TouchdownSpeedMps, 2);
-            _receiptSpeedLine.Append(" M/S");
+            _receiptSpeedLine.Append(" m/s");
             _settlementSpeed.SetCharArray(_receiptSpeedLine.Raw, 0, _receiptSpeedLine.Length);
 
             _receiptComboLine.Clear();
-            _receiptComboLine.Append("S CATCH COMBO  x");
+            _receiptComboLine.Append("S 级捕获奖励 ×");
             _receiptComboLine.AppendInt(result.ComboCount);
-            _receiptComboLine.Append("  //  +");
+            _receiptComboLine.Append("  //  加成 +");
             _receiptComboLine.AppendFixed(result.ComboBonusMultiplier * 100.0, 1);
-            _receiptComboLine.Append("% CASH BONUS");
+            _receiptComboLine.Append("% 现金奖励");
             _settlementCombo.color = result.ComboBonusMultiplier > 0.0 ? _amber : _muted;
             _settlementCombo.SetCharArray(_receiptComboLine.Raw, 0, _receiptComboLine.Length);
             _receiptToleranceLine.Clear();
-            _receiptToleranceLine.Append("AVIONICS TOLERANCE x");
+            _receiptToleranceLine.Append("航电冗余系数 ×");
             _receiptToleranceLine.AppendFixed(result.ToleranceScale, 2);
-            _receiptToleranceLine.Append("  //  TOTAL CASH x");
+            _receiptToleranceLine.Append("  //  现金总倍率 ×");
             _receiptToleranceLine.AppendFixed(result.CashMultiplier, 2);
             _settlementTolerance.SetCharArray(_receiptToleranceLine.Raw, 0, _receiptToleranceLine.Length);
 
@@ -643,25 +643,25 @@ namespace Starbase.Presentation.HUD
             _scienceLine.Clear();
             _scienceLine.Append('+');
             _scienceLine.AppendFixed(result.ScienceReward, 1);
-            _scienceLine.Append(" RP");
+            _scienceLine.Append(" 科研点");
             _settlementScience.SetCharArray(_scienceLine.Raw, 0, _scienceLine.Length);
 
             _outcomeLine.Clear();
             if (result.IsRud)
             {
-                _outcomeLine.Append(result.FailureReason == RecoveryFailureReason.Splashdown ? "RUD  //  SPLASHDOWN OUTSIDE THE DRONESHIP"
-                    : (result.FailureReason == RecoveryFailureReason.Overspeed ? "RUD  //  IMPACT OVERSPEED" : "RUD  //  OUTSIDE LANDING LIMITS"));
-                _outcomeLine.Append("  //  RESCUE CREDITED");
+                _outcomeLine.Append(result.FailureReason == RecoveryFailureReason.Splashdown ? "损毁  //  溅落点位于回收船之外"
+                    : (result.FailureReason == RecoveryFailureReason.Overspeed ? "损毁  //  着陆冲击超速" : "损毁  //  超出着陆限制"));
+                _outcomeLine.Append("  //  搜救收益已入账");
                 _settlementOutcome.color = _red;
             }
             else if (result.Grade == RecoveryGrade.S)
             {
-                _outcomeLine.Append("NOMINAL CATCH  //  BOOSTER RECOVERED FOR REUSE");
+                _outcomeLine.Append("精准捕获  //  助推器已回收复用");
                 _settlementOutcome.color = _green;
             }
             else
             {
-                _outcomeLine.Append("A-GRADE TOUCHDOWN  //  BOOSTER RECOVERED FOR REUSE");
+                _outcomeLine.Append("A 级着陆  //  助推器已回收复用");
                 _settlementOutcome.color = _cyan;
             }
             _settlementOutcome.SetCharArray(_outcomeLine.Raw, 0, _outcomeLine.Length);
@@ -687,7 +687,7 @@ namespace Starbase.Presentation.HUD
             _scienceLine.Clear();
             _scienceLine.Append('+');
             _scienceLine.AppendFixed(_displayedScience, 1);
-            _scienceLine.Append(" RP");
+            _scienceLine.Append(" 科研点");
             _settlementScience.SetCharArray(_scienceLine.Raw, 0, _scienceLine.Length);
             _shownBonusMode = -1;
             RefreshBonusUi();
@@ -718,10 +718,10 @@ namespace Starbase.Presentation.HUD
             {
                 _shownBonusMode = mode;
                 _bonusLine.Clear();
-                if (mode == 1) { _bonusLine.Append("2x REWARD · WATCH AD · OPTIONAL"); }
-                else if (mode == 2) { _bonusLine.Append("2x BONUS CLAIMED"); }
-                else if (mode == 3) { _bonusLine.Append("BASE PAYOUT BANKED · NO OFFER"); }
-                else { _bonusLine.Append("2x REWARD · OPTIONAL AD"); }
+                if (mode == 1) { _bonusLine.Append("双倍奖励 · 观看广告 · 自愿选择"); }
+                else if (mode == 2) { _bonusLine.Append("双倍奖励已领取"); }
+                else if (mode == 3) { _bonusLine.Append("基础收益已入账 · 无广告加成"); }
+                else { _bonusLine.Append("双倍奖励 · 自愿观看广告"); }
                 _bonusLabel.SetCharArray(_bonusLine.Raw, 0, _bonusLine.Length);
             }
             _bonusButton.interactable = canClick;
@@ -731,8 +731,8 @@ namespace Starbase.Presentation.HUD
             {
                 _shownShareCount = shares;
                 _shareLine.Clear();
-                _shareLine.Append("SHARE RECORD");
-                if (shares > 0) { _shareLine.Append(" · SENT "); _shareLine.AppendInt(shares); }
+                _shareLine.Append("分享战绩");
+                if (shares > 0) { _shareLine.Append(" · 已分享 "); _shareLine.AppendInt(shares); }
                 _shareLabel.SetCharArray(_shareLine.Raw, 0, _shareLine.Length);
             }
         }
@@ -817,6 +817,7 @@ namespace Starbase.Presentation.HUD
             go.transform.SetParent(parent, false);
             TextMeshProUGUI text = go.AddComponent<TextMeshProUGUI>();
             text.font = font; text.fontSize = size; text.color = color; text.alignment = alignment;
+            text.enableAutoSizing = true; text.fontSizeMin = Mathf.Max(7f, size * 0.46f); text.fontSizeMax = size;
             text.enableWordWrapping = false; text.overflowMode = TextOverflowModes.Ellipsis; text.raycastTarget = false;
             if (bold) { text.fontStyle = FontStyles.Bold; }
             text.text = caption;

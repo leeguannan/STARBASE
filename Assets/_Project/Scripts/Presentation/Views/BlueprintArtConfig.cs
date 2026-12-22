@@ -272,7 +272,7 @@ namespace Starbase.Presentation.Views
         {
             public string yieldColor, recoveredColor, salvageColor, alertColor, informationColor, outlineColor;
             public int maxLanes;
-            public float laneStepY, columnOffsetX, delayPerLaneSec, fadeInFraction, fadeOutFraction, fontSize, outlineWidth, riseStartOffsetX, noticeFadeOutFraction;
+            public float laneStepY, columnOffsetX, delayPerLaneSec, fadeInFraction, fadeOutFraction, fontSize, outlineWidth, riseStartOffsetX, noticeFadeOutFraction, startOffsetY;
         }
     }
 }

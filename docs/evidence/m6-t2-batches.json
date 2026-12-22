@@ -1,0 +1,18 @@
+{
+  "status": "complete",
+  "capture": "Tuanjie Editor real Play Mode, GameView STARBASE Portrait 1080x1920, ScreenCapture supersize 2",
+  "baseFrames": 31,
+  "flightFrames": 7,
+  "errors": 0,
+  "allTickSamples": 33713,
+  "allTickMean": 21.106,
+  "allTickPeak": 285,
+  "allTickPeakAtSec": 12.567,
+  "screenCaptureCooldownSec": 1.1,
+  "steadySamples": 20877,
+  "steadyBatchMean": 20.424,
+  "steadyBatchPeak": 34,
+  "steadyBatchPeakAtSec": 41.479,
+  "targetBatches": 50,
+  "targetMet": true
+}

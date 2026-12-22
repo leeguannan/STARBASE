@@ -129,17 +129,17 @@ namespace Starbase.Presentation.HUD
             TopStretch(top.rectTransform, 0f, 286f, 0f, 0f);
             Image topRail = Panel(top.transform, "FlightAmberRail", _amber);
             TopStretch(topRail.rectTransform, 0f, 5f, 0f, 0f);
-            TextMeshProUGUI title = Text(top.transform, "FlightTitle", font, small + 1f, _amber, TextAlignmentOptions.Left, "MANUAL FLIGHT  //  SINGLE-THUMB ASCENT", true);
+            TextMeshProUGUI title = Text(top.transform, "FlightTitle", font, small + 1f, _amber, TextAlignmentOptions.Left, "手动试飞  //  单指入轨操控", true);
             At(title.rectTransform, pad, 22f, width - 2f * pad, 36f);
             _targetLabel = Text(top.transform, "FlightEnvelope", font, small - 3f, _muted, TextAlignmentOptions.Left, "", false);
             At(_targetLabel.rectTransform, pad, 62f, width - 2f * pad, 28f);
-            _altitudeLabel = Text(top.transform, "LiveAltitude", font, (float)h.ValueFontSize + 26f, _hudText, TextAlignmentOptions.Left, "0.0 KM", true);
+            _altitudeLabel = Text(top.transform, "LiveAltitude", font, (float)h.ValueFontSize + 26f, _hudText, TextAlignmentOptions.Left, "0.0 km", true);
             At(_altitudeLabel.rectTransform, pad, 96f, width - 2f * pad, 100f);
-            _stageLabel = Text(top.transform, "ActiveFlightStage", font, small + 4f, _cyan, TextAlignmentOptions.Left, "ENTERING FLIGHT ZONE", true);
+            _stageLabel = Text(top.transform, "ActiveFlightStage", font, small + 4f, _cyan, TextAlignmentOptions.Left, "正在进入飞行空域", true);
             At(_stageLabel.rectTransform, pad, 196f, width - 2f * pad, 40f);
             float chipGap = 10f;
             float chipWidth = (width - 2f * pad - 2f * chipGap) / 3f;
-            string[] chipCaptions = { "01  IGNITION", "02  MAX-Q", "03  HOT STAGING" };
+            string[] chipCaptions = { "01  点火", "02  最大动压", "03  热分离" };
             for (int i = 0; i < 3; i++)
             {
                 Image chip = Panel(top.transform, "FlightStageChip" + (i + 1), _disabled);
@@ -199,39 +199,39 @@ namespace Starbase.Presentation.HUD
             cardRect.sizeDelta = new Vector2(960f, 1110f);
             Image cardRail = Panel(card.transform, "SettlementAmberRail", _amber);
             TopStretch(cardRail.rectTransform, 0f, 7f, 0f, 0f);
-            TextMeshProUGUI receiptTitle = Text(card.transform, "ReceiptTitle", font, small + 10f, _amber, TextAlignmentOptions.Center, "ASCENT COMPLETE  //  FLIGHT RECEIPT", true);
+            TextMeshProUGUI receiptTitle = Text(card.transform, "ReceiptTitle", font, small + 10f, _amber, TextAlignmentOptions.Center, "上升段完成  //  飞行结算单", true);
             At(receiptTitle.rectTransform, 32f, 34f, 896f, 52f);
-            TextMeshProUGUI gradeCaption = Text(card.transform, "GradeCaption", font, small - 3f, _muted, TextAlignmentOptions.Center, "FLIGHT GRADE", false);
+            TextMeshProUGUI gradeCaption = Text(card.transform, "GradeCaption", font, small - 3f, _muted, TextAlignmentOptions.Center, "飞行评级", false);
             At(gradeCaption.rectTransform, 32f, 102f, 896f, 32f);
             _settlementGrade = Text(card.transform, "GradeLetter", font, 148f, _amber, TextAlignmentOptions.Center, "S", true);
             At(_settlementGrade.rectTransform, 32f, 132f, 896f, 202f);
-            TextMeshProUGUI altitudeCaption = Text(card.transform, "FinalAltitudeCaption", font, small - 2f, _muted, TextAlignmentOptions.Center, "FINAL ALTITUDE  /  H_MANUAL", false);
+            TextMeshProUGUI altitudeCaption = Text(card.transform, "FinalAltitudeCaption", font, small - 2f, _muted, TextAlignmentOptions.Center, "最终高度  /  手动飞行", false);
             At(altitudeCaption.rectTransform, 32f, 344f, 896f, 30f);
-            _settlementHeight = Text(card.transform, "FinalAltitude", font, (float)h.ValueFontSize + 20f, _hudText, TextAlignmentOptions.Center, "0.0 KM", true);
+            _settlementHeight = Text(card.transform, "FinalAltitude", font, (float)h.ValueFontSize + 20f, _hudText, TextAlignmentOptions.Center, "0.0 km", true);
             At(_settlementHeight.rectTransform, 32f, 376f, 896f, 78f);
             _settlementCoefficient = Text(card.transform, "CoefficientBreakdown", font, small - 1f, _cyan, TextAlignmentOptions.Center, "", true);
             At(_settlementCoefficient.rectTransform, 32f, 458f, 896f, 38f);
-            TextMeshProUGUI payoutCaption = Text(card.transform, "PayoutCaption", font, small - 4f, _muted, TextAlignmentOptions.Center, "MISSION PAYOUT  //  CREDITED ONCE TO THE LEDGER", false);
+            TextMeshProUGUI payoutCaption = Text(card.transform, "PayoutCaption", font, small - 4f, _muted, TextAlignmentOptions.Center, "任务收益  //  仅入账一次", false);
             At(payoutCaption.rectTransform, 32f, 516f, 896f, 30f);
             _settlementCash = Text(card.transform, "CashReward", font, (float)h.ValueFontSize + 8f, _green, TextAlignmentOptions.Center, "$0.00", true);
             At(_settlementCash.rectTransform, 32f, 550f, 896f, 68f);
-            _settlementScience = Text(card.transform, "ScienceReward", font, small + 8f, _cyan, TextAlignmentOptions.Center, "+0.0 RP", true);
+            _settlementScience = Text(card.transform, "ScienceReward", font, small + 8f, _cyan, TextAlignmentOptions.Center, "+0.0 科研点", true);
             At(_settlementScience.rectTransform, 32f, 622f, 896f, 48f);
             Image milestoneBack = Panel(card.transform, "MilestoneBannerBack", WithAlpha(background, 0.8f));
             At(milestoneBack.rectTransform, 54f, 692f, 852f, 70f);
             _settlementMilestone = Text(milestoneBack.transform, "MilestoneOutcome", font, small, _amber, TextAlignmentOptions.Center, "", true);
             Fill(_settlementMilestone.rectTransform);
-            TextMeshProUGUI safety = Text(card.transform, "NoDeductionNote", font, small - 5f, _muted, TextAlignmentOptions.Center, "FLIGHT ERRORS NEVER DEDUCT CASH  //  BASE PRODUCTION CONTINUES", false);
+            TextMeshProUGUI safety = Text(card.transform, "NoDeductionNote", font, small - 5f, _muted, TextAlignmentOptions.Center, "操作失误不会扣除资金  //  基地生产持续运行", false);
             At(safety.rectTransform, 32f, 774f, 896f, 28f);
-            _bonusButton = ActionButton(card.transform, font, "OptionalDoubleRewardButton", 80f, 820f, 390f, 88f, 24f, "2x REWARD · OPTIONAL AD");
+            _bonusButton = ActionButton(card.transform, font, "OptionalDoubleRewardButton", 80f, 820f, 390f, 88f, 24f, "双倍奖励 · 自愿观看广告");
             _bonusLabel = _bonusButton.GetComponentInChildren<TextMeshProUGUI>();
             _bonusButton.onClick.AddListener(HandleBonusClicked);
-            _shareButton = ActionButton(card.transform, font, "ShareRecordButton", 490f, 820f, 390f, 88f, 24f, "SHARE RECORD");
+            _shareButton = ActionButton(card.transform, font, "ShareRecordButton", 490f, 820f, 390f, 88f, 24f, "分享战绩");
             _shareLabel = _shareButton.GetComponentInChildren<TextMeshProUGUI>();
             _shareButton.onClick.AddListener(HandleShareClicked);
-            _returnButton = ActionButton(card.transform, font, "ReturnToBaseButton", 80f, 930f, 800f, 100f, (float)h.ButtonFontSize + 2f, "RETURN TO BASE");
+            _returnButton = ActionButton(card.transform, font, "ReturnToBaseButton", 80f, 930f, 800f, 100f, (float)h.ButtonFontSize + 2f, "返回星港");
             _returnButton.onClick.AddListener(RequestReturn);
-            TextMeshProUGUI footer = Text(card.transform, "ReceiptFooter", font, small - 5f, _muted, TextAlignmentOptions.Center, "THE LEDGER IS IDEMPOTENT  //  THREE FACTORIES REMAIN ONLINE", false);
+            TextMeshProUGUI footer = Text(card.transform, "ReceiptFooter", font, small - 5f, _muted, TextAlignmentOptions.Center, "账本幂等入账  //  三座工厂保持在线", false);
             At(footer.rectTransform, 32f, 1052f, 896f, 26f);
             _bonusLine = new FixedTextBuffer(64);
             _shareLine = new FixedTextBuffer(64);
@@ -341,13 +341,13 @@ namespace Starbase.Presentation.HUD
             if (cue == ManualFlightCue.MaxQGreen)
             {
                 _feedbackLine.Clear();
-                _feedbackLine.Append("MAX-Q GREEN WINDOW  //  HOLD THE RATE");
+                _feedbackLine.Append("最大动压绿区  //  保持当前推力");
                 _feedbackLabel.SetCharArray(_feedbackLine.Raw, 0, _feedbackLine.Length);
             }
             else if (cue == ManualFlightCue.IgnitionSuccess)
             {
                 _feedbackLine.Clear();
-                _feedbackLine.Append("IGNITION SUCCESS  //  FULL THRUST");
+                _feedbackLine.Append("点火成功  //  全推力输出");
                 _feedbackLabel.SetCharArray(_feedbackLine.Raw, 0, _feedbackLine.Length);
                 if (_saveManager != null) { _saveManager.Vibrate(HapticStyle.Light); }
             }
@@ -406,31 +406,31 @@ namespace Starbase.Presentation.HUD
             _feedbackLabel.color = _green;
             if (phase == ManualFlightPhase.Ignition)
             {
-                _stageLabel.text = "PHASE 1 / 3  //  IGNITION CHARGE";
-                _hintLabel.text = "HOLD TO SPOOL. RELEASE INSIDE THE GREEN BAND.";
-                _primaryCaption.text = "HOLD TO CHARGE  //  RELEASE IN GREEN";
+                _stageLabel.text = "阶段 1 / 3  //  点火蓄压";
+                _hintLabel.text = "按住蓄压，在绿色区间内松开。";
+                _primaryCaption.text = "按住蓄压  //  绿区松开";
                 _feedbackLabel.color = _amber;
-                _feedbackLine.Clear(); _feedbackLine.Append("VALVE ARMED  //  AWAITING SPOOL");
+                _feedbackLine.Clear(); _feedbackLine.Append("阀门待命  //  等待涡轮建压");
             }
             else if (phase == ManualFlightPhase.MaxQ)
             {
-                _stageLabel.text = "PHASE 2 / 3  //  MAX-Q THROTTLE";
-                _hintLabel.text = "HOLD OR TAP THE THROTTLE. KEEP Q INSIDE GREEN; AVOID OVERHEAT.";
-                _primaryCaption.text = "HOLD FOR THROTTLE  //  TAP FOR A BURST";
+                _stageLabel.text = "阶段 2 / 3  //  最大动压节流";
+                _hintLabel.text = "按住或轻点节流，将动压保持在绿区，避免过热。";
+                _primaryCaption.text = "按住调节推力  //  轻点瞬时加力";
                 _feedbackLine.Clear();
-                _feedbackLine.Append(_controller.MIgnition >= 1.0 ? "IGNITION NOMINAL  //  THROTTLE HANDOVER" : "IGNITION OFF-NOMINAL  //  RECOVER IN MAX-Q");
+                _feedbackLine.Append(_controller.MIgnition >= 1.0 ? "点火正常  //  推力交接" : "点火偏差  //  在最大动压段修正");
             }
             else if (phase == ManualFlightPhase.HotStaging)
             {
-                _stageLabel.text = "PHASE 3 / 3  //  HOT STAGING QTE";
-                _hintLabel.text = "RELEASE, THEN TAP TO SEPARATE INSIDE THE GREEN FUEL WINDOW.";
-                _primaryCaption.text = "TAP TO HOT-STAGE";
+                _stageLabel.text = "阶段 3 / 3  //  热分离时机";
+                _hintLabel.text = "先松开，再在绿色燃料窗口内轻点完成分离。";
+                _primaryCaption.text = "轻点执行热分离";
                 _feedbackLine.Clear();
-                _feedbackLine.Append(_controller.MMaxQ >= 1.0 ? "MAX-Q STABLE  //  CLEAN AIRFRAME" : "MAX-Q IMPERFECT  //  STAGE CLEANLY");
+                _feedbackLine.Append(_controller.MMaxQ >= 1.0 ? "最大动压稳定  //  箭体完好" : "最大动压偏差  //  干净利落完成级间分离");
             }
             else
             {
-                _stageLabel.text = "FLIGHT COMPLETE  //  SETTLEMENT";
+                _stageLabel.text = "飞行完成  //  正在结算";
             }
             if (phase != ManualFlightPhase.Settlement)
             {
@@ -443,9 +443,9 @@ namespace Starbase.Presentation.HUD
         private void FormatTarget()
         {
             _targetLine.Clear();
-            _targetLine.Append("H_MAX ");
+            _targetLine.Append("理论升限 ");
             _targetLine.AppendFixed(_controller.TheoreticalMaxHeightKm, 1);
-            _targetLine.Append(" KM  //  MAX ENVELOPE x");
+            _targetLine.Append(" km  //  高度上限系数 ×");
             _targetLine.AppendFixed(_controller.Rules.Settlement.MaximumHeightFactor, 2);
             _targetLabel.SetCharArray(_targetLine.Raw, 0, _targetLine.Length);
         }
@@ -455,7 +455,7 @@ namespace Starbase.Presentation.HUD
             double altitude = _controller.CurrentAltitudeKm;
             _altitudeLine.Clear();
             _altitudeLine.AppendFixed(altitude, 1);
-            _altitudeLine.Append(" KM");
+            _altitudeLine.Append(" km");
             _altitudeLabel.SetCharArray(_altitudeLine.Raw, 0, _altitudeLine.Length);
 
             double value;
@@ -468,32 +468,32 @@ namespace Starbase.Presentation.HUD
                 value = _controller.IgnitionCharge;
                 min = _controller.IgnitionGreenMin;
                 max = _controller.IgnitionGreenMax;
-                _gateLine.Append("IGNITION CHARGE x");
+                _gateLine.Append("点火蓄压 ×");
             }
             else if (phase == ManualFlightPhase.MaxQ)
             {
                 value = _controller.MaxQPressure;
                 min = _controller.MaxQGreenMin;
                 max = _controller.MaxQGreenMax;
-                _gateLine.Append("Q-PRESSURE x");
+                _gateLine.Append("动压节流 ×");
             }
             else
             {
                 value = _controller.StagingProgress;
                 min = _controller.StagingGreenMin;
                 max = _controller.StagingGreenMax;
-                _gateLine.Append("FUEL BURN x");
+                _gateLine.Append("燃料消耗 ×");
             }
             _gateLine.AppendFixed(value, 2);
-            _gateLine.Append("  //  GREEN ");
+            _gateLine.Append("  //  绿区 ");
             _gateLine.AppendFixed(min, 2);
             _gateLine.Append(" - ");
             _gateLine.AppendFixed(max, 2);
             if (phase == ManualFlightPhase.MaxQ)
             {
-                _gateLine.Append("  //  HEAT x");
+                _gateLine.Append("  //  过热 ×");
                 _gateLine.AppendFixed(_controller.Overheat, 2);
-                if (_controller.IsOverheated) { _gateLine.Append(" TRIP"); }
+                if (_controller.IsOverheated) { _gateLine.Append(" 超限"); }
             }
             _gateLabel.SetCharArray(_gateLine.Raw, 0, _gateLine.Length);
 
@@ -539,10 +539,10 @@ namespace Starbase.Presentation.HUD
 
             _altitudeLine.Clear();
             _altitudeLine.AppendFixed(result.HManualKm, 1);
-            _altitudeLine.Append(" KM");
+            _altitudeLine.Append(" km");
             _settlementHeight.SetCharArray(_altitudeLine.Raw, 0, _altitudeLine.Length);
             _coefficientLine.Clear();
-            _coefficientLine.Append("M_IGN x");
+            _coefficientLine.Append("点火系数 ×");
             _coefficientLine.AppendFixed(result.MIgnition, 2);
             _coefficientLine.Append("   M_MAXQ x");
             _coefficientLine.AppendFixed(result.MMaxQ, 2);
@@ -558,19 +558,19 @@ namespace Starbase.Presentation.HUD
             _scienceLine.Clear();
             _scienceLine.Append('+');
             _scienceLine.AppendFixed(result.ScienceReward, 1);
-            _scienceLine.Append(" RP");
+            _scienceLine.Append(" 科研点");
             _settlementScience.SetCharArray(_scienceLine.Raw, 0, _scienceLine.Length);
             _milestoneLine.Clear();
             if (result.ReachedNewMilestone)
             {
-                _milestoneLine.Append("NEW MILESTONE  //  ");
+                _milestoneLine.Append("新里程碑  //  ");
                 _milestoneLine.AppendInt(result.MilestonesUnlocked);
-                _milestoneLine.Append(" UNLOCKED");
+                _milestoneLine.Append(" 已解锁");
                 _settlementMilestone.color = _amber;
             }
             else
             {
-                _milestoneLine.Append("NO NEW MILESTONE  //  TELEMETRY BANKED");
+                _milestoneLine.Append("暂无新里程碑  //  遥测数据已入档");
                 _settlementMilestone.color = _muted;
             }
             _settlementMilestone.SetCharArray(_milestoneLine.Raw, 0, _milestoneLine.Length);
@@ -596,7 +596,7 @@ namespace Starbase.Presentation.HUD
             _scienceLine.Clear();
             _scienceLine.Append('+');
             _scienceLine.AppendFixed(_displayedScience, 1);
-            _scienceLine.Append(" RP");
+            _scienceLine.Append(" 科研点");
             _settlementScience.SetCharArray(_scienceLine.Raw, 0, _scienceLine.Length);
             _shownBonusMode = -1;
             RefreshBonusUi();
@@ -627,10 +627,10 @@ namespace Starbase.Presentation.HUD
             {
                 _shownBonusMode = mode;
                 _bonusLine.Clear();
-                if (mode == 1) { _bonusLine.Append("2x REWARD · WATCH AD · OPTIONAL"); }
-                else if (mode == 2) { _bonusLine.Append("2x BONUS CLAIMED"); }
-                else if (mode == 3) { _bonusLine.Append("BASE PAYOUT BANKED · NO OFFER"); }
-                else { _bonusLine.Append("2x REWARD · OPTIONAL AD"); }
+                if (mode == 1) { _bonusLine.Append("双倍奖励 · 观看广告 · 自愿选择"); }
+                else if (mode == 2) { _bonusLine.Append("双倍奖励已领取"); }
+                else if (mode == 3) { _bonusLine.Append("基础收益已入账 · 无广告加成"); }
+                else { _bonusLine.Append("双倍奖励 · 自愿观看广告"); }
                 _bonusLabel.SetCharArray(_bonusLine.Raw, 0, _bonusLine.Length);
             }
             _bonusButton.interactable = canClick;
@@ -640,8 +640,8 @@ namespace Starbase.Presentation.HUD
             {
                 _shownShareCount = shares;
                 _shareLine.Clear();
-                _shareLine.Append("SHARE RECORD");
-                if (shares > 0) { _shareLine.Append("  ·  SENT "); _shareLine.AppendInt(shares); }
+                _shareLine.Append("分享战绩");
+                if (shares > 0) { _shareLine.Append("  ·  已分享 "); _shareLine.AppendInt(shares); }
                 _shareLabel.SetCharArray(_shareLine.Raw, 0, _shareLine.Length);
             }
         }
@@ -732,6 +732,7 @@ namespace Starbase.Presentation.HUD
             TextMeshProUGUI text = go.AddComponent<TextMeshProUGUI>();
             text.font = font;
             text.fontSize = size;
+            text.enableAutoSizing = true; text.fontSizeMin = Mathf.Max(7f, size * 0.46f); text.fontSizeMax = size;
             text.color = color;
             text.alignment = alignment;
             text.enableWordWrapping = false;

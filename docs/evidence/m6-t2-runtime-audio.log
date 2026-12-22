@@ -1,0 +1,2 @@
+[STARBASE-M6T2] AUDIO ready=True clickSec=0.084 upgradeSec=0.560 payoutSec=0.300 ignitionSec=2.850 milestoneSec=1.800 payoutStages=5 muteGate=True sampleRate=44100
+[STARBASE-M6T2] COMPLETE errors=0 detail= steps=12

@@ -143,6 +143,7 @@ namespace Starbase.Presentation.Views
         }
         public static void Hide(PooledPopupView view)
         {
+            view.Announced = false;
             if (view.Root.activeSelf) { view.Root.SetActive(false); }
         }
     }

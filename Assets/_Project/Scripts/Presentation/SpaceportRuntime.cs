@@ -3,6 +3,7 @@ using System.Reflection;
 using Starbase.Data.Configuration;
 using Starbase.Gameplay;
 using Starbase.Platform;
+using Starbase.Presentation.Audio;
 using Starbase.Presentation.HUD;
 using Starbase.Presentation.Views;
 using Starbase.Simulation.Flight;
@@ -22,6 +23,7 @@ namespace Starbase.Presentation
     {
         private PresentationRules _rules;
         private StageMaterials _materials;
+        private StarbaseAudioEngine _audio;
         private SpaceportWorldView _world;
         private ZoneCameraDirector _zoneDirector;
         private FlightZoneView _flightZone;
@@ -38,6 +40,7 @@ namespace Starbase.Presentation
         public bool IsBound { get { return _boundOrchestrator != null; } }
         public PresentationRules Rules { get { return _rules; } }
         public TelemetryHud Hud { get { return _hud; } }
+        public StarbaseAudioEngine Audio { get { return _audio; } }
         public ManualFlightOverlay ManualFlightOverlay { get { return _manualFlightOverlay; } }
         public ManualFlightController ManualFlight { get { return _manualFlightOverlay != null ? _manualFlightOverlay.Controller : null; } }
         public bool IsManualFlightFocused { get { return _manualFlightOverlay != null && _manualFlightOverlay.IsFocused; } }
@@ -58,12 +61,14 @@ namespace Starbase.Presentation
             if (_rules != null) { throw new InvalidOperationException("SpaceportRuntime is already prepared."); }
             _rules = rules ?? throw new ArgumentNullException(nameof(rules));
             _materials = new StageMaterials(rules.Palette, rules.Assembler, rules.FlightZone);
+            _audio = new StarbaseAudioEngine(transform);
             _world = new SpaceportWorldView(transform, rules, _materials);
             _zoneDirector = new ZoneCameraDirector(rules);
             _flightZone = new FlightZoneView(transform, rules, _materials, _world.Assembler, _zoneDirector, _world.Camera);
             _orbitalStationView = new OrbitalStationView(transform, _materials, rules, _zoneDirector);
             TMP_FontAsset font = ResolveTelemetryFont();
             _hud = new TelemetryHud(transform, _world.Camera, rules, font);
+            _hud.BindAudio(_audio);
             _manualFlightOverlay = new ManualFlightOverlay(transform, _zoneDirector, rules, font);
             _recoveryOverlay = new PrecisionRecoveryOverlay(transform, _zoneDirector, rules, font);
         }
@@ -100,6 +105,12 @@ namespace Starbase.Presentation
             orchestrator.OnRocketLaunched += HandleCrewedNominalLaunch;
             orchestrator.OnCrewEscapeTriggered += HandleCrewEscapeTriggered;
             orchestrator.OnCrewedMissionCompleted += HandleCrewedMissionCompleted;
+            orchestrator.OnRocketLaunched += HandleAudioLaunch;
+            orchestrator.OnRocketModuleUpgraded += HandleAudioUpgrade;
+            orchestrator.OnActiveRocketTierChanged += HandleAudioUpgrade;
+            orchestrator.OnCrewedModulePurchased += HandleAudioCrewedUpgrade;
+            orchestrator.OnLaunchStageRevenue += HandleAudioStageRevenue;
+            orchestrator.OnMilestoneUnlocked += HandleAudioMilestone;
             _boundOrchestrator = orchestrator;
             _hud.RequestRefresh();
         }
@@ -110,7 +121,9 @@ namespace Starbase.Presentation
             ThrowIfDisposed();
             if (_boundOrchestrator == null || _manualFlightOverlay == null) { return false; }
             if (IsRecoveryFocused) { return false; }
-            return _manualFlightOverlay.StartFlight();
+            bool started = _manualFlightOverlay.StartFlight();
+            if (started && _audio != null) { _audio.PlayIgnition(); }
+            return started;
         }
 
         /// <summary>Leaves a settled ascent and restores the factory HUD when the camera reaches base.</summary>
@@ -176,6 +189,12 @@ namespace Starbase.Presentation
                 _boundOrchestrator.OnRocketLaunched -= HandleCrewedNominalLaunch;
                 _boundOrchestrator.OnCrewEscapeTriggered -= HandleCrewEscapeTriggered;
                 _boundOrchestrator.OnCrewedMissionCompleted -= HandleCrewedMissionCompleted;
+                _boundOrchestrator.OnRocketLaunched -= HandleAudioLaunch;
+                _boundOrchestrator.OnRocketModuleUpgraded -= HandleAudioUpgrade;
+                _boundOrchestrator.OnActiveRocketTierChanged -= HandleAudioUpgrade;
+                _boundOrchestrator.OnCrewedModulePurchased -= HandleAudioCrewedUpgrade;
+                _boundOrchestrator.OnLaunchStageRevenue -= HandleAudioStageRevenue;
+                _boundOrchestrator.OnMilestoneUnlocked -= HandleAudioMilestone;
             }
             _boundOrchestrator = null;
             if (_hud != null)
@@ -200,6 +219,7 @@ namespace Starbase.Presentation
             if (_orbitalStationView != null) { _orbitalStationView.Dispose(); _orbitalStationView = null; }
             if (_hud != null) { _hud.Dispose(); _hud = null; }
             if (_world != null) { _world.Dispose(); _world = null; }
+            if (_audio != null) { _audio.Dispose(); _audio = null; }
             if (_materials != null) { _materials.Dispose(); _materials = null; }
             _rules = null;
             _platform = null;
@@ -232,6 +252,31 @@ namespace Starbase.Presentation
         {
             if (_disposed || _saveManager == null) { return; }
             _saveManager.RequestContractAdRefresh();
+        }
+
+        private void HandleAudioLaunch(object sender, RocketLaunchedEventArgs e)
+        {
+            if (_audio != null) { _audio.PlayIgnition(); }
+        }
+
+        private void HandleAudioUpgrade(object sender, EventArgs e)
+        {
+            if (_audio != null) { _audio.PlayUpgrade(); }
+        }
+
+        private void HandleAudioCrewedUpgrade(CrewedModuleKind kind)
+        {
+            if (_audio != null) { _audio.PlayUpgrade(); }
+        }
+
+        private void HandleAudioStageRevenue(object sender, LaunchStageRevenueEventArgs e)
+        {
+            if (_audio != null && e != null) { _audio.PlayPayout(e.StageIndex); }
+        }
+
+        private void HandleAudioMilestone(object sender, MilestoneUnlockedEventArgs e)
+        {
+            if (_audio != null) { _audio.PlayMilestone(); }
         }
 
         private void HandleCrewedNominalLaunch(object sender, RocketLaunchedEventArgs e)
@@ -284,6 +329,7 @@ namespace Starbase.Presentation
                 manual ? _manualFlightOverlay.ThrottleVisual : (recovery ? _recoveryOverlay.ThrottleVisual : 1.0),
                 manual ? _manualFlightOverlay.ShakeVisual : (recovery ? _recoveryOverlay.ShakeVisual : 0.0));
             _flightZone.Tick(deltaTime, orchestrator);
+            if (_hud != null) { _hud.SetBlueprintChromeVisible(!guided); }
             if (_orbitalStationView != null)
             {
                 bool orbitalVisible = _zoneDirector.IsFlightBackdropVisible;
@@ -307,7 +353,8 @@ namespace Starbase.Presentation
 
         private static TMP_FontAsset ResolveTelemetryFont()
         {
-            TMP_FontAsset font = Resources.Load<TMP_FontAsset>("Fonts/StarbaseTelemetry");
+            TMP_FontAsset font = Resources.Load<TMP_FontAsset>("Fonts/StarbaseChinese");
+            if (font == null) { font = Resources.Load<TMP_FontAsset>("Fonts/StarbaseTelemetry"); }
             if (font == null)
             {
                 Font source = Resources.Load<Font>("Fonts/LiberationSans");
@@ -329,7 +376,6 @@ namespace Starbase.Presentation
             const BindingFlags PrivateStatic = BindingFlags.Static | BindingFlags.NonPublic;
             FieldInfo singleton = settingsType.GetField("s_Instance", PrivateStatic);
             if (singleton == null) { throw new MissingFieldException(settingsType.FullName, "s_Instance"); }
-            if (singleton.GetValue(null) != null) { return; }
             TMP_Settings settings = ScriptableObject.CreateInstance<TMP_Settings>();
             settings.hideFlags = HideFlags.HideAndDontSave;
             const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -337,6 +383,8 @@ namespace Starbase.Presentation
             SetField(settingsType, settings, "m_defaultFontAssetPath", "Fonts/", PrivateInstance);
             SetField(settingsType, settings, "m_defaultFontSize", 32f, PrivateInstance);
             SetField(settingsType, settings, "m_enableWordWrapping", false, PrivateInstance);
+            SetField(settingsType, settings, "m_leadingCharacters", new TextAsset("，。、；：？！）》】」』…"), PrivateInstance);
+            SetField(settingsType, settings, "m_followingCharacters", new TextAsset("（《【「『"), PrivateInstance);
             SetField(settingsType, settings, "m_enableKerning", true, PrivateInstance);
             SetField(settingsType, settings, "m_EnableRaycastTarget", false, PrivateInstance);
             singleton.SetValue(null, settings);

@@ -10,7 +10,7 @@
     "requireMipmapsDisabled": true,
     "uiPathTokens": ["/Art/UI/", "/UI/", "/Atlases/", "/Atlas/"],
     "uiNameTokens": ["_ui", "ui_", "atlas"],
-    "exemptFontAssets": ["Assets/_Project/Resources/Fonts/StarbaseTelemetry.asset"],
+    "exemptFontAssets": ["Assets/_Project/Resources/Fonts/StarbaseTelemetry.asset", "Assets/_Project/Art/Fonts/SourceHanSansCN-Medium.otf"],
     "exemptDirectoryTokens": ["/Resources/Fonts/"]
   },
   "shaderStripping": {

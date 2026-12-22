@@ -50,6 +50,7 @@ namespace Starbase.Presentation.Views
         private readonly List<Vector2> _poly = new List<Vector2>(GlobeSegments + 2);
         private Color _haloColor;
         private float _elapsed;
+        private const int OrbitalSortingOrder = -120;
         private float _reveal;
         private bool _visible;
         private bool _disposed;
@@ -472,6 +473,8 @@ namespace Starbase.Presentation.Views
             filter.sharedMesh = _materials.Disc;
             MeshRenderer renderer = go.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = _materials.GlowMaterial;
+            // The orbital backdrop is painted before every flight foreground, regardless of transient sort distance.
+            renderer.sortingOrder = OrbitalSortingOrder;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             renderer.lightProbeUsage = LightProbeUsage.Off;
@@ -489,6 +492,7 @@ namespace Starbase.Presentation.Views
             filter.sharedMesh = mesh;
             MeshRenderer renderer = go.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
+            renderer.sortingOrder = OrbitalSortingOrder;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             renderer.lightProbeUsage = LightProbeUsage.Off;
