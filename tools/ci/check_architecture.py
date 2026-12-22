@@ -34,7 +34,7 @@ EXPECTED_ASSEMBLIES = {
     },
     "Starbase.Platform": {
         "path": "Assets/_Project/Scripts/Platform/Starbase.Platform.asmdef",
-        "references": {"YooAsset"},
+        "references": {"YooAsset", "Wx"},
         "pure": False,
     },
     "Starbase.Gameplay": {

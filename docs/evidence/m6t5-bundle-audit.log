@@ -1,0 +1,16 @@
+[STARBASE-BUNDLE-AUDIT] main=1503390 total=18392725 limits=4194304/31457280 files=166 failures=0
+[STARBASE-BUNDLE-AUDIT] wasm raw=29637824 brotli=6591566 gzip=8961020 deployed=6624195
+[STARBASE-BUNDLE-AUDIT] frameworkJs raw=606914 brotli=99868 gzip=123255 deployed=-
+[STARBASE-BUNDLE-AUDIT] data raw=10265140 brotli=5155863 gzip=6077832 deployed=-
+[STARBASE-BUNDLE-AUDIT] yooAssetVersion raw=500 brotli=260 gzip=305 deployed=-
+[STARBASE-BUNDLE-AUDIT] yooAssetBundle raw=29472 brotli=6670 gzip=8056 deployed=-
+[STARBASE-BUNDLE-AUDIT] PASS firstPackageWithinLimit
+[STARBASE-BUNDLE-AUDIT] PASS totalPackageWithinLimit
+[STARBASE-BUNDLE-AUDIT] PASS wechatProjectIsGame
+[STARBASE-BUNDLE-AUDIT] PASS wechatAppIdMatches
+[STARBASE-BUNDLE-AUDIT] PASS dataPackageHasPayload
+[STARBASE-BUNDLE-AUDIT] PASS dataPackagePayloadMatchesRawData
+[STARBASE-BUNDLE-AUDIT] PASS loadDataPackageFromSubpackage
+[STARBASE-BUNDLE-AUDIT] PASS unityDataUncompressedRawCopy
+[STARBASE-BUNDLE-AUDIT] PASS projectSettingsDisabled
+[STARBASE-BUNDLE-AUDIT] PASS yooAssetSourceMatchesExport

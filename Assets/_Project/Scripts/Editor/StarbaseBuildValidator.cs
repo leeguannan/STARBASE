@@ -23,7 +23,7 @@ namespace Starbase.EditorTools
         [MenuItem("STARBASE/Build WeChat MiniGame Validation")]
         public static void BuildWeChatMiniGame()
         {
-            // Direct player build validates the WEIXINMINIGAME compilation path and official SDK binding.
+            // Direct player build validates the Tuanjie/WeChat defines and official SDK binding.
             Run(BuildTarget.WeixinMiniGame, "/tmp/starbase-wechat-validation/Build");
         }
 

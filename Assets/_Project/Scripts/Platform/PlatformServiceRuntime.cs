@@ -9,7 +9,7 @@ namespace Starbase.Platform
         {
 #if UNITY_EDITOR
             return new EditorMockPlatformService();
-#elif WEIXINMINIGAME
+#elif UNITY_WEIXINMINIGAME || UNITY_WEBGL || WEIXINMINIGAME
             return new WeChatPlatformService();
 #else
             throw new PlatformNotSupportedException("No IPlatformService adapter is available for this player target.");
