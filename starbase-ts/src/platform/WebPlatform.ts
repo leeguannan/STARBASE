@@ -1,0 +1,332 @@
+import type {
+  AudioBackend,
+  HapticLevel,
+  IPlatform,
+  SafeAreaInfo,
+  ViewportInfo,
+} from './IPlatform';
+
+const LOGICAL_WIDTH = 1080;
+const BASE_BGM_VOLUME = 0.34;
+const BASE_SFX_VOLUME = 0.62;
+
+interface WebAudioState {
+  bgm: HTMLAudioElement | null;
+  bgmTrack: string;
+  bgmEnabled: boolean;
+  sfxEnabled: boolean;
+  unlocked: boolean;
+  pendingBgm: string | null;
+  pools: Map<string, HTMLAudioElement[]>;
+  poolCursor: Map<string, number>;
+  unlockedByGesture: boolean;
+}
+
+class WebAudioBackend implements AudioBackend {
+  private state: WebAudioState = {
+    bgm: null,
+    bgmTrack: '',
+    bgmEnabled: true,
+    sfxEnabled: true,
+    unlocked: false,
+    pendingBgm: null,
+    pools: new Map(),
+    poolCursor: new Map(),
+    unlockedByGesture: false,
+  };
+
+  constructor() {
+    const unlock = () => this.unlock();
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('touchstart', unlock, { passive: true });
+    window.addEventListener('keydown', unlock);
+  }
+
+  unlock(): void {
+    if (this.state.unlocked) return;
+    this.state.unlocked = true;
+    this.state.unlockedByGesture = true;
+    if (this.state.pendingBgm && this.state.bgmEnabled) {
+      const track = this.state.pendingBgm;
+      this.state.pendingBgm = null;
+      this.playBgm(track);
+    }
+  }
+
+  private ensureBgm(track: string): HTMLAudioElement {
+    if (this.state.bgm) {
+      if (this.state.bgmTrack !== track) {
+        this.state.bgm.pause();
+        this.state.bgm = null;
+      } else {
+        return this.state.bgm;
+      }
+    }
+    const audio = new Audio(`audio/${track}.wav`);
+    audio.loop = true;
+    audio.preload = 'auto';
+    audio.volume = BASE_BGM_VOLUME;
+    this.state.bgm = audio;
+    this.state.bgmTrack = track;
+    return audio;
+  }
+
+  playBgm(track: string): void {
+    if (!this.state.bgmEnabled) return;
+    if (!this.state.unlocked) {
+      this.state.pendingBgm = track;
+      return;
+    }
+    try {
+      const audio = this.ensureBgm(track);
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') p.catch(() => undefined);
+    } catch {
+      // 音频资源缺失时保持静默，不阻断游戏主循环。
+    }
+  }
+
+  stopBgm(): void {
+    this.state.pendingBgm = null;
+    if (this.state.bgm) {
+      try {
+        this.state.bgm.pause();
+        this.state.bgm.currentTime = 0;
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  pauseBgm(): void {
+    if (this.state.bgm) {
+      try {
+        this.state.bgm.pause();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  resumeBgm(): void {
+    if (!this.state.bgmEnabled) return;
+    if (!this.state.unlocked) {
+      if (this.state.bgmTrack) this.state.pendingBgm = this.state.bgmTrack;
+      return;
+    }
+    try {
+      const audio = this.ensureBgm(this.state.bgmTrack || 'bgm');
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') p.catch(() => undefined);
+    } catch {
+      // ignore
+    }
+  }
+
+  playSfx(name: string): void {
+    if (!this.state.sfxEnabled || !this.state.unlocked) return;
+    try {
+      let pool = this.state.pools.get(name);
+      if (!pool) {
+        pool = [];
+        for (let i = 0; i < 3; i++) {
+          const a = new Audio(`audio/${name}.wav`);
+          a.preload = 'auto';
+          a.volume = BASE_SFX_VOLUME;
+          pool.push(a);
+        }
+        this.state.pools.set(name, pool);
+        this.state.poolCursor.set(name, 0);
+      }
+      const idx = this.state.poolCursor.get(name) ?? 0;
+      const audio = pool[idx % pool.length];
+      this.state.poolCursor.set(name, (idx + 1) % pool.length);
+      try {
+        audio.currentTime = 0;
+      } catch {
+        // ignore
+      }
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') p.catch(() => undefined);
+    } catch {
+      // ignore
+    }
+  }
+
+  setBgmEnabled(enabled: boolean): void {
+    this.state.bgmEnabled = enabled;
+    if (!enabled) {
+      this.pauseBgm();
+    } else if (!this.state.bgm) {
+      this.playBgm(this.state.bgmTrack || 'bgm');
+    } else {
+      this.resumeBgm();
+    }
+  }
+
+  setSfxEnabled(enabled: boolean): void {
+    this.state.sfxEnabled = enabled;
+  }
+
+  dispose(): void {
+    this.stopBgm();
+    this.state.pools.clear();
+    this.state.bgm = null;
+  }
+}
+
+export class WebPlatform implements IPlatform {
+  readonly kind = 'web' as const;
+  readonly canvas: HTMLCanvasElement;
+  readonly ctx: CanvasRenderingContext2D;
+  viewport: ViewportInfo;
+  safe: SafeAreaInfo;
+  private wechatSim: boolean;
+  private hapticsEnabled = true;
+  private showCbs: Array<() => void> = [];
+  private hideCbs: Array<() => void> = [];
+  private resizeCbs: Array<() => void> = [];
+
+  /** 逻辑坐标(1080 宽) → 物理像素的缩放系数。 */
+  get scale(): number {
+    return this.viewport.pixelWidth / LOGICAL_WIDTH;
+  }
+
+  onResize(cb: () => void): void {
+    this.resizeCbs.push(cb);
+  }
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) throw new Error('Canvas 2D context unavailable');
+    this.ctx = ctx;
+    const params = new URLSearchParams(window.location.search);
+    this.wechatSim = params.get('wechatSim') === '1';
+    this.viewport = { pixelWidth: 1080, pixelHeight: 1920, cssWidth: 540, cssHeight: 960, dpr: 2 };
+    this.safe = {
+      top: 24,
+      bottom: 16,
+      left: 0,
+      right: 0,
+      capsule: null,
+      wechatSim: this.wechatSim,
+      dynamicIsland: null,
+      logicalHeight: 1920,
+      logicalWidth: LOGICAL_WIDTH,
+    };
+    this.resize();
+    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('orientationchange', () => this.resize());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.hideCbs.forEach((cb) => cb());
+      else this.showCbs.forEach((cb) => cb());
+    });
+  }
+
+  get showWeChatChrome(): boolean {
+    return this.wechatSim;
+  }
+
+  resize(): void {
+    const cssWidth = Math.max(1, window.innerWidth || 390);
+    const cssHeight = Math.max(1, window.innerHeight || 844);
+    const rawDpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(3, Math.max(1, rawDpr));
+    const pixelWidth = Math.round(cssWidth * dpr);
+    const pixelHeight = Math.round(cssHeight * dpr);
+    this.canvas.width = pixelWidth;
+    this.canvas.height = pixelHeight;
+    this.canvas.style.width = `${cssWidth}px`;
+    this.canvas.style.height = `${cssHeight}px`;
+    this.viewport = { pixelWidth, pixelHeight, cssWidth, cssHeight, dpr };
+    const logicalHeight = (LOGICAL_WIDTH * cssHeight) / cssWidth;
+    const s = LOGICAL_WIDTH / cssWidth; // css px -> logical units
+    if (this.wechatSim) {
+      // 以 WeChat iPhone 15 实际胶囊坐标（pt）做视觉压测：left 281, top 54, 87×32
+      const capsule = { x: 281 * s, y: 54 * s, width: 87 * s, height: 32 * s };
+      this.safe = {
+        top: capsule.y + capsule.height + 14,
+        bottom: 34 * s,
+        left: 0,
+        right: 0,
+        capsule,
+        wechatSim: true,
+        dynamicIsland: { x: 128.5 * s, y: 11 * s, width: 133 * s, height: 36.5 * s },
+        logicalHeight,
+        logicalWidth: LOGICAL_WIDTH,
+      };
+    } else {
+      const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+      this.safe = {
+        top: coarse ? 46 : 26,
+        bottom: coarse ? 24 : 14,
+        left: 0,
+        right: 0,
+        capsule: null,
+        wechatSim: false,
+        dynamicIsland: null,
+        logicalHeight,
+        logicalWidth: LOGICAL_WIDTH,
+      };
+    }
+    this.resizeCbs.forEach((cb) => cb());
+  }
+
+  storageGet(key: string): string | null {
+    try {
+      return window.localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
+  storageSet(key: string, value: string): void {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch {
+      // 隐私模式等场景静默降级为内存态会话。
+    }
+  }
+
+  vibrate(level: HapticLevel): void {
+    if (!this.hapticsEnabled) return;
+    try {
+      const nav = window.navigator as Navigator & { vibrate?: (pattern: number | number[]) => boolean };
+      if (typeof nav.vibrate === 'function') {
+        const ms = level === 'heavy' ? 40 : level === 'medium' ? 24 : 12;
+        nav.vibrate(ms);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  setHapticsEnabled(enabled: boolean): void {
+    this.hapticsEnabled = enabled;
+  }
+
+  createAudio(): AudioBackend {
+    return new WebAudioBackend();
+  }
+
+  onShow(cb: () => void): void {
+    this.showCbs.push(cb);
+  }
+
+  onHide(cb: () => void): void {
+    this.hideCbs.push(cb);
+  }
+
+  raf(cb: (t: number) => void): number {
+    return window.requestAnimationFrame(cb);
+  }
+
+  caf(id: number): void {
+    window.cancelAnimationFrame(id);
+  }
+
+  now(): number {
+    return Date.now();
+  }
+}

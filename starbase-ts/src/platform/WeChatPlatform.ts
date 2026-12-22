@@ -1,0 +1,378 @@
+import type {
+  AudioBackend,
+  HapticLevel,
+  IPlatform,
+  SafeAreaInfo,
+  ViewportInfo,
+} from './IPlatform';
+
+declare const wx: any;
+
+const LOGICAL_WIDTH = 1080;
+const BASE_BGM_VOLUME = 0.34;
+const BASE_SFX_VOLUME = 0.62;
+const SFX_POOL_SIZE = 3;
+
+class WeChatAudioBackend implements AudioBackend {
+  private bgm: any = null;
+  private bgmTrack = '';
+  private bgmEnabled = true;
+  private sfxEnabled = true;
+  private playing = false;
+  private hidden = false;
+  private pools: Record<string, any[]> = {};
+  private cursor: Record<string, number> = {};
+
+  constructor() {
+    try {
+      if (typeof wx !== 'undefined' && typeof wx.onHide === 'function') {
+        wx.onHide(() => {
+          this.hidden = true;
+          if (this.playing) this.pauseBgm();
+        });
+      }
+      if (typeof wx !== 'undefined' && typeof wx.onShow === 'function') {
+        wx.onShow(() => {
+          this.hidden = false;
+          if (this.bgmEnabled && this.bgmTrack && !this.playing) this.resumeBgm();
+        });
+      }
+    } catch {
+      // 音频生命周期注册失败时不影响主流程。
+    }
+  }
+
+  unlock(): void {
+    // 微信小游戏音频上下文无需 Web 手势解锁。
+  }
+
+  private ensureBgm(track: string): any {
+    if (this.bgm && this.bgmTrack === track) return this.bgm;
+    if (this.bgm) {
+      try {
+        this.bgm.stop();
+        this.bgm.destroy();
+      } catch {
+        // ignore
+      }
+    }
+    if (typeof wx === 'undefined' || typeof wx.createInnerAudioContext !== 'function') return null;
+    try {
+      const ctx = wx.createInnerAudioContext();
+      ctx.src = `audio/${track}.wav`;
+      ctx.loop = true;
+      ctx.volume = BASE_BGM_VOLUME;
+      ctx.autoplay = false;
+      ctx.obeyMuteSwitch = false;
+      if (typeof ctx.onError === 'function') ctx.onError(() => undefined);
+      this.bgm = ctx;
+      this.bgmTrack = track;
+      return ctx;
+    } catch {
+      return null;
+    }
+  }
+
+  playBgm(track: string): void {
+    if (!this.bgmEnabled) return;
+    const ctx = this.ensureBgm(track);
+    if (!ctx) return;
+    try {
+      ctx.play();
+      this.playing = true;
+    } catch {
+      // ignore
+    }
+  }
+
+  stopBgm(): void {
+    if (this.bgm) {
+      try {
+        this.bgm.stop();
+      } catch {
+        // ignore
+      }
+    }
+    this.playing = false;
+  }
+
+  pauseBgm(): void {
+    if (this.bgm) {
+      try {
+        this.bgm.pause();
+      } catch {
+        // ignore
+      }
+    }
+    this.playing = false;
+  }
+
+  resumeBgm(): void {
+    if (!this.bgmEnabled || !this.bgm || this.hidden) return;
+    try {
+      this.bgm.play();
+      this.playing = true;
+    } catch {
+      // ignore
+    }
+  }
+
+  playSfx(name: string): void {
+    if (!this.sfxEnabled) return;
+    if (typeof wx === 'undefined' || typeof wx.createInnerAudioContext !== 'function') return;
+    try {
+      let pool = this.pools[name];
+      if (!pool) {
+        pool = [];
+        for (let i = 0; i < SFX_POOL_SIZE; i++) {
+          const ctx = wx.createInnerAudioContext();
+          ctx.src = `audio/${name}.wav`;
+          ctx.loop = false;
+          ctx.volume = BASE_SFX_VOLUME;
+          ctx.autoplay = false;
+          ctx.obeyMuteSwitch = false;
+          if (typeof ctx.onError === 'function') ctx.onError(() => undefined);
+          pool.push(ctx);
+        }
+        this.pools[name] = pool;
+        this.cursor[name] = 0;
+      }
+      const idx = this.cursor[name] ?? 0;
+      const ctx = pool[idx % pool.length];
+      this.cursor[name] = (idx + 1) % pool.length;
+      try {
+        ctx.stop();
+      } catch {
+        // ignore
+      }
+      ctx.play();
+    } catch {
+      // ignore
+    }
+  }
+
+  setBgmEnabled(enabled: boolean): void {
+    this.bgmEnabled = enabled;
+    if (!enabled) {
+      this.pauseBgm();
+    } else if (this.bgm && this.bgmTrack) {
+      this.resumeBgm();
+    }
+  }
+
+  setSfxEnabled(enabled: boolean): void {
+    this.sfxEnabled = enabled;
+  }
+
+  dispose(): void {
+    this.stopBgm();
+    if (this.bgm) {
+      try {
+        this.bgm.destroy();
+      } catch {
+        // ignore
+      }
+    }
+    this.bgm = null;
+    for (const key of Object.keys(this.pools)) {
+      for (const ctx of this.pools[key]) {
+        try {
+          ctx.destroy();
+        } catch {
+          // ignore
+        }
+      }
+    }
+    this.pools = {};
+  }
+}
+
+export class WeChatPlatform implements IPlatform {
+  readonly kind = 'wechat' as const;
+  readonly canvas: {
+    width: number;
+    height: number;
+    getContext(type: '2d'): CanvasRenderingContext2D | null;
+  };
+  readonly ctx: CanvasRenderingContext2D;
+  viewport: ViewportInfo;
+  safe: SafeAreaInfo;
+  private hapticsEnabled = true;
+  private showCbs: Array<() => void> = [];
+  private hideCbs: Array<() => void> = [];
+  private memoryStorage: Record<string, string> = {};
+
+  /** 逻辑坐标(1080 宽) → 物理像素的缩放系数。 */
+  get scale(): number {
+    return this.viewport.pixelWidth / LOGICAL_WIDTH;
+  }
+
+  constructor() {
+    const canvas = wx.createCanvas();
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('WeChat Canvas 2D context unavailable');
+    this.canvas = canvas;
+    this.ctx = ctx;
+    this.viewport = { pixelWidth: 1080, pixelHeight: 1920, cssWidth: 390, cssHeight: 693, dpr: 2 };
+    this.safe = {
+      top: 120,
+      bottom: 24,
+      left: 0,
+      right: 0,
+      capsule: null,
+      wechatSim: false,
+      dynamicIsland: null,
+      logicalHeight: 1920,
+      logicalWidth: LOGICAL_WIDTH,
+    };
+    this.resize();
+    if (typeof wx.onShow === 'function') {
+      wx.onShow(() => {
+        this.showCbs.forEach((cb) => cb());
+      });
+    }
+    if (typeof wx.onHide === 'function') {
+      wx.onHide(() => {
+        this.hideCbs.forEach((cb) => cb());
+      });
+    }
+  }
+
+  get showWeChatChrome(): boolean {
+    return false;
+  }
+
+  resize(): void {
+    let win: any;
+    try {
+      win = typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : wx.getSystemInfoSync();
+    } catch {
+      win = null;
+    }
+    const cssWidth = Math.max(1, Number(win?.windowWidth) || 390);
+    const cssHeight = Math.max(1, Number(win?.windowHeight) || 693);
+    const rawDpr = Number(win?.pixelRatio) || 2;
+    const dpr = Math.min(3, Math.max(1, rawDpr));
+    const pixelWidth = Math.round(cssWidth * dpr);
+    const pixelHeight = Math.round(cssHeight * dpr);
+    if (this.canvas.width !== pixelWidth || this.canvas.height !== pixelHeight) {
+      this.canvas.width = pixelWidth;
+      this.canvas.height = pixelHeight;
+    }
+    this.viewport = { pixelWidth, pixelHeight, cssWidth, cssHeight, dpr };
+    const s = LOGICAL_WIDTH / cssWidth;
+    const logicalHeight = (LOGICAL_WIDTH * cssHeight) / cssWidth;
+    let capsule: SafeAreaInfo['capsule'] = null;
+    let top = 120;
+    try {
+      const rect = typeof wx.getMenuButtonBoundingClientRect === 'function' ? wx.getMenuButtonBoundingClientRect() : null;
+      if (rect && rect.width > 0 && rect.height > 0) {
+        capsule = {
+          x: rect.left * s,
+          y: rect.top * s,
+          width: rect.width * s,
+          height: rect.height * s,
+        };
+        // 顶部内容严格位于胶囊下方，并保留 12 逻辑 px（≥10px）间距。
+        top = capsule.y + capsule.height + 12;
+      } else {
+        const statusBar = Number(win?.statusBarHeight) || 20;
+        top = (statusBar + 44) * s + 12;
+      }
+    } catch {
+      top = 120;
+    }
+    let bottom = 18;
+    try {
+      if (win && win.safeArea && typeof win.safeArea.bottom === 'number') {
+        bottom = Math.max(10, (cssHeight - win.safeArea.bottom) * s + 6);
+      }
+    } catch {
+      bottom = 18;
+    }
+    this.safe = {
+      top,
+      bottom,
+      left: 0,
+      right: 0,
+      capsule,
+      wechatSim: false,
+      dynamicIsland: null,
+      logicalHeight,
+      logicalWidth: LOGICAL_WIDTH,
+    };
+  }
+
+  storageGet(key: string): string | null {
+    try {
+      if (typeof wx.getStorageSync === 'function') {
+        const value = wx.getStorageSync(key);
+        if (typeof value === 'string') return value.length > 0 ? value : null;
+        if (value && typeof value === 'object') return JSON.stringify(value);
+        return null;
+      }
+    } catch {
+      // ignore
+    }
+    return this.memoryStorage[key] ?? null;
+  }
+
+  storageSet(key: string, value: string): void {
+    this.memoryStorage[key] = value;
+    try {
+      if (typeof wx.setStorageSync === 'function') wx.setStorageSync(key, value);
+    } catch {
+      // ignore
+    }
+  }
+
+  vibrate(level: HapticLevel): void {
+    if (!this.hapticsEnabled) return;
+    try {
+      if (typeof wx.vibrateShort === 'function') {
+        wx.vibrateShort({ type: level, fail: () => undefined });
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  setHapticsEnabled(enabled: boolean): void {
+    this.hapticsEnabled = enabled;
+  }
+
+  createAudio(): AudioBackend {
+    return new WeChatAudioBackend();
+  }
+
+  onShow(cb: () => void): void {
+    this.showCbs.push(cb);
+  }
+
+  onHide(cb: () => void): void {
+    this.hideCbs.push(cb);
+  }
+
+  raf(cb: (t: number) => void): number {
+    const canvasRaf = (this.canvas as any).requestAnimationFrame;
+    if (typeof canvasRaf === 'function') return canvasRaf.call(this.canvas, cb);
+    const g: any = typeof globalThis !== 'undefined' ? globalThis : {};
+    if (typeof g.requestAnimationFrame === 'function') return g.requestAnimationFrame(cb);
+    if (typeof requestAnimationFrame === 'function') return requestAnimationFrame(cb);
+    return 0;
+  }
+
+  caf(id: number): void {
+    const canvasCaf = (this.canvas as any).cancelAnimationFrame;
+    if (typeof canvasCaf === 'function') {
+      canvasCaf.call(this.canvas, id);
+      return;
+    }
+    const g: any = typeof globalThis !== 'undefined' ? globalThis : {};
+    if (typeof g.cancelAnimationFrame === 'function') g.cancelAnimationFrame(id);
+  }
+
+  now(): number {
+    return Date.now();
+  }
+}

@@ -1,0 +1,483 @@
+export type FacilityId =
+  | 'pad1'
+  | 'factory'
+  | 'transport'
+  | 'vab'
+  | 'cryo'
+  | 'asds'
+  | 'pad2_deep';
+
+export type PadId = 'pad1' | 'pad2';
+
+export type RocketId = 'T1' | 'T2' | 'T3' | 'T4' | 'T5' | 'T6' | 'T7' | 'T8';
+
+export type TechBranch = 'propulsion' | 'structure' | 'automation' | 'deepspace';
+
+export type CrewClass = 'designer' | 'propulsion' | 'assembly' | 'pilot';
+
+export type StationModuleId = 'core' | 'solar' | 'lab' | 'refuel' | 'obs' | 'ttcd';
+
+export type ExpeditionId =
+  | 'leo_constellation'
+  | 'geo_relay'
+  | 'lunar_base'
+  | 'mars_outpost'
+  | 'europa_station';
+
+export type ContractGrade = 'D' | 'C' | 'B' | 'A' | 'S';
+
+export type MissionTag = 'suborbital' | 'leo' | 'geo' | 'lunar' | 'mars' | 'deepspace';
+
+export type TrackRole =
+  | 'speed'
+  | 'quality'
+  | 'capacity'
+  | 'maintenance'
+  | 'concurrency'
+  | 'calibration'
+  | 'purity'
+  | 'tank'
+  | 'refurb'
+  | 'reuse'
+  | 'dock'
+  | 'precision'
+  | 'reliability';
+
+export type TechEffectKey =
+  | 'factoryRate'
+  | 'transportRate'
+  | 'vabRate'
+  | 'cryoRate'
+  | 'allRevenue'
+  | 't1Revenue'
+  | 'liquidRevenue'
+  | 'deepSpaceRevenue'
+  | 'payload'
+  | 'launchCost'
+  | 'fuelUse'
+  | 'recoveryChance'
+  | 'recoveryTolerance'
+  | 'reuseDiscount'
+  | 'refurbSpeed'
+  | 'contractReward'
+  | 'contractProgress'
+  | 'scienceGain'
+  | 'repGain'
+  | 'stationIncome'
+  | 'offlineCapHours'
+  | 'prepRate'
+  | 'lunarPayload'
+  | 'marsPayload'
+  | 'prestigeGain'
+  | 'fuelTankCap'
+  | 'stationCoreIncome';
+
+export type CrewEffectKey =
+  | 'allRevenue'
+  | 'scienceGain'
+  | 'contractReward'
+  | 'cryoRate'
+  | 'loadRate'
+  | 'reuseDiscount'
+  | 'recoveryTolerance'
+  | 'vabRate'
+  | 'factoryRate'
+  | 'transportRate'
+  | 'challengeReward'
+  | 'contractProgress'
+  | 'prepRate';
+
+export type CrewSlot =
+  | 'factory'
+  | 'transport'
+  | 'vab'
+  | 'cryo'
+  | 'asds'
+  | 'pad1'
+  | 'pad2_deep'
+  | 'station'
+  | 'launch';
+
+export interface FacilityTrackDef {
+  id: string;
+  name: string;
+  role: TrackRole;
+  desc: string;
+  effectText: string;
+  baseCost: number;
+  costGrowth: number;
+  maxLevel: number;
+}
+
+export interface FacilityUnlockDef {
+  cash: number;
+  science: number;
+  rep: number;
+  tech?: string[];
+}
+
+export interface FacilityDef {
+  id: FacilityId;
+  stage: number;
+  name: string;
+  shortName: string;
+  blueprintLabel: string;
+  subtitle: string;
+  desc: string;
+  unlock: FacilityUnlockDef;
+  tracks: [FacilityTrackDef, FacilityTrackDef, FacilityTrackDef];
+  visualTiers: [number, number, number, number];
+}
+
+export interface SubsystemDef {
+  id: 'engine' | 'airframe' | 'avionics';
+  name: string;
+  desc: string;
+  baseCost: number;
+  costGrowth: number;
+  maxLevel: number;
+}
+
+export interface RocketUnlockDef {
+  cash: number;
+  science: number;
+  rep: number;
+  stage: number;
+  tech: string[];
+  requiresRocket?: RocketId;
+}
+
+export interface RocketDef {
+  id: RocketId;
+  tier: number;
+  name: string;
+  codename: string;
+  role: string;
+  desc: string;
+  stages: number;
+  fuelType: 'solid' | 'rp1lox' | 'methalox' | 'hydrolox' | 'nuclear';
+  fuelLabel: string;
+  reusable: boolean;
+  fairing: boolean;
+  maxAltitudeKm: number;
+  altitudeLabel: string;
+  payloadTons: number;
+  partsNeeded: number;
+  fuelNeeded: number;
+  prepTimeSec: number;
+  baseRevenue: number;
+  baseLaunchCost: number;
+  baseScience: number;
+  baseRep: number;
+  tags: MissionTag[];
+  /** 主场景箭体逻辑高度，严格锁定 185–265px。 */
+  heightPx: number;
+  /** 箭体主芯级最大半宽（逻辑 px），用于摆臂贴合与蓝图几何。 */
+  bodyHalfWidth: number;
+  color: string;
+  accent: string;
+  unlock: RocketUnlockDef;
+  subsystems: [SubsystemDef, SubsystemDef, SubsystemDef];
+}
+
+export interface TechDef {
+  id: string;
+  name: string;
+  branch: TechBranch;
+  tier: number;
+  desc: string;
+  effectText: string;
+  costCash: number;
+  costScience: number;
+  requires: string[];
+  effects: Partial<Record<TechEffectKey, number>>;
+}
+
+export interface CrewDef {
+  id: string;
+  name: string;
+  title: string;
+  crewClass: CrewClass;
+  rarity: number;
+  desc: string;
+  effectKey: CrewEffectKey;
+  baseBonus: number;
+  preferredSlot: CrewSlot;
+  recruitCash: number;
+  recruitScience: number;
+  upgradeBaseCost: number;
+  upgradeGrowth: number;
+  maxLevel: number;
+}
+
+export interface ContractTemplateDef {
+  id: string;
+  title: string;
+  client: string;
+  grade: ContractGrade;
+  desc: string;
+  tag: MissionTag | 'any';
+  minTier: number;
+  minPayloadTons: number;
+  baseCount: number;
+  rewardCash: number;
+  rewardScience: number;
+  rewardRep: number;
+  urgentTimeSec: number;
+  minLevel: number;
+}
+
+export interface StationModuleDef {
+  id: StationModuleId;
+  name: string;
+  shortName: string;
+  desc: string;
+  buildCash: number;
+  buildScience: number;
+  buildRep: number;
+  upgradeCash: number;
+  upgradeScience: number;
+  upgradeGrowth: number;
+  maxLevel: number;
+  cashPerMin: number;
+  sciencePerMin: number;
+  repPerMin: number;
+  unlockTech?: string[];
+  requiresCore?: boolean;
+}
+
+export interface ExpeditionDef {
+  id: ExpeditionId;
+  name: string;
+  subtitle: string;
+  desc: string;
+  minTier: number;
+  requiredTons: number;
+  segmentWeights: [number, number, number];
+  rewardCash: number;
+  rewardScience: number;
+  rewardRep: number;
+  requiredStation?: StationModuleId;
+  requiredTech?: string[];
+  passiveBonusText: string;
+  permanentBonus: { key: 'allRevenue' | 'scienceGain' | 'repGain' | 'stationIncome' | 'offlineCapHours'; value: number };
+}
+
+export interface SkinDef {
+  id: string;
+  name: string;
+  minEra: number;
+  accent: string;
+  glow: string;
+}
+
+// ---------------------------------------------------------------------------
+// Runtime state
+// ---------------------------------------------------------------------------
+
+export interface FacilityState {
+  built: boolean;
+  tracks: Record<string, number>;
+}
+
+export interface RocketState {
+  unlocked: boolean;
+  subsystems: { engine: number; airframe: number; avionics: number };
+  launches: number;
+}
+
+export interface CrewState {
+  recruited: boolean;
+  level: number;
+  assignedSlot: CrewSlot | null;
+}
+
+export interface StationModuleState {
+  built: boolean;
+  level: number;
+}
+
+export interface ExpeditionState {
+  tons: number;
+  segmentsBuilt: number;
+  completed: boolean;
+}
+
+export interface ContractState {
+  id: string;
+  templateId: string;
+  title: string;
+  client: string;
+  grade: ContractGrade;
+  desc: string;
+  tag: MissionTag | 'any';
+  minTier: number;
+  minPayloadTons: number;
+  count: number;
+  progress: number;
+  rewardCash: number;
+  rewardScience: number;
+  rewardRep: number;
+  urgent: boolean;
+  timeLimitSec: number;
+  expiresAt: number | null;
+  status: 'active' | 'completed' | 'expired';
+}
+
+export interface PadSlotState {
+  rocketOnPad: boolean;
+  rocketId: RocketId | null;
+  /** 手动装配阶段（未建 VAB 时）的部件累计进度。 */
+  buildParts: number;
+  fuelLoaded: number;
+  prepProgress: number;
+  cooldown: number;
+  holdSec: number;
+  launchQueued: boolean;
+}
+
+export interface RefurbItem {
+  id: string;
+  rocketId: RocketId;
+  neededSec: number;
+  progressSec: number;
+  source: 'auto' | 'challenge';
+}
+
+export interface LaunchSummary {
+  rocketId: RocketId;
+  revenue: number;
+  cost: number;
+  netCash: number;
+  science: number;
+  rep: number;
+  reused: boolean;
+  reuseDiscount: number;
+  recovered: boolean;
+  manual: boolean;
+  pad: PadId;
+  at: number;
+  contractsAdvanced: number;
+  expeditionTons: number;
+}
+
+export interface OfflineReport {
+  elapsedSec: number;
+  creditedSec: number;
+  capped: boolean;
+  capHours: number;
+  cash: number;
+  science: number;
+  rep: number;
+  cashPerMin: number;
+  sciencePerMin: number;
+  repPerMin: number;
+  doubled: boolean;
+  at: number;
+}
+
+export interface DailyState {
+  lastCheckinDate: string | null;
+  streak: number;
+  totalCheckins: number;
+  chestsClaimed: string[];
+  boostUntilSec: number;
+  offlineDoubleArmed: boolean;
+}
+
+export interface PipelineState {
+  partsBuffer: number;
+  factoryProgress: number;
+  transportBuffer: number;
+  transportProgress: number;
+  transportInTransit: number;
+  vabProgress: number;
+  assembledKits: Record<RocketId, number>;
+  propellant: number;
+  pads: Record<PadId, PadSlotState>;
+  refurbQueue: RefurbItem[];
+  refurbStock: number;
+  manualWorkshopProgress: number;
+  contractProgressCarry: number;
+}
+
+export interface PrestigeReport {
+  era: number;
+  medalsGain: number;
+  medals: number;
+  bonus: number;
+  at: number;
+}
+
+export interface GameState {
+  version: number;
+  createdAt: number;
+  lastTickAt: number;
+  lastSavedAt: number;
+  gameTimeSec: number;
+  cash: number;
+  science: number;
+  reputation: number;
+  totalReputation: number;
+  qualificationLevel: number;
+  era: number;
+  medals: number;
+  prestigeCount: number;
+  facilities: Record<FacilityId, FacilityState>;
+  rockets: Record<RocketId, RocketState>;
+  activeRocket: RocketId;
+  tech: string[];
+  crew: Record<string, CrewState>;
+  station: Record<StationModuleId, StationModuleState>;
+  expeditions: Record<ExpeditionId, ExpeditionState>;
+  contracts: ContractState[];
+  contractSeq: number;
+  launchesTotal: number;
+  launchesByRocket: Record<RocketId, number>;
+  pipeline: PipelineState;
+  autoLaunch: boolean;
+  tutorialStep: number;
+  tutorialDone: boolean;
+  daily: DailyState;
+  lastLaunch: LaunchSummary | null;
+  lastPrestige: PrestigeReport | null;
+  rngState: number;
+  pendingOfflineReport: OfflineReport | null;
+  flags: {
+    firstFactoryBuilt: boolean;
+    manualRecoveries: number;
+    challengesWon: number;
+    bestFlightAltitudeKm: number;
+    bestLandingGrade: string;
+  };
+}
+
+export interface BannerEvent {
+  type:
+    | 'launch'
+    | 'build'
+    | 'upgrade'
+    | 'tech'
+    | 'contract'
+    | 'crew'
+    | 'station'
+    | 'expedition'
+    | 'prestige'
+    | 'recovery'
+    | 'recovery_queued'
+    | 'recovery_done'
+    | 'offline'
+    | 'daily'
+    | 'chest'
+    | 'boost'
+    | 'challenge'
+    | 'info';
+  text: string;
+  color?: string;
+  at: number;
+}
+
+export interface CouponResult {
+  ok: boolean;
+  reason?: string;
+}

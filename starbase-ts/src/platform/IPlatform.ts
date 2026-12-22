@@ -1,0 +1,82 @@
+export type PlatformKind = 'web' | 'wechat';
+export type HapticLevel = 'light' | 'medium' | 'heavy';
+
+export interface ViewportInfo {
+  /** 物理像素宽度（canvas.width） */
+  pixelWidth: number;
+  /** 物理像素高度（canvas.height） */
+  pixelHeight: number;
+  /** CSS 逻辑宽高（微信为屏幕 pt） */
+  cssWidth: number;
+  cssHeight: number;
+  /** 实际采用的渲染倍率（封顶 3） */
+  dpr: number;
+}
+
+export interface CapsuleRect {
+  /** 全部为 1080 逻辑宽度坐标系 */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface SafeAreaInfo {
+  /** 1080 逻辑宽度坐标系下的顶部内容安全起始 Y */
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  /** 微信右上角胶囊在逻辑坐标系中的位置 */
+  capsule: CapsuleRect | null;
+  /** 微信模拟模式（Web ?wechatSim=1） */
+  wechatSim: boolean;
+  /** Web 模拟时的灵动岛矩形（逻辑坐标） */
+  dynamicIsland: CapsuleRect | null;
+  /** 逻辑画布高度（1080 * cssHeight / cssWidth） */
+  logicalHeight: number;
+  /** 逻辑宽度固定 1080 */
+  logicalWidth: number;
+}
+
+export interface AudioBackend {
+  unlock(): void;
+  playBgm(track: string): void;
+  stopBgm(): void;
+  pauseBgm(): void;
+  resumeBgm(): void;
+  playSfx(name: string): void;
+  setBgmEnabled(enabled: boolean): void;
+  setSfxEnabled(enabled: boolean): void;
+  dispose(): void;
+}
+
+export interface PlatformCallbacks {
+  onShow?: () => void;
+  onHide?: () => void;
+}
+
+export interface IPlatform {
+  readonly kind: PlatformKind;
+  readonly canvas: {
+    width: number;
+    height: number;
+    getContext(type: '2d'): CanvasRenderingContext2D | null;
+  };
+  readonly ctx: CanvasRenderingContext2D;
+  readonly viewport: ViewportInfo;
+  readonly safe: SafeAreaInfo;
+  resize(): void;
+  storageGet(key: string): string | null;
+  storageSet(key: string, value: string): void;
+  vibrate(level: HapticLevel): void;
+  setHapticsEnabled(enabled: boolean): void;
+  createAudio(): AudioBackend;
+  onShow(cb: () => void): void;
+  onHide(cb: () => void): void;
+  raf(cb: (t: number) => void): number;
+  caf(id: number): void;
+  now(): number;
+  /** 仅 Web 模拟用：标记灵动岛/胶囊覆盖层由 UI 绘制 */
+  readonly showWeChatChrome: boolean;
+}

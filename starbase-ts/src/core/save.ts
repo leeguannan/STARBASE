@@ -1,0 +1,458 @@
+import { CREW, CREW_ORDER } from '../config/crew';
+import { FACILITIES, FACILITY_ORDER } from '../config/facilities';
+import { ROCKETS, ROCKET_ORDER } from '../config/rockets';
+import { STATION_MODULES, STATION_MODULE_ORDER } from '../config/station';
+import { EXPEDITIONS, EXPEDITION_ORDER } from '../config/expeditions';
+import { TECHS } from '../config/tech';
+import { SAVE_VERSION, createFreshState, fillContractSlots } from './state';
+import type {
+  ContractState,
+  CrewSlot,
+  CrewState,
+  ExpeditionId,
+  ExpeditionState,
+  FacilityId,
+  FacilityState,
+  GameState,
+  LaunchSummary,
+  OfflineReport,
+  PadId,
+  PadSlotState,
+  PrestigeReport,
+  RefurbItem,
+  RocketId,
+  RocketState,
+  StationModuleId,
+  StationModuleState,
+} from './types';
+
+export const SAVE_KEY = 'project_starbase_save_v2';
+const CREW_SLOTS: CrewSlot[] = ['factory', 'transport', 'vab', 'cryo', 'asds', 'pad1', 'pad2_deep', 'station', 'launch'];
+const ROCKET_IDS = ROCKET_ORDER as string[];
+const FACILITY_IDS = FACILITY_ORDER as string[];
+const STATION_IDS = STATION_MODULE_ORDER as string[];
+const EXPEDITION_IDS = EXPEDITION_ORDER as string[];
+const TECH_IDS = new Set(TECHS.map((t) => t.id));
+
+type Dict = Record<string, unknown>;
+
+function isRecord(v: unknown): v is Dict {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function num(v: unknown, fallback: number, min = -Number.MAX_SAFE_INTEGER, max = Number.MAX_SAFE_INTEGER): number {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function int(v: unknown, fallback: number, min = 0, max = 1_000_000_000): number {
+  return Math.floor(num(v, fallback, min, max));
+}
+
+function bool(v: unknown, fallback: boolean): boolean {
+  return typeof v === 'boolean' ? v : fallback;
+}
+
+function str(v: unknown, fallback: string, maxLen = 160): string {
+  return typeof v === 'string' ? v.slice(0, maxLen) : fallback;
+}
+
+/** FNV-1a 32-bit checksum over UTF-16 code units; 用于坏档检测，不用于安全用途。 */
+export function fnv1a(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
+export interface SaveEnvelope {
+  version: number;
+  savedAt: number;
+  checksum: string;
+  state: GameState;
+}
+
+export function serializeSave(state: GameState): string {
+  const body = JSON.stringify(state);
+  const envelope: SaveEnvelope = {
+    version: SAVE_VERSION,
+    savedAt: state.lastSavedAt,
+    checksum: fnv1a(body),
+    state,
+  };
+  return JSON.stringify(envelope);
+}
+
+function normalizePad(raw: unknown, fallback: PadSlotState): PadSlotState {
+  const r = isRecord(raw) ? raw : {};
+  const rid = typeof r.rocketId === 'string' && ROCKET_IDS.includes(r.rocketId) ? (r.rocketId as RocketId) : null;
+  const onPad = bool(r.rocketOnPad, fallback.rocketOnPad) && rid !== null;
+  return {
+    rocketOnPad: onPad,
+    rocketId: onPad ? rid : null,
+    buildParts: num(r.buildParts, fallback.buildParts, 0, 10000),
+    fuelLoaded: num(r.fuelLoaded, fallback.fuelLoaded, 0, 10000),
+    prepProgress: num(r.prepProgress, fallback.prepProgress, 0, 1),
+    cooldown: num(r.cooldown, fallback.cooldown, 0, 10000),
+    holdSec: num(r.holdSec, fallback.holdSec, 0, 100),
+    launchQueued: bool(r.launchQueued, fallback.launchQueued),
+  };
+}
+
+function normalizeFacility(id: FacilityId, raw: unknown, fallback: FacilityState): FacilityState {
+  const r = isRecord(raw) ? raw : {};
+  const tracks: Record<string, number> = {};
+  const rTracks = isRecord(r.tracks) ? r.tracks : {};
+  for (const t of FACILITIES[id].tracks) {
+    tracks[t.id] = int(rTracks[t.id], fallback.tracks[t.id] ?? 0, 0, 200);
+  }
+  return {
+    built: id === 'pad1' ? true : bool(r.built, fallback.built),
+    tracks,
+  };
+}
+
+function normalizeRocket(id: RocketId, raw: unknown, fallback: RocketState): RocketState {
+  const r = isRecord(raw) ? raw : {};
+  const rSub = isRecord(r.subsystems) ? r.subsystems : {};
+  const f = fallback.subsystems;
+  return {
+    unlocked: id === 'T1' ? true : bool(r.unlocked, fallback.unlocked),
+    subsystems: {
+      engine: int(rSub.engine, f.engine, 0, 200),
+      airframe: int(rSub.airframe, f.airframe, 0, 200),
+      avionics: int(rSub.avionics, f.avionics, 0, 200),
+    },
+    launches: int(r.launches, fallback.launches, 0, 1_000_000_000),
+  };
+}
+
+function normalizeContracts(raw: unknown, state: GameState): ContractState[] {
+  if (!Array.isArray(raw)) {
+    return state.contracts;
+  }
+  const valid: ContractState[] = [];
+  for (const item of raw.slice(0, 3)) {
+    if (!isRecord(item)) continue;
+    const id = str(item.id, '', 64);
+    const title = str(item.title, '', 80);
+    const templateId = str(item.templateId, '', 80);
+    const grade = ['D', 'C', 'B', 'A', 'S'].includes(String(item.grade)) ? (item.grade as ContractState['grade']) : 'D';
+    const status = ['active', 'completed', 'expired'].includes(String(item.status))
+      ? (item.status as ContractState['status'])
+      : 'active';
+    if (!id || !title) continue;
+    const count = num(item.count, 1, 1, 100000);
+    const progress = num(item.progress, 0, 0, count);
+    const expiresAt = item.expiresAt === null || item.expiresAt === undefined ? null : num(item.expiresAt, 0, 0);
+    valid.push({
+      id,
+      templateId: templateId || id,
+      title,
+      client: str(item.client, '星港商业客户', 60),
+      grade,
+      desc: str(item.desc, '', 220),
+      tag: typeof item.tag === 'string' ? (item.tag as ContractState['tag']) : 'any',
+      minTier: int(item.minTier, 1, 1, 8),
+      minPayloadTons: num(item.minPayloadTons, 0, 0, 10000),
+      count,
+      progress: status === 'completed' ? count : progress,
+      rewardCash: num(item.rewardCash, 100, 0, 1e15),
+      rewardScience: num(item.rewardScience, 1, 0, 1e12),
+      rewardRep: num(item.rewardRep, 1, 0, 1e12),
+      urgent: bool(item.urgent, false),
+      timeLimitSec: num(item.timeLimitSec, 0, 0, 1e9),
+      expiresAt,
+      status,
+    });
+  }
+  const out = valid;
+  // 用唯一的临时 id 填充不足 3 个槽位
+  let guard = 0;
+  while (out.length < 3 && guard++ < 12) {
+    const before = state.contracts.length;
+    const fresh = state.contracts.find((c) => !out.some((o) => o.id === c.id));
+    if (fresh) {
+      out.push({ ...fresh });
+    } else {
+      fillContractSlots(state);
+      if (state.contracts.length === before) break;
+      const candidate = state.contracts[guard % state.contracts.length];
+      if (candidate) out.push({ ...candidate, id: `${candidate.id}-fill${out.length}` });
+    }
+  }
+  return out.slice(0, 3);
+}
+
+function normalizeOffline(raw: unknown): OfflineReport | null {
+  if (!isRecord(raw)) return null;
+  return {
+    elapsedSec: num(raw.elapsedSec, 0, 0, 1e12),
+    creditedSec: num(raw.creditedSec, 0, 0, 1e12),
+    capped: bool(raw.capped, false),
+    capHours: num(raw.capHours, 8, 0.1, 48),
+    cash: num(raw.cash, 0, 0, 1e15),
+    science: num(raw.science, 0, 0, 1e15),
+    rep: num(raw.rep, 0, 0, 1e15),
+    cashPerMin: num(raw.cashPerMin, 0, 0, 1e15),
+    sciencePerMin: num(raw.sciencePerMin, 0, 0, 1e15),
+    repPerMin: num(raw.repPerMin, 0, 0, 1e15),
+    doubled: bool(raw.doubled, false),
+    at: num(raw.at, Date.now(), 0),
+  };
+}
+
+/**
+ * 将任意来源（旧版本 / 被篡改 / 部分缺失）的存档归一化为当前版本。
+ * 返回 null 代表根本不是可用存档对象。
+ */
+export function normalizeState(raw: unknown, now = Date.now()): GameState | null {
+  if (!isRecord(raw)) return null;
+  const seed = int(raw.rngState, Math.floor(now % 0x7fffffff), 1, 0x7fffffff);
+  const out = createFreshState(now, seed);
+  const rawVersion = int(raw.version, 1, 0, 999);
+
+  out.version = SAVE_VERSION;
+  out.createdAt = num(raw.createdAt, now, 0);
+  out.lastTickAt = num(raw.lastTickAt, now, 0);
+  out.lastSavedAt = Math.min(now + 60000, num(raw.lastSavedAt, now, 0));
+  out.gameTimeSec = num(raw.gameTimeSec, 0, 0, 1e12);
+  out.cash = num(raw.cash ?? raw.money ?? raw.funds, out.cash, 0, 1e18);
+  out.science = num(raw.science ?? raw.sciencePoints ?? raw.rp, out.science, 0, 1e18);
+  out.reputation = num(raw.reputation ?? raw.rep, out.reputation, 0, 1e18);
+  out.totalReputation = num(raw.totalReputation, Math.max(out.reputation, 0), 0, 1e18);
+  out.reputation = Math.min(out.reputation, out.totalReputation);
+  out.qualificationLevel = int(raw.qualificationLevel, out.qualificationLevel, 1, 10);
+  out.era = int(raw.era, 1, 1, 10000);
+  out.medals = int(raw.medals, 0, 0, 100000);
+  out.prestigeCount = int(raw.prestigeCount, Math.max(0, out.era - 1), 0, 100000);
+  out.rngState = seed;
+  out.autoLaunch = bool(raw.autoLaunch, rawVersion < SAVE_VERSION ? false : out.autoLaunch);
+  out.tutorialStep = int(raw.tutorialStep, 0, 0, 3);
+  out.tutorialDone = bool(raw.tutorialDone, false);
+
+  const rFacilities = isRecord(raw.facilities) ? raw.facilities : {};
+  for (const id of FACILITY_IDS) {
+    const fid = id as FacilityId;
+    out.facilities[fid] = normalizeFacility(fid, rFacilities[fid], out.facilities[fid]);
+  }
+  out.facilities.pad1.built = true;
+
+  const rRockets = isRecord(raw.rockets) ? raw.rockets : {};
+  for (const id of ROCKET_IDS) {
+    const rid = id as RocketId;
+    out.rockets[rid] = normalizeRocket(rid, rRockets[rid], out.rockets[rid]);
+  }
+  out.rockets.T1.unlocked = true;
+  const active = typeof raw.activeRocket === 'string' && ROCKET_IDS.includes(raw.activeRocket) && out.rockets[raw.activeRocket as RocketId].unlocked
+    ? (raw.activeRocket as RocketId)
+    : 'T1';
+  out.activeRocket = active;
+
+  out.tech = Array.isArray(raw.tech)
+    ? Array.from(new Set(raw.tech.filter((t): t is string => typeof t === 'string' && TECH_IDS.has(t))))
+    : [];
+  // 若 T6+ 已解锁，保留其科技前置，避免存档层级不一致导致显示卡死
+  for (const id of ROCKET_IDS) {
+    if (out.rockets[id as RocketId].unlocked) {
+      for (const req of ROCKETS[id as RocketId].unlock.tech) {
+        if (TECH_IDS.has(req) && !out.tech.includes(req)) out.tech.push(req);
+      }
+    }
+  }
+
+  const rCrew = isRecord(raw.crew) ? raw.crew : {};
+  const usedSlots = new Set<CrewSlot>();
+  for (const id of CREW_ORDER) {
+    const r = isRecord(rCrew[id]) ? (rCrew[id] as Dict) : {};
+    const def = CREW[id];
+    const recruited = bool(r.recruited, false);
+    const level = recruited ? int(r.level, 1, 1, def.maxLevel) : 1;
+    let assignedSlot: CrewSlot | null = null;
+    if (recruited && typeof r.assignedSlot === 'string' && CREW_SLOTS.includes(r.assignedSlot as CrewSlot)) {
+      const slot = r.assignedSlot as CrewSlot;
+      const unlockedSlot = slot === 'launch' || slot === 'station' || (out.facilities[slot as FacilityId]?.built ?? false);
+      if (unlockedSlot && !usedSlots.has(slot)) {
+        assignedSlot = slot;
+        usedSlots.add(slot);
+      }
+    }
+    out.crew[id] = { recruited, level, assignedSlot } satisfies CrewState;
+  }
+
+  const rStation = isRecord(raw.station) ? raw.station : {};
+  for (const id of STATION_IDS) {
+    const sid = id as StationModuleId;
+    const r = isRecord(rStation[sid]) ? (rStation[sid] as Dict) : {};
+    const built = bool(r.built, false);
+    out.station[sid] = {
+      built: sid === 'core' ? built : built && out.station.core.built,
+      level: built ? int(r.level, 1, 1, 100) : 0,
+    } satisfies StationModuleState;
+  }
+  if (!out.station.core.built) {
+    for (const id of STATION_IDS) out.station[id as StationModuleId] = { built: false, level: 0 };
+  }
+
+  const rExp = isRecord(raw.expeditions) ? raw.expeditions : {};
+  for (const id of EXPEDITION_IDS) {
+    const eid = id as ExpeditionId;
+    const r = isRecord(rExp[eid]) ? (rExp[eid] as Dict) : {};
+    const req = EXPEDITIONS[eid].requiredTons;
+    const tons = num(r.tons, 0, 0, req);
+    const segmentsBuilt = int(r.segmentsBuilt, 0, 0, 3);
+    out.expeditions[eid] = {
+      tons: Math.min(req, tons),
+      segmentsBuilt,
+      completed: bool(r.completed, false) && tons >= req - 1e-6,
+    } satisfies ExpeditionState;
+  }
+
+  out.contracts = normalizeContracts(raw.contracts, out);
+  if (out.contracts.length < 3) fillContractSlots(out);
+  out.contractSeq = int(raw.contractSeq, 10000, 0, 1e12);
+  out.launchesTotal = int(raw.launchesTotal, 0, 0, 1e12);
+  const rBy = isRecord(raw.launchesByRocket) ? raw.launchesByRocket : {};
+  for (const id of ROCKET_IDS) {
+    out.launchesByRocket[id as RocketId] = int(rBy[id], 0, 0, 1e12);
+  }
+
+  const rPipe = isRecord(raw.pipeline) ? raw.pipeline : {};
+  const p = out.pipeline;
+  p.partsBuffer = num(rPipe.partsBuffer, p.partsBuffer, 0, 1e7);
+  p.factoryProgress = num(rPipe.factoryProgress, p.factoryProgress, 0, 0.9999);
+  p.transportBuffer = num(rPipe.transportBuffer, p.transportBuffer, 0, 1e7);
+  p.transportProgress = num(rPipe.transportProgress, p.transportProgress, 0, 0.9999);
+  p.transportInTransit = num(rPipe.transportInTransit, 0, 0, 1e7);
+  p.vabProgress = num(rPipe.vabProgress, p.vabProgress, 0, 1e7);
+  p.propellant = num(rPipe.propellant, p.propellant, 0, 1e8);
+  p.refurbStock = int(rPipe.refurbStock, p.refurbStock, 0, 1e7);
+  p.manualWorkshopProgress = num(rPipe.manualWorkshopProgress, p.manualWorkshopProgress, 0, 0.9999);
+  const rPads = isRecord(rPipe.pads) ? rPipe.pads : {};
+  for (const pad of ['pad1', 'pad2'] as PadId[]) {
+    p.pads[pad] = normalizePad(rPads[pad], p.pads[pad]);
+  }
+  if (Array.isArray(rPipe.refurbQueue)) {
+    p.refurbQueue = rPipe.refurbQueue
+      .filter((it): it is Dict => isRecord(it) && ROCKET_IDS.includes(String(it.rocketId)))
+      .slice(0, 8)
+      .map((it, idx) => ({
+        id: str(it.id, `rf-migrated-${idx}`, 64),
+        rocketId: it.rocketId as RocketId,
+        neededSec: num(it.neededSec, 30, 1, 1e6),
+        progressSec: num(it.progressSec, 0, 0, 1e6),
+        source: it.source === 'challenge' ? 'challenge' : 'auto',
+      } satisfies RefurbItem));
+  }
+  if (isRecord(rPipe.assembledKits)) {
+    p.assembledKits = { ...p.assembledKits };
+    for (const id of ROCKET_IDS) {
+      (p.assembledKits as Record<string, number>)[id] = int((rPipe.assembledKits as Dict)[id], 0, 0, 100);
+    }
+  }
+
+  const rDaily = isRecord(raw.daily) ? raw.daily : {};
+  out.daily = {
+    lastCheckinDate: typeof rDaily.lastCheckinDate === 'string' ? rDaily.lastCheckinDate.slice(0, 10) : null,
+    streak: int(rDaily.streak, 0, 0, 7),
+    totalCheckins: int(rDaily.totalCheckins, 0, 0, 1e9),
+    chestsClaimed: Array.isArray(rDaily.chestsClaimed)
+      ? Array.from(new Set(rDaily.chestsClaimed.filter((x): x is string => typeof x === 'string').slice(0, 16)))
+      : [],
+    boostUntilSec: num(rDaily.boostUntilSec, 0, 0, 1e12),
+    offlineDoubleArmed: bool(rDaily.offlineDoubleArmed, false),
+  };
+
+  if (isRecord(raw.lastLaunch) && ROCKET_IDS.includes(String(raw.lastLaunch.rocketId))) {
+    const l = raw.lastLaunch;
+    out.lastLaunch = {
+      rocketId: l.rocketId as RocketId,
+      revenue: num(l.revenue, 0, 0, 1e15),
+      cost: num(l.cost, 0, 0, 1e15),
+      netCash: num(l.netCash, 0, -1e15, 1e15),
+      science: num(l.science, 0, 0, 1e15),
+      rep: num(l.rep, 0, 0, 1e15),
+      reused: bool(l.reused, false),
+      reuseDiscount: num(l.reuseDiscount, 0, 0, 0.9),
+      recovered: bool(l.recovered, false),
+      manual: bool(l.manual, false),
+      pad: l.pad === 'pad2' ? 'pad2' : 'pad1',
+      at: num(l.at, 0, 0),
+      contractsAdvanced: int(l.contractsAdvanced, 0, 0, 100),
+      expeditionTons: num(l.expeditionTons, 0, 0, 1e6),
+    } satisfies LaunchSummary;
+  } else {
+    out.lastLaunch = null;
+  }
+  if (isRecord(raw.lastPrestige)) {
+    const lp = raw.lastPrestige;
+    out.lastPrestige = {
+      era: int(lp.era, out.era, 1, 10000),
+      medalsGain: int(lp.medalsGain, 0, 0, 100000),
+      medals: int(lp.medals, out.medals, 0, 100000),
+      bonus: num(lp.bonus, 1, 1, 1000),
+      at: num(lp.at, now, 0),
+    } satisfies PrestigeReport;
+  } else {
+    out.lastPrestige = null;
+  }
+  out.pendingOfflineReport = normalizeOffline(raw.pendingOfflineReport);
+  if (isRecord(raw.flags)) {
+    const rf = raw.flags;
+    out.flags = {
+      firstFactoryBuilt: bool(rf.firstFactoryBuilt, out.flags.firstFactoryBuilt),
+      manualRecoveries: int(rf.manualRecoveries, 0, 0, 1e7),
+      challengesWon: int(rf.challengesWon, 0, 0, 1e7),
+      bestFlightAltitudeKm: num(rf.bestFlightAltitudeKm, 0, 0, 1e9),
+      bestLandingGrade: typeof rf.bestLandingGrade === 'string' ? rf.bestLandingGrade.slice(0, 2) : '-',
+    };
+  }
+  if (out.lastLaunch) out.lastTickAt = Math.max(out.lastTickAt, 0);
+  return out;
+}
+
+export type LoadStatus = 'empty' | 'loaded' | 'migrated' | 'recovered';
+
+export interface LoadResult {
+  state: GameState;
+  status: LoadStatus;
+  notice?: string;
+}
+
+/** 解析存档字符串；任何坏档、截断、校验和不匹配都安全回退到全新存档。 */
+export function parseSave(raw: string | null | undefined, now = Date.now()): LoadResult {
+  const fallback = () => createFreshState(now, Math.floor(now % 0x7fffffff) + 1);
+  if (!raw) return { state: fallback(), status: 'empty' };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { state: fallback(), status: 'recovered', notice: '存档文件损坏，已启用坏档保护并创建全新星港' };
+  }
+  if (!isRecord(parsed)) {
+    return { state: fallback(), status: 'recovered', notice: '存档结构异常，已启用坏档保护并创建全新星港' };
+  }
+  let payload: unknown = parsed;
+  let legacyVersion = 1;
+  if (isRecord(parsed.state)) {
+    payload = parsed.state;
+    legacyVersion = int((parsed.state as Dict).version, 1, 1, 999);
+    if (typeof parsed.checksum === 'string') {
+      const body = JSON.stringify(parsed.state);
+      if (fnv1a(body) !== parsed.checksum) {
+        return { state: fallback(), status: 'recovered', notice: '存档校验和不匹配（疑似数据损坏），已启用坏档保护' };
+      }
+    }
+  }
+  const normalized = normalizeState(payload, now);
+  if (!normalized) {
+    return { state: fallback(), status: 'recovered', notice: '存档内容无法识别，已启用坏档保护并创建全新星港' };
+  }
+  if (legacyVersion < SAVE_VERSION) {
+    return { state: normalized, status: 'migrated', notice: `旧版存档 v${legacyVersion} 已迁移至 v${SAVE_VERSION}` };
+  }
+  return { state: normalized, status: 'loaded' };
+}

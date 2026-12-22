@@ -1,0 +1,174 @@
+/**
+ * 经济模式总开关。
+ * 正式提审前仅需将 TESTING_ECONOMY.enabled 改为 false，即可切换回完整长线平衡曲线。
+ */
+export interface TestingEconomyConfig {
+  enabled: boolean;
+  incomeMultiplier: number;
+  costMultiplier: number;
+}
+
+export const TESTING_ECONOMY: TestingEconomyConfig = {
+  enabled: true,
+  incomeMultiplier: 10,
+  costMultiplier: 0.1,
+};
+
+export function getIncomeMultiplier(cfg: TestingEconomyConfig = TESTING_ECONOMY): number {
+  return cfg.enabled ? cfg.incomeMultiplier : 1;
+}
+
+export function getCostMultiplier(cfg: TestingEconomyConfig = TESTING_ECONOMY): number {
+  return cfg.enabled ? cfg.costMultiplier : 1;
+}
+
+/** 用于长线平衡模拟的正式经济参数（与默认开关解耦）。 */
+export const NORMAL_ECONOMY: TestingEconomyConfig = {
+  enabled: false,
+  incomeMultiplier: 1,
+  costMultiplier: 1,
+};
+
+export function testingEconomyBadge(cfg: TestingEconomyConfig = TESTING_ECONOMY): string {
+  if (!cfg.enabled) return '正式经济 · 长线平衡';
+  return `测试经济 ×${cfg.incomeMultiplier} / ÷${Math.round(1 / cfg.costMultiplier)}`;
+}
+
+export const ECONOMY_NOTES = {
+  startingCash: 1600,
+  offlineEfficiency: 0.55,
+  baseOfflineCapHours: 8,
+  maxOfflineCapHours: 24,
+  manualBoost: 0.18,
+  manualBoostEnergyCost: 0,
+  boostDurationSec: 120,
+  boostMultiplier: 2,
+} as const;
+
+/** 星港工业流水线基础参数（与货币倍率解耦，单位：件、秒、升）。 */
+export const INDUSTRY = {
+  manualWorkshopRate: 0.34,
+  manualPartsCap: 24,
+  basePropellantRate: 0.62,
+  basePropellantCap: 60,
+  padManualPartsRate: 0.5,
+  padFuelRateBase: 1.15,
+  padFuelRateCryoBase: 1.25,
+  padFuelRateCryoPerLv: 0.15,
+  padPrepRateBase: 0.1,
+  padCooldownBase: 2.5,
+  padCooldownPerLv: 0.06,
+  tapPrepBoost: 0.16,
+  tapWorkshopBoost: 0.45,
+  tapBuildBoost: 0.25,
+  factoryBaseRate: 0.55,
+  factorySpeedPerLv: 0.16,
+  factoryQualityRevenuePerLv: 0.022,
+  factoryStorageBase: 16,
+  factoryStoragePerLv: 6,
+  transportTripRateBase: 0.55,
+  transportSpeedPerLv: 0.12,
+  transportMaintPerLv: 0.05,
+  transportCapacityBase: 3,
+  transportCapacityPerLv: 2,
+  vabBasePartsPerSec: 0.48,
+  vabEfficiencyPerLv: 0.14,
+  vabCalibrationRevenuePerLv: 0.018,
+  vabStationThresholds: [6, 16],
+  vabKitBaseCap: 2,
+  cryoBaseRate: 1.15,
+  cryoSpeedPerLv: 0.13,
+  cryoPurityRevenuePerLv: 0.014,
+  cryoTankBase: 60,
+  cryoTankPerLv: 40,
+  asdsRefurbSpeedPerLv: 0.12,
+  asdsReusePerLv: 0.02,
+  asdsDockThresholds: [8, 18],
+  asdsBaseDockSlots: 2,
+  asdsBaseRecoveryChance: 0.55,
+  asdsBaseReuseDiscount: 0.35,
+  asdsMaxReuseDiscount: 0.7,
+  refurbBaseSec: 18,
+  refurbPerTierSec: 6,
+  pad1PrepPerLv: 0.12,
+  pad1QualityRevenuePerLv: 0.018,
+  pad2PrepPerLv: 0.12,
+  pad2PrecisionRevenuePerLv: 0.024,
+  rocketEngineRevenuePerLv: 0.02,
+  rocketAirframePayloadPerLv: 0.015,
+  rocketAvionicsSciencePerLv: 0.015,
+  rocketAvionicsRecoveryPerLv: 0.01,
+  stationLevelOutputPerLv: 0.12,
+  maxOfflineHours: 24,
+} as const;
+
+export interface RewardBundle {
+  cash: number;
+  science: number;
+  rep: number;
+}
+
+/** 阶段里程碑宝箱（建造完成 Stage N 后可领取）。 */
+export const STAGE_MILESTONE_CHESTS: Record<number, RewardBundle> = {
+  1: { cash: 320, science: 3, rep: 1 },
+  2: { cash: 760, science: 7, rep: 3 },
+  3: { cash: 1900, science: 16, rep: 7 },
+  4: { cash: 5200, science: 40, rep: 16 },
+  5: { cash: 28000, science: 100, rep: 40 },
+  6: { cash: 180000, science: 260, rep: 90 },
+};
+
+/** 每日签到 7 日循环奖励。 */
+export const DAILY_CHECKIN_REWARDS: RewardBundle[] = [
+  { cash: 2600, science: 25, rep: 10 },
+  { cash: 5200, science: 45, rep: 16 },
+  { cash: 9800, science: 80, rep: 24 },
+  { cash: 18000, science: 140, rep: 36 },
+  { cash: 32000, science: 240, rep: 52 },
+  { cash: 56000, science: 420, rep: 80 },
+  { cash: 120000, science: 900, rep: 160 },
+];
+
+/** 挑战模式参数。 */
+export const CHALLENGE_CONFIG = {
+  flight: {
+    maxDurationSec: 34,
+    stagingWindowStart: 9,
+    stagingWindowEnd: 18,
+    optimalStagingAt: 13.5,
+    fairingWindowStart: 8,
+    fairingWindowEnd: 16,
+    optimalFairingAt: 11.5,
+    baseAltitudeKm: 80,
+    boostThrottle: 1.0,
+    idleThrottle: 0.35,
+    overheatLimit: 100,
+    overheatPerSecAtFull: 9,
+    coolPerSec: 14,
+    milestoneAltitudesKm: [40, 80, 140, 220, 360],
+    baseScience: 18,
+    baseCash: 3200,
+    baseRep: 8,
+  },
+  landing: {
+    startAltitudeM: 2600,
+    startVelocity: -46,
+    gravity: 3.4,
+    throttleAccel: 9.8,
+    throttleResponse: 2.4,
+    hoverAltitudeM: 160,
+    platformHalfWidth: 1,
+    idealTouchdownSpeed: 8,
+    maxTouchdownSpeed: 26,
+    maxDurationSec: 36,
+    baseCash: 5200,
+    baseScience: 22,
+    baseRep: 10,
+    grades: [
+      { grade: 'S', maxSpeed: 5.5, label: '完美软着陆' },
+      { grade: 'A', maxSpeed: 10, label: '精准着陆' },
+      { grade: 'B', maxSpeed: 17, label: '合格着陆' },
+      { grade: 'C', maxSpeed: 26, label: '硬着陆回收' },
+    ],
+  },
+} as const;
