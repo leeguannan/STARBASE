@@ -1,0 +1,8454 @@
+{
+  "startedAt": "2026-12-22T16:53:39.877Z",
+  "viewport": {
+    "cssWidth": 390,
+    "cssHeight": 844,
+    "deviceScaleFactor": 3
+  },
+  "url": "http://127.0.0.1:5173/?wechatSim=1",
+  "checks": [
+    {
+      "name": "首次启动进入星港首页并停在 3 步新手指引",
+      "ok": true,
+      "detail": {
+        "tab": "home",
+        "step": 0
+      }
+    },
+    {
+      "name": "微信模拟安全区：390×844@3x 逻辑宽 1080，胶囊下方 ≥10px 避让",
+      "ok": true,
+      "detail": {
+        "pixel": {
+          "pixelWidth": 1170,
+          "pixelHeight": 2532,
+          "cssWidth": 390,
+          "cssHeight": 844,
+          "dpr": 3
+        },
+        "capsule": {
+          "x": 778.1538461538462,
+          "y": 149.53846153846155,
+          "width": 240.9230769230769,
+          "height": 88.61538461538461
+        },
+        "safeTop": 252.15384615384616
+      }
+    },
+    {
+      "name": "设置按钮避让胶囊（左侧安全区或次行），矩形零重叠",
+      "ok": true,
+      "detail": {
+        "settings": {
+          "id": "open:settings",
+          "x": 978,
+          "y": 264.2,
+          "w": 78,
+          "h": 66,
+          "kind": "button"
+        },
+        "capsuleBottom": 238.15384615384616,
+        "capsuleX": 778.1538461538462
+      }
+    },
+    {
+      "name": "测试经济默认开启并有醒目角标",
+      "ok": true,
+      "detail": {
+        "enabled": true,
+        "incomeMultiplier": 10,
+        "costMultiplier": 0.1
+      }
+    },
+    {
+      "name": "开局仅 1 号发射坪建成，其余 6 座设施为蓝色虚线蓝图",
+      "ok": true,
+      "detail": {
+        "pad1": {
+          "built": true,
+          "tracks": {
+            "speed": 0,
+            "quality": 0,
+            "capacity": 0
+          }
+        },
+        "factory": {
+          "built": false,
+          "tracks": {
+            "speed": 0,
+            "quality": 0,
+            "capacity": 0
+          }
+        },
+        "transport": {
+          "built": false,
+          "tracks": {
+            "speed": 0,
+            "capacity": 0,
+            "maintenance": 0
+          }
+        },
+        "vab": {
+          "built": false,
+          "tracks": {
+            "efficiency": 0,
+            "concurrency": 0,
+            "calibration": 0
+          }
+        },
+        "cryo": {
+          "built": false,
+          "tracks": {
+            "speed": 0,
+            "purity": 0,
+            "tank": 0
+          }
+        },
+        "asds": {
+          "built": false,
+          "tracks": {
+            "recovery": 0,
+            "quality": 0,
+            "capacity": 0
+          }
+        },
+        "pad2_deep": {
+          "built": false,
+          "tracks": {
+            "speed": 0,
+            "precision": 0,
+            "capacity": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "新手指引第 2 步",
+      "ok": true
+    },
+    {
+      "name": "新手指引第 3 步",
+      "ok": true
+    },
+    {
+      "name": "完成新手指引并保存 tutorialDone",
+      "ok": true
+    },
+    {
+      "name": "开局 3 个常驻合同槽全部已填充（非空）",
+      "ok": true,
+      "detail": [
+        {
+          "id": "ctr-1",
+          "status": "active",
+          "grade": "D"
+        },
+        {
+          "id": "ctr-2",
+          "status": "active",
+          "grade": "D"
+        },
+        {
+          "id": "ctr-3",
+          "status": "active",
+          "grade": "D"
+        }
+      ]
+    },
+    {
+      "name": "点击 1 号坪/整备加速推动首枚探空一号进入待点火状态",
+      "ok": true,
+      "detail": {
+        "ready": true,
+        "hitIds": [
+          "home:build",
+          "home:tap",
+          "home:launch"
+        ]
+      }
+    },
+    {
+      "name": "探空一号完成真实发射并结算收益",
+      "ok": true,
+      "detail": {
+        "before": 1600,
+        "after": 6284,
+        "lastLaunch": {
+          "rocketId": "T1",
+          "revenue": 4700,
+          "cost": 16,
+          "netCash": 4684,
+          "science": 10,
+          "rep": 10,
+          "reused": false,
+          "reuseDiscount": 0,
+          "recovered": false,
+          "manual": true,
+          "pad": "pad1",
+          "at": 8.219000000000023,
+          "contractsAdvanced": 3,
+          "expeditionTons": 0
+        }
+      }
+    },
+    {
+      "name": "轨道锁：发射轨迹 x 恒为 1 号坪中心、rotation 恒为 0",
+      "ok": true,
+      "detail": {
+        "pad": "pad1"
+      }
+    },
+    {
+      "name": "任务页真实点击领取已完成合同，资金入账",
+      "ok": true,
+      "detail": {
+        "before": 6284,
+        "after": 8284,
+        "contractId": "ctr-1"
+      }
+    },
+    {
+      "name": "领取后原槽位立即轮转为新的可接合同（3 槽常驻）",
+      "ok": true,
+      "detail": {
+        "claimed": "ctr-1",
+        "before": [
+          {
+            "id": "ctr-1",
+            "status": "completed"
+          },
+          {
+            "id": "ctr-2",
+            "status": "active"
+          },
+          {
+            "id": "ctr-3",
+            "status": "completed"
+          }
+        ],
+        "after": [
+          {
+            "id": "ctr-4",
+            "status": "active",
+            "urgent": false
+          },
+          {
+            "id": "ctr-2",
+            "status": "active",
+            "urgent": true
+          },
+          {
+            "id": "ctr-3",
+            "status": "completed",
+            "urgent": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "合同页展示资质晋升阶梯与紧急窗口",
+      "ok": true,
+      "detail": {
+        "qualification": 1
+      }
+    },
+    {
+      "name": "Stage 1 点击「一键建造」建成 航材制造工厂",
+      "ok": true,
+      "detail": {
+        "facility": "factory",
+        "cash": 158194
+      }
+    },
+    {
+      "name": "Stage 2 点击「一键建造」建成 重载转运",
+      "ok": true,
+      "detail": {
+        "facility": "transport",
+        "cash": 157954
+      }
+    },
+    {
+      "name": "Stage 3 点击「一键建造」建成 垂直总装大楼",
+      "ok": true,
+      "detail": {
+        "facility": "vab",
+        "cash": 157534
+      }
+    },
+    {
+      "name": "Stage 4 点击「一键建造」建成 低温推进剂农场",
+      "ok": true,
+      "detail": {
+        "facility": "cryo",
+        "cash": 155734
+      }
+    },
+    {
+      "name": "Stage 5 点击「一键建造」建成 海上回收平台与翻新船坞",
+      "ok": true,
+      "detail": {
+        "facility": "asds",
+        "cash": 105734
+      }
+    },
+    {
+      "name": "Stage 5 建成后 ASDS 回收能力解锁并可进入精准回收挑战",
+      "ok": true
+    },
+    {
+      "name": "航材工厂三条轨道（制造速度 / 部件品质 / 仓储上限）逐一升级生效",
+      "ok": true,
+      "detail": {
+        "before": {
+          "speed": 0,
+          "quality": 0,
+          "capacity": 0
+        },
+        "after": {
+          "speed": 1,
+          "quality": 1,
+          "capacity": 1
+        }
+      }
+    },
+    {
+      "name": "研发科技 solid_boost（前置校验通过并写入存档状态）",
+      "ok": true,
+      "detail": {
+        "researched": [
+          "solid_boost"
+        ]
+      }
+    },
+    {
+      "name": "研发科技 rp1_lox_cycle（前置校验通过并写入存档状态）",
+      "ok": true,
+      "detail": {
+        "researched": [
+          "solid_boost",
+          "rp1_lox_cycle"
+        ]
+      }
+    },
+    {
+      "name": "研发科技 methalox_regen（前置校验通过并写入存档状态）",
+      "ok": true,
+      "detail": {
+        "researched": [
+          "solid_boost",
+          "rp1_lox_cycle",
+          "methalox_regen"
+        ]
+      }
+    },
+    {
+      "name": "研发科技 alloy_airframe（前置校验通过并写入存档状态）",
+      "ok": true,
+      "detail": {
+        "researched": [
+          "solid_boost",
+          "rp1_lox_cycle",
+          "methalox_regen",
+          "alloy_airframe"
+        ]
+      }
+    },
+    {
+      "name": "研发科技 grid_fins（前置校验通过并写入存档状态）",
+      "ok": true,
+      "detail": {
+        "researched": [
+          "solid_boost",
+          "rp1_lox_cycle",
+          "methalox_regen",
+          "alloy_airframe",
+          "grid_fins"
+        ]
+      }
+    },
+    {
+      "name": "解锁火箭 T2",
+      "ok": true,
+      "detail": {
+        "active": "T2"
+      }
+    },
+    {
+      "name": "切换现役火箭为 T2",
+      "ok": true,
+      "detail": {
+        "active": "T2"
+      }
+    },
+    {
+      "name": "解锁火箭 T3",
+      "ok": true,
+      "detail": {
+        "active": "T3"
+      }
+    },
+    {
+      "name": "切换现役火箭为 T3",
+      "ok": true,
+      "detail": {
+        "active": "T3"
+      }
+    },
+    {
+      "name": "解锁火箭 T4",
+      "ok": true,
+      "detail": {
+        "active": "T4"
+      }
+    },
+    {
+      "name": "切换现役火箭为 T4",
+      "ok": true,
+      "detail": {
+        "active": "T4"
+      }
+    },
+    {
+      "name": "解锁火箭 T5",
+      "ok": true,
+      "detail": {
+        "active": "T5"
+      }
+    },
+    {
+      "name": "切换现役火箭为 T5",
+      "ok": true,
+      "detail": {
+        "active": "T5"
+      }
+    },
+    {
+      "name": "招募首位总设计师林知远（资金/科研/声望成本真实扣除）",
+      "ok": true,
+      "detail": {
+        "recruited": true,
+        "level": 1,
+        "assignedSlot": null
+      }
+    },
+    {
+      "name": "将林知远派驻发射任务岗位，全员收益加成激活",
+      "ok": true,
+      "detail": {
+        "recruited": true,
+        "level": 1,
+        "assignedSlot": "launch"
+      }
+    },
+    {
+      "name": "林知远升星至 2★，星级加成提升",
+      "ok": true,
+      "detail": {
+        "recruited": true,
+        "level": 2,
+        "assignedSlot": "launch"
+      }
+    },
+    {
+      "name": "轨道站核心节点舱与大型太阳翼建成",
+      "ok": true,
+      "detail": {
+        "core": {
+          "built": true,
+          "level": 1
+        },
+        "solar": {
+          "built": true,
+          "level": 1
+        }
+      }
+    },
+    {
+      "name": "每日签到成功入账并记录连续天数",
+      "ok": true,
+      "detail": {
+        "lastCheckinDate": "2026-12-23",
+        "streak": 1,
+        "totalCheckins": 1,
+        "chestsClaimed": [],
+        "boostUntilSec": 0,
+        "offlineDoubleArmed": false
+      }
+    },
+    {
+      "name": "Stage 1 阶段宝箱领取成功并标记为已领取",
+      "ok": true,
+      "detail": [
+        "stage_1"
+      ]
+    },
+    {
+      "name": "激励加速回调生效：全局产出 ×2 倒计时启动",
+      "ok": true,
+      "detail": {
+        "boostUntilSec": 181.68300000000087,
+        "now": 62.099000000000885
+      }
+    },
+    {
+      "name": "补给页奖励入账（签到/宝箱/激励模拟回调）",
+      "ok": true
+    },
+    {
+      "name": "设置三开关可独立关闭（BGM / SFX / 触感）",
+      "ok": true,
+      "detail": {
+        "bgm": false,
+        "sfx": false,
+        "haptics": false
+      }
+    },
+    {
+      "name": "设置写入持久化存储",
+      "ok": true,
+      "detail": {
+        "bgm": false,
+        "sfx": false,
+        "haptics": false
+      }
+    },
+    {
+      "name": "触感关闭后，连续真实点击页签/子页签不再触发 navigator.vibrate",
+      "ok": true,
+      "detail": {
+        "before": 99,
+        "after": 99
+      }
+    },
+    {
+      "name": "刷新后三项设置仍保持关闭（跨会话持久化）",
+      "ok": true,
+      "detail": {
+        "bgm": false,
+        "sfx": false,
+        "haptics": false
+      }
+    },
+    {
+      "name": "触感关闭状态重载启动：震动调用数为 0",
+      "ok": true,
+      "detail": {
+        "calls": 0
+      }
+    },
+    {
+      "name": "刷新后回到首页且无离线弹窗（上次保存时间新鲜）",
+      "ok": true,
+      "detail": {
+        "tab": "home",
+        "modal": null
+      }
+    },
+    {
+      "name": "重新开启三开关并恢复触感，分级触感回调生效",
+      "ok": true,
+      "detail": {
+        "settings": {
+          "bgm": true,
+          "sfx": true,
+          "haptics": true
+        },
+        "vibDelta": 1
+      }
+    },
+    {
+      "name": "可在机库将现役火箭切回 T3 猎鹰复用级（两级 + 整流罩）",
+      "ok": true,
+      "detail": {
+        "active": "T3"
+      }
+    },
+    {
+      "name": "进入手动点火试飞挑战（challenge.mode=flight, phase=ready）",
+      "ok": true,
+      "detail": {
+        "mode": "flight",
+        "hits": [
+          {
+            "id": "flight:launch",
+            "x": 70,
+            "y": 1885.0769230769229,
+            "w": 560,
+            "h": 112,
+            "kind": "button"
+          },
+          {
+            "id": "challenge:exit",
+            "x": 654,
+            "y": 1885.0769230769229,
+            "w": 356,
+            "h": 112,
+            "kind": "button"
+          }
+        ],
+        "flight": {
+          "phase": "ready",
+          "p": 0,
+          "throttle": 0.76,
+          "stageIndex": 0,
+          "stages": 2,
+          "sepState": "pending",
+          "fairingState": "pending",
+          "altitudeKm": 0,
+          "x": 540,
+          "roll": 0
+        },
+        "landing": null
+      }
+    },
+    {
+      "name": "升空后真实点击节流阀（−7% × 2）降低推力并改变遥测",
+      "ok": true,
+      "detail": {
+        "before": 0.76,
+        "lowered": 0.62
+      }
+    },
+    {
+      "name": "一级按高度窗口分离成功（进入上面级）",
+      "ok": true,
+      "detail": {
+        "sepState": "ok",
+        "stageIndex": 1,
+        "p": 0.2155
+      }
+    },
+    {
+      "name": "整流罩按速度窗口抛离成功",
+      "ok": true,
+      "detail": {
+        "fairingState": "ok",
+        "p": 0.4713
+      }
+    },
+    {
+      "name": "试飞抵达全程终点并结算 S/A/B/C 质量评级",
+      "ok": true,
+      "detail": {
+        "altitudeKm": 500,
+        "science": 580,
+        "cash": 27060,
+        "rep": 120,
+        "grade": "S",
+        "progress": 1
+      }
+    },
+    {
+      "name": "试飞弹道纯垂直：x 恒为 540、roll 恒为 0",
+      "ok": true,
+      "detail": {
+        "x": 540,
+        "roll": 0
+      }
+    },
+    {
+      "name": "试飞奖励真实入账并刷新最高试飞高度纪录",
+      "ok": true,
+      "detail": {
+        "cashDelta": 27060,
+        "scienceDelta": 580,
+        "bestAltitude": 500
+      }
+    },
+    {
+      "name": "试飞结束可返回主线星港",
+      "ok": true,
+      "detail": {
+        "mode": null,
+        "tab": "home"
+      }
+    },
+    {
+      "name": "进入一级精准回收挑战（需已建成 ASDS）",
+      "ok": true,
+      "detail": "landing"
+    },
+    {
+      "name": "精准回收真实闭环控制成功触地（landed, rewarded=true）",
+      "ok": true,
+      "detail": {
+        "phase": "landed",
+        "alt": 0,
+        "downSpeed": 3.23,
+        "throttle": 0.45,
+        "fuel": 80.11,
+        "x": 528.31,
+        "vx": -0.38,
+        "offsetM": -0.53,
+        "grade": "S",
+        "touchdownSpeed": 3.23,
+        "rewarded": true,
+        "rewards": {
+          "cash": 83200,
+          "science": 352,
+          "rep": 160
+        }
+      }
+    },
+    {
+      "name": "回收评级达到 S 级（触地速度 ≤4 m/s 且 |偏差| ≤2.4m）",
+      "ok": true,
+      "detail": {
+        "grade": "S",
+        "touchdownSpeed": 3.23,
+        "offsetM": -0.53,
+        "fuel": 80.11
+      }
+    },
+    {
+      "name": "成功回收的助推器入翻新库存（refurbStock +1）并发放回收奖励",
+      "ok": true,
+      "detail": {
+        "refurbBefore": 0,
+        "refurbAfter": 1,
+        "rewards": {
+          "cash": 83200,
+          "science": 352,
+          "rep": 160
+        }
+      }
+    },
+    {
+      "name": "回收挑战结束返回主线",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "重新进入（刷新载入）按时间戳自动结算 3 小时离线收益并弹出战报",
+      "ok": true,
+      "detail": {
+        "modal": "offline",
+        "pending": {
+          "elapsedSec": 10804.209,
+          "creditedSec": 10804.209,
+          "capped": false,
+          "capHours": 8,
+          "cash": 34004720,
+          "science": 11047,
+          "rep": 5433,
+          "cashPerMin": 343348.2181818182,
+          "sciencePerMin": 111.54545454545455,
+          "repPerMin": 54.86363636363636,
+          "doubled": false,
+          "at": 1797958531920
+        }
+      }
+    },
+    {
+      "name": "观看激励回调：离线收益翻倍入账并标记 doubled",
+      "ok": true,
+      "detail": {
+        "before": 34004720,
+        "after": 68009440,
+        "cashDelta": 34005073
+      }
+    },
+    {
+      "name": "收下双倍离线收益，战报与弹窗关闭，主线恢复",
+      "ok": true,
+      "detail": {
+        "modal": null,
+        "pending": null,
+        "pendingCash": 68009440
+      }
+    },
+    {
+      "name": "Stage 6 建成 2 号重型工位与深空测控阵，全 7 阶段闭环达成",
+      "ok": true,
+      "detail": {
+        "pad1": true,
+        "factory": true,
+        "transport": true,
+        "vab": true,
+        "cryo": true,
+        "asds": true,
+        "pad2_deep": true
+      }
+    },
+    {
+      "name": "全部建成后首页出现自动/手动发射切换",
+      "ok": true,
+      "detail": [
+        "home:tap",
+        "home:auto"
+      ]
+    },
+    {
+      "name": "点击自动发射开关可切换策略",
+      "ok": true,
+      "detail": {
+        "before": true,
+        "after": false
+      }
+    },
+    {
+      "name": "完成月球关键工程后 Prestige 按钮解锁并打开跃迁确认弹窗",
+      "ok": true,
+      "detail": {
+        "modal": "prestige"
+      }
+    },
+    {
+      "name": "确认跨代跃迁：进入新纪元、获得星海勋章并保留科技/专家星级",
+      "ok": true,
+      "detail": {
+        "eraBefore": 1,
+        "eraAfter": 2,
+        "medalsBefore": 0,
+        "medalsAfter": 9,
+        "techBefore": 5,
+        "techAfter": 5,
+        "crewBefore": 1,
+        "crewAfter": 1
+      }
+    },
+    {
+      "name": "全流程零未捕获异常 / 零 console.error / 零 HTTP≥400 资源",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "shots": [
+    {
+      "file": "01-boot-tutorial.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 729034,
+      "sha256": "ecac1807459ee42f",
+      "atSec": 0.7
+    },
+    {
+      "file": "02-home-stage0-blueprint.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 721117,
+      "sha256": "ecea21291da0afd4",
+      "atSec": 4.7
+    },
+    {
+      "file": "03-stage0-ready.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 772405,
+      "sha256": "af05b55ade4607e8",
+      "atSec": 7.4
+    },
+    {
+      "file": "04-stage0-ignition.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 796170,
+      "sha256": "d48f4abb10cc3b69",
+      "atSec": 9.5
+    },
+    {
+      "file": "05-missions-contract-claimed.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 513644,
+      "sha256": "770786289382430d",
+      "atSec": 13.5
+    },
+    {
+      "file": "06-home-stage1.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 735032,
+      "sha256": "253e53f882ddcdc2",
+      "atSec": 17.6
+    },
+    {
+      "file": "07-home-stage3.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 743919,
+      "sha256": "4ffcfbb5e668dc16",
+      "atSec": 21.7
+    },
+    {
+      "file": "08-home-stage5.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 785988,
+      "sha256": "44c7fd40bedc3ea6",
+      "atSec": 25.8
+    },
+    {
+      "file": "09-home-stage5-overview.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 774859,
+      "sha256": "c7ec703f62a80d22",
+      "atSec": 29.3
+    },
+    {
+      "file": "10-hangar-rockets-t1.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 715005,
+      "sha256": "0af17626143e88c4",
+      "atSec": 29.9
+    },
+    {
+      "file": "11-hangar-facilities-tracks.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 658704,
+      "sha256": "2ba9a035875fde29",
+      "atSec": 34.8
+    },
+    {
+      "file": "12-hangar-tech-tree.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 670399,
+      "sha256": "7a016904f3f64d67",
+      "atSec": 40.7
+    },
+    {
+      "file": "13-hangar-rockets-t5.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 681720,
+      "sha256": "ab7e073166790356",
+      "atSec": 46.4
+    },
+    {
+      "file": "14-missions-contracts.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 546501,
+      "sha256": "49a9f563e622307e",
+      "atSec": 47
+    },
+    {
+      "file": "15-missions-qualification.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 549259,
+      "sha256": "2abc636c2581248d",
+      "atSec": 47.5
+    },
+    {
+      "file": "16-missions-crew.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 582281,
+      "sha256": "0ee50d1a0eb3f366",
+      "atSec": 52.6
+    },
+    {
+      "file": "17-orbit-station-blueprint.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 727342,
+      "sha256": "1af0c6965a68f775",
+      "atSec": 57.7
+    },
+    {
+      "file": "18-orbit-expedition.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 565802,
+      "sha256": "75b57c4de6b441ec",
+      "atSec": 58.4
+    },
+    {
+      "file": "19-orbit-prestige-locked.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 440336,
+      "sha256": "ec3fc4852030b42a",
+      "atSec": 59
+    },
+    {
+      "file": "20-supplies-boost-active.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 631276,
+      "sha256": "1bd8ca1a07c5d622",
+      "atSec": 65.4
+    },
+    {
+      "file": "21-settings-enabled.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 616447,
+      "sha256": "d182b65539205c47",
+      "atSec": 66.4
+    },
+    {
+      "file": "22-flight-ready.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 218950,
+      "sha256": "0d3463f2c38e1c81",
+      "atSec": 76.6
+    },
+    {
+      "file": "23-flight-ascent-deep-space.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 205150,
+      "sha256": "3ac92c1e9a9c64c8",
+      "atSec": 83.3
+    },
+    {
+      "file": "24-flight-result.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 177764,
+      "sha256": "b307569eba786337",
+      "atSec": 88
+    },
+    {
+      "file": "25-landing-ready.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 188693,
+      "sha256": "7df66fa5b893ae71",
+      "atSec": 89.3
+    },
+    {
+      "file": "26-landing-descent-powered.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 214874,
+      "sha256": "830d3048434c1d7a",
+      "atSec": 94.7
+    },
+    {
+      "file": "27-landing-result-S.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 191575,
+      "sha256": "e852cf33e69c8600",
+      "atSec": 110.4
+    },
+    {
+      "file": "28-offline-report.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 606396,
+      "sha256": "f608befe272e5ab5",
+      "atSec": 112
+    },
+    {
+      "file": "29-offline-doubled.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 595928,
+      "sha256": "87ae919cad237935",
+      "atSec": 115.5
+    },
+    {
+      "file": "30-home-stage6-all-built.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 789371,
+      "sha256": "a97bd04d476a3e37",
+      "atSec": 121.8
+    },
+    {
+      "file": "31-prestige-confirm.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 425342,
+      "sha256": "856bf1ccf3bef465",
+      "atSec": 123.7
+    },
+    {
+      "file": "32-prestige-new-era-orbit.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 466268,
+      "sha256": "bae07d746a2d7f8d",
+      "atSec": 127.3
+    }
+  ],
+  "metrics": {
+    "boot": {
+      "tab": "home",
+      "platform": "web",
+      "safeTop": 252.15384615384616,
+      "capsule": {
+        "x": 778.1538461538462,
+        "y": 149.53846153846155,
+        "width": 240.9230769230769,
+        "height": 88.61538461538461
+      },
+      "logicalHeight": 2337.230769230769
+    },
+    "firstLaunch": {
+      "rocketId": "T1",
+      "revenue": 4700,
+      "cost": 16,
+      "netCash": 4684,
+      "science": 10,
+      "rep": 10,
+      "reused": false,
+      "reuseDiscount": 0,
+      "recovered": false,
+      "manual": true,
+      "pad": "pad1",
+      "at": 8.219000000000023,
+      "contractsAdvanced": 3,
+      "expeditionTons": 0
+    },
+    "stage5": {
+      "built": [
+        "pad1",
+        "factory",
+        "transport",
+        "vab",
+        "cryo",
+        "asds"
+      ],
+      "cash": 105734,
+      "science": 2589,
+      "reputation": 470
+    },
+    "factoryTracks": {
+      "before": {
+        "speed": 0,
+        "quality": 0,
+        "capacity": 0
+      },
+      "after": {
+        "speed": 1,
+        "quality": 1,
+        "capacity": 1
+      }
+    },
+    "vibrationsBeforeDisable": 99,
+    "flightThrottle": {
+      "before": 0.76,
+      "lowered": 0.62
+    },
+    "flight": {
+      "throttle": {
+        "before": 0.76,
+        "lowered": 0.62
+      },
+      "result": {
+        "altitudeKm": 500,
+        "science": 580,
+        "cash": 27060,
+        "rep": 120,
+        "grade": "S",
+        "progress": 1
+      },
+      "phase": "ended"
+    },
+    "landing": {
+      "result": {
+        "phase": "landed",
+        "alt": 0,
+        "downSpeed": 3.23,
+        "throttle": 0.45,
+        "fuel": 80.11,
+        "x": 528.31,
+        "vx": -0.38,
+        "offsetM": -0.53,
+        "grade": "S",
+        "touchdownSpeed": 3.23,
+        "rewarded": true,
+        "rewards": {
+          "cash": 83200,
+          "science": 352,
+          "rep": 160
+        }
+      },
+      "landClicks": 36,
+      "throttleClicks": 31,
+      "rcsFires": 5,
+      "lastAlt": 0.09
+    },
+    "landingTrace": [
+      {
+        "t": 1,
+        "alt": 795.34,
+        "vs": 55.82,
+        "thr": 0,
+        "off": 0,
+        "vx": 0.03,
+        "phase": "descent"
+      },
+      {
+        "t": 25,
+        "alt": 794.39,
+        "vs": 55.99,
+        "thr": 0,
+        "off": 0,
+        "vx": 0.04,
+        "phase": "descent"
+      },
+      {
+        "t": 47,
+        "alt": 793.49,
+        "vs": 56.15,
+        "thr": 0,
+        "off": 0,
+        "vx": 0.05,
+        "phase": "descent"
+      },
+      {
+        "t": 70,
+        "alt": 791.63,
+        "vs": 56.47,
+        "thr": 0,
+        "off": 0.01,
+        "vx": 0.06,
+        "phase": "descent"
+      },
+      {
+        "t": 93,
+        "alt": 790.66,
+        "vs": 56.64,
+        "thr": 0,
+        "off": 0.01,
+        "vx": 0.07,
+        "phase": "descent"
+      },
+      {
+        "t": 116,
+        "alt": 788.79,
+        "vs": 56.96,
+        "thr": 0,
+        "off": 0.01,
+        "vx": 0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 138,
+        "alt": 787.82,
+        "vs": 57.13,
+        "thr": 0,
+        "off": 0.01,
+        "vx": 0.09,
+        "phase": "descent"
+      },
+      {
+        "t": 160,
+        "alt": 786.84,
+        "vs": 57.29,
+        "thr": 0,
+        "off": 0.01,
+        "vx": 0.1,
+        "phase": "descent"
+      },
+      {
+        "t": 183,
+        "alt": 785,
+        "vs": 57.61,
+        "thr": 0,
+        "off": 0.02,
+        "vx": 0.12,
+        "phase": "descent"
+      },
+      {
+        "t": 205,
+        "alt": 784.08,
+        "vs": 57.76,
+        "thr": 0,
+        "off": 0.02,
+        "vx": 0.13,
+        "phase": "descent"
+      },
+      {
+        "t": 228,
+        "alt": 783.03,
+        "vs": 57.94,
+        "thr": 0,
+        "off": 0.02,
+        "vx": 0.14,
+        "phase": "descent"
+      },
+      {
+        "t": 250,
+        "alt": 781.06,
+        "vs": 58.27,
+        "thr": 0,
+        "off": 0.03,
+        "vx": 0.16,
+        "phase": "descent"
+      },
+      {
+        "t": 272,
+        "alt": 780.12,
+        "vs": 58.43,
+        "thr": 0,
+        "off": 0.03,
+        "vx": 0.17,
+        "phase": "descent"
+      },
+      {
+        "t": 295,
+        "alt": 779.18,
+        "vs": 58.59,
+        "thr": 0,
+        "off": 0.03,
+        "vx": 0.18,
+        "phase": "descent"
+      },
+      {
+        "t": 317,
+        "alt": 777.18,
+        "vs": 58.92,
+        "thr": 0,
+        "off": 0.04,
+        "vx": 0.2,
+        "phase": "descent"
+      },
+      {
+        "t": 340,
+        "alt": 776.18,
+        "vs": 59.09,
+        "thr": 0,
+        "off": 0.04,
+        "vx": 0.21,
+        "phase": "descent"
+      },
+      {
+        "t": 363,
+        "alt": 775.17,
+        "vs": 59.25,
+        "thr": 0,
+        "off": 0.04,
+        "vx": 0.22,
+        "phase": "descent"
+      },
+      {
+        "t": 384,
+        "alt": 773.21,
+        "vs": 59.58,
+        "thr": 0,
+        "off": 0.05,
+        "vx": 0.24,
+        "phase": "descent"
+      },
+      {
+        "t": 407,
+        "alt": 772.19,
+        "vs": 59.74,
+        "thr": 0,
+        "off": 0.06,
+        "vx": 0.25,
+        "phase": "descent"
+      },
+      {
+        "t": 448,
+        "alt": 769.31,
+        "vs": 60.15,
+        "thr": 0.05,
+        "off": 0.07,
+        "vx": 0.28,
+        "phase": "descent"
+      },
+      {
+        "t": 471,
+        "alt": 768.23,
+        "vs": 60.31,
+        "thr": 0.05,
+        "off": 0.07,
+        "vx": 0.29,
+        "phase": "descent"
+      },
+      {
+        "t": 494,
+        "alt": 767.32,
+        "vs": 60.44,
+        "thr": 0.05,
+        "off": 0.08,
+        "vx": 0.3,
+        "phase": "descent"
+      },
+      {
+        "t": 516,
+        "alt": 765.2,
+        "vs": 60.74,
+        "thr": 0.05,
+        "off": 0.09,
+        "vx": 0.33,
+        "phase": "descent"
+      },
+      {
+        "t": 539,
+        "alt": 764.16,
+        "vs": 60.88,
+        "thr": 0.05,
+        "off": 0.1,
+        "vx": 0.34,
+        "phase": "descent"
+      },
+      {
+        "t": 561,
+        "alt": 763.12,
+        "vs": 61.03,
+        "thr": 0.05,
+        "off": 0.1,
+        "vx": 0.35,
+        "phase": "descent"
+      },
+      {
+        "t": 583,
+        "alt": 761.16,
+        "vs": 61.3,
+        "thr": 0.05,
+        "off": 0.11,
+        "vx": 0.38,
+        "phase": "descent"
+      },
+      {
+        "t": 606,
+        "alt": 760.06,
+        "vs": 61.46,
+        "thr": 0.05,
+        "off": 0.12,
+        "vx": 0.39,
+        "phase": "descent"
+      },
+      {
+        "t": 627,
+        "alt": 759.07,
+        "vs": 61.6,
+        "thr": 0.05,
+        "off": 0.13,
+        "vx": 0.4,
+        "phase": "descent"
+      },
+      {
+        "t": 650,
+        "alt": 756.97,
+        "vs": 61.89,
+        "thr": 0.05,
+        "off": 0.14,
+        "vx": 0.43,
+        "phase": "descent"
+      },
+      {
+        "t": 693,
+        "alt": 754.92,
+        "vs": 62.13,
+        "thr": 0.1,
+        "off": 0.16,
+        "vx": 0.45,
+        "phase": "descent"
+      },
+      {
+        "t": 715,
+        "alt": 752.87,
+        "vs": 62.37,
+        "thr": 0.1,
+        "off": 0.17,
+        "vx": 0.48,
+        "phase": "descent"
+      },
+      {
+        "t": 738,
+        "alt": 751.87,
+        "vs": 62.49,
+        "thr": 0.1,
+        "off": 0.18,
+        "vx": 0.49,
+        "phase": "descent"
+      },
+      {
+        "t": 760,
+        "alt": 750.74,
+        "vs": 62.62,
+        "thr": 0.1,
+        "off": 0.19,
+        "vx": 0.51,
+        "phase": "descent"
+      },
+      {
+        "t": 782,
+        "alt": 748.67,
+        "vs": 62.86,
+        "thr": 0.1,
+        "off": 0.21,
+        "vx": 0.53,
+        "phase": "descent"
+      },
+      {
+        "t": 804,
+        "alt": 747.6,
+        "vs": 62.99,
+        "thr": 0.1,
+        "off": 0.22,
+        "vx": 0.55,
+        "phase": "descent"
+      },
+      {
+        "t": 827,
+        "alt": 746.59,
+        "vs": 63.11,
+        "thr": 0.1,
+        "off": 0.23,
+        "vx": 0.56,
+        "phase": "descent"
+      },
+      {
+        "t": 849,
+        "alt": 744.43,
+        "vs": 63.36,
+        "thr": 0.1,
+        "off": 0.24,
+        "vx": 0.59,
+        "phase": "descent"
+      },
+      {
+        "t": 870,
+        "alt": 743.42,
+        "vs": 63.47,
+        "thr": 0.1,
+        "off": 0.25,
+        "vx": 0.6,
+        "phase": "descent"
+      },
+      {
+        "t": 893,
+        "alt": 742.4,
+        "vs": 63.59,
+        "thr": 0.1,
+        "off": 0.26,
+        "vx": 0.62,
+        "phase": "descent"
+      },
+      {
+        "t": 915,
+        "alt": 740.23,
+        "vs": 63.84,
+        "thr": 0.1,
+        "off": 0.29,
+        "vx": 0.65,
+        "phase": "descent"
+      },
+      {
+        "t": 957,
+        "alt": 738.12,
+        "vs": 64.04,
+        "thr": 0.15,
+        "off": 0.31,
+        "vx": 0.67,
+        "phase": "descent"
+      },
+      {
+        "t": 980,
+        "alt": 736,
+        "vs": 64.25,
+        "thr": 0.15,
+        "off": 0.33,
+        "vx": 0.7,
+        "phase": "descent"
+      },
+      {
+        "t": 1004,
+        "alt": 734.97,
+        "vs": 64.34,
+        "thr": 0.15,
+        "off": 0.34,
+        "vx": 0.72,
+        "phase": "descent"
+      },
+      {
+        "t": 1026,
+        "alt": 733.81,
+        "vs": 64.45,
+        "thr": 0.15,
+        "off": 0.36,
+        "vx": 0.73,
+        "phase": "descent"
+      },
+      {
+        "t": 1048,
+        "alt": 732.72,
+        "vs": 64.56,
+        "thr": 0.15,
+        "off": 0.37,
+        "vx": 0.75,
+        "phase": "descent"
+      },
+      {
+        "t": 1071,
+        "alt": 730.58,
+        "vs": 64.76,
+        "thr": 0.15,
+        "off": 0.39,
+        "vx": 0.78,
+        "phase": "descent"
+      },
+      {
+        "t": 1092,
+        "alt": 729.48,
+        "vs": 64.86,
+        "thr": 0.15,
+        "off": 0.41,
+        "vx": 0.79,
+        "phase": "descent"
+      },
+      {
+        "t": 1115,
+        "alt": 727.33,
+        "vs": 65.07,
+        "thr": 0.15,
+        "off": 0.43,
+        "vx": 0.82,
+        "phase": "descent"
+      },
+      {
+        "t": 1137,
+        "alt": 726.22,
+        "vs": 65.17,
+        "thr": 0.15,
+        "off": 0.45,
+        "vx": 0.84,
+        "phase": "descent"
+      },
+      {
+        "t": 1160,
+        "alt": 725.11,
+        "vs": 65.28,
+        "thr": 0.15,
+        "off": 0.46,
+        "vx": 0.85,
+        "phase": "descent"
+      },
+      {
+        "t": 1182,
+        "alt": 722.95,
+        "vs": 65.48,
+        "thr": 0.15,
+        "off": 0.49,
+        "vx": 0.88,
+        "phase": "descent"
+      },
+      {
+        "t": 1204,
+        "alt": 721.84,
+        "vs": 65.58,
+        "thr": 0.15,
+        "off": 0.51,
+        "vx": 0.9,
+        "phase": "descent"
+      },
+      {
+        "t": 1227,
+        "alt": 720.79,
+        "vs": 65.68,
+        "thr": 0.15,
+        "off": 0.52,
+        "vx": 0.91,
+        "phase": "descent"
+      },
+      {
+        "t": 1249,
+        "alt": 718.55,
+        "vs": 65.89,
+        "thr": 0.15,
+        "off": 0.55,
+        "vx": 0.94,
+        "phase": "descent"
+      },
+      {
+        "t": 1291,
+        "alt": 716.37,
+        "vs": 66.05,
+        "thr": 0.2,
+        "off": 0.59,
+        "vx": 0.97,
+        "phase": "descent"
+      },
+      {
+        "t": 1314,
+        "alt": 715.31,
+        "vs": 66.13,
+        "thr": 0.2,
+        "off": 0.6,
+        "vx": 0.98,
+        "phase": "descent"
+      },
+      {
+        "t": 1356,
+        "alt": 712,
+        "vs": 66.37,
+        "thr": 0.2,
+        "off": 0.57,
+        "vx": -1.37,
+        "phase": "descent"
+      },
+      {
+        "t": 1376,
+        "alt": 710.87,
+        "vs": 66.46,
+        "thr": 0.2,
+        "off": 0.55,
+        "vx": -1.35,
+        "phase": "descent"
+      },
+      {
+        "t": 1399,
+        "alt": 708.61,
+        "vs": 66.62,
+        "thr": 0.2,
+        "off": 0.51,
+        "vx": -1.32,
+        "phase": "descent"
+      },
+      {
+        "t": 1421,
+        "alt": 707.54,
+        "vs": 66.7,
+        "thr": 0.2,
+        "off": 0.48,
+        "vx": -1.31,
+        "phase": "descent"
+      },
+      {
+        "t": 1443,
+        "alt": 706.4,
+        "vs": 66.78,
+        "thr": 0.2,
+        "off": 0.46,
+        "vx": -1.29,
+        "phase": "descent"
+      },
+      {
+        "t": 1466,
+        "alt": 704.2,
+        "vs": 66.95,
+        "thr": 0.2,
+        "off": 0.42,
+        "vx": -1.27,
+        "phase": "descent"
+      },
+      {
+        "t": 1487,
+        "alt": 703.06,
+        "vs": 67.03,
+        "thr": 0.2,
+        "off": 0.4,
+        "vx": -1.25,
+        "phase": "descent"
+      },
+      {
+        "t": 1510,
+        "alt": 702.05,
+        "vs": 67.1,
+        "thr": 0.2,
+        "off": 0.38,
+        "vx": -1.24,
+        "phase": "descent"
+      },
+      {
+        "t": 1532,
+        "alt": 699.7,
+        "vs": 67.27,
+        "thr": 0.2,
+        "off": 0.34,
+        "vx": -1.21,
+        "phase": "descent"
+      },
+      {
+        "t": 1554,
+        "alt": 698.55,
+        "vs": 67.36,
+        "thr": 0.2,
+        "off": 0.32,
+        "vx": -1.19,
+        "phase": "descent"
+      },
+      {
+        "t": 1577,
+        "alt": 697.47,
+        "vs": 67.44,
+        "thr": 0.2,
+        "off": 0.3,
+        "vx": -1.18,
+        "phase": "descent"
+      },
+      {
+        "t": 1599,
+        "alt": 695.18,
+        "vs": 67.6,
+        "thr": 0.2,
+        "off": 0.26,
+        "vx": -1.15,
+        "phase": "descent"
+      },
+      {
+        "t": 1621,
+        "alt": 694.16,
+        "vs": 67.68,
+        "thr": 0.2,
+        "off": 0.24,
+        "vx": -1.13,
+        "phase": "descent"
+      },
+      {
+        "t": 1644,
+        "alt": 693.01,
+        "vs": 67.76,
+        "thr": 0.2,
+        "off": 0.22,
+        "vx": -1.12,
+        "phase": "descent"
+      },
+      {
+        "t": 1665,
+        "alt": 690.7,
+        "vs": 67.93,
+        "thr": 0.2,
+        "off": 0.19,
+        "vx": -1.09,
+        "phase": "descent"
+      },
+      {
+        "t": 1709,
+        "alt": 688.39,
+        "vs": 68.05,
+        "thr": 0.25,
+        "off": 0.15,
+        "vx": -1.06,
+        "phase": "descent"
+      },
+      {
+        "t": 1732,
+        "alt": 686.14,
+        "vs": 68.17,
+        "thr": 0.25,
+        "off": 0.12,
+        "vx": -1.03,
+        "phase": "descent"
+      },
+      {
+        "t": 1755,
+        "alt": 685.05,
+        "vs": 68.23,
+        "thr": 0.25,
+        "off": 0.1,
+        "vx": -1.02,
+        "phase": "descent"
+      },
+      {
+        "t": 1777,
+        "alt": 683.89,
+        "vs": 68.29,
+        "thr": 0.25,
+        "off": 0.08,
+        "vx": -1.01,
+        "phase": "descent"
+      },
+      {
+        "t": 1800,
+        "alt": 681.56,
+        "vs": 68.42,
+        "thr": 0.25,
+        "off": 0.05,
+        "vx": -0.98,
+        "phase": "descent"
+      },
+      {
+        "t": 1822,
+        "alt": 680.47,
+        "vs": 68.48,
+        "thr": 0.25,
+        "off": 0.03,
+        "vx": -0.97,
+        "phase": "descent"
+      },
+      {
+        "t": 1844,
+        "alt": 679.3,
+        "vs": 68.54,
+        "thr": 0.25,
+        "off": 0.02,
+        "vx": -0.95,
+        "phase": "descent"
+      },
+      {
+        "t": 1868,
+        "alt": 677.1,
+        "vs": 68.66,
+        "thr": 0.25,
+        "off": -0.01,
+        "vx": -0.93,
+        "phase": "descent"
+      },
+      {
+        "t": 1891,
+        "alt": 675.87,
+        "vs": 68.72,
+        "thr": 0.25,
+        "off": -0.03,
+        "vx": -0.91,
+        "phase": "descent"
+      },
+      {
+        "t": 1913,
+        "alt": 674.7,
+        "vs": 68.79,
+        "thr": 0.25,
+        "off": -0.04,
+        "vx": -0.9,
+        "phase": "descent"
+      },
+      {
+        "t": 1937,
+        "alt": 672.42,
+        "vs": 68.91,
+        "thr": 0.25,
+        "off": -0.07,
+        "vx": -0.87,
+        "phase": "descent"
+      },
+      {
+        "t": 1959,
+        "alt": 671.25,
+        "vs": 68.97,
+        "thr": 0.25,
+        "off": -0.09,
+        "vx": -0.86,
+        "phase": "descent"
+      },
+      {
+        "t": 1982,
+        "alt": 668.97,
+        "vs": 69.09,
+        "thr": 0.25,
+        "off": -0.11,
+        "vx": -0.84,
+        "phase": "descent"
+      },
+      {
+        "t": 2005,
+        "alt": 667.8,
+        "vs": 69.15,
+        "thr": 0.25,
+        "off": -0.13,
+        "vx": -0.82,
+        "phase": "descent"
+      },
+      {
+        "t": 2027,
+        "alt": 666.69,
+        "vs": 69.21,
+        "thr": 0.25,
+        "off": -0.14,
+        "vx": -0.81,
+        "phase": "descent"
+      },
+      {
+        "t": 2049,
+        "alt": 664.33,
+        "vs": 69.34,
+        "thr": 0.25,
+        "off": -0.17,
+        "vx": -0.79,
+        "phase": "descent"
+      },
+      {
+        "t": 2071,
+        "alt": 663.22,
+        "vs": 69.4,
+        "thr": 0.25,
+        "off": -0.18,
+        "vx": -0.78,
+        "phase": "descent"
+      },
+      {
+        "t": 2094,
+        "alt": 662.04,
+        "vs": 69.46,
+        "thr": 0.25,
+        "off": -0.19,
+        "vx": -0.76,
+        "phase": "descent"
+      },
+      {
+        "t": 2117,
+        "alt": 659.82,
+        "vs": 69.58,
+        "thr": 0.25,
+        "off": -0.22,
+        "vx": -0.74,
+        "phase": "descent"
+      },
+      {
+        "t": 2139,
+        "alt": 658.56,
+        "vs": 69.64,
+        "thr": 0.25,
+        "off": -0.23,
+        "vx": -0.73,
+        "phase": "descent"
+      },
+      {
+        "t": 2162,
+        "alt": 657.45,
+        "vs": 69.7,
+        "thr": 0.25,
+        "off": -0.24,
+        "vx": -0.72,
+        "phase": "descent"
+      },
+      {
+        "t": 2184,
+        "alt": 655.15,
+        "vs": 69.82,
+        "thr": 0.25,
+        "off": -0.27,
+        "vx": -0.7,
+        "phase": "descent"
+      },
+      {
+        "t": 2207,
+        "alt": 654.03,
+        "vs": 69.88,
+        "thr": 0.25,
+        "off": -0.28,
+        "vx": -0.69,
+        "phase": "descent"
+      },
+      {
+        "t": 2230,
+        "alt": 651.72,
+        "vs": 70,
+        "thr": 0.25,
+        "off": -0.3,
+        "vx": -0.67,
+        "phase": "descent"
+      },
+      {
+        "t": 2273,
+        "alt": 649.27,
+        "vs": 70.09,
+        "thr": 0.3,
+        "off": -0.32,
+        "vx": -0.64,
+        "phase": "descent"
+      },
+      {
+        "t": 2294,
+        "alt": 648.07,
+        "vs": 70.13,
+        "thr": 0.3,
+        "off": -0.33,
+        "vx": -0.63,
+        "phase": "descent"
+      },
+      {
+        "t": 2316,
+        "alt": 645.76,
+        "vs": 70.21,
+        "thr": 0.3,
+        "off": -0.35,
+        "vx": -0.61,
+        "phase": "descent"
+      },
+      {
+        "t": 2339,
+        "alt": 644.56,
+        "vs": 70.25,
+        "thr": 0.3,
+        "off": -0.36,
+        "vx": -0.6,
+        "phase": "descent"
+      },
+      {
+        "t": 2361,
+        "alt": 643.37,
+        "vs": 70.29,
+        "thr": 0.3,
+        "off": -0.37,
+        "vx": -0.59,
+        "phase": "descent"
+      },
+      {
+        "t": 2384,
+        "alt": 641.05,
+        "vs": 70.37,
+        "thr": 0.3,
+        "off": -0.39,
+        "vx": -0.58,
+        "phase": "descent"
+      },
+      {
+        "t": 2407,
+        "alt": 639.85,
+        "vs": 70.42,
+        "thr": 0.3,
+        "off": -0.4,
+        "vx": -0.57,
+        "phase": "descent"
+      },
+      {
+        "t": 2430,
+        "alt": 637.59,
+        "vs": 70.5,
+        "thr": 0.3,
+        "off": -0.42,
+        "vx": -0.55,
+        "phase": "descent"
+      },
+      {
+        "t": 2453,
+        "alt": 636.32,
+        "vs": 70.54,
+        "thr": 0.3,
+        "off": -0.43,
+        "vx": -0.54,
+        "phase": "descent"
+      },
+      {
+        "t": 2476,
+        "alt": 635.19,
+        "vs": 70.58,
+        "thr": 0.3,
+        "off": -0.44,
+        "vx": -0.53,
+        "phase": "descent"
+      },
+      {
+        "t": 2498,
+        "alt": 632.79,
+        "vs": 70.66,
+        "thr": 0.3,
+        "off": -0.46,
+        "vx": -0.52,
+        "phase": "descent"
+      },
+      {
+        "t": 2521,
+        "alt": 631.66,
+        "vs": 70.7,
+        "thr": 0.3,
+        "off": -0.46,
+        "vx": -0.51,
+        "phase": "descent"
+      },
+      {
+        "t": 2543,
+        "alt": 630.46,
+        "vs": 70.74,
+        "thr": 0.3,
+        "off": -0.47,
+        "vx": -0.5,
+        "phase": "descent"
+      },
+      {
+        "t": 2565,
+        "alt": 628.12,
+        "vs": 70.82,
+        "thr": 0.3,
+        "off": -0.49,
+        "vx": -0.49,
+        "phase": "descent"
+      },
+      {
+        "t": 2588,
+        "alt": 627.06,
+        "vs": 70.86,
+        "thr": 0.3,
+        "off": -0.5,
+        "vx": -0.48,
+        "phase": "descent"
+      },
+      {
+        "t": 2610,
+        "alt": 625.78,
+        "vs": 70.9,
+        "thr": 0.3,
+        "off": -0.51,
+        "vx": -0.48,
+        "phase": "descent"
+      },
+      {
+        "t": 2632,
+        "alt": 623.37,
+        "vs": 70.99,
+        "thr": 0.3,
+        "off": -0.52,
+        "vx": -0.46,
+        "phase": "descent"
+      },
+      {
+        "t": 2654,
+        "alt": 622.16,
+        "vs": 71.03,
+        "thr": 0.3,
+        "off": -0.53,
+        "vx": -0.46,
+        "phase": "descent"
+      },
+      {
+        "t": 2677,
+        "alt": 621.03,
+        "vs": 71.07,
+        "thr": 0.3,
+        "off": -0.54,
+        "vx": -0.45,
+        "phase": "descent"
+      },
+      {
+        "t": 2699,
+        "alt": 618.68,
+        "vs": 71.15,
+        "thr": 0.3,
+        "off": -0.55,
+        "vx": -0.44,
+        "phase": "descent"
+      },
+      {
+        "t": 2722,
+        "alt": 617.47,
+        "vs": 71.19,
+        "thr": 0.3,
+        "off": -0.56,
+        "vx": -0.43,
+        "phase": "descent"
+      },
+      {
+        "t": 2744,
+        "alt": 616.33,
+        "vs": 71.23,
+        "thr": 0.3,
+        "off": -0.56,
+        "vx": -0.43,
+        "phase": "descent"
+      },
+      {
+        "t": 2767,
+        "alt": 613.9,
+        "vs": 71.31,
+        "thr": 0.3,
+        "off": -0.58,
+        "vx": -0.42,
+        "phase": "descent"
+      },
+      {
+        "t": 2789,
+        "alt": 612.69,
+        "vs": 71.35,
+        "thr": 0.3,
+        "off": -0.59,
+        "vx": -0.42,
+        "phase": "descent"
+      },
+      {
+        "t": 2812,
+        "alt": 611.48,
+        "vs": 71.4,
+        "thr": 0.3,
+        "off": -0.59,
+        "vx": -0.41,
+        "phase": "descent"
+      },
+      {
+        "t": 2835,
+        "alt": 609.26,
+        "vs": 71.47,
+        "thr": 0.3,
+        "off": -0.61,
+        "vx": -0.4,
+        "phase": "descent"
+      },
+      {
+        "t": 2858,
+        "alt": 607.9,
+        "vs": 71.52,
+        "thr": 0.3,
+        "off": -0.61,
+        "vx": -0.4,
+        "phase": "descent"
+      },
+      {
+        "t": 2880,
+        "alt": 606.76,
+        "vs": 71.56,
+        "thr": 0.3,
+        "off": -0.62,
+        "vx": -0.4,
+        "phase": "descent"
+      },
+      {
+        "t": 2902,
+        "alt": 604.32,
+        "vs": 71.64,
+        "thr": 0.3,
+        "off": -0.63,
+        "vx": -0.39,
+        "phase": "descent"
+      },
+      {
+        "t": 2925,
+        "alt": 603.18,
+        "vs": 71.68,
+        "thr": 0.3,
+        "off": -0.64,
+        "vx": -0.39,
+        "phase": "descent"
+      },
+      {
+        "t": 2947,
+        "alt": 601.96,
+        "vs": 71.72,
+        "thr": 0.3,
+        "off": -0.65,
+        "vx": -0.38,
+        "phase": "descent"
+      },
+      {
+        "t": 2970,
+        "alt": 599.59,
+        "vs": 71.8,
+        "thr": 0.3,
+        "off": -0.66,
+        "vx": -0.38,
+        "phase": "descent"
+      },
+      {
+        "t": 2993,
+        "alt": 598.44,
+        "vs": 71.84,
+        "thr": 0.3,
+        "off": -0.66,
+        "vx": -0.38,
+        "phase": "descent"
+      },
+      {
+        "t": 3016,
+        "alt": 595.99,
+        "vs": 71.93,
+        "thr": 0.3,
+        "off": -0.68,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 3043,
+        "alt": 594.77,
+        "vs": 71.97,
+        "thr": 0.3,
+        "off": -0.68,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 3086,
+        "alt": 591.17,
+        "vs": 72.03,
+        "thr": 0.35,
+        "off": -0.7,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 3109,
+        "alt": 589.95,
+        "vs": 72.05,
+        "thr": 0.35,
+        "off": -0.71,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 3131,
+        "alt": 587.64,
+        "vs": 72.09,
+        "thr": 0.35,
+        "off": -0.72,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 3155,
+        "alt": 586.34,
+        "vs": 72.11,
+        "thr": 0.35,
+        "off": -0.73,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 3177,
+        "alt": 585.19,
+        "vs": 72.13,
+        "thr": 0.35,
+        "off": -0.73,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 3199,
+        "alt": 582.81,
+        "vs": 72.17,
+        "thr": 0.35,
+        "off": -0.74,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 3222,
+        "alt": 581.58,
+        "vs": 72.19,
+        "thr": 0.35,
+        "off": -0.75,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 3245,
+        "alt": 580.35,
+        "vs": 72.21,
+        "thr": 0.35,
+        "off": -0.76,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 3268,
+        "alt": 578.04,
+        "vs": 72.25,
+        "thr": 0.35,
+        "off": -0.77,
+        "vx": -0.38,
+        "phase": "descent"
+      },
+      {
+        "t": 3292,
+        "alt": 576.88,
+        "vs": 72.27,
+        "thr": 0.35,
+        "off": -0.78,
+        "vx": -0.38,
+        "phase": "descent"
+      },
+      {
+        "t": 3315,
+        "alt": 574.35,
+        "vs": 72.31,
+        "thr": 0.35,
+        "off": -0.79,
+        "vx": -0.38,
+        "phase": "descent"
+      },
+      {
+        "t": 3338,
+        "alt": 573.12,
+        "vs": 72.33,
+        "thr": 0.35,
+        "off": -0.8,
+        "vx": -0.38,
+        "phase": "descent"
+      },
+      {
+        "t": 3359,
+        "alt": 571.89,
+        "vs": 72.36,
+        "thr": 0.35,
+        "off": -0.8,
+        "vx": -0.39,
+        "phase": "descent"
+      },
+      {
+        "t": 3381,
+        "alt": 569.65,
+        "vs": 72.39,
+        "thr": 0.35,
+        "off": -0.81,
+        "vx": -0.39,
+        "phase": "descent"
+      },
+      {
+        "t": 3405,
+        "alt": 568.27,
+        "vs": 72.42,
+        "thr": 0.35,
+        "off": -0.82,
+        "vx": -0.4,
+        "phase": "descent"
+      },
+      {
+        "t": 3427,
+        "alt": 567.11,
+        "vs": 72.44,
+        "thr": 0.35,
+        "off": -0.83,
+        "vx": -0.4,
+        "phase": "descent"
+      },
+      {
+        "t": 3448,
+        "alt": 564.65,
+        "vs": 72.48,
+        "thr": 0.35,
+        "off": -0.84,
+        "vx": -0.41,
+        "phase": "descent"
+      },
+      {
+        "t": 3471,
+        "alt": 563.49,
+        "vs": 72.5,
+        "thr": 0.35,
+        "off": -0.85,
+        "vx": -0.41,
+        "phase": "descent"
+      },
+      {
+        "t": 3494,
+        "alt": 562.26,
+        "vs": 72.52,
+        "thr": 0.35,
+        "off": -0.86,
+        "vx": -0.42,
+        "phase": "descent"
+      },
+      {
+        "t": 3515,
+        "alt": 559.86,
+        "vs": 72.56,
+        "thr": 0.35,
+        "off": -0.87,
+        "vx": -0.42,
+        "phase": "descent"
+      },
+      {
+        "t": 3538,
+        "alt": 558.7,
+        "vs": 72.58,
+        "thr": 0.35,
+        "off": -0.88,
+        "vx": -0.43,
+        "phase": "descent"
+      },
+      {
+        "t": 3562,
+        "alt": 557.47,
+        "vs": 72.6,
+        "thr": 0.35,
+        "off": -0.88,
+        "vx": -0.43,
+        "phase": "descent"
+      },
+      {
+        "t": 3587,
+        "alt": 555,
+        "vs": 72.64,
+        "thr": 0.35,
+        "off": -0.9,
+        "vx": -0.45,
+        "phase": "descent"
+      },
+      {
+        "t": 3610,
+        "alt": 553.84,
+        "vs": 72.66,
+        "thr": 0.35,
+        "off": -0.91,
+        "vx": -0.45,
+        "phase": "descent"
+      },
+      {
+        "t": 3633,
+        "alt": 551.36,
+        "vs": 72.7,
+        "thr": 0.35,
+        "off": -0.92,
+        "vx": -0.46,
+        "phase": "descent"
+      },
+      {
+        "t": 3656,
+        "alt": 550.13,
+        "vs": 72.72,
+        "thr": 0.35,
+        "off": -0.93,
+        "vx": -0.47,
+        "phase": "descent"
+      },
+      {
+        "t": 3678,
+        "alt": 548.96,
+        "vs": 72.74,
+        "thr": 0.35,
+        "off": -0.94,
+        "vx": -0.48,
+        "phase": "descent"
+      },
+      {
+        "t": 3701,
+        "alt": 546.49,
+        "vs": 72.78,
+        "thr": 0.35,
+        "off": -0.95,
+        "vx": -0.49,
+        "phase": "descent"
+      },
+      {
+        "t": 3723,
+        "alt": 545.32,
+        "vs": 72.8,
+        "thr": 0.35,
+        "off": -0.96,
+        "vx": -0.5,
+        "phase": "descent"
+      },
+      {
+        "t": 3745,
+        "alt": 544.09,
+        "vs": 72.82,
+        "thr": 0.35,
+        "off": -0.97,
+        "vx": -0.5,
+        "phase": "descent"
+      },
+      {
+        "t": 3767,
+        "alt": 541.68,
+        "vs": 72.87,
+        "thr": 0.35,
+        "off": -0.99,
+        "vx": -0.52,
+        "phase": "descent"
+      },
+      {
+        "t": 3790,
+        "alt": 540.52,
+        "vs": 72.89,
+        "thr": 0.35,
+        "off": -1,
+        "vx": -0.53,
+        "phase": "descent"
+      },
+      {
+        "t": 3810,
+        "alt": 539.2,
+        "vs": 72.91,
+        "thr": 0.35,
+        "off": -1.01,
+        "vx": -0.53,
+        "phase": "descent"
+      },
+      {
+        "t": 3832,
+        "alt": 536.8,
+        "vs": 72.95,
+        "thr": 0.35,
+        "off": -1.02,
+        "vx": -0.55,
+        "phase": "descent"
+      },
+      {
+        "t": 3855,
+        "alt": 535.7,
+        "vs": 72.97,
+        "thr": 0.35,
+        "off": -1.03,
+        "vx": -0.56,
+        "phase": "descent"
+      },
+      {
+        "t": 3877,
+        "alt": 534.39,
+        "vs": 72.99,
+        "thr": 0.35,
+        "off": -1.04,
+        "vx": -0.57,
+        "phase": "descent"
+      },
+      {
+        "t": 3899,
+        "alt": 531.98,
+        "vs": 73.03,
+        "thr": 0.35,
+        "off": -1.06,
+        "vx": -0.59,
+        "phase": "descent"
+      },
+      {
+        "t": 3922,
+        "alt": 530.81,
+        "vs": 73.05,
+        "thr": 0.35,
+        "off": -1.07,
+        "vx": -0.59,
+        "phase": "descent"
+      },
+      {
+        "t": 3945,
+        "alt": 529.5,
+        "vs": 73.07,
+        "thr": 0.35,
+        "off": -1.08,
+        "vx": -0.6,
+        "phase": "descent"
+      },
+      {
+        "t": 3967,
+        "alt": 527.08,
+        "vs": 73.11,
+        "thr": 0.35,
+        "off": -1.1,
+        "vx": -0.62,
+        "phase": "descent"
+      },
+      {
+        "t": 3988,
+        "alt": 525.99,
+        "vs": 73.13,
+        "thr": 0.35,
+        "off": -1.11,
+        "vx": -0.63,
+        "phase": "descent"
+      },
+      {
+        "t": 4011,
+        "alt": 524.67,
+        "vs": 73.15,
+        "thr": 0.35,
+        "off": -1.12,
+        "vx": -0.64,
+        "phase": "descent"
+      },
+      {
+        "t": 4032,
+        "alt": 522.18,
+        "vs": 73.19,
+        "thr": 0.35,
+        "off": -1.15,
+        "vx": -0.66,
+        "phase": "descent"
+      },
+      {
+        "t": 4054,
+        "alt": 521.01,
+        "vs": 73.21,
+        "thr": 0.35,
+        "off": -1.16,
+        "vx": -0.67,
+        "phase": "descent"
+      },
+      {
+        "t": 4077,
+        "alt": 519.76,
+        "vs": 73.23,
+        "thr": 0.35,
+        "off": -1.17,
+        "vx": -0.68,
+        "phase": "descent"
+      },
+      {
+        "t": 4098,
+        "alt": 517.27,
+        "vs": 73.27,
+        "thr": 0.35,
+        "off": -1.19,
+        "vx": -0.71,
+        "phase": "descent"
+      },
+      {
+        "t": 4121,
+        "alt": 516.1,
+        "vs": 73.29,
+        "thr": 0.35,
+        "off": -1.2,
+        "vx": -0.72,
+        "phase": "descent"
+      },
+      {
+        "t": 4143,
+        "alt": 514.85,
+        "vs": 73.31,
+        "thr": 0.35,
+        "off": -1.22,
+        "vx": -0.73,
+        "phase": "descent"
+      },
+      {
+        "t": 4166,
+        "alt": 512.43,
+        "vs": 73.36,
+        "thr": 0.35,
+        "off": -1.24,
+        "vx": -0.75,
+        "phase": "descent"
+      },
+      {
+        "t": 4187,
+        "alt": 511.26,
+        "vs": 73.38,
+        "thr": 0.35,
+        "off": -1.25,
+        "vx": -0.76,
+        "phase": "descent"
+      },
+      {
+        "t": 4210,
+        "alt": 510.09,
+        "vs": 73.39,
+        "thr": 0.35,
+        "off": -1.26,
+        "vx": -0.77,
+        "phase": "descent"
+      },
+      {
+        "t": 4251,
+        "alt": 506.27,
+        "vs": 73.46,
+        "thr": 0.35,
+        "off": -1.18,
+        "vx": 1.59,
+        "phase": "descent"
+      },
+      {
+        "t": 4274,
+        "alt": 505.09,
+        "vs": 73.48,
+        "thr": 0.35,
+        "off": -1.16,
+        "vx": 1.58,
+        "phase": "descent"
+      },
+      {
+        "t": 4296,
+        "alt": 503.84,
+        "vs": 73.5,
+        "thr": 0.35,
+        "off": -1.13,
+        "vx": 1.56,
+        "phase": "descent"
+      },
+      {
+        "t": 4319,
+        "alt": 501.42,
+        "vs": 73.54,
+        "thr": 0.35,
+        "off": -1.08,
+        "vx": 1.54,
+        "phase": "descent"
+      },
+      {
+        "t": 4341,
+        "alt": 500.17,
+        "vs": 73.56,
+        "thr": 0.35,
+        "off": -1.05,
+        "vx": 1.53,
+        "phase": "descent"
+      },
+      {
+        "t": 4364,
+        "alt": 498.91,
+        "vs": 73.58,
+        "thr": 0.35,
+        "off": -1.03,
+        "vx": 1.51,
+        "phase": "descent"
+      },
+      {
+        "t": 4387,
+        "alt": 496.56,
+        "vs": 73.62,
+        "thr": 0.35,
+        "off": -0.98,
+        "vx": 1.49,
+        "phase": "descent"
+      },
+      {
+        "t": 4409,
+        "alt": 495.23,
+        "vs": 73.64,
+        "thr": 0.35,
+        "off": -0.95,
+        "vx": 1.47,
+        "phase": "descent"
+      },
+      {
+        "t": 4432,
+        "alt": 492.8,
+        "vs": 73.68,
+        "thr": 0.35,
+        "off": -0.9,
+        "vx": 1.45,
+        "phase": "descent"
+      },
+      {
+        "t": 4454,
+        "alt": 491.55,
+        "vs": 73.7,
+        "thr": 0.35,
+        "off": -0.88,
+        "vx": 1.43,
+        "phase": "descent"
+      },
+      {
+        "t": 4477,
+        "alt": 490.44,
+        "vs": 73.72,
+        "thr": 0.35,
+        "off": -0.86,
+        "vx": 1.42,
+        "phase": "descent"
+      },
+      {
+        "t": 4498,
+        "alt": 487.86,
+        "vs": 73.76,
+        "thr": 0.35,
+        "off": -0.81,
+        "vx": 1.39,
+        "phase": "descent"
+      },
+      {
+        "t": 4520,
+        "alt": 486.68,
+        "vs": 73.78,
+        "thr": 0.35,
+        "off": -0.79,
+        "vx": 1.38,
+        "phase": "descent"
+      },
+      {
+        "t": 4542,
+        "alt": 485.43,
+        "vs": 73.8,
+        "thr": 0.35,
+        "off": -0.76,
+        "vx": 1.37,
+        "phase": "descent"
+      },
+      {
+        "t": 4565,
+        "alt": 483.06,
+        "vs": 73.84,
+        "thr": 0.35,
+        "off": -0.72,
+        "vx": 1.34,
+        "phase": "descent"
+      },
+      {
+        "t": 4587,
+        "alt": 481.81,
+        "vs": 73.87,
+        "thr": 0.35,
+        "off": -0.7,
+        "vx": 1.32,
+        "phase": "descent"
+      },
+      {
+        "t": 4610,
+        "alt": 480.63,
+        "vs": 73.88,
+        "thr": 0.35,
+        "off": -0.68,
+        "vx": 1.31,
+        "phase": "descent"
+      },
+      {
+        "t": 4632,
+        "alt": 478.04,
+        "vs": 73.93,
+        "thr": 0.35,
+        "off": -0.63,
+        "vx": 1.28,
+        "phase": "descent"
+      },
+      {
+        "t": 4654,
+        "alt": 476.86,
+        "vs": 73.95,
+        "thr": 0.35,
+        "off": -0.61,
+        "vx": 1.27,
+        "phase": "descent"
+      },
+      {
+        "t": 4676,
+        "alt": 475.6,
+        "vs": 73.97,
+        "thr": 0.35,
+        "off": -0.59,
+        "vx": 1.25,
+        "phase": "descent"
+      },
+      {
+        "t": 4699,
+        "alt": 473.23,
+        "vs": 74.01,
+        "thr": 0.35,
+        "off": -0.55,
+        "vx": 1.22,
+        "phase": "descent"
+      },
+      {
+        "t": 4741,
+        "alt": 470.64,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.51,
+        "vx": 1.19,
+        "phase": "descent"
+      },
+      {
+        "t": 4763,
+        "alt": 469.46,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.49,
+        "vx": 1.18,
+        "phase": "descent"
+      },
+      {
+        "t": 4787,
+        "alt": 466.94,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.45,
+        "vx": 1.15,
+        "phase": "descent"
+      },
+      {
+        "t": 4810,
+        "alt": 465.68,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.43,
+        "vx": 1.13,
+        "phase": "descent"
+      },
+      {
+        "t": 4832,
+        "alt": 463.24,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.4,
+        "vx": 1.11,
+        "phase": "descent"
+      },
+      {
+        "t": 4853,
+        "alt": 462.06,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.38,
+        "vx": 1.09,
+        "phase": "descent"
+      },
+      {
+        "t": 4876,
+        "alt": 460.8,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.36,
+        "vx": 1.08,
+        "phase": "descent"
+      },
+      {
+        "t": 4898,
+        "alt": 458.28,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.32,
+        "vx": 1.05,
+        "phase": "descent"
+      },
+      {
+        "t": 4921,
+        "alt": 457.1,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.31,
+        "vx": 1.03,
+        "phase": "descent"
+      },
+      {
+        "t": 4943,
+        "alt": 455.84,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.29,
+        "vx": 1.02,
+        "phase": "descent"
+      },
+      {
+        "t": 4965,
+        "alt": 453.47,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.26,
+        "vx": 0.99,
+        "phase": "descent"
+      },
+      {
+        "t": 4987,
+        "alt": 452.21,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.24,
+        "vx": 0.97,
+        "phase": "descent"
+      },
+      {
+        "t": 5009,
+        "alt": 451.03,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.23,
+        "vx": 0.96,
+        "phase": "descent"
+      },
+      {
+        "t": 5032,
+        "alt": 448.44,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.19,
+        "vx": 0.93,
+        "phase": "descent"
+      },
+      {
+        "t": 5054,
+        "alt": 447.25,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.18,
+        "vx": 0.91,
+        "phase": "descent"
+      },
+      {
+        "t": 5077,
+        "alt": 446,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.16,
+        "vx": 0.9,
+        "phase": "descent"
+      },
+      {
+        "t": 5099,
+        "alt": 443.55,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.14,
+        "vx": 0.87,
+        "phase": "descent"
+      },
+      {
+        "t": 5122,
+        "alt": 442.3,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.12,
+        "vx": 0.85,
+        "phase": "descent"
+      },
+      {
+        "t": 5143,
+        "alt": 441.04,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.11,
+        "vx": 0.84,
+        "phase": "descent"
+      },
+      {
+        "t": 5166,
+        "alt": 438.6,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.08,
+        "vx": 0.81,
+        "phase": "descent"
+      },
+      {
+        "t": 5187,
+        "alt": 437.34,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.07,
+        "vx": 0.79,
+        "phase": "descent"
+      },
+      {
+        "t": 5210,
+        "alt": 436.15,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.05,
+        "vx": 0.78,
+        "phase": "descent"
+      },
+      {
+        "t": 5231,
+        "alt": 433.64,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.03,
+        "vx": 0.75,
+        "phase": "descent"
+      },
+      {
+        "t": 5254,
+        "alt": 432.53,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": -0.02,
+        "vx": 0.73,
+        "phase": "descent"
+      },
+      {
+        "t": 5277,
+        "alt": 431.19,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0,
+        "vx": 0.72,
+        "phase": "descent"
+      },
+      {
+        "t": 5298,
+        "alt": 428.75,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.02,
+        "vx": 0.69,
+        "phase": "descent"
+      },
+      {
+        "t": 5386,
+        "alt": 422.68,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.07,
+        "vx": 0.62,
+        "phase": "descent"
+      },
+      {
+        "t": 5409,
+        "alt": 421.43,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.08,
+        "vx": 0.6,
+        "phase": "descent"
+      },
+      {
+        "t": 5431,
+        "alt": 418.84,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.1,
+        "vx": 0.58,
+        "phase": "descent"
+      },
+      {
+        "t": 5454,
+        "alt": 417.65,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.11,
+        "vx": 0.56,
+        "phase": "descent"
+      },
+      {
+        "t": 5477,
+        "alt": 416.39,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.12,
+        "vx": 0.55,
+        "phase": "descent"
+      },
+      {
+        "t": 5499,
+        "alt": 413.95,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.14,
+        "vx": 0.52,
+        "phase": "descent"
+      },
+      {
+        "t": 5522,
+        "alt": 412.69,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.15,
+        "vx": 0.51,
+        "phase": "descent"
+      },
+      {
+        "t": 5545,
+        "alt": 411.43,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.16,
+        "vx": 0.49,
+        "phase": "descent"
+      },
+      {
+        "t": 5568,
+        "alt": 408.99,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.17,
+        "vx": 0.47,
+        "phase": "descent"
+      },
+      {
+        "t": 5591,
+        "alt": 407.73,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.18,
+        "vx": 0.45,
+        "phase": "descent"
+      },
+      {
+        "t": 5614,
+        "alt": 405.37,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.19,
+        "vx": 0.43,
+        "phase": "descent"
+      },
+      {
+        "t": 5637,
+        "alt": 404.03,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.2,
+        "vx": 0.42,
+        "phase": "descent"
+      },
+      {
+        "t": 5660,
+        "alt": 402.85,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.21,
+        "vx": 0.4,
+        "phase": "descent"
+      },
+      {
+        "t": 5682,
+        "alt": 400.33,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.22,
+        "vx": 0.38,
+        "phase": "descent"
+      },
+      {
+        "t": 5705,
+        "alt": 399.15,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.23,
+        "vx": 0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 5727,
+        "alt": 397.89,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.23,
+        "vx": 0.35,
+        "phase": "descent"
+      },
+      {
+        "t": 5749,
+        "alt": 395.45,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.24,
+        "vx": 0.33,
+        "phase": "descent"
+      },
+      {
+        "t": 5772,
+        "alt": 394.34,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.25,
+        "vx": 0.32,
+        "phase": "descent"
+      },
+      {
+        "t": 5795,
+        "alt": 393.08,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.25,
+        "vx": 0.31,
+        "phase": "descent"
+      },
+      {
+        "t": 5817,
+        "alt": 390.49,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.26,
+        "vx": 0.28,
+        "phase": "descent"
+      },
+      {
+        "t": 5840,
+        "alt": 389.23,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.27,
+        "vx": 0.27,
+        "phase": "descent"
+      },
+      {
+        "t": 5862,
+        "alt": 388.05,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.27,
+        "vx": 0.26,
+        "phase": "descent"
+      },
+      {
+        "t": 5885,
+        "alt": 385.53,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.28,
+        "vx": 0.24,
+        "phase": "descent"
+      },
+      {
+        "t": 5908,
+        "alt": 384.35,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.28,
+        "vx": 0.23,
+        "phase": "descent"
+      },
+      {
+        "t": 5931,
+        "alt": 381.91,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.29,
+        "vx": 0.21,
+        "phase": "descent"
+      },
+      {
+        "t": 5954,
+        "alt": 380.65,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.29,
+        "vx": 0.2,
+        "phase": "descent"
+      },
+      {
+        "t": 5977,
+        "alt": 379.39,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.3,
+        "vx": 0.19,
+        "phase": "descent"
+      },
+      {
+        "t": 5998,
+        "alt": 376.95,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.3,
+        "vx": 0.17,
+        "phase": "descent"
+      },
+      {
+        "t": 6021,
+        "alt": 375.69,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.31,
+        "vx": 0.16,
+        "phase": "descent"
+      },
+      {
+        "t": 6043,
+        "alt": 374.58,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.31,
+        "vx": 0.15,
+        "phase": "descent"
+      },
+      {
+        "t": 6065,
+        "alt": 371.99,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.31,
+        "vx": 0.13,
+        "phase": "descent"
+      },
+      {
+        "t": 6088,
+        "alt": 370.73,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.31,
+        "vx": 0.12,
+        "phase": "descent"
+      },
+      {
+        "t": 6111,
+        "alt": 369.55,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.32,
+        "vx": 0.11,
+        "phase": "descent"
+      },
+      {
+        "t": 6133,
+        "alt": 367.18,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.32,
+        "vx": 0.09,
+        "phase": "descent"
+      },
+      {
+        "t": 6154,
+        "alt": 365.85,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.32,
+        "vx": 0.09,
+        "phase": "descent"
+      },
+      {
+        "t": 6177,
+        "alt": 364.66,
+        "vs": 74.01,
+        "thr": 0.4,
+        "off": 0.32,
+        "vx": 0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 6219,
+        "alt": 360.89,
+        "vs": 73.96,
+        "thr": 0.45,
+        "off": 0.32,
+        "vx": 0.05,
+        "phase": "descent"
+      },
+      {
+        "t": 6242,
+        "alt": 359.63,
+        "vs": 73.94,
+        "thr": 0.45,
+        "off": 0.33,
+        "vx": 0.05,
+        "phase": "descent"
+      },
+      {
+        "t": 6265,
+        "alt": 357.19,
+        "vs": 73.9,
+        "thr": 0.45,
+        "off": 0.33,
+        "vx": 0.03,
+        "phase": "descent"
+      },
+      {
+        "t": 6288,
+        "alt": 355.94,
+        "vs": 73.88,
+        "thr": 0.45,
+        "off": 0.33,
+        "vx": 0.03,
+        "phase": "descent"
+      },
+      {
+        "t": 6310,
+        "alt": 354.83,
+        "vs": 73.86,
+        "thr": 0.45,
+        "off": 0.33,
+        "vx": 0.02,
+        "phase": "descent"
+      },
+      {
+        "t": 6333,
+        "alt": 352.39,
+        "vs": 73.82,
+        "thr": 0.45,
+        "off": 0.33,
+        "vx": 0.01,
+        "phase": "descent"
+      },
+      {
+        "t": 6376,
+        "alt": 349.81,
+        "vs": 73.74,
+        "thr": 0.5,
+        "off": 0.33,
+        "vx": -0.01,
+        "phase": "descent"
+      },
+      {
+        "t": 6398,
+        "alt": 347.38,
+        "vs": 73.66,
+        "thr": 0.5,
+        "off": 0.33,
+        "vx": -0.02,
+        "phase": "descent"
+      },
+      {
+        "t": 6421,
+        "alt": 346.13,
+        "vs": 73.62,
+        "thr": 0.5,
+        "off": 0.33,
+        "vx": -0.02,
+        "phase": "descent"
+      },
+      {
+        "t": 6443,
+        "alt": 344.88,
+        "vs": 73.57,
+        "thr": 0.5,
+        "off": 0.33,
+        "vx": -0.03,
+        "phase": "descent"
+      },
+      {
+        "t": 6466,
+        "alt": 342.45,
+        "vs": 73.49,
+        "thr": 0.5,
+        "off": 0.33,
+        "vx": -0.04,
+        "phase": "descent"
+      },
+      {
+        "t": 6487,
+        "alt": 341.2,
+        "vs": 73.45,
+        "thr": 0.5,
+        "off": 0.32,
+        "vx": -0.04,
+        "phase": "descent"
+      },
+      {
+        "t": 6530,
+        "alt": 338.78,
+        "vs": 73.33,
+        "thr": 0.55,
+        "off": 0.32,
+        "vx": -0.05,
+        "phase": "descent"
+      },
+      {
+        "t": 6551,
+        "alt": 336.36,
+        "vs": 73.21,
+        "thr": 0.55,
+        "off": 0.32,
+        "vx": -0.06,
+        "phase": "descent"
+      },
+      {
+        "t": 6574,
+        "alt": 335.12,
+        "vs": 73.15,
+        "thr": 0.55,
+        "off": 0.32,
+        "vx": -0.06,
+        "phase": "descent"
+      },
+      {
+        "t": 6597,
+        "alt": 332.78,
+        "vs": 73.03,
+        "thr": 0.55,
+        "off": 0.32,
+        "vx": -0.07,
+        "phase": "descent"
+      },
+      {
+        "t": 6620,
+        "alt": 331.47,
+        "vs": 72.96,
+        "thr": 0.55,
+        "off": 0.32,
+        "vx": -0.07,
+        "phase": "descent"
+      },
+      {
+        "t": 6642,
+        "alt": 330.23,
+        "vs": 72.9,
+        "thr": 0.55,
+        "off": 0.32,
+        "vx": -0.07,
+        "phase": "descent"
+      },
+      {
+        "t": 6665,
+        "alt": 327.83,
+        "vs": 72.78,
+        "thr": 0.55,
+        "off": 0.31,
+        "vx": -0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 6706,
+        "alt": 325.43,
+        "vs": 72.62,
+        "thr": 0.6,
+        "off": 0.31,
+        "vx": -0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 6729,
+        "alt": 324.2,
+        "vs": 72.53,
+        "thr": 0.6,
+        "off": 0.31,
+        "vx": -0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 6752,
+        "alt": 321.81,
+        "vs": 72.37,
+        "thr": 0.6,
+        "off": 0.31,
+        "vx": -0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 6772,
+        "alt": 320.58,
+        "vs": 72.29,
+        "thr": 0.6,
+        "off": 0.31,
+        "vx": -0.09,
+        "phase": "descent"
+      },
+      {
+        "t": 6795,
+        "alt": 319.35,
+        "vs": 72.21,
+        "thr": 0.6,
+        "off": 0.3,
+        "vx": -0.09,
+        "phase": "descent"
+      },
+      {
+        "t": 6817,
+        "alt": 316.97,
+        "vs": 72.04,
+        "thr": 0.6,
+        "off": 0.3,
+        "vx": -0.09,
+        "phase": "descent"
+      },
+      {
+        "t": 6839,
+        "alt": 315.75,
+        "vs": 71.96,
+        "thr": 0.6,
+        "off": 0.3,
+        "vx": -0.09,
+        "phase": "descent"
+      },
+      {
+        "t": 6862,
+        "alt": 314.6,
+        "vs": 71.88,
+        "thr": 0.6,
+        "off": 0.3,
+        "vx": -0.09,
+        "phase": "descent"
+      },
+      {
+        "t": 6883,
+        "alt": 312.3,
+        "vs": 71.72,
+        "thr": 0.6,
+        "off": 0.3,
+        "vx": -0.09,
+        "phase": "descent"
+      },
+      {
+        "t": 6925,
+        "alt": 309.87,
+        "vs": 71.52,
+        "thr": 0.65,
+        "off": 0.29,
+        "vx": -0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 6948,
+        "alt": 307.44,
+        "vs": 71.31,
+        "thr": 0.65,
+        "off": 0.29,
+        "vx": -0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 6971,
+        "alt": 306.23,
+        "vs": 71.2,
+        "thr": 0.65,
+        "off": 0.29,
+        "vx": -0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 6993,
+        "alt": 305.1,
+        "vs": 71.11,
+        "thr": 0.65,
+        "off": 0.29,
+        "vx": -0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 7014,
+        "alt": 302.82,
+        "vs": 70.91,
+        "thr": 0.65,
+        "off": 0.28,
+        "vx": -0.07,
+        "phase": "descent"
+      },
+      {
+        "t": 7037,
+        "alt": 301.48,
+        "vs": 70.79,
+        "thr": 0.65,
+        "off": 0.28,
+        "vx": -0.07,
+        "phase": "descent"
+      },
+      {
+        "t": 7060,
+        "alt": 300.35,
+        "vs": 70.7,
+        "thr": 0.65,
+        "off": 0.28,
+        "vx": -0.07,
+        "phase": "descent"
+      },
+      {
+        "t": 7082,
+        "alt": 297.95,
+        "vs": 70.49,
+        "thr": 0.65,
+        "off": 0.28,
+        "vx": -0.06,
+        "phase": "descent"
+      },
+      {
+        "t": 7104,
+        "alt": 296.82,
+        "vs": 70.39,
+        "thr": 0.65,
+        "off": 0.28,
+        "vx": -0.06,
+        "phase": "descent"
+      },
+      {
+        "t": 7126,
+        "alt": 295.63,
+        "vs": 70.29,
+        "thr": 0.65,
+        "off": 0.28,
+        "vx": -0.06,
+        "phase": "descent"
+      },
+      {
+        "t": 7149,
+        "alt": 293.31,
+        "vs": 70.08,
+        "thr": 0.65,
+        "off": 0.28,
+        "vx": -0.05,
+        "phase": "descent"
+      },
+      {
+        "t": 7192,
+        "alt": 290.94,
+        "vs": 69.83,
+        "thr": 0.7,
+        "off": 0.27,
+        "vx": -0.04,
+        "phase": "descent"
+      },
+      {
+        "t": 7214,
+        "alt": 288.71,
+        "vs": 69.6,
+        "thr": 0.7,
+        "off": 0.27,
+        "vx": -0.03,
+        "phase": "descent"
+      },
+      {
+        "t": 7237,
+        "alt": 287.46,
+        "vs": 69.47,
+        "thr": 0.7,
+        "off": 0.27,
+        "vx": -0.02,
+        "phase": "descent"
+      },
+      {
+        "t": 7259,
+        "alt": 286.35,
+        "vs": 69.35,
+        "thr": 0.7,
+        "off": 0.27,
+        "vx": -0.02,
+        "phase": "descent"
+      },
+      {
+        "t": 7281,
+        "alt": 284,
+        "vs": 69.1,
+        "thr": 0.7,
+        "off": 0.27,
+        "vx": -0.01,
+        "phase": "descent"
+      },
+      {
+        "t": 7303,
+        "alt": 283.03,
+        "vs": 69,
+        "thr": 0.7,
+        "off": 0.27,
+        "vx": 0,
+        "phase": "descent"
+      },
+      {
+        "t": 7326,
+        "alt": 281.72,
+        "vs": 68.86,
+        "thr": 0.7,
+        "off": 0.27,
+        "vx": 0,
+        "phase": "descent"
+      },
+      {
+        "t": 7349,
+        "alt": 279.46,
+        "vs": 68.61,
+        "thr": 0.7,
+        "off": 0.27,
+        "vx": 0.02,
+        "phase": "descent"
+      },
+      {
+        "t": 7370,
+        "alt": 278.29,
+        "vs": 68.49,
+        "thr": 0.7,
+        "off": 0.27,
+        "vx": 0.02,
+        "phase": "descent"
+      },
+      {
+        "t": 7392,
+        "alt": 277.27,
+        "vs": 68.38,
+        "thr": 0.7,
+        "off": 0.27,
+        "vx": 0.03,
+        "phase": "descent"
+      },
+      {
+        "t": 7415,
+        "alt": 274.88,
+        "vs": 68.12,
+        "thr": 0.7,
+        "off": 0.28,
+        "vx": 0.04,
+        "phase": "descent"
+      },
+      {
+        "t": 7438,
+        "alt": 273.72,
+        "vs": 68,
+        "thr": 0.7,
+        "off": 0.28,
+        "vx": 0.05,
+        "phase": "descent"
+      },
+      {
+        "t": 7460,
+        "alt": 272.64,
+        "vs": 67.88,
+        "thr": 0.7,
+        "off": 0.28,
+        "vx": 0.06,
+        "phase": "descent"
+      },
+      {
+        "t": 7501,
+        "alt": 269.26,
+        "vs": 67.47,
+        "thr": 0.75,
+        "off": 0.28,
+        "vx": 0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 7524,
+        "alt": 268.11,
+        "vs": 67.32,
+        "thr": 0.75,
+        "off": 0.28,
+        "vx": 0.09,
+        "phase": "descent"
+      },
+      {
+        "t": 7547,
+        "alt": 266.97,
+        "vs": 67.18,
+        "thr": 0.75,
+        "off": 0.28,
+        "vx": 0.1,
+        "phase": "descent"
+      },
+      {
+        "t": 7568,
+        "alt": 264.76,
+        "vs": 66.89,
+        "thr": 0.75,
+        "off": 0.29,
+        "vx": 0.11,
+        "phase": "descent"
+      },
+      {
+        "t": 7591,
+        "alt": 263.63,
+        "vs": 66.75,
+        "thr": 0.75,
+        "off": 0.29,
+        "vx": 0.12,
+        "phase": "descent"
+      },
+      {
+        "t": 7614,
+        "alt": 261.5,
+        "vs": 66.47,
+        "thr": 0.75,
+        "off": 0.29,
+        "vx": 0.14,
+        "phase": "descent"
+      },
+      {
+        "t": 7635,
+        "alt": 260.44,
+        "vs": 66.34,
+        "thr": 0.75,
+        "off": 0.3,
+        "vx": 0.15,
+        "phase": "descent"
+      },
+      {
+        "t": 7658,
+        "alt": 259.25,
+        "vs": 66.18,
+        "thr": 0.75,
+        "off": 0.3,
+        "vx": 0.16,
+        "phase": "descent"
+      },
+      {
+        "t": 7681,
+        "alt": 257,
+        "vs": 65.89,
+        "thr": 0.75,
+        "off": 0.31,
+        "vx": 0.18,
+        "phase": "descent"
+      },
+      {
+        "t": 7705,
+        "alt": 255.95,
+        "vs": 65.75,
+        "thr": 0.75,
+        "off": 0.31,
+        "vx": 0.19,
+        "phase": "descent"
+      },
+      {
+        "t": 7727,
+        "alt": 254.83,
+        "vs": 65.61,
+        "thr": 0.75,
+        "off": 0.31,
+        "vx": 0.2,
+        "phase": "descent"
+      },
+      {
+        "t": 7749,
+        "alt": 252.74,
+        "vs": 65.33,
+        "thr": 0.75,
+        "off": 0.32,
+        "vx": 0.22,
+        "phase": "descent"
+      },
+      {
+        "t": 7771,
+        "alt": 251.63,
+        "vs": 65.19,
+        "thr": 0.75,
+        "off": 0.32,
+        "vx": 0.23,
+        "phase": "descent"
+      },
+      {
+        "t": 7794,
+        "alt": 250.46,
+        "vs": 65.03,
+        "thr": 0.75,
+        "off": 0.33,
+        "vx": 0.24,
+        "phase": "descent"
+      },
+      {
+        "t": 7816,
+        "alt": 248.45,
+        "vs": 64.77,
+        "thr": 0.75,
+        "off": 0.34,
+        "vx": 0.26,
+        "phase": "descent"
+      },
+      {
+        "t": 7839,
+        "alt": 247.23,
+        "vs": 64.6,
+        "thr": 0.75,
+        "off": 0.34,
+        "vx": 0.28,
+        "phase": "descent"
+      },
+      {
+        "t": 7860,
+        "alt": 246.19,
+        "vs": 64.47,
+        "thr": 0.75,
+        "off": 0.34,
+        "vx": 0.29,
+        "phase": "descent"
+      },
+      {
+        "t": 7883,
+        "alt": 244.01,
+        "vs": 64.18,
+        "thr": 0.75,
+        "off": 0.35,
+        "vx": 0.31,
+        "phase": "descent"
+      },
+      {
+        "t": 7926,
+        "alt": 241.9,
+        "vs": 63.85,
+        "thr": 0.8,
+        "off": 0.37,
+        "vx": 0.33,
+        "phase": "descent"
+      },
+      {
+        "t": 7949,
+        "alt": 239.8,
+        "vs": 63.53,
+        "thr": 0.8,
+        "off": 0.38,
+        "vx": 0.36,
+        "phase": "descent"
+      },
+      {
+        "t": 7971,
+        "alt": 238.72,
+        "vs": 63.36,
+        "thr": 0.8,
+        "off": 0.38,
+        "vx": 0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 7993,
+        "alt": 237.65,
+        "vs": 63.2,
+        "thr": 0.8,
+        "off": 0.39,
+        "vx": 0.38,
+        "phase": "descent"
+      },
+      {
+        "t": 8014,
+        "alt": 236.64,
+        "vs": 63.04,
+        "thr": 0.8,
+        "off": 0.4,
+        "vx": 0.4,
+        "phase": "descent"
+      },
+      {
+        "t": 8037,
+        "alt": 234.51,
+        "vs": 62.71,
+        "thr": 0.8,
+        "off": 0.41,
+        "vx": 0.42,
+        "phase": "descent"
+      },
+      {
+        "t": 8059,
+        "alt": 233.51,
+        "vs": 62.55,
+        "thr": 0.8,
+        "off": 0.42,
+        "vx": 0.43,
+        "phase": "descent"
+      },
+      {
+        "t": 8082,
+        "alt": 231.39,
+        "vs": 62.22,
+        "thr": 0.8,
+        "off": 0.43,
+        "vx": 0.46,
+        "phase": "descent"
+      },
+      {
+        "t": 8104,
+        "alt": 230.39,
+        "vs": 62.06,
+        "thr": 0.8,
+        "off": 0.44,
+        "vx": 0.47,
+        "phase": "descent"
+      },
+      {
+        "t": 8127,
+        "alt": 229.47,
+        "vs": 61.91,
+        "thr": 0.8,
+        "off": 0.45,
+        "vx": 0.48,
+        "phase": "descent"
+      },
+      {
+        "t": 8149,
+        "alt": 227.31,
+        "vs": 61.57,
+        "thr": 0.8,
+        "off": 0.47,
+        "vx": 0.51,
+        "phase": "descent"
+      },
+      {
+        "t": 8172,
+        "alt": 226.33,
+        "vs": 61.41,
+        "thr": 0.8,
+        "off": 0.47,
+        "vx": 0.53,
+        "phase": "descent"
+      },
+      {
+        "t": 8194,
+        "alt": 225.28,
+        "vs": 61.25,
+        "thr": 0.8,
+        "off": 0.48,
+        "vx": 0.54,
+        "phase": "descent"
+      },
+      {
+        "t": 8216,
+        "alt": 223.21,
+        "vs": 60.91,
+        "thr": 0.8,
+        "off": 0.5,
+        "vx": 0.57,
+        "phase": "descent"
+      },
+      {
+        "t": 8239,
+        "alt": 222.18,
+        "vs": 60.75,
+        "thr": 0.8,
+        "off": 0.51,
+        "vx": 0.58,
+        "phase": "descent"
+      },
+      {
+        "t": 8261,
+        "alt": 221.21,
+        "vs": 60.59,
+        "thr": 0.8,
+        "off": 0.52,
+        "vx": 0.6,
+        "phase": "descent"
+      },
+      {
+        "t": 8284,
+        "alt": 219.28,
+        "vs": 60.27,
+        "thr": 0.8,
+        "off": 0.54,
+        "vx": 0.62,
+        "phase": "descent"
+      },
+      {
+        "t": 8306,
+        "alt": 218.2,
+        "vs": 60.1,
+        "thr": 0.8,
+        "off": 0.55,
+        "vx": 0.64,
+        "phase": "descent"
+      },
+      {
+        "t": 8329,
+        "alt": 217.3,
+        "vs": 59.95,
+        "thr": 0.8,
+        "off": 0.56,
+        "vx": 0.65,
+        "phase": "descent"
+      },
+      {
+        "t": 8350,
+        "alt": 215.21,
+        "vs": 59.61,
+        "thr": 0.8,
+        "off": 0.59,
+        "vx": 0.68,
+        "phase": "descent"
+      },
+      {
+        "t": 8373,
+        "alt": 214.2,
+        "vs": 59.44,
+        "thr": 0.8,
+        "off": 0.6,
+        "vx": 0.7,
+        "phase": "descent"
+      },
+      {
+        "t": 8395,
+        "alt": 213.19,
+        "vs": 59.28,
+        "thr": 0.8,
+        "off": 0.61,
+        "vx": 0.71,
+        "phase": "descent"
+      },
+      {
+        "t": 8416,
+        "alt": 211.24,
+        "vs": 58.95,
+        "thr": 0.8,
+        "off": 0.63,
+        "vx": 0.74,
+        "phase": "descent"
+      },
+      {
+        "t": 8439,
+        "alt": 210.24,
+        "vs": 58.79,
+        "thr": 0.8,
+        "off": 0.65,
+        "vx": 0.75,
+        "phase": "descent"
+      },
+      {
+        "t": 8461,
+        "alt": 209.42,
+        "vs": 58.65,
+        "thr": 0.8,
+        "off": 0.66,
+        "vx": 0.77,
+        "phase": "descent"
+      },
+      {
+        "t": 8484,
+        "alt": 207.32,
+        "vs": 58.3,
+        "thr": 0.8,
+        "off": 0.69,
+        "vx": 0.8,
+        "phase": "descent"
+      },
+      {
+        "t": 8506,
+        "alt": 206.39,
+        "vs": 58.14,
+        "thr": 0.8,
+        "off": 0.7,
+        "vx": 0.81,
+        "phase": "descent"
+      },
+      {
+        "t": 8527,
+        "alt": 205.4,
+        "vs": 57.97,
+        "thr": 0.8,
+        "off": 0.71,
+        "vx": 0.83,
+        "phase": "descent"
+      },
+      {
+        "t": 8548,
+        "alt": 203.5,
+        "vs": 57.65,
+        "thr": 0.8,
+        "off": 0.74,
+        "vx": 0.86,
+        "phase": "descent"
+      },
+      {
+        "t": 8571,
+        "alt": 202.52,
+        "vs": 57.48,
+        "thr": 0.8,
+        "off": 0.76,
+        "vx": 0.87,
+        "phase": "descent"
+      },
+      {
+        "t": 8593,
+        "alt": 201.6,
+        "vs": 57.33,
+        "thr": 0.8,
+        "off": 0.77,
+        "vx": 0.89,
+        "phase": "descent"
+      },
+      {
+        "t": 8616,
+        "alt": 199.66,
+        "vs": 56.99,
+        "thr": 0.8,
+        "off": 0.8,
+        "vx": 0.92,
+        "phase": "descent"
+      },
+      {
+        "t": 8656,
+        "alt": 197.79,
+        "vs": 56.67,
+        "thr": 0.8,
+        "off": 0.75,
+        "vx": -1.45,
+        "phase": "descent"
+      },
+      {
+        "t": 8678,
+        "alt": 196.83,
+        "vs": 56.5,
+        "thr": 0.8,
+        "off": 0.73,
+        "vx": -1.44,
+        "phase": "descent"
+      },
+      {
+        "t": 8700,
+        "alt": 194.97,
+        "vs": 56.18,
+        "thr": 0.8,
+        "off": 0.68,
+        "vx": -1.41,
+        "phase": "descent"
+      },
+      {
+        "t": 8723,
+        "alt": 194.02,
+        "vs": 56.01,
+        "thr": 0.8,
+        "off": 0.66,
+        "vx": -1.39,
+        "phase": "descent"
+      },
+      {
+        "t": 8744,
+        "alt": 193.07,
+        "vs": 55.85,
+        "thr": 0.8,
+        "off": 0.64,
+        "vx": -1.38,
+        "phase": "descent"
+      },
+      {
+        "t": 8765,
+        "alt": 191.24,
+        "vs": 55.52,
+        "thr": 0.8,
+        "off": 0.59,
+        "vx": -1.35,
+        "phase": "descent"
+      },
+      {
+        "t": 8788,
+        "alt": 190.3,
+        "vs": 55.36,
+        "thr": 0.8,
+        "off": 0.57,
+        "vx": -1.33,
+        "phase": "descent"
+      },
+      {
+        "t": 8810,
+        "alt": 189.41,
+        "vs": 55.2,
+        "thr": 0.8,
+        "off": 0.55,
+        "vx": -1.32,
+        "phase": "descent"
+      },
+      {
+        "t": 8832,
+        "alt": 187.6,
+        "vs": 54.88,
+        "thr": 0.8,
+        "off": 0.5,
+        "vx": -1.29,
+        "phase": "descent"
+      },
+      {
+        "t": 8875,
+        "alt": 185.74,
+        "vs": 54.5,
+        "thr": 0.85,
+        "off": 0.46,
+        "vx": -1.26,
+        "phase": "descent"
+      },
+      {
+        "t": 8918,
+        "alt": 183.03,
+        "vs": 54.01,
+        "thr": 0.8,
+        "off": 0.4,
+        "vx": -1.21,
+        "phase": "descent"
+      },
+      {
+        "t": 8964,
+        "alt": 181.37,
+        "vs": 53.67,
+        "thr": 0.85,
+        "off": 0.36,
+        "vx": -1.19,
+        "phase": "descent"
+      },
+      {
+        "t": 8987,
+        "alt": 179.5,
+        "vs": 53.28,
+        "thr": 0.85,
+        "off": 0.32,
+        "vx": -1.16,
+        "phase": "descent"
+      },
+      {
+        "t": 9009,
+        "alt": 178.65,
+        "vs": 53.11,
+        "thr": 0.85,
+        "off": 0.3,
+        "vx": -1.14,
+        "phase": "descent"
+      },
+      {
+        "t": 9032,
+        "alt": 176.8,
+        "vs": 52.72,
+        "thr": 0.85,
+        "off": 0.26,
+        "vx": -1.11,
+        "phase": "descent"
+      },
+      {
+        "t": 9054,
+        "alt": 176.06,
+        "vs": 52.57,
+        "thr": 0.85,
+        "off": 0.25,
+        "vx": -1.1,
+        "phase": "descent"
+      },
+      {
+        "t": 9076,
+        "alt": 175.07,
+        "vs": 52.36,
+        "thr": 0.85,
+        "off": 0.23,
+        "vx": -1.08,
+        "phase": "descent"
+      },
+      {
+        "t": 9119,
+        "alt": 172.47,
+        "vs": 51.85,
+        "thr": 0.8,
+        "off": 0.18,
+        "vx": -1.04,
+        "phase": "descent"
+      },
+      {
+        "t": 9160,
+        "alt": 170.77,
+        "vs": 51.48,
+        "thr": 0.85,
+        "off": 0.14,
+        "vx": -1.01,
+        "phase": "descent"
+      },
+      {
+        "t": 9202,
+        "alt": 168.21,
+        "vs": 50.98,
+        "thr": 0.8,
+        "off": 0.09,
+        "vx": -0.97,
+        "phase": "descent"
+      },
+      {
+        "t": 9225,
+        "alt": 167.35,
+        "vs": 50.81,
+        "thr": 0.8,
+        "off": 0.08,
+        "vx": -0.96,
+        "phase": "descent"
+      },
+      {
+        "t": 9247,
+        "alt": 165.68,
+        "vs": 50.49,
+        "thr": 0.8,
+        "off": 0.05,
+        "vx": -0.93,
+        "phase": "descent"
+      },
+      {
+        "t": 9269,
+        "alt": 164.82,
+        "vs": 50.32,
+        "thr": 0.8,
+        "off": 0.03,
+        "vx": -0.92,
+        "phase": "descent"
+      },
+      {
+        "t": 9310,
+        "alt": 163.22,
+        "vs": 49.97,
+        "thr": 0.85,
+        "off": 0,
+        "vx": -0.89,
+        "phase": "descent"
+      },
+      {
+        "t": 9352,
+        "alt": 160.69,
+        "vs": 49.47,
+        "thr": 0.8,
+        "off": -0.04,
+        "vx": -0.86,
+        "phase": "descent"
+      },
+      {
+        "t": 9374,
+        "alt": 159.9,
+        "vs": 49.31,
+        "thr": 0.8,
+        "off": -0.06,
+        "vx": -0.84,
+        "phase": "descent"
+      },
+      {
+        "t": 9397,
+        "alt": 159.07,
+        "vs": 49.14,
+        "thr": 0.8,
+        "off": -0.07,
+        "vx": -0.83,
+        "phase": "descent"
+      },
+      {
+        "t": 9420,
+        "alt": 157.4,
+        "vs": 48.81,
+        "thr": 0.8,
+        "off": -0.1,
+        "vx": -0.81,
+        "phase": "descent"
+      },
+      {
+        "t": 9443,
+        "alt": 156.58,
+        "vs": 48.64,
+        "thr": 0.8,
+        "off": -0.11,
+        "vx": -0.79,
+        "phase": "descent"
+      },
+      {
+        "t": 9465,
+        "alt": 155.03,
+        "vs": 48.33,
+        "thr": 0.8,
+        "off": -0.14,
+        "vx": -0.77,
+        "phase": "descent"
+      },
+      {
+        "t": 9488,
+        "alt": 154.26,
+        "vs": 48.17,
+        "thr": 0.8,
+        "off": -0.15,
+        "vx": -0.76,
+        "phase": "descent"
+      },
+      {
+        "t": 9510,
+        "alt": 153.39,
+        "vs": 48,
+        "thr": 0.8,
+        "off": -0.16,
+        "vx": -0.75,
+        "phase": "descent"
+      },
+      {
+        "t": 9531,
+        "alt": 151.82,
+        "vs": 47.67,
+        "thr": 0.8,
+        "off": -0.19,
+        "vx": -0.72,
+        "phase": "descent"
+      },
+      {
+        "t": 9554,
+        "alt": 151.01,
+        "vs": 47.51,
+        "thr": 0.8,
+        "off": -0.2,
+        "vx": -0.71,
+        "phase": "descent"
+      },
+      {
+        "t": 9576,
+        "alt": 150.2,
+        "vs": 47.34,
+        "thr": 0.8,
+        "off": -0.21,
+        "vx": -0.7,
+        "phase": "descent"
+      },
+      {
+        "t": 9599,
+        "alt": 148.65,
+        "vs": 47.02,
+        "thr": 0.8,
+        "off": -0.23,
+        "vx": -0.68,
+        "phase": "descent"
+      },
+      {
+        "t": 9621,
+        "alt": 147.85,
+        "vs": 46.85,
+        "thr": 0.8,
+        "off": -0.24,
+        "vx": -0.67,
+        "phase": "descent"
+      },
+      {
+        "t": 9642,
+        "alt": 147.06,
+        "vs": 46.68,
+        "thr": 0.8,
+        "off": -0.26,
+        "vx": -0.66,
+        "phase": "descent"
+      },
+      {
+        "t": 9665,
+        "alt": 145.53,
+        "vs": 46.36,
+        "thr": 0.8,
+        "off": -0.28,
+        "vx": -0.64,
+        "phase": "descent"
+      },
+      {
+        "t": 9687,
+        "alt": 144.79,
+        "vs": 46.2,
+        "thr": 0.8,
+        "off": -0.29,
+        "vx": -0.63,
+        "phase": "descent"
+      },
+      {
+        "t": 9710,
+        "alt": 144.01,
+        "vs": 46.04,
+        "thr": 0.8,
+        "off": -0.3,
+        "vx": -0.62,
+        "phase": "descent"
+      },
+      {
+        "t": 9732,
+        "alt": 142.45,
+        "vs": 45.7,
+        "thr": 0.8,
+        "off": -0.32,
+        "vx": -0.6,
+        "phase": "descent"
+      },
+      {
+        "t": 9755,
+        "alt": 141.72,
+        "vs": 45.55,
+        "thr": 0.8,
+        "off": -0.33,
+        "vx": -0.59,
+        "phase": "descent"
+      },
+      {
+        "t": 9777,
+        "alt": 140.99,
+        "vs": 45.39,
+        "thr": 0.8,
+        "off": -0.34,
+        "vx": -0.58,
+        "phase": "descent"
+      },
+      {
+        "t": 9800,
+        "alt": 139.55,
+        "vs": 45.08,
+        "thr": 0.8,
+        "off": -0.36,
+        "vx": -0.57,
+        "phase": "descent"
+      },
+      {
+        "t": 9821,
+        "alt": 138.7,
+        "vs": 44.89,
+        "thr": 0.8,
+        "off": -0.37,
+        "vx": -0.56,
+        "phase": "descent"
+      },
+      {
+        "t": 9844,
+        "alt": 138.02,
+        "vs": 44.74,
+        "thr": 0.8,
+        "off": -0.37,
+        "vx": -0.55,
+        "phase": "descent"
+      },
+      {
+        "t": 9866,
+        "alt": 136.56,
+        "vs": 44.42,
+        "thr": 0.8,
+        "off": -0.39,
+        "vx": -0.53,
+        "phase": "descent"
+      },
+      {
+        "t": 9889,
+        "alt": 135.76,
+        "vs": 44.24,
+        "thr": 0.8,
+        "off": -0.4,
+        "vx": -0.52,
+        "phase": "descent"
+      },
+      {
+        "t": 9912,
+        "alt": 135.01,
+        "vs": 44.08,
+        "thr": 0.8,
+        "off": -0.41,
+        "vx": -0.52,
+        "phase": "descent"
+      },
+      {
+        "t": 9935,
+        "alt": 133.61,
+        "vs": 43.76,
+        "thr": 0.8,
+        "off": -0.43,
+        "vx": -0.5,
+        "phase": "descent"
+      },
+      {
+        "t": 9956,
+        "alt": 132.82,
+        "vs": 43.59,
+        "thr": 0.8,
+        "off": -0.44,
+        "vx": -0.49,
+        "phase": "descent"
+      },
+      {
+        "t": 9977,
+        "alt": 132.08,
+        "vs": 43.42,
+        "thr": 0.8,
+        "off": -0.44,
+        "vx": -0.49,
+        "phase": "descent"
+      },
+      {
+        "t": 9998,
+        "alt": 130.66,
+        "vs": 43.1,
+        "thr": 0.8,
+        "off": -0.46,
+        "vx": -0.47,
+        "phase": "descent"
+      },
+      {
+        "t": 10021,
+        "alt": 129.93,
+        "vs": 42.93,
+        "thr": 0.8,
+        "off": -0.47,
+        "vx": -0.47,
+        "phase": "descent"
+      },
+      {
+        "t": 10043,
+        "alt": 129.2,
+        "vs": 42.76,
+        "thr": 0.8,
+        "off": -0.48,
+        "vx": -0.46,
+        "phase": "descent"
+      },
+      {
+        "t": 10066,
+        "alt": 127.8,
+        "vs": 42.44,
+        "thr": 0.8,
+        "off": -0.49,
+        "vx": -0.45,
+        "phase": "descent"
+      },
+      {
+        "t": 10088,
+        "alt": 127.12,
+        "vs": 42.28,
+        "thr": 0.8,
+        "off": -0.5,
+        "vx": -0.44,
+        "phase": "descent"
+      },
+      {
+        "t": 10110,
+        "alt": 126.45,
+        "vs": 42.13,
+        "thr": 0.8,
+        "off": -0.5,
+        "vx": -0.44,
+        "phase": "descent"
+      },
+      {
+        "t": 10133,
+        "alt": 125.03,
+        "vs": 41.79,
+        "thr": 0.8,
+        "off": -0.52,
+        "vx": -0.43,
+        "phase": "descent"
+      },
+      {
+        "t": 10155,
+        "alt": 124.4,
+        "vs": 41.65,
+        "thr": 0.8,
+        "off": -0.52,
+        "vx": -0.42,
+        "phase": "descent"
+      },
+      {
+        "t": 10178,
+        "alt": 123.61,
+        "vs": 41.46,
+        "thr": 0.8,
+        "off": -0.53,
+        "vx": -0.42,
+        "phase": "descent"
+      },
+      {
+        "t": 10201,
+        "alt": 122.33,
+        "vs": 41.16,
+        "thr": 0.8,
+        "off": -0.55,
+        "vx": -0.41,
+        "phase": "descent"
+      },
+      {
+        "t": 10224,
+        "alt": 121.56,
+        "vs": 40.97,
+        "thr": 0.8,
+        "off": -0.55,
+        "vx": -0.41,
+        "phase": "descent"
+      },
+      {
+        "t": 10247,
+        "alt": 120.25,
+        "vs": 40.66,
+        "thr": 0.8,
+        "off": -0.57,
+        "vx": -0.4,
+        "phase": "descent"
+      },
+      {
+        "t": 10270,
+        "alt": 119.56,
+        "vs": 40.49,
+        "thr": 0.8,
+        "off": -0.57,
+        "vx": -0.39,
+        "phase": "descent"
+      },
+      {
+        "t": 10291,
+        "alt": 118.88,
+        "vs": 40.32,
+        "thr": 0.8,
+        "off": -0.58,
+        "vx": -0.39,
+        "phase": "descent"
+      },
+      {
+        "t": 10313,
+        "alt": 118.2,
+        "vs": 40.16,
+        "thr": 0.8,
+        "off": -0.59,
+        "vx": -0.39,
+        "phase": "descent"
+      },
+      {
+        "t": 10336,
+        "alt": 116.88,
+        "vs": 39.83,
+        "thr": 0.8,
+        "off": -0.6,
+        "vx": -0.38,
+        "phase": "descent"
+      },
+      {
+        "t": 10359,
+        "alt": 116.2,
+        "vs": 39.67,
+        "thr": 0.8,
+        "off": -0.61,
+        "vx": -0.38,
+        "phase": "descent"
+      },
+      {
+        "t": 10381,
+        "alt": 114.9,
+        "vs": 39.34,
+        "thr": 0.8,
+        "off": -0.62,
+        "vx": -0.38,
+        "phase": "descent"
+      },
+      {
+        "t": 10404,
+        "alt": 114.28,
+        "vs": 39.19,
+        "thr": 0.8,
+        "off": -0.62,
+        "vx": -0.38,
+        "phase": "descent"
+      },
+      {
+        "t": 10427,
+        "alt": 113.57,
+        "vs": 39.01,
+        "thr": 0.8,
+        "off": -0.63,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 10449,
+        "alt": 112.3,
+        "vs": 38.69,
+        "thr": 0.8,
+        "off": -0.64,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 10472,
+        "alt": 111.64,
+        "vs": 38.52,
+        "thr": 0.8,
+        "off": -0.65,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 10494,
+        "alt": 111.03,
+        "vs": 38.36,
+        "thr": 0.8,
+        "off": -0.65,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 10516,
+        "alt": 109.73,
+        "vs": 38.03,
+        "thr": 0.8,
+        "off": -0.67,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 10537,
+        "alt": 109.12,
+        "vs": 37.87,
+        "thr": 0.8,
+        "off": -0.67,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 10560,
+        "alt": 108.48,
+        "vs": 37.71,
+        "thr": 0.8,
+        "off": -0.68,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 10582,
+        "alt": 107.28,
+        "vs": 37.39,
+        "thr": 0.8,
+        "off": -0.69,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 10604,
+        "alt": 106.61,
+        "vs": 37.22,
+        "thr": 0.8,
+        "off": -0.7,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 10626,
+        "alt": 106.06,
+        "vs": 37.07,
+        "thr": 0.8,
+        "off": -0.7,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 10648,
+        "alt": 104.77,
+        "vs": 36.73,
+        "thr": 0.8,
+        "off": -0.72,
+        "vx": -0.37,
+        "phase": "descent"
+      },
+      {
+        "t": 10671,
+        "alt": 104.15,
+        "vs": 36.56,
+        "thr": 0.8,
+        "off": -0.72,
+        "vx": -0.38,
+        "phase": "descent"
+      },
+      {
+        "t": 10693,
+        "alt": 103.57,
+        "vs": 36.4,
+        "thr": 0.8,
+        "off": -0.73,
+        "vx": -0.38,
+        "phase": "descent"
+      },
+      {
+        "t": 10715,
+        "alt": 102.34,
+        "vs": 36.07,
+        "thr": 0.8,
+        "off": -0.74,
+        "vx": -0.38,
+        "phase": "descent"
+      },
+      {
+        "t": 10738,
+        "alt": 101.76,
+        "vs": 35.91,
+        "thr": 0.8,
+        "off": -0.75,
+        "vx": -0.39,
+        "phase": "descent"
+      },
+      {
+        "t": 10760,
+        "alt": 101.16,
+        "vs": 35.75,
+        "thr": 0.8,
+        "off": -0.76,
+        "vx": -0.39,
+        "phase": "descent"
+      },
+      {
+        "t": 10782,
+        "alt": 99.98,
+        "vs": 35.42,
+        "thr": 0.8,
+        "off": -0.77,
+        "vx": -0.39,
+        "phase": "descent"
+      },
+      {
+        "t": 10805,
+        "alt": 99.38,
+        "vs": 35.26,
+        "thr": 0.8,
+        "off": -0.77,
+        "vx": -0.4,
+        "phase": "descent"
+      },
+      {
+        "t": 10827,
+        "alt": 98.79,
+        "vs": 35.09,
+        "thr": 0.8,
+        "off": -0.78,
+        "vx": -0.4,
+        "phase": "descent"
+      },
+      {
+        "t": 10850,
+        "alt": 97.64,
+        "vs": 34.77,
+        "thr": 0.8,
+        "off": -0.8,
+        "vx": -0.41,
+        "phase": "descent"
+      },
+      {
+        "t": 10893,
+        "alt": 96.53,
+        "vs": 34.49,
+        "thr": 0.75,
+        "off": -0.81,
+        "vx": -0.42,
+        "phase": "descent"
+      },
+      {
+        "t": 10915,
+        "alt": 95.33,
+        "vs": 34.19,
+        "thr": 0.75,
+        "off": -0.82,
+        "vx": -0.43,
+        "phase": "descent"
+      },
+      {
+        "t": 10937,
+        "alt": 94.79,
+        "vs": 34.05,
+        "thr": 0.75,
+        "off": -0.83,
+        "vx": -0.43,
+        "phase": "descent"
+      },
+      {
+        "t": 10960,
+        "alt": 94.21,
+        "vs": 33.91,
+        "thr": 0.75,
+        "off": -0.84,
+        "vx": -0.44,
+        "phase": "descent"
+      },
+      {
+        "t": 10982,
+        "alt": 93.13,
+        "vs": 33.63,
+        "thr": 0.75,
+        "off": -0.85,
+        "vx": -0.45,
+        "phase": "descent"
+      },
+      {
+        "t": 11005,
+        "alt": 92.53,
+        "vs": 33.48,
+        "thr": 0.75,
+        "off": -0.86,
+        "vx": -0.45,
+        "phase": "descent"
+      },
+      {
+        "t": 11027,
+        "alt": 92,
+        "vs": 33.34,
+        "thr": 0.75,
+        "off": -0.87,
+        "vx": -0.46,
+        "phase": "descent"
+      },
+      {
+        "t": 11050,
+        "alt": 90.87,
+        "vs": 33.05,
+        "thr": 0.75,
+        "off": -0.88,
+        "vx": -0.47,
+        "phase": "descent"
+      },
+      {
+        "t": 11073,
+        "alt": 90.31,
+        "vs": 32.91,
+        "thr": 0.75,
+        "off": -0.89,
+        "vx": -0.48,
+        "phase": "descent"
+      },
+      {
+        "t": 11095,
+        "alt": 89.79,
+        "vs": 32.77,
+        "thr": 0.75,
+        "off": -0.9,
+        "vx": -0.49,
+        "phase": "descent"
+      },
+      {
+        "t": 11116,
+        "alt": 88.68,
+        "vs": 32.48,
+        "thr": 0.75,
+        "off": -0.92,
+        "vx": -0.5,
+        "phase": "descent"
+      },
+      {
+        "t": 11139,
+        "alt": 88.16,
+        "vs": 32.34,
+        "thr": 0.75,
+        "off": -0.92,
+        "vx": -0.51,
+        "phase": "descent"
+      },
+      {
+        "t": 11161,
+        "alt": 87.61,
+        "vs": 32.19,
+        "thr": 0.75,
+        "off": -0.93,
+        "vx": -0.51,
+        "phase": "descent"
+      },
+      {
+        "t": 11184,
+        "alt": 86.56,
+        "vs": 31.91,
+        "thr": 0.75,
+        "off": -0.95,
+        "vx": -0.53,
+        "phase": "descent"
+      },
+      {
+        "t": 11207,
+        "alt": 86.02,
+        "vs": 31.77,
+        "thr": 0.75,
+        "off": -0.96,
+        "vx": -0.54,
+        "phase": "descent"
+      },
+      {
+        "t": 11230,
+        "alt": 85.51,
+        "vs": 31.63,
+        "thr": 0.75,
+        "off": -0.97,
+        "vx": -0.55,
+        "phase": "descent"
+      },
+      {
+        "t": 11251,
+        "alt": 84.45,
+        "vs": 31.34,
+        "thr": 0.75,
+        "off": -0.99,
+        "vx": -0.56,
+        "phase": "descent"
+      },
+      {
+        "t": 11274,
+        "alt": 83.92,
+        "vs": 31.19,
+        "thr": 0.75,
+        "off": -1,
+        "vx": -0.57,
+        "phase": "descent"
+      },
+      {
+        "t": 11297,
+        "alt": 82.92,
+        "vs": 30.92,
+        "thr": 0.75,
+        "off": -1.02,
+        "vx": -0.59,
+        "phase": "descent"
+      },
+      {
+        "t": 11319,
+        "alt": 82.37,
+        "vs": 30.76,
+        "thr": 0.75,
+        "off": -1.03,
+        "vx": -0.6,
+        "phase": "descent"
+      },
+      {
+        "t": 11342,
+        "alt": 81.88,
+        "vs": 30.62,
+        "thr": 0.75,
+        "off": -1.04,
+        "vx": -0.61,
+        "phase": "descent"
+      },
+      {
+        "t": 11364,
+        "alt": 80.88,
+        "vs": 30.34,
+        "thr": 0.75,
+        "off": -1.06,
+        "vx": -0.63,
+        "phase": "descent"
+      },
+      {
+        "t": 11387,
+        "alt": 80.39,
+        "vs": 30.2,
+        "thr": 0.75,
+        "off": -1.07,
+        "vx": -0.64,
+        "phase": "descent"
+      },
+      {
+        "t": 11409,
+        "alt": 79.85,
+        "vs": 30.05,
+        "thr": 0.75,
+        "off": -1.08,
+        "vx": -0.65,
+        "phase": "descent"
+      },
+      {
+        "t": 11432,
+        "alt": 78.87,
+        "vs": 29.77,
+        "thr": 0.75,
+        "off": -1.1,
+        "vx": -0.67,
+        "phase": "descent"
+      },
+      {
+        "t": 11455,
+        "alt": 78.36,
+        "vs": 29.62,
+        "thr": 0.75,
+        "off": -1.11,
+        "vx": -0.68,
+        "phase": "descent"
+      },
+      {
+        "t": 11477,
+        "alt": 77.89,
+        "vs": 29.48,
+        "thr": 0.75,
+        "off": -1.12,
+        "vx": -0.69,
+        "phase": "descent"
+      },
+      {
+        "t": 11498,
+        "alt": 76.9,
+        "vs": 29.19,
+        "thr": 0.75,
+        "off": -1.15,
+        "vx": -0.71,
+        "phase": "descent"
+      },
+      {
+        "t": 11521,
+        "alt": 76.4,
+        "vs": 29.05,
+        "thr": 0.75,
+        "off": -1.16,
+        "vx": -0.72,
+        "phase": "descent"
+      },
+      {
+        "t": 11543,
+        "alt": 75.94,
+        "vs": 28.91,
+        "thr": 0.75,
+        "off": -1.17,
+        "vx": -0.73,
+        "phase": "descent"
+      },
+      {
+        "t": 11566,
+        "alt": 74.97,
+        "vs": 28.62,
+        "thr": 0.75,
+        "off": -1.2,
+        "vx": -0.76,
+        "phase": "descent"
+      },
+      {
+        "t": 11588,
+        "alt": 74.51,
+        "vs": 28.48,
+        "thr": 0.75,
+        "off": -1.21,
+        "vx": -0.77,
+        "phase": "descent"
+      },
+      {
+        "t": 11610,
+        "alt": 74.06,
+        "vs": 28.34,
+        "thr": 0.75,
+        "off": -1.22,
+        "vx": -0.78,
+        "phase": "descent"
+      },
+      {
+        "t": 11651,
+        "alt": 72.63,
+        "vs": 27.91,
+        "thr": 0.75,
+        "off": -1.14,
+        "vx": 1.58,
+        "phase": "descent"
+      },
+      {
+        "t": 11673,
+        "alt": 72.15,
+        "vs": 27.76,
+        "thr": 0.75,
+        "off": -1.11,
+        "vx": 1.57,
+        "phase": "descent"
+      },
+      {
+        "t": 11696,
+        "alt": 71.71,
+        "vs": 27.62,
+        "thr": 0.75,
+        "off": -1.09,
+        "vx": 1.56,
+        "phase": "descent"
+      },
+      {
+        "t": 11719,
+        "alt": 70.83,
+        "vs": 27.35,
+        "thr": 0.75,
+        "off": -1.04,
+        "vx": 1.53,
+        "phase": "descent"
+      },
+      {
+        "t": 11760,
+        "alt": 69.88,
+        "vs": 27.09,
+        "thr": 0.7,
+        "off": -0.99,
+        "vx": 1.51,
+        "phase": "descent"
+      },
+      {
+        "t": 11782,
+        "alt": 69.02,
+        "vs": 26.86,
+        "thr": 0.7,
+        "off": -0.94,
+        "vx": 1.48,
+        "phase": "descent"
+      },
+      {
+        "t": 11804,
+        "alt": 68.57,
+        "vs": 26.73,
+        "thr": 0.7,
+        "off": -0.91,
+        "vx": 1.47,
+        "phase": "descent"
+      },
+      {
+        "t": 11827,
+        "alt": 68.09,
+        "vs": 26.6,
+        "thr": 0.7,
+        "off": -0.89,
+        "vx": 1.46,
+        "phase": "descent"
+      },
+      {
+        "t": 11849,
+        "alt": 67.22,
+        "vs": 26.36,
+        "thr": 0.7,
+        "off": -0.84,
+        "vx": 1.43,
+        "phase": "descent"
+      },
+      {
+        "t": 11870,
+        "alt": 66.77,
+        "vs": 26.23,
+        "thr": 0.7,
+        "off": -0.82,
+        "vx": 1.41,
+        "phase": "descent"
+      },
+      {
+        "t": 11893,
+        "alt": 66.35,
+        "vs": 26.11,
+        "thr": 0.7,
+        "off": -0.79,
+        "vx": 1.4,
+        "phase": "descent"
+      },
+      {
+        "t": 11915,
+        "alt": 65.52,
+        "vs": 25.88,
+        "thr": 0.7,
+        "off": -0.75,
+        "vx": 1.37,
+        "phase": "descent"
+      },
+      {
+        "t": 11937,
+        "alt": 65.06,
+        "vs": 25.75,
+        "thr": 0.7,
+        "off": -0.72,
+        "vx": 1.36,
+        "phase": "descent"
+      },
+      {
+        "t": 11960,
+        "alt": 64.62,
+        "vs": 25.62,
+        "thr": 0.7,
+        "off": -0.7,
+        "vx": 1.35,
+        "phase": "descent"
+      },
+      {
+        "t": 11981,
+        "alt": 63.79,
+        "vs": 25.38,
+        "thr": 0.7,
+        "off": -0.66,
+        "vx": 1.32,
+        "phase": "descent"
+      },
+      {
+        "t": 12004,
+        "alt": 63.36,
+        "vs": 25.25,
+        "thr": 0.7,
+        "off": -0.64,
+        "vx": 1.3,
+        "phase": "descent"
+      },
+      {
+        "t": 12026,
+        "alt": 62.93,
+        "vs": 25.13,
+        "thr": 0.7,
+        "off": -0.61,
+        "vx": 1.29,
+        "phase": "descent"
+      },
+      {
+        "t": 12049,
+        "alt": 62.15,
+        "vs": 24.9,
+        "thr": 0.7,
+        "off": -0.57,
+        "vx": 1.26,
+        "phase": "descent"
+      },
+      {
+        "t": 12072,
+        "alt": 61.71,
+        "vs": 24.77,
+        "thr": 0.7,
+        "off": -0.55,
+        "vx": 1.25,
+        "phase": "descent"
+      },
+      {
+        "t": 12093,
+        "alt": 61.29,
+        "vs": 24.64,
+        "thr": 0.7,
+        "off": -0.53,
+        "vx": 1.23,
+        "phase": "descent"
+      },
+      {
+        "t": 12116,
+        "alt": 60.46,
+        "vs": 24.39,
+        "thr": 0.7,
+        "off": -0.49,
+        "vx": 1.2,
+        "phase": "descent"
+      },
+      {
+        "t": 12138,
+        "alt": 60.07,
+        "vs": 24.28,
+        "thr": 0.7,
+        "off": -0.47,
+        "vx": 1.19,
+        "phase": "descent"
+      },
+      {
+        "t": 12160,
+        "alt": 59.66,
+        "vs": 24.15,
+        "thr": 0.7,
+        "off": -0.45,
+        "vx": 1.17,
+        "phase": "descent"
+      },
+      {
+        "t": 12182,
+        "alt": 58.89,
+        "vs": 23.92,
+        "thr": 0.7,
+        "off": -0.41,
+        "vx": 1.14,
+        "phase": "descent"
+      },
+      {
+        "t": 12204,
+        "alt": 58.51,
+        "vs": 23.8,
+        "thr": 0.7,
+        "off": -0.4,
+        "vx": 1.13,
+        "phase": "descent"
+      },
+      {
+        "t": 12226,
+        "alt": 58.06,
+        "vs": 23.66,
+        "thr": 0.7,
+        "off": -0.38,
+        "vx": 1.11,
+        "phase": "descent"
+      },
+      {
+        "t": 12248,
+        "alt": 57.29,
+        "vs": 23.42,
+        "thr": 0.7,
+        "off": -0.34,
+        "vx": 1.08,
+        "phase": "descent"
+      },
+      {
+        "t": 12271,
+        "alt": 56.89,
+        "vs": 23.29,
+        "thr": 0.7,
+        "off": -0.32,
+        "vx": 1.07,
+        "phase": "descent"
+      },
+      {
+        "t": 12294,
+        "alt": 56.52,
+        "vs": 23.17,
+        "thr": 0.7,
+        "off": -0.3,
+        "vx": 1.05,
+        "phase": "descent"
+      },
+      {
+        "t": 12317,
+        "alt": 55.74,
+        "vs": 22.92,
+        "thr": 0.7,
+        "off": -0.27,
+        "vx": 1.02,
+        "phase": "descent"
+      },
+      {
+        "t": 12340,
+        "alt": 55.37,
+        "vs": 22.81,
+        "thr": 0.7,
+        "off": -0.25,
+        "vx": 1.01,
+        "phase": "descent"
+      },
+      {
+        "t": 12363,
+        "alt": 54.99,
+        "vs": 22.68,
+        "thr": 0.7,
+        "off": -0.24,
+        "vx": 0.99,
+        "phase": "descent"
+      },
+      {
+        "t": 12386,
+        "alt": 54.25,
+        "vs": 22.44,
+        "thr": 0.7,
+        "off": -0.2,
+        "vx": 0.96,
+        "phase": "descent"
+      },
+      {
+        "t": 12410,
+        "alt": 53.87,
+        "vs": 22.31,
+        "thr": 0.7,
+        "off": -0.19,
+        "vx": 0.95,
+        "phase": "descent"
+      },
+      {
+        "t": 12431,
+        "alt": 53.14,
+        "vs": 22.07,
+        "thr": 0.7,
+        "off": -0.16,
+        "vx": 0.92,
+        "phase": "descent"
+      },
+      {
+        "t": 12454,
+        "alt": 52.76,
+        "vs": 21.95,
+        "thr": 0.7,
+        "off": -0.14,
+        "vx": 0.9,
+        "phase": "descent"
+      },
+      {
+        "t": 12477,
+        "alt": 52.39,
+        "vs": 21.82,
+        "thr": 0.7,
+        "off": -0.13,
+        "vx": 0.89,
+        "phase": "descent"
+      },
+      {
+        "t": 12498,
+        "alt": 51.68,
+        "vs": 21.58,
+        "thr": 0.7,
+        "off": -0.1,
+        "vx": 0.86,
+        "phase": "descent"
+      },
+      {
+        "t": 12520,
+        "alt": 51.31,
+        "vs": 21.45,
+        "thr": 0.7,
+        "off": -0.08,
+        "vx": 0.84,
+        "phase": "descent"
+      },
+      {
+        "t": 12563,
+        "alt": 50.29,
+        "vs": 21.16,
+        "thr": 0.65,
+        "off": -0.04,
+        "vx": 0.8,
+        "phase": "descent"
+      },
+      {
+        "t": 12585,
+        "alt": 49.93,
+        "vs": 21.06,
+        "thr": 0.65,
+        "off": -0.03,
+        "vx": 0.79,
+        "phase": "descent"
+      },
+      {
+        "t": 12608,
+        "alt": 49.6,
+        "vs": 20.96,
+        "thr": 0.65,
+        "off": -0.02,
+        "vx": 0.77,
+        "phase": "descent"
+      },
+      {
+        "t": 12630,
+        "alt": 49.2,
+        "vs": 20.84,
+        "thr": 0.65,
+        "off": 0,
+        "vx": 0.76,
+        "phase": "descent"
+      },
+      {
+        "t": 12653,
+        "alt": 48.52,
+        "vs": 20.64,
+        "thr": 0.65,
+        "off": 0.02,
+        "vx": 0.73,
+        "phase": "descent"
+      },
+      {
+        "t": 12676,
+        "alt": 48.21,
+        "vs": 20.55,
+        "thr": 0.65,
+        "off": 0.03,
+        "vx": 0.71,
+        "phase": "descent"
+      },
+      {
+        "t": 12698,
+        "alt": 47.5,
+        "vs": 20.33,
+        "thr": 0.65,
+        "off": 0.05,
+        "vx": 0.68,
+        "phase": "descent"
+      },
+      {
+        "t": 12720,
+        "alt": 47.16,
+        "vs": 20.23,
+        "thr": 0.65,
+        "off": 0.07,
+        "vx": 0.67,
+        "phase": "descent"
+      },
+      {
+        "t": 12743,
+        "alt": 46.83,
+        "vs": 20.13,
+        "thr": 0.65,
+        "off": 0.08,
+        "vx": 0.65,
+        "phase": "descent"
+      },
+      {
+        "t": 12764,
+        "alt": 46.15,
+        "vs": 19.92,
+        "thr": 0.65,
+        "off": 0.1,
+        "vx": 0.63,
+        "phase": "descent"
+      },
+      {
+        "t": 12787,
+        "alt": 45.84,
+        "vs": 19.83,
+        "thr": 0.65,
+        "off": 0.11,
+        "vx": 0.61,
+        "phase": "descent"
+      },
+      {
+        "t": 12808,
+        "alt": 45.5,
+        "vs": 19.72,
+        "thr": 0.65,
+        "off": 0.12,
+        "vx": 0.6,
+        "phase": "descent"
+      },
+      {
+        "t": 12831,
+        "alt": 44.88,
+        "vs": 19.53,
+        "thr": 0.65,
+        "off": 0.14,
+        "vx": 0.57,
+        "phase": "descent"
+      },
+      {
+        "t": 12853,
+        "alt": 44.53,
+        "vs": 19.41,
+        "thr": 0.65,
+        "off": 0.15,
+        "vx": 0.56,
+        "phase": "descent"
+      },
+      {
+        "t": 12876,
+        "alt": 44.2,
+        "vs": 19.31,
+        "thr": 0.65,
+        "off": 0.16,
+        "vx": 0.54,
+        "phase": "descent"
+      },
+      {
+        "t": 12897,
+        "alt": 43.89,
+        "vs": 19.21,
+        "thr": 0.65,
+        "off": 0.16,
+        "vx": 0.53,
+        "phase": "descent"
+      },
+      {
+        "t": 12918,
+        "alt": 43.24,
+        "vs": 19,
+        "thr": 0.65,
+        "off": 0.18,
+        "vx": 0.5,
+        "phase": "descent"
+      },
+      {
+        "t": 12939,
+        "alt": 42.94,
+        "vs": 18.91,
+        "thr": 0.65,
+        "off": 0.19,
+        "vx": 0.49,
+        "phase": "descent"
+      },
+      {
+        "t": 12962,
+        "alt": 42.62,
+        "vs": 18.8,
+        "thr": 0.65,
+        "off": 0.2,
+        "vx": 0.47,
+        "phase": "descent"
+      },
+      {
+        "t": 12983,
+        "alt": 42.02,
+        "vs": 18.61,
+        "thr": 0.65,
+        "off": 0.21,
+        "vx": 0.45,
+        "phase": "descent"
+      },
+      {
+        "t": 13006,
+        "alt": 41.73,
+        "vs": 18.51,
+        "thr": 0.65,
+        "off": 0.22,
+        "vx": 0.44,
+        "phase": "descent"
+      },
+      {
+        "t": 13028,
+        "alt": 41.38,
+        "vs": 18.39,
+        "thr": 0.65,
+        "off": 0.23,
+        "vx": 0.42,
+        "phase": "descent"
+      },
+      {
+        "t": 13051,
+        "alt": 40.78,
+        "vs": 18.19,
+        "thr": 0.65,
+        "off": 0.24,
+        "vx": 0.4,
+        "phase": "descent"
+      },
+      {
+        "t": 13074,
+        "alt": 40.5,
+        "vs": 18.1,
+        "thr": 0.65,
+        "off": 0.25,
+        "vx": 0.39,
+        "phase": "descent"
+      },
+      {
+        "t": 13097,
+        "alt": 39.89,
+        "vs": 17.89,
+        "thr": 0.65,
+        "off": 0.26,
+        "vx": 0.36,
+        "phase": "descent"
+      },
+      {
+        "t": 13120,
+        "alt": 39.59,
+        "vs": 17.79,
+        "thr": 0.65,
+        "off": 0.26,
+        "vx": 0.35,
+        "phase": "descent"
+      },
+      {
+        "t": 13143,
+        "alt": 39.29,
+        "vs": 17.68,
+        "thr": 0.65,
+        "off": 0.27,
+        "vx": 0.34,
+        "phase": "descent"
+      },
+      {
+        "t": 13164,
+        "alt": 38.7,
+        "vs": 17.47,
+        "thr": 0.65,
+        "off": 0.28,
+        "vx": 0.31,
+        "phase": "descent"
+      },
+      {
+        "t": 13187,
+        "alt": 38.42,
+        "vs": 17.38,
+        "thr": 0.65,
+        "off": 0.29,
+        "vx": 0.3,
+        "phase": "descent"
+      },
+      {
+        "t": 13210,
+        "alt": 38.12,
+        "vs": 17.27,
+        "thr": 0.65,
+        "off": 0.29,
+        "vx": 0.29,
+        "phase": "descent"
+      },
+      {
+        "t": 13231,
+        "alt": 37.56,
+        "vs": 17.07,
+        "thr": 0.65,
+        "off": 0.3,
+        "vx": 0.27,
+        "phase": "descent"
+      },
+      {
+        "t": 13254,
+        "alt": 37.27,
+        "vs": 16.96,
+        "thr": 0.65,
+        "off": 0.3,
+        "vx": 0.25,
+        "phase": "descent"
+      },
+      {
+        "t": 13275,
+        "alt": 36.98,
+        "vs": 16.86,
+        "thr": 0.65,
+        "off": 0.31,
+        "vx": 0.24,
+        "phase": "descent"
+      },
+      {
+        "t": 13298,
+        "alt": 36.43,
+        "vs": 16.66,
+        "thr": 0.65,
+        "off": 0.32,
+        "vx": 0.22,
+        "phase": "descent"
+      },
+      {
+        "t": 13320,
+        "alt": 36.18,
+        "vs": 16.57,
+        "thr": 0.65,
+        "off": 0.32,
+        "vx": 0.21,
+        "phase": "descent"
+      },
+      {
+        "t": 13343,
+        "alt": 35.89,
+        "vs": 16.46,
+        "thr": 0.65,
+        "off": 0.32,
+        "vx": 0.2,
+        "phase": "descent"
+      },
+      {
+        "t": 13365,
+        "alt": 35.35,
+        "vs": 16.25,
+        "thr": 0.65,
+        "off": 0.33,
+        "vx": 0.18,
+        "phase": "descent"
+      },
+      {
+        "t": 13407,
+        "alt": 34.82,
+        "vs": 16.09,
+        "thr": 0.6,
+        "off": 0.33,
+        "vx": 0.16,
+        "phase": "descent"
+      },
+      {
+        "t": 13430,
+        "alt": 34.53,
+        "vs": 16,
+        "thr": 0.6,
+        "off": 0.34,
+        "vx": 0.15,
+        "phase": "descent"
+      },
+      {
+        "t": 13453,
+        "alt": 34,
+        "vs": 15.84,
+        "thr": 0.6,
+        "off": 0.34,
+        "vx": 0.13,
+        "phase": "descent"
+      },
+      {
+        "t": 13474,
+        "alt": 33.74,
+        "vs": 15.76,
+        "thr": 0.6,
+        "off": 0.34,
+        "vx": 0.12,
+        "phase": "descent"
+      },
+      {
+        "t": 13498,
+        "alt": 33.22,
+        "vs": 15.6,
+        "thr": 0.6,
+        "off": 0.35,
+        "vx": 0.11,
+        "phase": "descent"
+      },
+      {
+        "t": 13521,
+        "alt": 32.96,
+        "vs": 15.51,
+        "thr": 0.6,
+        "off": 0.35,
+        "vx": 0.1,
+        "phase": "descent"
+      },
+      {
+        "t": 13544,
+        "alt": 32.71,
+        "vs": 15.44,
+        "thr": 0.6,
+        "off": 0.35,
+        "vx": 0.09,
+        "phase": "descent"
+      },
+      {
+        "t": 13566,
+        "alt": 32.19,
+        "vs": 15.27,
+        "thr": 0.6,
+        "off": 0.35,
+        "vx": 0.07,
+        "phase": "descent"
+      },
+      {
+        "t": 13589,
+        "alt": 31.95,
+        "vs": 15.19,
+        "thr": 0.6,
+        "off": 0.35,
+        "vx": 0.07,
+        "phase": "descent"
+      },
+      {
+        "t": 13612,
+        "alt": 31.69,
+        "vs": 15.11,
+        "thr": 0.6,
+        "off": 0.35,
+        "vx": 0.06,
+        "phase": "descent"
+      },
+      {
+        "t": 13634,
+        "alt": 31.19,
+        "vs": 14.95,
+        "thr": 0.6,
+        "off": 0.36,
+        "vx": 0.04,
+        "phase": "descent"
+      },
+      {
+        "t": 13657,
+        "alt": 30.94,
+        "vs": 14.86,
+        "thr": 0.6,
+        "off": 0.36,
+        "vx": 0.04,
+        "phase": "descent"
+      },
+      {
+        "t": 13680,
+        "alt": 30.47,
+        "vs": 14.71,
+        "thr": 0.6,
+        "off": 0.36,
+        "vx": 0.02,
+        "phase": "descent"
+      },
+      {
+        "t": 13703,
+        "alt": 30.21,
+        "vs": 14.62,
+        "thr": 0.6,
+        "off": 0.36,
+        "vx": 0.02,
+        "phase": "descent"
+      },
+      {
+        "t": 13725,
+        "alt": 29.96,
+        "vs": 14.53,
+        "thr": 0.6,
+        "off": 0.36,
+        "vx": 0.01,
+        "phase": "descent"
+      },
+      {
+        "t": 13748,
+        "alt": 29.48,
+        "vs": 14.37,
+        "thr": 0.6,
+        "off": 0.36,
+        "vx": 0,
+        "phase": "descent"
+      },
+      {
+        "t": 13771,
+        "alt": 29.26,
+        "vs": 14.29,
+        "thr": 0.6,
+        "off": 0.36,
+        "vx": -0.01,
+        "phase": "descent"
+      },
+      {
+        "t": 13794,
+        "alt": 29.03,
+        "vs": 14.22,
+        "thr": 0.6,
+        "off": 0.36,
+        "vx": -0.01,
+        "phase": "descent"
+      },
+      {
+        "t": 13817,
+        "alt": 28.54,
+        "vs": 14.04,
+        "thr": 0.6,
+        "off": 0.36,
+        "vx": -0.02,
+        "phase": "descent"
+      },
+      {
+        "t": 13841,
+        "alt": 28.31,
+        "vs": 13.97,
+        "thr": 0.6,
+        "off": 0.36,
+        "vx": -0.03,
+        "phase": "descent"
+      },
+      {
+        "t": 13864,
+        "alt": 28.08,
+        "vs": 13.88,
+        "thr": 0.6,
+        "off": 0.36,
+        "vx": -0.03,
+        "phase": "descent"
+      },
+      {
+        "t": 13887,
+        "alt": 27.62,
+        "vs": 13.72,
+        "thr": 0.6,
+        "off": 0.35,
+        "vx": -0.04,
+        "phase": "descent"
+      },
+      {
+        "t": 13908,
+        "alt": 27.39,
+        "vs": 13.64,
+        "thr": 0.6,
+        "off": 0.35,
+        "vx": -0.05,
+        "phase": "descent"
+      },
+      {
+        "t": 13931,
+        "alt": 26.94,
+        "vs": 13.48,
+        "thr": 0.6,
+        "off": 0.35,
+        "vx": -0.05,
+        "phase": "descent"
+      },
+      {
+        "t": 13954,
+        "alt": 26.72,
+        "vs": 13.39,
+        "thr": 0.6,
+        "off": 0.35,
+        "vx": -0.06,
+        "phase": "descent"
+      },
+      {
+        "t": 13976,
+        "alt": 26.49,
+        "vs": 13.31,
+        "thr": 0.6,
+        "off": 0.35,
+        "vx": -0.06,
+        "phase": "descent"
+      },
+      {
+        "t": 13997,
+        "alt": 26.05,
+        "vs": 13.15,
+        "thr": 0.6,
+        "off": 0.35,
+        "vx": -0.07,
+        "phase": "descent"
+      },
+      {
+        "t": 14020,
+        "alt": 25.85,
+        "vs": 13.07,
+        "thr": 0.6,
+        "off": 0.35,
+        "vx": -0.07,
+        "phase": "descent"
+      },
+      {
+        "t": 14042,
+        "alt": 25.62,
+        "vs": 12.99,
+        "thr": 0.6,
+        "off": 0.35,
+        "vx": -0.07,
+        "phase": "descent"
+      },
+      {
+        "t": 14064,
+        "alt": 25.2,
+        "vs": 12.82,
+        "thr": 0.6,
+        "off": 0.34,
+        "vx": -0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 14085,
+        "alt": 25.01,
+        "vs": 12.75,
+        "thr": 0.6,
+        "off": 0.34,
+        "vx": -0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 14106,
+        "alt": 24.79,
+        "vs": 12.67,
+        "thr": 0.6,
+        "off": 0.34,
+        "vx": -0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 14129,
+        "alt": 24.55,
+        "vs": 12.57,
+        "thr": 0.6,
+        "off": 0.34,
+        "vx": -0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 14150,
+        "alt": 24.14,
+        "vs": 12.41,
+        "thr": 0.6,
+        "off": 0.34,
+        "vx": -0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 14173,
+        "alt": 23.93,
+        "vs": 12.33,
+        "thr": 0.6,
+        "off": 0.33,
+        "vx": -0.09,
+        "phase": "descent"
+      },
+      {
+        "t": 14196,
+        "alt": 23.74,
+        "vs": 12.25,
+        "thr": 0.6,
+        "off": 0.33,
+        "vx": -0.09,
+        "phase": "descent"
+      },
+      {
+        "t": 14218,
+        "alt": 23.33,
+        "vs": 12.08,
+        "thr": 0.6,
+        "off": 0.33,
+        "vx": -0.09,
+        "phase": "descent"
+      },
+      {
+        "t": 14241,
+        "alt": 23.13,
+        "vs": 12.01,
+        "thr": 0.6,
+        "off": 0.33,
+        "vx": -0.09,
+        "phase": "descent"
+      },
+      {
+        "t": 14264,
+        "alt": 22.93,
+        "vs": 11.92,
+        "thr": 0.6,
+        "off": 0.33,
+        "vx": -0.09,
+        "phase": "descent"
+      },
+      {
+        "t": 14287,
+        "alt": 22.54,
+        "vs": 11.76,
+        "thr": 0.6,
+        "off": 0.32,
+        "vx": -0.09,
+        "phase": "descent"
+      },
+      {
+        "t": 14309,
+        "alt": 22.34,
+        "vs": 11.68,
+        "thr": 0.6,
+        "off": 0.32,
+        "vx": -0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 14331,
+        "alt": 21.96,
+        "vs": 11.52,
+        "thr": 0.6,
+        "off": 0.32,
+        "vx": -0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 14374,
+        "alt": 21.57,
+        "vs": 11.39,
+        "thr": 0.55,
+        "off": 0.32,
+        "vx": -0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 14396,
+        "alt": 21.39,
+        "vs": 11.33,
+        "thr": 0.55,
+        "off": 0.32,
+        "vx": -0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 14420,
+        "alt": 21.01,
+        "vs": 11.21,
+        "thr": 0.55,
+        "off": 0.31,
+        "vx": -0.07,
+        "phase": "descent"
+      },
+      {
+        "t": 14443,
+        "alt": 20.83,
+        "vs": 11.15,
+        "thr": 0.55,
+        "off": 0.31,
+        "vx": -0.07,
+        "phase": "descent"
+      },
+      {
+        "t": 14467,
+        "alt": 20.46,
+        "vs": 11.02,
+        "thr": 0.55,
+        "off": 0.31,
+        "vx": -0.06,
+        "phase": "descent"
+      },
+      {
+        "t": 14491,
+        "alt": 20.29,
+        "vs": 10.97,
+        "thr": 0.55,
+        "off": 0.31,
+        "vx": -0.06,
+        "phase": "descent"
+      },
+      {
+        "t": 14515,
+        "alt": 19.91,
+        "vs": 10.84,
+        "thr": 0.55,
+        "off": 0.31,
+        "vx": -0.05,
+        "phase": "descent"
+      },
+      {
+        "t": 14539,
+        "alt": 19.74,
+        "vs": 10.78,
+        "thr": 0.55,
+        "off": 0.31,
+        "vx": -0.05,
+        "phase": "descent"
+      },
+      {
+        "t": 14562,
+        "alt": 19.56,
+        "vs": 10.72,
+        "thr": 0.55,
+        "off": 0.31,
+        "vx": -0.05,
+        "phase": "descent"
+      },
+      {
+        "t": 14588,
+        "alt": 19.21,
+        "vs": 10.6,
+        "thr": 0.55,
+        "off": 0.31,
+        "vx": -0.04,
+        "phase": "descent"
+      },
+      {
+        "t": 14612,
+        "alt": 19.04,
+        "vs": 10.54,
+        "thr": 0.55,
+        "off": 0.3,
+        "vx": -0.03,
+        "phase": "descent"
+      },
+      {
+        "t": 14637,
+        "alt": 18.68,
+        "vs": 10.41,
+        "thr": 0.55,
+        "off": 0.3,
+        "vx": -0.02,
+        "phase": "descent"
+      },
+      {
+        "t": 14661,
+        "alt": 18.51,
+        "vs": 10.35,
+        "thr": 0.55,
+        "off": 0.3,
+        "vx": -0.02,
+        "phase": "descent"
+      },
+      {
+        "t": 14686,
+        "alt": 18.17,
+        "vs": 10.23,
+        "thr": 0.55,
+        "off": 0.3,
+        "vx": -0.01,
+        "phase": "descent"
+      },
+      {
+        "t": 14709,
+        "alt": 17.99,
+        "vs": 10.17,
+        "thr": 0.55,
+        "off": 0.3,
+        "vx": 0,
+        "phase": "descent"
+      },
+      {
+        "t": 14732,
+        "alt": 17.66,
+        "vs": 10.05,
+        "thr": 0.55,
+        "off": 0.3,
+        "vx": 0.01,
+        "phase": "descent"
+      },
+      {
+        "t": 14754,
+        "alt": 17.49,
+        "vs": 9.98,
+        "thr": 0.55,
+        "off": 0.3,
+        "vx": 0.02,
+        "phase": "descent"
+      },
+      {
+        "t": 14777,
+        "alt": 17.32,
+        "vs": 9.92,
+        "thr": 0.55,
+        "off": 0.3,
+        "vx": 0.03,
+        "phase": "descent"
+      },
+      {
+        "t": 14799,
+        "alt": 17,
+        "vs": 9.8,
+        "thr": 0.55,
+        "off": 0.31,
+        "vx": 0.04,
+        "phase": "descent"
+      },
+      {
+        "t": 14820,
+        "alt": 16.83,
+        "vs": 9.74,
+        "thr": 0.55,
+        "off": 0.31,
+        "vx": 0.05,
+        "phase": "descent"
+      },
+      {
+        "t": 14843,
+        "alt": 16.68,
+        "vs": 9.68,
+        "thr": 0.55,
+        "off": 0.31,
+        "vx": 0.05,
+        "phase": "descent"
+      },
+      {
+        "t": 14866,
+        "alt": 16.36,
+        "vs": 9.56,
+        "thr": 0.55,
+        "off": 0.31,
+        "vx": 0.07,
+        "phase": "descent"
+      },
+      {
+        "t": 14887,
+        "alt": 16.2,
+        "vs": 9.49,
+        "thr": 0.55,
+        "off": 0.31,
+        "vx": 0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 14910,
+        "alt": 16.04,
+        "vs": 9.43,
+        "thr": 0.55,
+        "off": 0.31,
+        "vx": 0.08,
+        "phase": "descent"
+      },
+      {
+        "t": 14932,
+        "alt": 15.73,
+        "vs": 9.31,
+        "thr": 0.55,
+        "off": 0.31,
+        "vx": 0.1,
+        "phase": "descent"
+      },
+      {
+        "t": 14954,
+        "alt": 15.57,
+        "vs": 9.25,
+        "thr": 0.55,
+        "off": 0.32,
+        "vx": 0.11,
+        "phase": "descent"
+      },
+      {
+        "t": 14976,
+        "alt": 15.42,
+        "vs": 9.19,
+        "thr": 0.55,
+        "off": 0.32,
+        "vx": 0.12,
+        "phase": "descent"
+      },
+      {
+        "t": 14999,
+        "alt": 15.13,
+        "vs": 9.07,
+        "thr": 0.55,
+        "off": 0.32,
+        "vx": 0.14,
+        "phase": "descent"
+      },
+      {
+        "t": 15020,
+        "alt": 14.98,
+        "vs": 9.01,
+        "thr": 0.55,
+        "off": 0.32,
+        "vx": 0.14,
+        "phase": "descent"
+      },
+      {
+        "t": 15043,
+        "alt": 14.82,
+        "vs": 8.94,
+        "thr": 0.55,
+        "off": 0.33,
+        "vx": 0.16,
+        "phase": "descent"
+      },
+      {
+        "t": 15066,
+        "alt": 14.53,
+        "vs": 8.82,
+        "thr": 0.55,
+        "off": 0.33,
+        "vx": 0.17,
+        "phase": "descent"
+      },
+      {
+        "t": 15087,
+        "alt": 14.38,
+        "vs": 8.76,
+        "thr": 0.55,
+        "off": 0.34,
+        "vx": 0.18,
+        "phase": "descent"
+      },
+      {
+        "t": 15109,
+        "alt": 14.23,
+        "vs": 8.7,
+        "thr": 0.55,
+        "off": 0.34,
+        "vx": 0.19,
+        "phase": "descent"
+      },
+      {
+        "t": 15132,
+        "alt": 13.95,
+        "vs": 8.58,
+        "thr": 0.55,
+        "off": 0.35,
+        "vx": 0.22,
+        "phase": "descent"
+      },
+      {
+        "t": 15155,
+        "alt": 13.8,
+        "vs": 8.51,
+        "thr": 0.55,
+        "off": 0.35,
+        "vx": 0.23,
+        "phase": "descent"
+      },
+      {
+        "t": 15179,
+        "alt": 13.54,
+        "vs": 8.4,
+        "thr": 0.55,
+        "off": 0.36,
+        "vx": 0.25,
+        "phase": "descent"
+      },
+      {
+        "t": 15202,
+        "alt": 13.39,
+        "vs": 8.33,
+        "thr": 0.55,
+        "off": 0.36,
+        "vx": 0.26,
+        "phase": "descent"
+      },
+      {
+        "t": 15225,
+        "alt": 13.24,
+        "vs": 8.27,
+        "thr": 0.55,
+        "off": 0.37,
+        "vx": 0.27,
+        "phase": "descent"
+      },
+      {
+        "t": 15247,
+        "alt": 12.97,
+        "vs": 8.15,
+        "thr": 0.55,
+        "off": 0.38,
+        "vx": 0.29,
+        "phase": "descent"
+      },
+      {
+        "t": 15271,
+        "alt": 12.84,
+        "vs": 8.08,
+        "thr": 0.55,
+        "off": 0.38,
+        "vx": 0.3,
+        "phase": "descent"
+      },
+      {
+        "t": 15294,
+        "alt": 12.71,
+        "vs": 8.02,
+        "thr": 0.55,
+        "off": 0.39,
+        "vx": 0.32,
+        "phase": "descent"
+      },
+      {
+        "t": 15316,
+        "alt": 12.45,
+        "vs": 7.9,
+        "thr": 0.55,
+        "off": 0.4,
+        "vx": 0.34,
+        "phase": "descent"
+      },
+      {
+        "t": 15339,
+        "alt": 12.31,
+        "vs": 7.84,
+        "thr": 0.55,
+        "off": 0.4,
+        "vx": 0.35,
+        "phase": "descent"
+      },
+      {
+        "t": 15360,
+        "alt": 12.18,
+        "vs": 7.78,
+        "thr": 0.55,
+        "off": 0.41,
+        "vx": 0.36,
+        "phase": "descent"
+      },
+      {
+        "t": 15383,
+        "alt": 11.93,
+        "vs": 7.66,
+        "thr": 0.55,
+        "off": 0.42,
+        "vx": 0.39,
+        "phase": "descent"
+      },
+      {
+        "t": 15405,
+        "alt": 11.81,
+        "vs": 7.6,
+        "thr": 0.55,
+        "off": 0.43,
+        "vx": 0.4,
+        "phase": "descent"
+      },
+      {
+        "t": 15428,
+        "alt": 11.69,
+        "vs": 7.54,
+        "thr": 0.55,
+        "off": 0.44,
+        "vx": 0.41,
+        "phase": "descent"
+      },
+      {
+        "t": 15450,
+        "alt": 11.43,
+        "vs": 7.41,
+        "thr": 0.55,
+        "off": 0.45,
+        "vx": 0.44,
+        "phase": "descent"
+      },
+      {
+        "t": 15472,
+        "alt": 11.3,
+        "vs": 7.35,
+        "thr": 0.55,
+        "off": 0.46,
+        "vx": 0.45,
+        "phase": "descent"
+      },
+      {
+        "t": 15515,
+        "alt": 10.95,
+        "vs": 7.23,
+        "thr": 0.5,
+        "off": 0.48,
+        "vx": 0.49,
+        "phase": "descent"
+      },
+      {
+        "t": 15538,
+        "alt": 10.82,
+        "vs": 7.19,
+        "thr": 0.5,
+        "off": 0.49,
+        "vx": 0.51,
+        "phase": "descent"
+      },
+      {
+        "t": 15560,
+        "alt": 10.7,
+        "vs": 7.15,
+        "thr": 0.5,
+        "off": 0.5,
+        "vx": 0.52,
+        "phase": "descent"
+      },
+      {
+        "t": 15582,
+        "alt": 10.47,
+        "vs": 7.06,
+        "thr": 0.5,
+        "off": 0.52,
+        "vx": 0.55,
+        "phase": "descent"
+      },
+      {
+        "t": 15605,
+        "alt": 10.36,
+        "vs": 7.03,
+        "thr": 0.5,
+        "off": 0.53,
+        "vx": 0.56,
+        "phase": "descent"
+      },
+      {
+        "t": 15627,
+        "alt": 10.24,
+        "vs": 6.98,
+        "thr": 0.5,
+        "off": 0.54,
+        "vx": 0.57,
+        "phase": "descent"
+      },
+      {
+        "t": 15650,
+        "alt": 10,
+        "vs": 6.9,
+        "thr": 0.5,
+        "off": 0.56,
+        "vx": 0.6,
+        "phase": "descent"
+      },
+      {
+        "t": 15671,
+        "alt": 9.89,
+        "vs": 6.86,
+        "thr": 0.5,
+        "off": 0.57,
+        "vx": 0.62,
+        "phase": "descent"
+      },
+      {
+        "t": 15692,
+        "alt": 9.77,
+        "vs": 6.82,
+        "thr": 0.5,
+        "off": 0.58,
+        "vx": 0.63,
+        "phase": "descent"
+      },
+      {
+        "t": 15714,
+        "alt": 9.56,
+        "vs": 6.74,
+        "thr": 0.5,
+        "off": 0.6,
+        "vx": 0.66,
+        "phase": "descent"
+      },
+      {
+        "t": 15735,
+        "alt": 9.44,
+        "vs": 6.7,
+        "thr": 0.5,
+        "off": 0.61,
+        "vx": 0.67,
+        "phase": "descent"
+      },
+      {
+        "t": 15758,
+        "alt": 9.34,
+        "vs": 6.66,
+        "thr": 0.5,
+        "off": 0.62,
+        "vx": 0.69,
+        "phase": "descent"
+      },
+      {
+        "t": 15781,
+        "alt": 9.11,
+        "vs": 6.57,
+        "thr": 0.5,
+        "off": 0.65,
+        "vx": 0.72,
+        "phase": "descent"
+      },
+      {
+        "t": 15804,
+        "alt": 9,
+        "vs": 6.54,
+        "thr": 0.5,
+        "off": 0.66,
+        "vx": 0.73,
+        "phase": "descent"
+      },
+      {
+        "t": 15827,
+        "alt": 8.89,
+        "vs": 6.49,
+        "thr": 0.5,
+        "off": 0.67,
+        "vx": 0.75,
+        "phase": "descent"
+      },
+      {
+        "t": 15849,
+        "alt": 8.67,
+        "vs": 6.41,
+        "thr": 0.5,
+        "off": 0.7,
+        "vx": 0.78,
+        "phase": "descent"
+      },
+      {
+        "t": 15870,
+        "alt": 8.58,
+        "vs": 6.37,
+        "thr": 0.5,
+        "off": 0.71,
+        "vx": 0.79,
+        "phase": "descent"
+      },
+      {
+        "t": 15892,
+        "alt": 8.46,
+        "vs": 6.33,
+        "thr": 0.5,
+        "off": 0.72,
+        "vx": 0.8,
+        "phase": "descent"
+      },
+      {
+        "t": 15915,
+        "alt": 8.26,
+        "vs": 6.25,
+        "thr": 0.5,
+        "off": 0.75,
+        "vx": 0.83,
+        "phase": "descent"
+      },
+      {
+        "t": 15937,
+        "alt": 8.15,
+        "vs": 6.21,
+        "thr": 0.5,
+        "off": 0.76,
+        "vx": 0.85,
+        "phase": "descent"
+      },
+      {
+        "t": 15960,
+        "alt": 8.05,
+        "vs": 6.17,
+        "thr": 0.5,
+        "off": 0.78,
+        "vx": 0.86,
+        "phase": "descent"
+      },
+      {
+        "t": 15981,
+        "alt": 7.84,
+        "vs": 6.08,
+        "thr": 0.5,
+        "off": 0.81,
+        "vx": 0.89,
+        "phase": "descent"
+      },
+      {
+        "t": 16003,
+        "alt": 7.75,
+        "vs": 6.05,
+        "thr": 0.5,
+        "off": 0.82,
+        "vx": 0.91,
+        "phase": "descent"
+      },
+      {
+        "t": 16026,
+        "alt": 7.65,
+        "vs": 6,
+        "thr": 0.5,
+        "off": 0.84,
+        "vx": 0.92,
+        "phase": "descent"
+      },
+      {
+        "t": 16067,
+        "alt": 7.35,
+        "vs": 5.88,
+        "thr": 0.5,
+        "off": 0.8,
+        "vx": -1.43,
+        "phase": "descent"
+      },
+      {
+        "t": 16089,
+        "alt": 7.25,
+        "vs": 5.84,
+        "thr": 0.5,
+        "off": 0.78,
+        "vx": -1.42,
+        "phase": "descent"
+      },
+      {
+        "t": 16110,
+        "alt": 7.15,
+        "vs": 5.8,
+        "thr": 0.5,
+        "off": 0.75,
+        "vx": -1.4,
+        "phase": "descent"
+      },
+      {
+        "t": 16133,
+        "alt": 6.96,
+        "vs": 5.72,
+        "thr": 0.5,
+        "off": 0.71,
+        "vx": -1.37,
+        "phase": "descent"
+      },
+      {
+        "t": 16154,
+        "alt": 6.87,
+        "vs": 5.68,
+        "thr": 0.5,
+        "off": 0.69,
+        "vx": -1.36,
+        "phase": "descent"
+      },
+      {
+        "t": 16177,
+        "alt": 6.78,
+        "vs": 5.64,
+        "thr": 0.5,
+        "off": 0.66,
+        "vx": -1.34,
+        "phase": "descent"
+      },
+      {
+        "t": 16198,
+        "alt": 6.59,
+        "vs": 5.56,
+        "thr": 0.5,
+        "off": 0.62,
+        "vx": -1.31,
+        "phase": "descent"
+      },
+      {
+        "t": 16221,
+        "alt": 6.5,
+        "vs": 5.51,
+        "thr": 0.5,
+        "off": 0.6,
+        "vx": -1.3,
+        "phase": "descent"
+      },
+      {
+        "t": 16243,
+        "alt": 6.41,
+        "vs": 5.47,
+        "thr": 0.5,
+        "off": 0.58,
+        "vx": -1.28,
+        "phase": "descent"
+      },
+      {
+        "t": 16265,
+        "alt": 6.23,
+        "vs": 5.39,
+        "thr": 0.5,
+        "off": 0.54,
+        "vx": -1.25,
+        "phase": "descent"
+      },
+      {
+        "t": 16287,
+        "alt": 6.14,
+        "vs": 5.35,
+        "thr": 0.5,
+        "off": 0.51,
+        "vx": -1.24,
+        "phase": "descent"
+      },
+      {
+        "t": 16310,
+        "alt": 6.05,
+        "vs": 5.31,
+        "thr": 0.5,
+        "off": 0.49,
+        "vx": -1.22,
+        "phase": "descent"
+      },
+      {
+        "t": 16332,
+        "alt": 5.87,
+        "vs": 5.23,
+        "thr": 0.5,
+        "off": 0.45,
+        "vx": -1.19,
+        "phase": "descent"
+      },
+      {
+        "t": 16355,
+        "alt": 5.79,
+        "vs": 5.19,
+        "thr": 0.5,
+        "off": 0.44,
+        "vx": -1.18,
+        "phase": "descent"
+      },
+      {
+        "t": 16377,
+        "alt": 5.7,
+        "vs": 5.15,
+        "thr": 0.5,
+        "off": 0.41,
+        "vx": -1.16,
+        "phase": "descent"
+      },
+      {
+        "t": 16399,
+        "alt": 5.53,
+        "vs": 5.06,
+        "thr": 0.5,
+        "off": 0.38,
+        "vx": -1.13,
+        "phase": "descent"
+      },
+      {
+        "t": 16421,
+        "alt": 5.45,
+        "vs": 5.02,
+        "thr": 0.5,
+        "off": 0.36,
+        "vx": -1.12,
+        "phase": "descent"
+      },
+      {
+        "t": 16442,
+        "alt": 5.36,
+        "vs": 4.98,
+        "thr": 0.5,
+        "off": 0.34,
+        "vx": -1.11,
+        "phase": "descent"
+      },
+      {
+        "t": 16465,
+        "alt": 5.2,
+        "vs": 4.9,
+        "thr": 0.5,
+        "off": 0.3,
+        "vx": -1.08,
+        "phase": "descent"
+      },
+      {
+        "t": 16487,
+        "alt": 5.12,
+        "vs": 4.86,
+        "thr": 0.5,
+        "off": 0.29,
+        "vx": -1.06,
+        "phase": "descent"
+      },
+      {
+        "t": 16510,
+        "alt": 5.04,
+        "vs": 4.82,
+        "thr": 0.5,
+        "off": 0.27,
+        "vx": -1.05,
+        "phase": "descent"
+      },
+      {
+        "t": 16531,
+        "alt": 4.88,
+        "vs": 4.74,
+        "thr": 0.5,
+        "off": 0.23,
+        "vx": -1.02,
+        "phase": "descent"
+      },
+      {
+        "t": 16573,
+        "alt": 4.73,
+        "vs": 4.7,
+        "thr": 0.45,
+        "off": 0.2,
+        "vx": -0.99,
+        "phase": "descent"
+      },
+      {
+        "t": 16596,
+        "alt": 4.58,
+        "vs": 4.66,
+        "thr": 0.45,
+        "off": 0.17,
+        "vx": -0.97,
+        "phase": "descent"
+      },
+      {
+        "t": 16618,
+        "alt": 4.49,
+        "vs": 4.64,
+        "thr": 0.45,
+        "off": 0.15,
+        "vx": -0.95,
+        "phase": "descent"
+      },
+      {
+        "t": 16641,
+        "alt": 4.42,
+        "vs": 4.62,
+        "thr": 0.45,
+        "off": 0.14,
+        "vx": -0.94,
+        "phase": "descent"
+      },
+      {
+        "t": 16664,
+        "alt": 4.26,
+        "vs": 4.57,
+        "thr": 0.45,
+        "off": 0.11,
+        "vx": -0.91,
+        "phase": "descent"
+      },
+      {
+        "t": 16687,
+        "alt": 4.19,
+        "vs": 4.55,
+        "thr": 0.45,
+        "off": 0.09,
+        "vx": -0.9,
+        "phase": "descent"
+      },
+      {
+        "t": 16712,
+        "alt": 4.11,
+        "vs": 4.53,
+        "thr": 0.45,
+        "off": 0.08,
+        "vx": -0.89,
+        "phase": "descent"
+      },
+      {
+        "t": 16733,
+        "alt": 3.96,
+        "vs": 4.49,
+        "thr": 0.45,
+        "off": 0.05,
+        "vx": -0.86,
+        "phase": "descent"
+      },
+      {
+        "t": 16756,
+        "alt": 3.88,
+        "vs": 4.47,
+        "thr": 0.45,
+        "off": 0.03,
+        "vx": -0.85,
+        "phase": "descent"
+      },
+      {
+        "t": 16779,
+        "alt": 3.81,
+        "vs": 4.45,
+        "thr": 0.45,
+        "off": 0.02,
+        "vx": -0.84,
+        "phase": "descent"
+      },
+      {
+        "t": 16803,
+        "alt": 3.67,
+        "vs": 4.41,
+        "thr": 0.45,
+        "off": -0.01,
+        "vx": -0.81,
+        "phase": "descent"
+      },
+      {
+        "t": 16826,
+        "alt": 3.59,
+        "vs": 4.39,
+        "thr": 0.45,
+        "off": -0.02,
+        "vx": -0.8,
+        "phase": "descent"
+      },
+      {
+        "t": 16848,
+        "alt": 3.44,
+        "vs": 4.35,
+        "thr": 0.45,
+        "off": -0.05,
+        "vx": -0.78,
+        "phase": "descent"
+      },
+      {
+        "t": 16870,
+        "alt": 3.37,
+        "vs": 4.33,
+        "thr": 0.45,
+        "off": -0.06,
+        "vx": -0.76,
+        "phase": "descent"
+      },
+      {
+        "t": 16891,
+        "alt": 3.3,
+        "vs": 4.31,
+        "thr": 0.45,
+        "off": -0.07,
+        "vx": -0.75,
+        "phase": "descent"
+      },
+      {
+        "t": 16914,
+        "alt": 3.16,
+        "vs": 4.27,
+        "thr": 0.45,
+        "off": -0.1,
+        "vx": -0.73,
+        "phase": "descent"
+      },
+      {
+        "t": 16937,
+        "alt": 3.09,
+        "vs": 4.25,
+        "thr": 0.45,
+        "off": -0.11,
+        "vx": -0.72,
+        "phase": "descent"
+      },
+      {
+        "t": 16959,
+        "alt": 3.02,
+        "vs": 4.23,
+        "thr": 0.45,
+        "off": -0.12,
+        "vx": -0.71,
+        "phase": "descent"
+      },
+      {
+        "t": 16982,
+        "alt": 2.88,
+        "vs": 4.19,
+        "thr": 0.45,
+        "off": -0.14,
+        "vx": -0.69,
+        "phase": "descent"
+      },
+      {
+        "t": 17004,
+        "alt": 2.81,
+        "vs": 4.17,
+        "thr": 0.45,
+        "off": -0.16,
+        "vx": -0.68,
+        "phase": "descent"
+      },
+      {
+        "t": 17027,
+        "alt": 2.74,
+        "vs": 4.15,
+        "thr": 0.45,
+        "off": -0.17,
+        "vx": -0.67,
+        "phase": "descent"
+      },
+      {
+        "t": 17049,
+        "alt": 2.6,
+        "vs": 4.1,
+        "thr": 0.45,
+        "off": -0.19,
+        "vx": -0.64,
+        "phase": "descent"
+      },
+      {
+        "t": 17070,
+        "alt": 2.53,
+        "vs": 4.08,
+        "thr": 0.45,
+        "off": -0.2,
+        "vx": -0.63,
+        "phase": "descent"
+      },
+      {
+        "t": 17091,
+        "alt": 2.47,
+        "vs": 4.07,
+        "thr": 0.45,
+        "off": -0.21,
+        "vx": -0.63,
+        "phase": "descent"
+      },
+      {
+        "t": 17114,
+        "alt": 2.33,
+        "vs": 4.02,
+        "thr": 0.45,
+        "off": -0.23,
+        "vx": -0.61,
+        "phase": "descent"
+      },
+      {
+        "t": 17137,
+        "alt": 2.26,
+        "vs": 4,
+        "thr": 0.45,
+        "off": -0.24,
+        "vx": -0.6,
+        "phase": "descent"
+      },
+      {
+        "t": 17159,
+        "alt": 2.2,
+        "vs": 3.98,
+        "thr": 0.45,
+        "off": -0.25,
+        "vx": -0.59,
+        "phase": "descent"
+      },
+      {
+        "t": 17181,
+        "alt": 2.07,
+        "vs": 3.94,
+        "thr": 0.45,
+        "off": -0.27,
+        "vx": -0.57,
+        "phase": "descent"
+      },
+      {
+        "t": 17204,
+        "alt": 2,
+        "vs": 3.92,
+        "thr": 0.45,
+        "off": -0.28,
+        "vx": -0.56,
+        "phase": "descent"
+      },
+      {
+        "t": 17227,
+        "alt": 1.94,
+        "vs": 3.9,
+        "thr": 0.45,
+        "off": -0.29,
+        "vx": -0.55,
+        "phase": "descent"
+      },
+      {
+        "t": 17249,
+        "alt": 1.81,
+        "vs": 3.86,
+        "thr": 0.45,
+        "off": -0.31,
+        "vx": -0.54,
+        "phase": "descent"
+      },
+      {
+        "t": 17270,
+        "alt": 1.74,
+        "vs": 3.84,
+        "thr": 0.45,
+        "off": -0.31,
+        "vx": -0.53,
+        "phase": "descent"
+      },
+      {
+        "t": 17293,
+        "alt": 1.68,
+        "vs": 3.82,
+        "thr": 0.45,
+        "off": -0.32,
+        "vx": -0.52,
+        "phase": "descent"
+      },
+      {
+        "t": 17317,
+        "alt": 1.55,
+        "vs": 3.78,
+        "thr": 0.45,
+        "off": -0.34,
+        "vx": -0.5,
+        "phase": "descent"
+      },
+      {
+        "t": 17340,
+        "alt": 1.49,
+        "vs": 3.76,
+        "thr": 0.45,
+        "off": -0.35,
+        "vx": -0.5,
+        "phase": "descent"
+      },
+      {
+        "t": 17362,
+        "alt": 1.43,
+        "vs": 3.74,
+        "thr": 0.45,
+        "off": -0.36,
+        "vx": -0.49,
+        "phase": "descent"
+      },
+      {
+        "t": 17385,
+        "alt": 1.31,
+        "vs": 3.7,
+        "thr": 0.45,
+        "off": -0.37,
+        "vx": -0.48,
+        "phase": "descent"
+      },
+      {
+        "t": 17407,
+        "alt": 1.25,
+        "vs": 3.68,
+        "thr": 0.45,
+        "off": -0.38,
+        "vx": -0.47,
+        "phase": "descent"
+      },
+      {
+        "t": 17431,
+        "alt": 1.12,
+        "vs": 3.63,
+        "thr": 0.45,
+        "off": -0.4,
+        "vx": -0.46,
+        "phase": "descent"
+      },
+      {
+        "t": 17453,
+        "alt": 1.06,
+        "vs": 3.61,
+        "thr": 0.45,
+        "off": -0.4,
+        "vx": -0.45,
+        "phase": "descent"
+      },
+      {
+        "t": 17476,
+        "alt": 1,
+        "vs": 3.59,
+        "thr": 0.45,
+        "off": -0.41,
+        "vx": -0.45,
+        "phase": "descent"
+      },
+      {
+        "t": 17499,
+        "alt": 0.88,
+        "vs": 3.55,
+        "thr": 0.45,
+        "off": -0.43,
+        "vx": -0.44,
+        "phase": "descent"
+      },
+      {
+        "t": 17520,
+        "alt": 0.83,
+        "vs": 3.53,
+        "thr": 0.45,
+        "off": -0.43,
+        "vx": -0.43,
+        "phase": "descent"
+      },
+      {
+        "t": 17543,
+        "alt": 0.77,
+        "vs": 3.51,
+        "thr": 0.45,
+        "off": -0.44,
+        "vx": -0.43,
+        "phase": "descent"
+      },
+      {
+        "t": 17565,
+        "alt": 0.65,
+        "vs": 3.47,
+        "thr": 0.45,
+        "off": -0.45,
+        "vx": -0.42,
+        "phase": "descent"
+      },
+      {
+        "t": 17587,
+        "alt": 0.59,
+        "vs": 3.45,
+        "thr": 0.45,
+        "off": -0.46,
+        "vx": -0.41,
+        "phase": "descent"
+      },
+      {
+        "t": 17609,
+        "alt": 0.54,
+        "vs": 3.43,
+        "thr": 0.45,
+        "off": -0.47,
+        "vx": -0.41,
+        "phase": "descent"
+      },
+      {
+        "t": 17631,
+        "alt": 0.42,
+        "vs": 3.39,
+        "thr": 0.45,
+        "off": -0.48,
+        "vx": -0.4,
+        "phase": "descent"
+      },
+      {
+        "t": 17654,
+        "alt": 0.36,
+        "vs": 3.37,
+        "thr": 0.45,
+        "off": -0.49,
+        "vx": -0.4,
+        "phase": "descent"
+      },
+      {
+        "t": 17675,
+        "alt": 0.31,
+        "vs": 3.35,
+        "thr": 0.45,
+        "off": -0.49,
+        "vx": -0.39,
+        "phase": "descent"
+      },
+      {
+        "t": 17697,
+        "alt": 0.2,
+        "vs": 3.31,
+        "thr": 0.45,
+        "off": -0.51,
+        "vx": -0.39,
+        "phase": "descent"
+      },
+      {
+        "t": 17720,
+        "alt": 0.15,
+        "vs": 3.29,
+        "thr": 0.45,
+        "off": -0.51,
+        "vx": -0.38,
+        "phase": "descent"
+      },
+      {
+        "t": 17743,
+        "alt": 0.09,
+        "vs": 3.27,
+        "thr": 0.45,
+        "off": -0.52,
+        "vx": -0.38,
+        "phase": "descent"
+      },
+      {
+        "t": 17766,
+        "alt": 0,
+        "vs": 3.23,
+        "thr": 0.45,
+        "off": -0.53,
+        "vx": -0.38,
+        "phase": "landed"
+      }
+    ],
+    "offlineAge": {
+      "aged": 1797947727710,
+      "checksum": "d5e6898f"
+    },
+    "offlineReport": {
+      "before": {
+        "elapsedSec": 10804.209,
+        "creditedSec": 10804.209,
+        "capped": false,
+        "capHours": 8,
+        "cash": 34004720,
+        "science": 11047,
+        "rep": 5433,
+        "cashPerMin": 343348.2181818182,
+        "sciencePerMin": 111.54545454545455,
+        "repPerMin": 54.86363636363636,
+        "doubled": false,
+        "at": 1797958531920
+      },
+      "after": {
+        "doubledCash": 68009440,
+        "credited": true
+      }
+    },
+    "finalHomeSnapshot": {
+      "state": {
+        "cash": 70204283,
+        "science": 35501,
+        "reputation": 14037,
+        "stage": 9,
+        "activeRocket": "T3",
+        "gameTimeSec": 87.5,
+        "facilities": {
+          "pad1": {
+            "built": true,
+            "tracks": {
+              "speed": 0,
+              "quality": 0,
+              "capacity": 0
+            }
+          },
+          "factory": {
+            "built": true,
+            "tracks": {
+              "speed": 1,
+              "quality": 1,
+              "capacity": 1
+            }
+          },
+          "transport": {
+            "built": true,
+            "tracks": {
+              "speed": 0,
+              "capacity": 0,
+              "maintenance": 0
+            }
+          },
+          "vab": {
+            "built": true,
+            "tracks": {
+              "efficiency": 0,
+              "concurrency": 0,
+              "calibration": 0
+            }
+          },
+          "cryo": {
+            "built": true,
+            "tracks": {
+              "speed": 0,
+              "purity": 0,
+              "tank": 0
+            }
+          },
+          "asds": {
+            "built": true,
+            "tracks": {
+              "recovery": 0,
+              "quality": 0,
+              "capacity": 0
+            }
+          },
+          "pad2_deep": {
+            "built": true,
+            "tracks": {
+              "speed": 0,
+              "precision": 0,
+              "capacity": 0
+            }
+          }
+        },
+        "rockets": {
+          "T1": {
+            "unlocked": true,
+            "subsystems": {
+              "engine": 0,
+              "airframe": 0,
+              "avionics": 0
+            }
+          },
+          "T2": {
+            "unlocked": true,
+            "subsystems": {
+              "engine": 0,
+              "airframe": 0,
+              "avionics": 0
+            }
+          },
+          "T3": {
+            "unlocked": true,
+            "subsystems": {
+              "engine": 0,
+              "airframe": 0,
+              "avionics": 0
+            }
+          },
+          "T4": {
+            "unlocked": true,
+            "subsystems": {
+              "engine": 0,
+              "airframe": 0,
+              "avionics": 0
+            }
+          },
+          "T5": {
+            "unlocked": true,
+            "subsystems": {
+              "engine": 0,
+              "airframe": 0,
+              "avionics": 0
+            }
+          },
+          "T6": {
+            "unlocked": false,
+            "subsystems": {
+              "engine": 0,
+              "airframe": 0,
+              "avionics": 0
+            }
+          },
+          "T7": {
+            "unlocked": false,
+            "subsystems": {
+              "engine": 0,
+              "airframe": 0,
+              "avionics": 0
+            }
+          },
+          "T8": {
+            "unlocked": false,
+            "subsystems": {
+              "engine": 0,
+              "airframe": 0,
+              "avionics": 0
+            }
+          }
+        },
+        "tech": [
+          "solid_boost",
+          "rp1_lox_cycle",
+          "methalox_regen",
+          "alloy_airframe",
+          "grid_fins"
+        ],
+        "crew": {
+          "lin_zhiyuan": {
+            "recruited": true,
+            "level": 2,
+            "assignedSlot": "launch"
+          },
+          "su_xinghe": {
+            "recruited": false,
+            "level": 1,
+            "assignedSlot": null
+          },
+          "gu_qinglan": {
+            "recruited": false,
+            "level": 1,
+            "assignedSlot": null
+          },
+          "chen_qingyu": {
+            "recruited": false,
+            "level": 1,
+            "assignedSlot": null
+          },
+          "ye_lan": {
+            "recruited": false,
+            "level": 1,
+            "assignedSlot": null
+          },
+          "fang_wei": {
+            "recruited": false,
+            "level": 1,
+            "assignedSlot": null
+          },
+          "zhou_zhu": {
+            "recruited": false,
+            "level": 1,
+            "assignedSlot": null
+          },
+          "qin_lan": {
+            "recruited": false,
+            "level": 1,
+            "assignedSlot": null
+          },
+          "wei_tong": {
+            "recruited": false,
+            "level": 1,
+            "assignedSlot": null
+          },
+          "shen_xing": {
+            "recruited": false,
+            "level": 1,
+            "assignedSlot": null
+          },
+          "lei_dong": {
+            "recruited": false,
+            "level": 1,
+            "assignedSlot": null
+          },
+          "bai_yu": {
+            "recruited": false,
+            "level": 1,
+            "assignedSlot": null
+          }
+        },
+        "station": {
+          "core": {
+            "built": true,
+            "level": 1
+          },
+          "solar": {
+            "built": true,
+            "level": 1
+          },
+          "lab": {
+            "built": false,
+            "level": 0
+          },
+          "refuel": {
+            "built": false,
+            "level": 0
+          },
+          "obs": {
+            "built": false,
+            "level": 0
+          },
+          "ttcd": {
+            "built": false,
+            "level": 0
+          }
+        },
+        "expeditions": {
+          "leo_constellation": {
+            "tons": 0,
+            "segmentsBuilt": 0,
+            "completed": false
+          },
+          "geo_relay": {
+            "tons": 0,
+            "segmentsBuilt": 0,
+            "completed": false
+          },
+          "lunar_base": {
+            "tons": 0,
+            "segmentsBuilt": 0,
+            "completed": false
+          },
+          "mars_outpost": {
+            "tons": 0,
+            "segmentsBuilt": 0,
+            "completed": false
+          },
+          "europa_station": {
+            "tons": 0,
+            "segmentsBuilt": 0,
+            "completed": false
+          }
+        },
+        "contracts": [
+          {
+            "id": "ctr-4",
+            "templateId": "sounding_calibration",
+            "title": "亚轨道探空标定",
+            "client": "天穹气象局",
+            "grade": "D",
+            "desc": "发射探空火箭采集 0–80 km 大气温度、气压与风场剖面。",
+            "tag": "suborbital",
+            "minTier": 1,
+            "minPayloadTons": 0,
+            "count": 1,
+            "progress": 1,
+            "rewardCash": 200,
+            "rewardScience": 1,
+            "rewardRep": 1,
+            "urgent": false,
+            "timeLimitSec": 0,
+            "expiresAt": null,
+            "status": "completed"
+          },
+          {
+            "id": "ctr-2",
+            "templateId": "weather_sounding",
+            "title": "高空风场探测",
+            "client": "极光气象台",
+            "grade": "D",
+            "desc": "连续两次探空飞行，建立高空急流风切变模型。",
+            "tag": "suborbital",
+            "minTier": 1,
+            "minPayloadTons": 0,
+            "count": 2,
+            "progress": 2,
+            "rewardCash": 748,
+            "rewardScience": 2,
+            "rewardRep": 2,
+            "urgent": true,
+            "timeLimitSec": 240,
+            "expiresAt": 240,
+            "status": "completed"
+          },
+          {
+            "id": "ctr-3",
+            "templateId": "microgravity_sounding",
+            "title": "微重力探空试验",
+            "client": "星海大学航天学院",
+            "grade": "D",
+            "desc": "在亚轨道微重力窗口验证新型合金凝固实验舱。",
+            "tag": "suborbital",
+            "minTier": 1,
+            "minPayloadTons": 0,
+            "count": 1,
+            "progress": 1,
+            "rewardCash": 240,
+            "rewardScience": 1,
+            "rewardRep": 1,
+            "urgent": false,
+            "timeLimitSec": 0,
+            "expiresAt": null,
+            "status": "completed"
+          }
+        ],
+        "pipeline": {
+          "partsBuffer": 1,
+          "factoryProgress": 0.07907820000003574,
+          "transportBuffer": 15.591059999999553,
+          "transportProgress": 0.49669999999999526,
+          "transportInTransit": 0,
+          "vabProgress": 2.7254400000005115,
+          "assembledKits": {
+            "T1": 1,
+            "T2": 0,
+            "T3": 0,
+            "T4": 0,
+            "T5": 0,
+            "T6": 0,
+            "T7": 0,
+            "T8": 0
+          },
+          "propellant": 59.41339999999957,
+          "pads": {
+            "pad1": {
+              "rocketOnPad": true,
+              "rocketId": "T3",
+              "buildParts": 0,
+              "fuelLoaded": 7.102500000000001,
+              "prepProgress": 0.5966100000000005,
+              "cooldown": 0,
+              "holdSec": 0,
+              "launchQueued": false
+            },
+            "pad2": {
+              "rocketOnPad": false,
+              "rocketId": null,
+              "buildParts": 0,
+              "fuelLoaded": 0,
+              "prepProgress": 0,
+              "cooldown": 0,
+              "holdSec": 0,
+              "launchQueued": false
+            }
+          },
+          "refurbQueue": [],
+          "refurbStock": 1,
+          "manualWorkshopProgress": 0.7719000000000031,
+          "contractProgressCarry": 0
+        },
+        "autoLaunch": false,
+        "tutorialDone": true,
+        "pendingOffline": null,
+        "medals": 0,
+        "era": 1,
+        "flags": {
+          "firstFactoryBuilt": true,
+          "manualRecoveries": 1,
+          "challengesWon": 2,
+          "bestFlightAltitudeKm": 500,
+          "bestLandingGrade": "S"
+        },
+        "lastLaunch": {
+          "rocketId": "T1",
+          "revenue": 5978,
+          "cost": 16,
+          "netCash": 5962,
+          "science": 10,
+          "rep": 10,
+          "reused": false,
+          "reuseDiscount": 0,
+          "recovered": false,
+          "manual": false,
+          "pad": "pad1",
+          "at": 40.66699999999968,
+          "contractsAdvanced": 2,
+          "expeditionTons": 0
+        }
+      },
+      "hits": [
+        "scene:pad1",
+        "home:tap",
+        "home:auto",
+        "quick:hangar",
+        "quick:missions",
+        "quick:orbit",
+        "open:settings",
+        "tab:home",
+        "tab:hangar",
+        "tab:missions",
+        "tab:orbit",
+        "tab:supplies"
+      ]
+    },
+    "prestige": {
+      "eraBefore": 1,
+      "eraAfter": 2,
+      "medalsBefore": 0,
+      "medalsAfter": 9,
+      "techBefore": 5,
+      "techAfter": 5,
+      "crewBefore": 1,
+      "crewAfter": 1
+    },
+    "elapsedSec": 127.3,
+    "final": {
+      "era": 2,
+      "medals": 9,
+      "stage": 1
+    }
+  },
+  "consoleErrors": [],
+  "notes": [
+    "浏览器：Playwright Chromium headless；页面地址带 ?wechatSim=1（模拟 iPhone 15 灵动岛 + 微信胶囊安全区）。",
+    "所有按钮/页签/节流阀均使用真实鼠标坐标点击；列表使用真实拖动与惯性滚动定位。",
+    "经济默认 TESTING_ECONOMY ×10 / ÷10；后期内容使用 QA 注资压缩等待，不代表正式经济难度。"
+  ],
+  "runtimeErrors": [],
+  "finishedAt": "2026-12-22T16:55:48.279Z",
+  "passed": 73,
+  "failedCount": 0,
+  "ok": true
+}
