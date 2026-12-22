@@ -17,7 +17,7 @@ const result = await build({
   outfile: path.join(outDir, 'game.js'),
   format: 'cjs',
   platform: 'neutral',
-  target: ['es2019'],
+  target: ['es2022'],
   mainFields: ['main'],
   conditions: ['default'],
   minify,

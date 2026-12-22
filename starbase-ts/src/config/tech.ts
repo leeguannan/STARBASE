@@ -250,12 +250,12 @@ export const TECHS: TechDef[] = [
     name: '深空能源微阵',
     branch: 'deepspace',
     tier: 5,
-    desc: '兆瓦级空间核电源与深空激光通信阵列，放大空间站产出、科研与星海勋章收益。',
-    effectText: '空间站收入 +25% · 科研 +15% · 深空收益 +20% · 勋章 +20%',
+    desc: '兆瓦级空间核电源与深空激光通信阵列，放大空间站产出、科研与星海勋章收益，并将离线结算上限再扩展 8 小时。',
+    effectText: '站收+25% · 科研+15% · 深空+20% · 离线上限+8h · 勋章+20%',
     costCash: 50000000,
     costScience: 36000,
     requires: ['mars_supply_line'],
-    effects: { stationIncome: 0.25, scienceGain: 0.15, deepSpaceRevenue: 0.2, prestigeGain: 0.2 },
+    effects: { stationIncome: 0.25, scienceGain: 0.15, deepSpaceRevenue: 0.2, prestigeGain: 0.2, offlineCapHours: 8 },
   },
 ];
 

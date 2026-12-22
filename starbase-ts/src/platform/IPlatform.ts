@@ -56,6 +56,14 @@ export interface PlatformCallbacks {
   onHide?: () => void;
 }
 
+/** 平台无关的指针输入；坐标为 1080 逻辑宽坐标系。 */
+export interface PointerInput {
+  type: 'down' | 'move' | 'up' | 'cancel';
+  x: number;
+  y: number;
+  pointerType?: 'mouse' | 'touch' | 'pen' | 'unknown';
+}
+
 export interface IPlatform {
   readonly kind: PlatformKind;
   readonly canvas: {
@@ -77,6 +85,8 @@ export interface IPlatform {
   raf(cb: (t: number) => void): number;
   caf(id: number): void;
   now(): number;
+  /** 绑定画布/触摸输入，App 不直接接触 DOM 或 wx.Touch。 */
+  onPointer(cb: (ev: PointerInput) => void): void;
   /** 仅 Web 模拟用：标记灵动岛/胶囊覆盖层由 UI 绘制 */
   readonly showWeChatChrome: boolean;
 }

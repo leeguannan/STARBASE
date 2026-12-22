@@ -2,6 +2,7 @@ import type {
   AudioBackend,
   HapticLevel,
   IPlatform,
+  PointerInput,
   SafeAreaInfo,
   ViewportInfo,
 } from './IPlatform';
@@ -13,6 +14,8 @@ const BASE_SFX_VOLUME = 0.62;
 interface WebAudioState {
   bgm: HTMLAudioElement | null;
   bgmTrack: string;
+  /** 最近一次请求的曲目：即使当时被设置静音，也要记住以便重新开启时直接续播。 */
+  desiredBgm: string;
   bgmEnabled: boolean;
   sfxEnabled: boolean;
   unlocked: boolean;
@@ -26,6 +29,7 @@ class WebAudioBackend implements AudioBackend {
   private state: WebAudioState = {
     bgm: null,
     bgmTrack: '',
+    desiredBgm: '',
     bgmEnabled: true,
     sfxEnabled: true,
     unlocked: false,
@@ -72,6 +76,7 @@ class WebAudioBackend implements AudioBackend {
   }
 
   playBgm(track: string): void {
+    this.state.desiredBgm = track;
     if (!this.state.bgmEnabled) return;
     if (!this.state.unlocked) {
       this.state.pendingBgm = track;
@@ -111,11 +116,14 @@ class WebAudioBackend implements AudioBackend {
   resumeBgm(): void {
     if (!this.state.bgmEnabled) return;
     if (!this.state.unlocked) {
-      if (this.state.bgmTrack) this.state.pendingBgm = this.state.bgmTrack;
+      const wanted = this.state.desiredBgm || this.state.bgmTrack;
+      if (wanted) this.state.pendingBgm = wanted;
       return;
     }
     try {
-      const audio = this.ensureBgm(this.state.bgmTrack || 'bgm');
+      const wanted = this.state.desiredBgm || this.state.bgmTrack;
+      if (!wanted) return;
+      const audio = this.ensureBgm(wanted);
       const p = audio.play();
       if (p && typeof p.catch === 'function') p.catch(() => undefined);
     } catch {
@@ -157,10 +165,11 @@ class WebAudioBackend implements AudioBackend {
     this.state.bgmEnabled = enabled;
     if (!enabled) {
       this.pauseBgm();
-    } else if (!this.state.bgm) {
-      this.playBgm(this.state.bgmTrack || 'bgm');
-    } else {
+    } else if (this.state.bgm && this.state.bgmTrack === (this.state.desiredBgm || this.state.bgmTrack)) {
       this.resumeBgm();
+    } else {
+      const wanted = this.state.desiredBgm || this.state.bgmTrack;
+      if (wanted) this.playBgm(wanted);
     }
   }
 
@@ -271,6 +280,27 @@ export class WebPlatform implements IPlatform {
       };
     }
     this.resizeCbs.forEach((cb) => cb());
+  }
+
+  onPointer(cb: (ev: PointerInput) => void): void {
+    const map = (e: PointerEvent): PointerInput => {
+      const rect = this.canvas.getBoundingClientRect();
+      const sx = rect.width > 0 ? 1080 / rect.width : 1;
+      const sy = rect.height > 0 ? this.safe.logicalHeight / rect.height : 1;
+      const typeMap: Record<string, PointerInput['type']> = {
+        pointerdown: 'down', pointermove: 'move', pointerup: 'up', pointercancel: 'cancel',
+      };
+      return {
+        type: typeMap[e.type] ?? 'move',
+        x: (e.clientX - rect.left) * sx,
+        y: (e.clientY - rect.top) * sy,
+        pointerType: e.pointerType === 'touch' || e.pointerType === 'pen' ? e.pointerType : 'mouse',
+      };
+    };
+    this.canvas.addEventListener('pointerdown', (e) => cb(map(e)));
+    this.canvas.addEventListener('pointermove', (e) => cb(map(e)));
+    this.canvas.addEventListener('pointerup', (e) => cb(map(e)));
+    this.canvas.addEventListener('pointercancel', (e) => cb(map(e)));
   }
 
   storageGet(key: string): string | null {

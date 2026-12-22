@@ -16,7 +16,7 @@ const result = await build({
   outfile: path.join(outDir, 'app.js'),
   format: 'esm',
   platform: 'browser',
-  target: ['es2020', 'safari14'],
+  target: ['es2022'],
   minify,
   sourcemap: false,
   legalComments: 'none',

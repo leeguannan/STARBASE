@@ -2,6 +2,7 @@ import type {
   AudioBackend,
   HapticLevel,
   IPlatform,
+  PointerInput,
   SafeAreaInfo,
   ViewportInfo,
 } from './IPlatform';
@@ -16,6 +17,8 @@ const SFX_POOL_SIZE = 3;
 class WeChatAudioBackend implements AudioBackend {
   private bgm: any = null;
   private bgmTrack = '';
+  /** 最近一次请求的曲目，设置页重新开启 BGM 时可恢复播放。 */
+  private desiredBgm = '';
   private bgmEnabled = true;
   private sfxEnabled = true;
   private playing = false;
@@ -74,6 +77,7 @@ class WeChatAudioBackend implements AudioBackend {
   }
 
   playBgm(track: string): void {
+    this.desiredBgm = track;
     if (!this.bgmEnabled) return;
     const ctx = this.ensureBgm(track);
     if (!ctx) return;
@@ -155,8 +159,11 @@ class WeChatAudioBackend implements AudioBackend {
     this.bgmEnabled = enabled;
     if (!enabled) {
       this.pauseBgm();
-    } else if (this.bgm && this.bgmTrack) {
+    } else if (this.bgm && this.bgmTrack === (this.desiredBgm || this.bgmTrack)) {
       this.resumeBgm();
+    } else {
+      const wanted = this.desiredBgm || this.bgmTrack;
+      if (wanted) this.playBgm(wanted);
     }
   }
 
@@ -301,6 +308,28 @@ export class WeChatPlatform implements IPlatform {
       logicalHeight,
       logicalWidth: LOGICAL_WIDTH,
     };
+  }
+
+  onPointer(cb: (ev: PointerInput) => void): void {
+    const map = (e: any, type: PointerInput['type']): PointerInput => {
+      const t = (e && ((e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]))) || e || {};
+      const cx = Number(t.clientX ?? t.pageX ?? t.x ?? 0);
+      const cy = Number(t.clientY ?? t.pageY ?? t.y ?? 0);
+      return {
+        type,
+        x: (cx / Math.max(1, this.viewport.cssWidth)) * 1080,
+        y: (cy / Math.max(1, this.viewport.cssHeight)) * this.safe.logicalHeight,
+        pointerType: 'touch',
+      };
+    };
+    try {
+      if (typeof wx.onTouchStart === 'function') wx.onTouchStart((e: any) => cb(map(e, 'down')));
+      if (typeof wx.onTouchMove === 'function') wx.onTouchMove((e: any) => cb(map(e, 'move')));
+      if (typeof wx.onTouchEnd === 'function') wx.onTouchEnd((e: any) => cb(map(e, 'up')));
+      if (typeof wx.onTouchCancel === 'function') wx.onTouchCancel((e: any) => cb(map(e, 'cancel')));
+    } catch {
+      // 输入绑定失败不阻断启动
+    }
   }
 
   storageGet(key: string): string | null {
