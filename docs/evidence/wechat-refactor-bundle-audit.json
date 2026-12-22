@@ -1,25 +1,25 @@
 {
   "schemaVersion": 1,
   "tool": "tools/ci/audit_wechat_bundle.py",
-  "generatedAtUtc": "2026-12-22T11:45:58.591751+00:00",
+  "generatedAtUtc": "2026-12-22T12:53:06.615160+00:00",
   "exportRoot": "/private/tmp/starbase-wechat-export",
   "limits": {
     "firstPackageLimitBytes": 4194304,
     "totalPackageLimitBytes": 31457280
   },
   "summaries": {
-    "mainPackageBytes": 1503747,
-    "wasmCodeSubpackageBytes": 6757613,
-    "dataSubpackageBytes": 10425124,
-    "dataPayloadBytes": 10425124,
-    "totalPackageBytes": 18686484,
+    "mainPackageBytes": 1504108,
+    "wasmCodeSubpackageBytes": 6762138,
+    "dataSubpackageBytes": 10425348,
+    "dataPayloadBytes": 10425348,
+    "totalPackageBytes": 18691594,
     "categories": {
       "converterMetadata": 196,
-      "mainPackage": 1503747,
-      "ignoredDevelopment": 7991744,
-      "dataSubpackage": 10425124,
-      "wasmCodeSubpackage": 6757613,
-      "webglStaging": 66050865
+      "mainPackage": 1504108,
+      "ignoredDevelopment": 7965897,
+      "dataSubpackage": 10425348,
+      "wasmCodeSubpackage": 6762138,
+      "webglStaging": 65977877
     }
   },
   "checks": {
@@ -47,56 +47,56 @@
     {
       "item": "wasm",
       "source": "webgl/Build/webgl.wasm",
-      "rawBytes": 29743304,
-      "gzipBytes": 8995123,
-      "brotliBytes": 6612079,
-      "deployedBrotliBytes": 6757613,
-      "deployedPath": "minigame/wasmcode/d5206a6d0e9f8f88.wasm.br"
+      "rawBytes": 29688930,
+      "gzipBytes": 8975948,
+      "brotliBytes": 6592144,
+      "deployedBrotliBytes": 6762138,
+      "deployedPath": "minigame/wasmcode/ef588c4f7b2a322c.wasm.br"
     },
     {
       "item": "frameworkJs",
       "source": "webgl/Build/webgl.framework.js",
-      "rawBytes": 607275,
-      "gzipBytes": 123283,
-      "brotliBytes": 99989
+      "rawBytes": 607631,
+      "gzipBytes": 123304,
+      "brotliBytes": 100033
     },
     {
       "item": "data",
       "source": "webgl/Build/webgl.data",
-      "rawBytes": 10425124,
-      "gzipBytes": 6180590,
-      "brotliBytes": 5253521
+      "rawBytes": 10425348,
+      "gzipBytes": 6192152,
+      "brotliBytes": 5268697
     },
     {
       "item": "yooAssetVersion",
       "source": "webgl/StreamingAssets/yoo/Spaceport/Spaceport_v1.bytes",
       "rawBytes": 500,
-      "gzipBytes": 307,
-      "brotliBytes": 270
+      "gzipBytes": 305,
+      "brotliBytes": 275
     },
     {
       "item": "yooAssetBundle",
-      "source": "webgl/StreamingAssets/yoo/Spaceport/5547c73e0bfe9a6a1ece72ad5f6c4da9.bundle",
-      "rawBytes": 30528,
-      "gzipBytes": 8361,
-      "brotliBytes": 6892
+      "source": "webgl/StreamingAssets/yoo/Spaceport/1cfa635ef77affe390447951a131a024.bundle",
+      "rawBytes": 32432,
+      "gzipBytes": 8704,
+      "brotliBytes": 7200
     }
   ],
   "yooAsset": {
     "source": "Assets/StreamingAssets/yoo/Spaceport",
     "export": "webgl/StreamingAssets/yoo/Spaceport",
     "sourceFiles": {
-      "5547c73e0bfe9a6a1ece72ad5f6c4da9.bundle": {
-        "bytes": 30528,
-        "sha256": "908ccabb8cb7fb015e2a7bb3be7e33a97b9d040d5b7b320360299983ff759f88"
+      "1cfa635ef77affe390447951a131a024.bundle": {
+        "bytes": 32432,
+        "sha256": "c9d9812d7a9ce2747a6d739ec647dc8098fece555beccc472122d067e641a9b1"
       },
       "OutputCache": {
         "bytes": 4368,
-        "sha256": "f6c9cb90fb9b146bad413ea7461ab2e023199187a7dea055c951d49c46da948e"
+        "sha256": "3d6569a96c98849a5744e80b8109ed86963efd493e510e701ee4899c964af3dd"
       },
       "OutputCache.manifest": {
         "bytes": 158,
-        "sha256": "212c1b4e13b5ee96c6c5915f3a54cf00e31171e6b0a6dc5c73ff7eab857aa99a"
+        "sha256": "cf7927563b052808249248cb323e7c23e2999407151b98f8604f059e53ac4da0"
       },
       "Spaceport.version": {
         "bytes": 2,
@@ -104,29 +104,29 @@
       },
       "Spaceport_v1.bytes": {
         "bytes": 500,
-        "sha256": "e140c15b312ec0bb8cc951aa792cd9f393382fc858d4346603df72b3586c45a6"
+        "sha256": "bbd2069ade2ab2f861b1f68c8b42a8182f55ad33877305c145c2ce25d9139b1d"
       },
       "Spaceport_v1.hash": {
         "bytes": 8,
-        "sha256": "ea310ecd6bd7d211fd63a5dacb07fe92fa3175cd050ba6a8b439fdff6eb79b8c"
+        "sha256": "a066ad7728dd93541596e3efdb557975eaca11e96ec27a0dc6da43cb15b0866b"
       },
       "Spaceport_v1.report": {
         "bytes": 6581,
-        "sha256": "98680250ef12907bfcd4dc630bc72d7dec0552ead3e95b9adf922a283841fde7"
+        "sha256": "929e7e310b5d18cc8906e4f4544460b8fcf99995295b4e81f337350c873e272f"
       }
     },
     "exportFiles": {
-      "5547c73e0bfe9a6a1ece72ad5f6c4da9.bundle": {
-        "bytes": 30528,
-        "sha256": "908ccabb8cb7fb015e2a7bb3be7e33a97b9d040d5b7b320360299983ff759f88"
+      "1cfa635ef77affe390447951a131a024.bundle": {
+        "bytes": 32432,
+        "sha256": "c9d9812d7a9ce2747a6d739ec647dc8098fece555beccc472122d067e641a9b1"
       },
       "OutputCache": {
         "bytes": 4368,
-        "sha256": "f6c9cb90fb9b146bad413ea7461ab2e023199187a7dea055c951d49c46da948e"
+        "sha256": "3d6569a96c98849a5744e80b8109ed86963efd493e510e701ee4899c964af3dd"
       },
       "OutputCache.manifest": {
         "bytes": 158,
-        "sha256": "212c1b4e13b5ee96c6c5915f3a54cf00e31171e6b0a6dc5c73ff7eab857aa99a"
+        "sha256": "cf7927563b052808249248cb323e7c23e2999407151b98f8604f059e53ac4da0"
       },
       "Spaceport.version": {
         "bytes": 2,
@@ -134,15 +134,15 @@
       },
       "Spaceport_v1.bytes": {
         "bytes": 500,
-        "sha256": "e140c15b312ec0bb8cc951aa792cd9f393382fc858d4346603df72b3586c45a6"
+        "sha256": "bbd2069ade2ab2f861b1f68c8b42a8182f55ad33877305c145c2ce25d9139b1d"
       },
       "Spaceport_v1.hash": {
         "bytes": 8,
-        "sha256": "ea310ecd6bd7d211fd63a5dacb07fe92fa3175cd050ba6a8b439fdff6eb79b8c"
+        "sha256": "a066ad7728dd93541596e3efdb557975eaca11e96ec27a0dc6da43cb15b0866b"
       },
       "Spaceport_v1.report": {
         "bytes": 6581,
-        "sha256": "98680250ef12907bfcd4dc630bc72d7dec0552ead3e95b9adf922a283841fde7"
+        "sha256": "929e7e310b5d18cc8906e4f4544460b8fcf99995295b4e81f337350c873e272f"
       }
     },
     "mismatches": []
@@ -188,8 +188,8 @@
       }
     },
     "minigame/project.config.json": {
-      "bytes": 1636,
-      "sha256": "6637a0bf0d3c871ae8f31326a6c6265fcd74dea79cfb03b8774b6daeeddd6fbe",
+      "bytes": 1641,
+      "sha256": "163c4acde9b406ec90cdff371914054bb5031370f2cf77609d2d85537d77c14c",
       "json": {
         "description": "项目配置文件",
         "setting": {
@@ -229,7 +229,7 @@
         "compileType": "game",
         "libVersion": "latest",
         "appid": "wxd0a7f1598f38eeaf",
-        "projectname": "",
+        "projectname": "webgl",
         "simulatorType": "wechat",
         "simulatorPluginLibVersion": {},
         "packOptions": {
@@ -270,7 +270,7 @@
     },
     "minigame/wx-game-kit/config.json": {
       "bytes": 3184,
-      "sha256": "cab81cecc5767b3c76c7da42d1a063e36c99b04613b23575dabfbd66a2875547",
+      "sha256": "0189987dbdbcd058c2db2febde1333ac46fb2ddf287cc6287d0d112357d08064",
       "json": {
         "project": {
           "app": {
@@ -286,14 +286,14 @@
         "feature": {},
         "launch": {
           "code": {
-            "fileMD5": "d5206a6d0e9f8f88",
+            "fileMD5": "ef588c4f7b2a322c",
             "useWasmCodeSplit": false
           },
           "data": {
             "loadFromSubpackage": true,
-            "fileMD5": "6f8621c582527621",
-            "fileSize": 10425124,
-            "optFileSize": 10425124,
+            "fileMD5": "a12366c4b3831a3c",
+            "fileSize": 10425348,
+            "optFileSize": 10425348,
             "isCompressed": false,
             "subPrefix": ""
           }
@@ -453,8 +453,8 @@
     },
     {
       "path": "minigame/framework.js",
-      "bytes": 602722,
-      "sha256": "d16b0a9041bf2607781d7d8352fd7a2886d19ef0046fba06d86ad2c9110ec34e",
+      "bytes": 603078,
+      "sha256": "e38717fedfe16938d7188391543dd092c6e518e88eebe6a6fefeb6de54ff0137",
       "category": "mainPackage"
     },
     {
@@ -477,8 +477,8 @@
     },
     {
       "path": "minigame/project.config.json",
-      "bytes": 1636,
-      "sha256": "6637a0bf0d3c871ae8f31326a6c6265fcd74dea79cfb03b8774b6daeeddd6fbe",
+      "bytes": 1641,
+      "sha256": "163c4acde9b406ec90cdff371914054bb5031370f2cf77609d2d85537d77c14c",
       "category": "mainPackage"
     },
     {
@@ -501,20 +501,20 @@
     },
     {
       "path": "minigame/webgl.wasm.symbols.unityweb",
-      "bytes": 6749587,
-      "sha256": "ef1229cc6581fcb99cf25e7d32763ab4821f1d92838bb9f13ab8a61c49754c8c",
+      "bytes": 6726117,
+      "sha256": "fb7b029a227a6890a2814218874bdf273d11f53e60b670213454a0a081014ed9",
       "category": "ignoredDevelopment"
     },
     {
       "path": "minigame/webgl.wasm.symbols.unityweb.br",
-      "bytes": 1242157,
-      "sha256": "0de72b9f64cbb28e8bf16409b9db9f654c66a3c90b0eb8e8b841207a316cdafa",
+      "bytes": 1239780,
+      "sha256": "080093f62468e0d3aedb28c58057ce219f90822331b8775db0883abf36ed6af7",
       "category": "ignoredDevelopment"
     },
     {
-      "path": "minigame/data-package/6f8621c582527621.data.bin",
-      "bytes": 10425124,
-      "sha256": "276dac7b2a4147afb47c974d033b7e687ecd5bf9bda91426cbd2a4d4d87bd68b",
+      "path": "minigame/data-package/a12366c4b3831a3c.data.bin",
+      "bytes": 10425348,
+      "sha256": "1eb93cc1352559df1d675c32245681c7d9209dfe2bbfc52443385363a5875db3",
       "category": "dataSubpackage"
     },
     {
@@ -830,9 +830,9 @@
       "category": "mainPackage"
     },
     {
-      "path": "minigame/wasmcode/d5206a6d0e9f8f88.wasm.br",
-      "bytes": 6757613,
-      "sha256": "150df0cda3b5e1d9d5a011220b4cd8b5a343b84fa903d47d961c545b8b9c91f4",
+      "path": "minigame/wasmcode/ef588c4f7b2a322c.wasm.br",
+      "bytes": 6762138,
+      "sha256": "6625508c773c0ff73e570892ed9ff1636be8cc841180bbda9d79a15ec1e4ee32",
       "category": "wasmCodeSubpackage"
     },
     {
@@ -856,7 +856,7 @@
     {
       "path": "minigame/wx-game-kit/config.json",
       "bytes": 3184,
-      "sha256": "cab81cecc5767b3c76c7da42d1a063e36c99b04613b23575dabfbd66a2875547",
+      "sha256": "0189987dbdbcd058c2db2febde1333ac46fb2ddf287cc6287d0d112357d08064",
       "category": "mainPackage"
     },
     {
@@ -1256,15 +1256,15 @@
       "category": "mainPackage"
     },
     {
-      "path": "webgl/6f8621c582527621.data.bin",
-      "bytes": 10425124,
-      "sha256": "276dac7b2a4147afb47c974d033b7e687ecd5bf9bda91426cbd2a4d4d87bd68b",
+      "path": "webgl/a12366c4b3831a3c.data.bin",
+      "bytes": 10425348,
+      "sha256": "1eb93cc1352559df1d675c32245681c7d9209dfe2bbfc52443385363a5875db3",
       "category": "webglStaging"
     },
     {
-      "path": "webgl/d5206a6d0e9f8f88.wasm.br",
-      "bytes": 6757613,
-      "sha256": "150df0cda3b5e1d9d5a011220b4cd8b5a343b84fa903d47d961c545b8b9c91f4",
+      "path": "webgl/ef588c4f7b2a322c.wasm.br",
+      "bytes": 6762138,
+      "sha256": "6625508c773c0ff73e570892ed9ff1636be8cc841180bbda9d79a15ec1e4ee32",
       "category": "webglStaging"
     },
     {
@@ -1275,20 +1275,20 @@
     },
     {
       "path": "webgl/webgl.wasm.symbols.unityweb.br",
-      "bytes": 1242157,
-      "sha256": "0de72b9f64cbb28e8bf16409b9db9f654c66a3c90b0eb8e8b841207a316cdafa",
+      "bytes": 1239780,
+      "sha256": "080093f62468e0d3aedb28c58057ce219f90822331b8775db0883abf36ed6af7",
       "category": "webglStaging"
     },
     {
       "path": "webgl/Build/webgl.data",
-      "bytes": 10425124,
-      "sha256": "276dac7b2a4147afb47c974d033b7e687ecd5bf9bda91426cbd2a4d4d87bd68b",
+      "bytes": 10425348,
+      "sha256": "1eb93cc1352559df1d675c32245681c7d9209dfe2bbfc52443385363a5875db3",
       "category": "webglStaging"
     },
     {
       "path": "webgl/Build/webgl.framework.js",
-      "bytes": 607275,
-      "sha256": "113078c21954a927d0028b05e55589ed3382615ac5d509c90a238e506580068b",
+      "bytes": 607631,
+      "sha256": "d059e31fe56d01ceeee129b8e8100b7bc69d322355f22568ec376b61413e5085",
       "category": "webglStaging"
     },
     {
@@ -1299,32 +1299,32 @@
     },
     {
       "path": "webgl/Build/webgl.symbols.json",
-      "bytes": 6749587,
-      "sha256": "ef1229cc6581fcb99cf25e7d32763ab4821f1d92838bb9f13ab8a61c49754c8c",
+      "bytes": 6726117,
+      "sha256": "fb7b029a227a6890a2814218874bdf273d11f53e60b670213454a0a081014ed9",
       "category": "webglStaging"
     },
     {
       "path": "webgl/Build/webgl.wasm",
-      "bytes": 29743304,
-      "sha256": "0316246d7d3dcbc55b2d68ee0c1e1b60f094ec7f805aac35226a7b4b19cb8ed7",
+      "bytes": 29688930,
+      "sha256": "781366fb59b79b0718a0fb9ccf286bf20ce62016369dc447ef9049ad5529fee7",
       "category": "webglStaging"
     },
     {
-      "path": "webgl/StreamingAssets/yoo/Spaceport/5547c73e0bfe9a6a1ece72ad5f6c4da9.bundle",
-      "bytes": 30528,
-      "sha256": "908ccabb8cb7fb015e2a7bb3be7e33a97b9d040d5b7b320360299983ff759f88",
+      "path": "webgl/StreamingAssets/yoo/Spaceport/1cfa635ef77affe390447951a131a024.bundle",
+      "bytes": 32432,
+      "sha256": "c9d9812d7a9ce2747a6d739ec647dc8098fece555beccc472122d067e641a9b1",
       "category": "webglStaging"
     },
     {
       "path": "webgl/StreamingAssets/yoo/Spaceport/OutputCache",
       "bytes": 4368,
-      "sha256": "f6c9cb90fb9b146bad413ea7461ab2e023199187a7dea055c951d49c46da948e",
+      "sha256": "3d6569a96c98849a5744e80b8109ed86963efd493e510e701ee4899c964af3dd",
       "category": "webglStaging"
     },
     {
       "path": "webgl/StreamingAssets/yoo/Spaceport/OutputCache.manifest",
       "bytes": 158,
-      "sha256": "212c1b4e13b5ee96c6c5915f3a54cf00e31171e6b0a6dc5c73ff7eab857aa99a",
+      "sha256": "cf7927563b052808249248cb323e7c23e2999407151b98f8604f059e53ac4da0",
       "category": "webglStaging"
     },
     {
@@ -1336,19 +1336,19 @@
     {
       "path": "webgl/StreamingAssets/yoo/Spaceport/Spaceport_v1.bytes",
       "bytes": 500,
-      "sha256": "e140c15b312ec0bb8cc951aa792cd9f393382fc858d4346603df72b3586c45a6",
+      "sha256": "bbd2069ade2ab2f861b1f68c8b42a8182f55ad33877305c145c2ce25d9139b1d",
       "category": "webglStaging"
     },
     {
       "path": "webgl/StreamingAssets/yoo/Spaceport/Spaceport_v1.hash",
       "bytes": 8,
-      "sha256": "ea310ecd6bd7d211fd63a5dacb07fe92fa3175cd050ba6a8b439fdff6eb79b8c",
+      "sha256": "a066ad7728dd93541596e3efdb557975eaca11e96ec27a0dc6da43cb15b0866b",
       "category": "webglStaging"
     },
     {
       "path": "webgl/StreamingAssets/yoo/Spaceport/Spaceport_v1.report",
       "bytes": 6581,
-      "sha256": "98680250ef12907bfcd4dc630bc72d7dec0552ead3e95b9adf922a283841fde7",
+      "sha256": "929e7e310b5d18cc8906e4f4544460b8fcf99995295b4e81f337350c873e272f",
       "category": "webglStaging"
     },
     {

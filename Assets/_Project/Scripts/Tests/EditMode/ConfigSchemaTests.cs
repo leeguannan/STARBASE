@@ -242,7 +242,7 @@ namespace Starbase.Tests.EditMode
             double[] science = { 25, 80, 50, 1200 };
 
             Assert.That(table.SchemaVersion, Is.EqualTo(1));
-            Assert.That(table.Contracts.Count, Is.EqualTo(4));
+            Assert.That(table.Contracts.Count, Is.EqualTo(7));
             for (int i = 0; i < ids.Length; i++)
             {
                 ContractConfig c = table.Contracts[i];
@@ -260,6 +260,15 @@ namespace Starbase.Tests.EditMode
                 Assert.That(c.RewardFunds.Format(), Is.EqualTo(funds[i]));
                 Assert.That(c.RewardReputation, Is.EqualTo(reputation[i]));
                 Assert.That(c.RewardScience, Is.EqualTo(science[i]));
+            }
+            for (int i = 4; i < table.Contracts.Count; i++)
+            {
+                ContractConfig starter = table.Contracts[i];
+                Assert.That(starter.IntroductoryOffer, Is.True);
+                Assert.That(starter.UnlockMilestoneId, Is.Empty);
+                Assert.That(starter.RequiredRocketTier, Is.EqualTo(1));
+                Assert.That(starter.RequiredLaunchCount, Is.GreaterThan(0));
+                Assert.That(starter.TimeLimitSec, Is.GreaterThan(0.0));
             }
         }
 
@@ -354,7 +363,8 @@ namespace Starbase.Tests.EditMode
 
             foreach (ContractConfig contract in contracts.Contracts)
             {
-                Assert.That(milestoneIds.Contains(contract.UnlockMilestoneId), Is.True, contract.Id);
+                if (contract.IntroductoryOffer) { Assert.That(contract.UnlockMilestoneId, Is.Empty, contract.Id); }
+                else { Assert.That(milestoneIds.Contains(contract.UnlockMilestoneId), Is.True, contract.Id); }
                 Assert.That(rocketByTier.ContainsKey(contract.RequiredRocketTier), Is.True, contract.Id);
                 if (contract.RequiresCrew)
                 {

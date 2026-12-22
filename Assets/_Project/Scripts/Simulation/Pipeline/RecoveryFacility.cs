@@ -196,13 +196,14 @@ namespace Starbase.Simulation.Pipeline
                 science = _rules.SalvageScience;
             }
 
-            Economy.Credit(reward);
+            BigDouble creditedReward = Economy.IncomeCash(reward);
+            Economy.CreditAlreadyAdjusted(creditedReward);
             double creditedScience = Economy.ScienceRewardValue(science);
-            Economy.CreditScience(science);
+            Economy.CreditAlreadyAdjustedScience(creditedScience);
             Action<BoosterRecoveredEventArgs> handler = OnBoosterRecovered;
             if (handler != null)
             {
-                handler(new BoosterRecoveredEventArgs(booster, outcome, reward, creditedScience, completedAt));
+                handler(new BoosterRecoveredEventArgs(booster, outcome, creditedReward, creditedScience, completedAt));
             }
         }
 

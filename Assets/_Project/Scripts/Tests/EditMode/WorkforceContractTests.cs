@@ -35,10 +35,13 @@ namespace Starbase.Tests.EditMode
         }
 
         [Test]
-        public void Config_LoadsFourSpecialistsAndFourContractCategories_WithExternalBoardRules()
+        public void Config_LoadsFourSpecialistsAndMatureContractCategories_WithIntroductoryOffers()
         {
             Assert.That(PipelineTestBed.Astronauts.Astronauts.Count, Is.EqualTo(4));
-            Assert.That(PipelineTestBed.Contracts.Contracts.Count, Is.EqualTo(4));
+            Assert.That(PipelineTestBed.Contracts.Contracts.Count, Is.EqualTo(7));
+            Assert.That(PipelineTestBed.Contracts.Contracts[4].Id, Is.EqualTo("contract_starter_flight_test"));
+            Assert.That(PipelineTestBed.Contracts.Contracts[4].IntroductoryOffer, Is.True);
+            Assert.That(PipelineTestBed.Contracts.Contracts[0].IntroductoryOffer, Is.False);
             Assert.That(PipelineTestBed.Rules.CrewProgram.MaxAssignedSlots, Is.EqualTo(3));
             Assert.That(PipelineTestBed.Rules.ContractBoard.ActiveSlots, Is.EqualTo(3));
             Assert.That(PipelineTestBed.Rules.ContractBoard.AdRefreshCooldownSec, Is.EqualTo(30.0));
@@ -202,7 +205,7 @@ namespace Starbase.Tests.EditMode
         public void Board_AdRefreshRotatesSlots_EnforcesCooldown_AndExpiresWindows()
         {
             var board = new ContractBoard(PipelineTestBed.Contracts, PipelineTestBed.Rules.ContractBoard);
-            board.BindEligibility(c => true);
+            board.BindEligibility(c => !c.IntroductoryOffer);
             board.FillVacancies();
             Assert.That(board.ActiveCount, Is.EqualTo(3));
             long[] before = new long[3]; string[] ids = new string[3];

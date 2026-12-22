@@ -67,7 +67,7 @@
     "requiredRawArtifacts": ["minigame/game.json", "minigame/game.js", "minigame/framework.js", "webgl/Build/webgl.wasm", "webgl/Build/webgl.framework.js", "webgl/Build/webgl.data"],
     "yooAssetSource": "Assets/StreamingAssets/yoo/Spaceport",
     "yooAssetExport": "webgl/StreamingAssets/yoo/Spaceport",
-    "requiredYooArtifacts": ["Spaceport_v1.bytes", "Spaceport_v1.hash", "Spaceport.version", "5547c73e0bfe9a6a1ece72ad5f6c4da9.bundle"]
+    "requiredYooArtifacts": ["Spaceport_v1.bytes", "Spaceport_v1.hash", "Spaceport.version", "1cfa635ef77affe390447951a131a024.bundle"]
   },
   "releaseGate": {
     "firstPackageLimitBytes": 4194304,

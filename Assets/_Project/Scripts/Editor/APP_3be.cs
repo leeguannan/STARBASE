@@ -791,7 +791,8 @@ namespace Starbase.EditorTools
             MilestoneTable milestones = (MilestoneTable)typeof(PipelineOrchestrator).GetField("_milestones", Private).GetValue(_orch);
             AstronautTable astronauts = (AstronautTable)typeof(PipelineOrchestrator).GetField("_astronautTable", Private).GetValue(_orch);
             ContractTable contracts = (ContractTable)typeof(PipelineOrchestrator).GetField("_contractTable", Private).GetValue(_orch);
-            PipelineOrchestrator replica = new PipelineOrchestrator(_orch.Rockets, table, _orch.Rules, milestones, null, null, null, astronauts, contracts);
+            PipelineOrchestrator replica = new PipelineOrchestrator(_orch.Rockets, table, _orch.Rules, milestones, null, null, null, astronauts, contracts,
+                testingEconomy: TestingEconomyConfig.Disabled);
             replica.RestoreSaveSnapshot(snapshot);
             _replicaCash = replica.Economy.Cash.ToDouble();
             Require(Math.Abs(_replicaCash - _orch.Economy.Cash.ToDouble()) <= Math.Max(0.01, _replicaCash * 1e-9), "Fresh-orchestrator restore diverged in cash.");

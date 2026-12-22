@@ -1930,7 +1930,7 @@ namespace Starbase.Presentation.HUD
                         SlotUpgradeConfig next = facility.NextSlotUpgrade;
                         maxed = next == null;
                         available = !maxed && facility.Level >= next.RequiredFacilityLevel;
-                        cost = maxed ? BigDouble.Zero : BigDouble.FromLong(next.Cost);
+                        cost = maxed ? BigDouble.Zero : facility.NextSlotUpgradeCost;
                         state = maxed ? 2 : (available ? 1 : 0);
                     }
                     if (!_facilityCacheValid || state != _facilityButtonStateCache[index] || !cost.Equals(_facilityCostCache[index]))

@@ -49,6 +49,7 @@ namespace Starbase.Presentation.HUD
         private RectTransform[] _bpPages;
         private TextMeshProUGUI _bpFundsValue, _bpScienceValue, _bpRepValue, _bpOrbitClock;
         private TextMeshProUGUI _bpDeckTitle, _bpDeckSubtitle, _bpDeckCode;
+        private TextMeshProUGUI _bpBuildEyebrow;
         private Image _bpDeckAccent;
         private readonly Button[] _bpNavButtons = new Button[5];
         private readonly Image[] _bpNavIcons = new Image[5];
@@ -430,13 +431,13 @@ namespace Starbase.Presentation.HUD
             BpImageTop(hero, "BlueprintHalo", 620f, -66f, 310f, 310f, "ui_circle_dashed", new Color(0.36f, 0.88f, 1f, 0.10f));
             BpImageTop(hero, "TopRail", 22f, 0f, 168f, 3f, null, BpCyan);
             BpImageTop(hero, "CornerTick", 0f, 18f, 3f, 42f, null, new Color(0.36f, 0.88f, 1f, 0.55f));
-            TextMeshProUGUI eyebrow = BpTextTop(hero, "Eyebrow", 24f, 16f, 580f, 28f, 20f, BpCyan, FontStyles.Normal, TextAlignmentOptions.Left, "星港建设主线  ·  从一座发射台开始");
-            eyebrow.characterSpacing = 1.2f;
+            _bpBuildEyebrow = BpTextTop(hero, "Eyebrow", 24f, 16f, 580f, 28f, 20f, BpCyan, FontStyles.Normal, TextAlignmentOptions.Left, "星港建设主线  ·  从一座发射台开始");
+            _bpBuildEyebrow.characterSpacing = 1.2f;
             _bpBuildStage = BpTextTop(hero, "StageTitle", 24f, 43f, 600f, 48f, 38f, BpInk, FontStyles.Bold, TextAlignmentOptions.Left, "阶段 0 / 4  ·  基础 1 号发射台");
             _bpBuildNext = BpTextTop(hero, "NextFacility", 24f, 91f, 600f, 32f, 23f, BpMuted, FontStyles.Normal, TextAlignmentOptions.Left, "下一设施：核心制造中心");
             Image track = BpImageTop(hero, "FundingTrack", 24f, 136f, 578f, 10f, "ui_bar_track", Color.white);
             _bpBuildBarFill = BpImageTop(track.transform, "FundingFill", 1f, 1f, 0f, 8f, "ui_bar_cyan", Color.white);
-            _bpBuildCost = BpTextTop(hero, "FundingCost", 24f, 155f, 390f, 34f, 23f, BpGoldHot, FontStyles.Bold, TextAlignmentOptions.Left, "建造资金  ¥260 / ¥260");
+            _bpBuildCost = BpTextTop(hero, "FundingCost", 24f, 155f, 390f, 34f, 23f, BpGoldHot, FontStyles.Bold, TextAlignmentOptions.Left, "建造资金  $260 / $260");
             _bpBuildPct = BpTextTop(hero, "FundingPct", 420f, 155f, 182f, 34f, 23f, BpCyan, FontStyles.Bold, TextAlignmentOptions.Right, "0%");
             _bpBuildHint = BpTextTop(hero, "BuildHint", 24f, 189f, 578f, 28f, 19f, BpMuted, FontStyles.Normal, TextAlignmentOptions.Left, "探空火箭自动循环发射，为你积累第一笔建设资金");
             _bpBuildButton = BpButton(hero, "BuildNextFacility", "一键建造", "ui_button_gold", 640f, 54f, 276f, 86f, 29f, new Color(0.11f, 0.075f, 0.02f, 1f), BpInvokeBuild, out _bpBuildLabel);
@@ -699,8 +700,27 @@ namespace Starbase.Presentation.HUD
             if (b != null) { b.color = _bpMissionMode == 1 ? new Color(0.03f, 0.08f, 0.12f, 1f) : BpMuted; }
             _bpDirty = true; _bpRefreshTimer = 99f;
         }
-        private void BpInvokeContractClaim(int index) { BpClick(Starbase.Platform.HapticStyle.Medium); if (_contractClaimButtons[index] != null && _contractClaimButtons[index].interactable) { _contractClaimButtons[index].onClick.Invoke(); } }
-        private void BpInvokeContractRefresh() { BpClick(); if (_contractsAdButton != null && _contractsAdButton.interactable) { _contractsAdButton.onClick.Invoke(); } }
+        private void BpInvokeContractClaim(int index)
+        {
+            PipelineOrchestrator o = _boundOrchestrator;
+            ActiveContract c = o != null && o.Contracts != null && index >= 0 && index < o.Contracts.Slots.Count ? o.Contracts.Slots[index] : null;
+            if (c == null || !c.IsCompleted)
+            {
+                BpQuietClick();
+                return;
+            }
+            ContractClaimReceipt receipt;
+            if (o.TryClaimContract(c.OfferId, out receipt) == ContractClaimFailure.None)
+            {
+                BpClick(Starbase.Platform.HapticStyle.Medium);
+            }
+            else
+            {
+                BpQuietClick();
+            }
+            BpRequestRefresh();
+        }
+        private void BpInvokeContractRefresh() { if (_contractsAdButton != null && _contractsAdButton.interactable) { BpClick(); _contractsAdButton.onClick.Invoke(); } else { BpQuietClick(); } }
         private void BpInvokeOfficerPrimary(int index) { BpClick(Starbase.Platform.HapticStyle.Medium); if (_officerPrimaryButtons[index] != null && _officerPrimaryButtons[index].interactable) { _officerPrimaryButtons[index].onClick.Invoke(); } }
         private void BpInvokeOfficerAssign(int index) { BpClick(); if (_officerAssignButtons[index] != null && _officerAssignButtons[index].interactable) { _officerAssignButtons[index].onClick.Invoke(); } }
         private void BpInvokeCrewedMode() { BpClick(); if (_crewedModeToggleButton != null && _crewedModeToggleButton.interactable) { _crewedModeToggleButton.onClick.Invoke(); } }
@@ -844,6 +864,9 @@ namespace Starbase.Presentation.HUD
         {
             StarportDevelopment starport = o.Starport;
             int stage = starport.HighestBuiltStage;
+            BpSetLabel(_bpBuildEyebrow, o.Rules.TestingEconomy.Enabled
+                ? "测试经济：收入×10 · 成本÷10"
+                : "星港建设主线  ·  从一座发射台开始");
             // Headline-sized stage names leave breathing room beside the primary build button;
             // the full facility names remain available in the blueprint detail and next-facility line.
             string[] stageNames = { "基础 1 号发射台", "核心制造中心", "总装中心与输送带", "装货脐带加注塔", "海上回收塔与船坞" };
@@ -941,7 +964,7 @@ namespace Starbase.Presentation.HUD
                     int slot = f * 3 + t; Button b = _bpFactoryButtons[slot];
                     bool owned = o.Starport.IsBuilt(ownerKinds[slot]);
                     bool can = owned && b != null && b.interactable;
-                    BigDouble cost = t == 0 ? facility.SpeedUpgradeCost : t == 1 ? facility.BenefitUpgradeCost : facility.NextSlotUpgrade != null ? BigDouble.FromDouble(facility.NextSlotUpgrade.Cost) : BigDouble.Zero;
+                    BigDouble cost = t == 0 ? facility.SpeedUpgradeCost : t == 1 ? facility.BenefitUpgradeCost : facility.NextSlotUpgradeCost;
                     bool soldOut = t == 2 && facility.NextSlotUpgrade == null;
                     BpSetLabel(_bpFactoryButtonLabels[slot], !owned ? tracks[t] + "\n" + owners[slot] + "未建"
                         : soldOut ? tracks[t] + "\n已满级" : tracks[t] + "\n" + (can ? BpMoney(cost) : BpMoney(cost) + " · 暂不可用"));
@@ -1002,7 +1025,7 @@ namespace Starbase.Presentation.HUD
             ContractBoard board = o.Contracts; int active = 0, ready = 0;
             for (int i = 0; i < 3; i++)
             {
-                ActiveContract c = i < board.Slots.Count ? board.Slots[i] : null; Button b = _bpContractActionButtons[i]; bool can = _contractClaimButtons[i] != null && _contractClaimButtons[i].interactable;
+                ActiveContract c = i < board.Slots.Count ? board.Slots[i] : null; Button b = _bpContractActionButtons[i]; bool can = c != null && c.IsCompleted;
                 if (c == null)
                 {
                     BpSetLabel(_bpContractNames[i], "等待新任务"); _bpContractNames[i].color = BpMuted;
@@ -1015,7 +1038,7 @@ namespace Starbase.Presentation.HUD
                 BpSetLabel(_bpContractNames[i], cfg.Name); _bpContractNames[i].color = BpInk;
                 BpSetLabel(_bpContractMeta[i], c.IsCompleted ? "任务目标已达成  ·  请返回星港领取报酬" : "任务进度 " + c.Progress + " / " + cfg.RequiredLaunchCount + "   ·   剩余 " + BpClock(c.RemainingSeconds));
                 _bpContractMeta[i].color = c.IsCompleted ? BpGreen : BpMuted;
-                BpSetLabel(_bpContractRewards[i], "报酬 " + BpMoney(cfg.RewardFunds) + "   ·   声誉 +" + cfg.RewardReputation.ToString("0.#") + "   ·   科研 +" + cfg.RewardScience.ToString("0.#"));
+                BpSetLabel(_bpContractRewards[i], "报酬 " + BpMoney(o.Economy.IncomeCash(cfg.RewardFunds)) + "   ·   声誉 +" + o.Economy.IncomeValue(cfg.RewardReputation).ToString("0.#") + "   ·   科研 +" + o.Economy.ScienceRewardValue(cfg.RewardScience).ToString("0.#"));
                 _bpContractRewards[i].color = c.IsCompleted ? BpGoldHot : BpGold;
                 double p = Math.Max(0.0, Math.Min(1.0, c.ProgressFraction)); _bpContractProgress[i].rectTransform.sizeDelta = new Vector2(654f * (float)p, 5f);
                 if (c.IsCompleted)
@@ -1028,7 +1051,9 @@ namespace Starbase.Presentation.HUD
                 }
             }
             BpSetLabel(_bpContractSummary, "任务栏  ·  " + active + " 项进行中" + (ready > 0 ? "  ·  " + ready + " 项待领取" : ""));
-            bool refresh = _contractsAdButton != null && _contractsAdButton.interactable;
+            bool hasUnfinished = false;
+            for (int i = 0; i < board.Slots.Count; i++) { ActiveContract c = board.Slots[i]; if (c != null && !c.IsCompleted) { hasUnfinished = true; break; } }
+            bool refresh = hasUnfinished && board.CanRefreshWithAd && (_contractsAdButton == null || _contractsAdButton.interactable);
             BpSkin(_bpContractRefreshButton, _bpContractRefreshButton != null ? _bpContractRefreshButton.targetGraphic as Image : null, refresh ? "ui_button_dark" : "ui_button_dark", refresh);
             BpSetLabel(_bpContractRefreshLabel, refresh ? "观看广告刷新" : board.AdRefreshCooldownRemainingSec > 0.0 ? "冷却中 " + BpClock(board.AdRefreshCooldownRemainingSec) : "暂不可刷新");
             _bpContractRefreshLabel.color = refresh ? BpGoldHot : BpMuted;

@@ -8,10 +8,10 @@ PR：[#21](https://github.com/leeguannan/STARBASE/pull/21)
 
 | 项目 | 最终状态 |
 | --- | --- |
-| 纯 C# / .NET 测试 | 246 通过，0 失败 |
-| Tuanjie EditMode | 264 通过，0 失败，0 跳过，6.05 s |
+| 纯 C# / .NET 测试 | 248 通过，0 失败 |
+| Tuanjie EditMode | 266 通过，0 失败，0 跳过，约 6.0 s；缺字告警 0 |
 | Python 架构、契约与审计单测 | 18 通过 |
-| 架构守卫 | 8 asmdef、93 个运行时代码文件、0 红线 |
+| 架构守卫 | 8 asmdef、94 个运行时代码文件、0 红线 |
 | 平台契约冒烟 | EditorMock 27、WeChat 99、YooAsset 86 项通过 |
 | 官方微信导出 | `WXConvertCore.DoExport` 返回 `SUCCEED` |
 | 包体审计 | 10 项检查全部 PASS，`failures=0` |
@@ -27,6 +27,8 @@ PR：[#21](https://github.com/leeguannan/STARBASE/pull/21)
 - 首页主控件为“星港建设”——阶段、下一设施、资金/成本、建造进度及一键建造；挑战试飞、点按加速整备与设施快捷升级为次级入口。每次建造、升级均有独立脉冲、音效与触觉反馈。
 - 设施可独立升级速度、收益、工位；等级门槛与资源原子扣款保持有效，锁定或未支持轨道不会扣款。蓝图、状态、升级所需等级/成本与真实收益倍率均随进度变化。
 - 旧档升级至 Schema v7 时，将旧有设施等级映射为已建/已升级状态；非法绕过建筑门槛的存档会被拒绝，坏档回滚隔离机制保留。
+- 新档任务栏立即提供三项可重复的探空入门合同（飞行验证 2 次、气象探测 3 次、亚轨道载荷试验 5 次），随完成与广告刷新轮转；成熟商业合同仍按里程碑与火箭代际解锁。
+- 测试经济显式配置为收入 ×10、成本 ×10 折扣取整至整美元；所有常规扣款与奖励仍只经经济账本一次，避免在设施或界面层重复倍乘。
 
 ### 真实触控、安全区与反馈
 
@@ -65,24 +67,24 @@ PR：[#21](https://github.com/leeguannan/STARBASE/pull/21)
 | [11-manual-ascent-clean-space.png](wechat-refactor-11-manual-ascent-clean-space.png) | 真实点击挑战试飞；高空无地球，顶栏完整，热分离操作 |
 | [12-manual-deep-space.png](wechat-refactor-12-manual-deep-space.png) | 71.405 km 纯深空星轨；箭体 X=0、roll=0、地球不可见 |
 
-探针最终记录：`COMPLETE errors=0 flightShots=2`；`UPGRADE_SUMMARY accepted=9 prodX=1.4500 speedX=1.4000 revenueX=2.0150`；两帧 `FLIGHT_VERTICAL x=0 roll=0 earthVisible=False altKm=70.7085/71.405`。倍率按已购轨道累乘，升级成本随购买次数递增。
+探针最终记录：`COMPLETE errors=0 flightShots=2`；`UPGRADE_SUMMARY accepted=5 prodX=1.4500 speedX=1.4000 revenueX=2.0150`；两帧 `FLIGHT_VERTICAL rocketX=0.0000 rocketRollZ=0.0000 earthVisible=False altKm=70.7086/71.4047`。倍率按已购轨道累乘，升级成本随购买次数递增。
 
 ## 微信导出
 
 导入目录：`/tmp/starbase-wechat-export/minigame`
 
-- 导出时间：2026-12-22 19:41:54（Asia/Shanghai）；官方导出返回 `SUCCEED`。
+- 导出时间：2026-12-22 20:50:06（Asia/Shanghai）；官方导出返回 `SUCCEED`。
 - `compileType=game`，`appid=wxd0a7f1598f38eeaf`。
-- 小游戏包内加载：`launch.data.loadFromSubpackage=true`，`isCompressed=false`；`data-package/6f8621c582527621.data.bin` 为 10,425,124 字节，审计确认与 `webgl/Build/webgl.data` 哈希一致。
+- 小游戏包内加载：`launch.data.loadFromSubpackage=true`，`isCompressed=false`；`data-package/a12366c4b3831a3c.data.bin` 为 10,425,348 字节，审计确认与 `webgl/Build/webgl.data` 哈希一致。
 - 生成配置 `develop.monitor.showSuggestModal=false`、`develop.monitor.enable=false`；开发期最佳实践模态弹窗关闭。
-- `webgl.wasm.symbols.unityweb` 含 32 个 `WeChatPlatformService` 符号，包括 `WeChatPlatformService_VibrateShort`、`SaveString`、`LoadString`、广告、分享与生命周期方法；原始 `webgl.wasm` 也包含对应符号文本，确认微信实现编入 Player 而非空桩。
-- YooAsset 资产源与导出目录逐文件哈希一致；新内容 Bundle 为 `5547c73e0bfe9a6a1ece72ad5f6c4da9.bundle`，发布策略白名单已同步。
+- `webgl.wasm.symbols.unityweb` 含 32 个 `WeChatPlatformService` 符号，包括 `VibrateShort` 与 `GetMenuButtonBoundingClientRect`；微信实现编入 Player 而非空桩。
+- YooAsset 资产源与导出目录逐文件哈希一致；新内容 Bundle 为 `1cfa635ef77affe390447951a131a024.bundle`，发布策略白名单已同步。
 
 | 包体 | 字节 | MiB | 限额 |
 | --- | ---: | ---: | ---: |
-| 主包 | 1,503,747 | 1.43 | 4 MiB |
-| WASM 代码分包 | 6,757,613 | 6.44 | 总包 30 MiB |
-| 数据资源分包 | 10,425,124 | 9.94 | 总包 30 MiB |
-| 审计总包 | 18,686,484 | 17.82 | 30 MiB |
+| 主包 | 1,504,108 | 1.43 | 4 MiB |
+| WASM 代码分包 | 6,762,138 | 6.45 | 总包 30 MiB |
+| 数据资源分包 | 10,425,348 | 9.94 | 总包 30 MiB |
+| 审计总包 | 18,691,594 | 17.83 | 30 MiB |
 
 源码侧导出副作用已还原，最终源设置保持 `weixinMiniGameCompressionFormat=0`。本轮运行时证据来自 Tuanjie Play Mode 与官方导出包；实体手机微信客户端未接入本机采样，真机上屏需将该目录导入微信开发者工具并进行预览。

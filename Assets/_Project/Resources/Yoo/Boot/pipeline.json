@@ -273,6 +273,12 @@
       "contract_refresh": ""
     }
   },
+  "testingEconomy": {
+    "enabled": true,
+    "incomeMultiplier": 10.0,
+    "costMultiplier": 0.1,
+    "minimumCashCharge": 1
+  },
   "starport": {
     "manualAssistSeconds": 1.25,
     "manualAssistCooldownSec": 0.28,

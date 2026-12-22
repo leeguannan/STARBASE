@@ -3,6 +3,7 @@ using NUnit.Framework;
 using Starbase.Data;
 using Starbase.Data.Configuration;
 using Starbase.Data.Persistence;
+using Starbase.Simulation.Contracts;
 using Starbase.Simulation.Pipeline;
 using Starbase.Simulation.Starport;
 
@@ -233,6 +234,44 @@ namespace Starbase.Tests.EditMode
             Assert.That(pipeline.TryUpgradeStarport(StarportFacilityKind.Offshore, FacilityUpgradeTrack.Revenue), Is.True);
             Assert.That(pipeline.Economy.Cash, Is.EqualTo(before - Cash(260) - Cash(400)));
             Assert.That(pipeline.Starport.UpgradeTier(StarportFacilityKind.Offshore), Is.GreaterThan(tier));
+        }
+
+        [Test]
+        public void FreshCampaign_OffersThreeDistinctIntroductoryContracts_AndLegacySandboxKeepsMatureCatalog()
+        {
+            var campaign = PipelineTestBed.CreateWithWorkforce(Cash(1000), legacyStarport: false);
+            Assert.That(campaign.Contracts.ActiveCount, Is.EqualTo(3));
+            var ids = new HashSet<string>();
+            for (int i = 0; i < campaign.Contracts.Slots.Count; i++)
+            {
+                ActiveContract offer = campaign.Contracts.Slots[i];
+                Assert.That(offer, Is.Not.Null);
+                Assert.That(offer.Config.IntroductoryOffer, Is.True);
+                Assert.That(offer.Config.RequiredRocketTier, Is.EqualTo(1));
+                Assert.That(ids.Add(offer.Config.Id), Is.True, "Each opening offer has a distinct mission.");
+            }
+            var legacy = PipelineTestBed.CreateWithWorkforce(Cash(1000));
+            for (int i = 0; i < legacy.Contracts.Slots.Count; i++)
+            {
+                if (legacy.Contracts.Slots[i] != null) { Assert.That(legacy.Contracts.Slots[i].Config.IntroductoryOffer, Is.False); }
+            }
+        }
+
+        [Test]
+        public void TestingEconomy_UsesWholeDollarDiscountedCharges_AndTenfoldIncomeWithoutDoubleApplication()
+        {
+            var neutral = new EconomyState(Cash(1000));
+            Assert.That(neutral.CostCash(Cash(260)).Equals(Cash(260)), Is.True);
+            var economy = new EconomyState(Cash(1000), 0.0, 1.0, PipelineTestBed.Rules.TestingEconomy);
+            Assert.That(economy.IncomeCash(Cash(180)).Equals(Cash(1800)), Is.True);
+            Assert.That(economy.IncomeValue(14.0), Is.EqualTo(140.0).Within(1e-9));
+            Assert.That(economy.CostCash(Cash(260)).Equals(Cash(26)), Is.True);
+            Assert.That(economy.CostCash(Cash(0)).IsZero, Is.True);
+            Assert.That(economy.CostValue(259.0), Is.EqualTo(25.0).Within(1e-9), "Sub-dollar charges round down to a whole dollar.");
+            economy.Credit(Cash(25));
+            Assert.That(economy.Cash.Equals(Cash(1250)), Is.True);
+            Assert.That(economy.TryDebit(Cash(260)), Is.True);
+            Assert.That(economy.Cash.Equals(Cash(1224)), Is.True);
         }
     }
 }

@@ -99,7 +99,7 @@ namespace Starbase.Simulation.Starport
             }
         }
         public bool AllBuilt { get { for (int i = 0; i < FacilityCount; i++) { if (!_built[i]) { return false; } } return true; } }
-        public BigDouble NextCost { get { return BigDouble.FromDouble(_rules.Facilities[(int)NextBuildable].Cost); } }
+        public BigDouble NextCost { get { return _economy.CostCash(BigDouble.FromDouble(_rules.Facilities[(int)NextBuildable].Cost)); } }
         public bool CanAffordNext { get { return !AllBuilt && _economy.Cash >= NextCost; } }
 
         /// <summary>Purchases exactly the next sequential blueprint. Failed attempts never mutate the ledger.</summary>
