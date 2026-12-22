@@ -27,7 +27,7 @@ class BundleAuditTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             repo, root = Path(tmp) / "repo", Path(tmp) / "export"
             policy = {
-                "firstPackageLimitBytes": 20, "totalPackageLimitBytes": 40,
+                "firstPackageLimitBytes": 30, "totalPackageLimitBytes": 50,
                 "ignoredDevSuffixes": [".symbols.unityweb"], "declaredSubpackages": ["wasmcode", "data-package"],
                 "requiredRawArtifacts": ["minigame/game.json", "webgl/Build/webgl.wasm", "webgl/Build/webgl.data"],
                 "yooAssetSource": "Assets/StreamingAssets/yoo/Spaceport", "yooAssetExport": "webgl/StreamingAssets/yoo/Spaceport", "requiredYooArtifacts": ["Spaceport_v1.bytes"],
@@ -38,7 +38,7 @@ class BundleAuditTests(unittest.TestCase):
             (repo / "Assets/_Project/Settings/release_policy.json").write_text(json.dumps({"bundleAudit": policy}))
             (repo / "Assets/StreamingAssets/yoo/Spaceport").mkdir(parents=True)
             (repo / "Assets/StreamingAssets/yoo/Spaceport/Spaceport_v1.bytes").write_bytes(b"version")
-            for rel, data in [("minigame/game.json", b"{}"), ("minigame/project.config.json", b"{}"), ("minigame/wx-game-kit/config.json", b"{}"), ("minigame/wasmcode/code.wasm.br", b"br" * 8), ("webgl/Build/webgl.wasm", b"\x00asm\x01\x00\x00\x00")]:
+            for rel, data in [("minigame/game.json", b"{}"), ("minigame/project.config.json", b"{\"compileType\":\"game\"}"), ("minigame/wx-game-kit/config.json", b"{}"), ("minigame/wasmcode/code.wasm.br", b"br" * 8), ("webgl/Build/webgl.wasm", b"\x00asm\x01\x00\x00\x00")]:
                 (root / rel).parent.mkdir(parents=True, exist_ok=True)
                 (root / rel).write_bytes(data)
             (root / "webgl/Build/webgl.data").write_bytes(b"rawdata")
@@ -49,13 +49,19 @@ class BundleAuditTests(unittest.TestCase):
             code = audit.main(["--root", str(root), "--repo", str(repo), "--policy", str(repo / "Assets/_Project/Settings/release_policy.json"), "--report", str(report), "--skip-compress-estimates"])
             self.assertEqual(code, 0)
             result = json.loads(report.read_text())
-            self.assertEqual(result["summaries"]["mainPackageBytes"], 6)
-            self.assertEqual(result["summaries"]["totalPackageBytes"], 22)
+            self.assertEqual(result["summaries"]["mainPackageBytes"], 26)
+            self.assertEqual(result["summaries"]["totalPackageBytes"], 42)
             self.assertTrue(result["checks"]["firstPackageWithinLimit"])
             self.assertTrue(result["checks"]["totalPackageWithinLimit"])
             self.assertTrue(result["checks"]["unityDataUncompressedRawCopy"])
             self.assertTrue(result["checks"]["yooAssetSourceMatchesExport"])
+            self.assertTrue(result["checks"]["wechatProjectIsGame"])
             self.assertEqual(len([f for f in result["files"] if f["sha256"]]), 8)
+
+    def test_audit_rejects_miniprogram_project_type(self):
+        self.assertTrue(audit.wechat_project_is_game({"compileType": "game"}))
+        self.assertFalse(audit.wechat_project_is_game({"compileType": "miniprogram"}))
+        self.assertFalse(audit.wechat_project_is_game({}))
 
     def test_compression_estimates_follow_the_content_addressed_yoo_bundle(self):
         with tempfile.TemporaryDirectory() as tmp:

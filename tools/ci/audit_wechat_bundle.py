@@ -64,6 +64,11 @@ def classify_minigame(relative, policy):
     return "mainPackage"
 
 
+def wechat_project_is_game(project_config):
+    """DevTools decides game vs miniprogram from this top-level field alone."""
+    return isinstance(project_config, dict) and project_config.get("compileType") == "game"
+
+
 def compression_candidates(root, policy):
     """YooAsset names bundles by content hash; follow the lock rather than a stale literal."""
     yoo_export = policy["yooAssetExport"].rstrip("/")
@@ -118,6 +123,7 @@ def main(argv=None):
     checks = {
         "firstPackageWithinLimit": main_bytes <= policy["firstPackageLimitBytes"],
         "totalPackageWithinLimit": total_bytes <= policy["totalPackageLimitBytes"],
+        "wechatProjectIsGame": False,
     }
     if not checks["firstPackageWithinLimit"]:
         failures.append("main package %d > %d" % (main_bytes, policy["firstPackageLimitBytes"]))
@@ -158,6 +164,11 @@ def main(argv=None):
                     deployment[name]["json"] = json.loads(raw)
                 except ValueError as error:
                     failures.append("invalid JSON %s: %s" % (name, error))
+
+    project_config = deployment.get("minigame/project.config.json", {}).get("json", {})
+    checks["wechatProjectIsGame"] = wechat_project_is_game(project_config)
+    if not checks["wechatProjectIsGame"]:
+        failures.append("minigame/project.config.json compileType=%r expected 'game'" % project_config.get("compileType"))
 
     # Compression figures are estimates for raw files. The deployed WASM code package
     # is already Brotli output from WXConvertCore and is measured directly, not recompressed.

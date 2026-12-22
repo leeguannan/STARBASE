@@ -51,6 +51,11 @@ namespace Starbase.EditorTools
                 object result = converter.GetMethod("DoExport", Static).Invoke(null, new object[] { true });
                 bool succeeded = string.Equals(result.ToString(), "SUCCEED", StringComparison.Ordinal);
                 Debug.Log("[STARBASE-WX] Official export result=" + result);
+                if (succeeded)
+                {
+                    bool rewritten = StarbaseWeChatExportFinalizer.FinalizeExport("/tmp/starbase-wechat-export");
+                    Debug.Log("[STARBASE-WX] project.config.json compileType=game ensured rewritten=" + rewritten);
+                }
                 EditorApplication.Exit(succeeded ? 0 : 1);
             }
             catch (Exception error)
