@@ -4,6 +4,7 @@ using Starbase.Data.Configuration;
 using Starbase.Presentation.HUD;
 using Starbase.Presentation.Pooling;
 using Starbase.Simulation.Pipeline;
+using Starbase.Simulation.Starport;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -58,6 +59,13 @@ namespace Starbase.Presentation.Views
         private readonly ObjectPool<PooledCrewEscapeView> _crewEscapes;
         private readonly List<Mesh> _ownedMeshes = new List<Mesh>(16);
         private readonly List<Beacon> _beacons = new List<Beacon>(8);
+        private readonly MeshRenderer[] _facilityActive = new MeshRenderer[StarportDevelopment.FacilityCount];
+        private readonly MeshRenderer[] _facilityGhost = new MeshRenderer[StarportDevelopment.FacilityCount];
+        private readonly MaterialPropertyBlock[] _facilityBlocks = new MaterialPropertyBlock[StarportDevelopment.FacilityCount];
+        private readonly float[] _facilityPulse = new float[StarportDevelopment.FacilityCount];
+        private readonly List<int>[] _facilityBeacons = new List<int>[StarportDevelopment.FacilityCount];
+        private MeshRenderer _itemRenderer;
+        private Material _ghostMaterial;
         private readonly MaterialPropertyBlock _fxBlock = new MaterialPropertyBlock();
         private readonly MaterialPropertyBlock _barBlock = new MaterialPropertyBlock();
         private readonly Vector3 _vabWorld;
@@ -128,6 +136,7 @@ namespace Starbase.Presentation.Views
             itemFilter.sharedMesh = _itemMesh;
             MeshRenderer itemRenderer = itemGo.AddComponent<MeshRenderer>();
             ConfigureRenderer(itemRenderer, _materials.LineMaterial);
+            _itemRenderer = itemRenderer;
 
             _pathPoints = new Vector2[5];
             _pathPoints[0] = new Vector2(_art.conveyor.beltX0, _art.conveyor.beltY);
@@ -184,7 +193,9 @@ namespace Starbase.Presentation.Views
             _orchestrator.OnRocketModuleUpgraded += HandleRocketModuleUpgraded;
             _orchestrator.OnActiveRocketTierChanged += HandleActiveTierChanged;
             _orchestrator.OnCrewEscapeTriggered += HandleCrewEscapeTriggered;
+            _orchestrator.OnStarportFacilityChanged += HandleStarportFacilityChanged;
             _hud.Bind(orchestrator);
+            ApplyFacilityStates(orchestrator, false);
         }
 
         public void Tick(float deltaTime)
@@ -212,11 +223,13 @@ namespace Starbase.Presentation.Views
                     descending = true;
                 }
             }
-            UpdateArms(dt, descending, descentT);
+            bool offshoreBuilt = _orchestrator != null && _orchestrator.Starport.IsBuilt(StarportFacilityKind.Offshore);
+            if (offshoreBuilt) { UpdateArms(dt, descending, descentT); }
             if (IsStageVisible)
             {
-                UpdateConveyor();
+                if (_orchestrator != null && _orchestrator.Starport.IsBuilt(StarportFacilityKind.Assembly)) { UpdateConveyor(); }
                 UpdateBeacons();
+                UpdateFacilityFeedback(dt);
             }
             UpdateEffects(_mist, dt, true);
             UpdateEffects(_bursts, dt, false);
@@ -237,6 +250,7 @@ namespace Starbase.Presentation.Views
                 _orchestrator.OnRocketModuleUpgraded -= HandleRocketModuleUpgraded;
                 _orchestrator.OnActiveRocketTierChanged -= HandleActiveTierChanged;
                 _orchestrator.OnCrewEscapeTriggered -= HandleCrewEscapeTriggered;
+                _orchestrator.OnStarportFacilityChanged -= HandleStarportFacilityChanged;
                 _orchestrator = null;
             }
             _hud = null;
@@ -245,6 +259,7 @@ namespace Starbase.Presentation.Views
                 if (_ownedMeshes[i] != null) { UnityEngine.Object.Destroy(_ownedMeshes[i]); }
             }
             _ownedMeshes.Clear();
+            if (_ghostMaterial != null) { UnityEngine.Object.Destroy(_ghostMaterial); _ghostMaterial = null; }
         }
 
         // ------------------------------------------------------------------ event handlers
@@ -499,7 +514,7 @@ namespace Starbase.Presentation.Views
             view.Age += dt;
             float t = Mathf.Clamp01(view.Age / duration);
             float flight = t * t;
-            Vector3 top = _padWorld + new Vector3((float)_rules.Layout.FlightHorizontalDrift, (float)_rules.Layout.FlightTopY, 0f);
+            Vector3 top = _padWorld + new Vector3(0f, (float)_rules.Layout.FlightTopY, 0f);
             Vector3 position = Vector3.Lerp(_padWorld, top, flight);
             view.Root.position = position;
             if (view.Rig != null)
@@ -781,10 +796,7 @@ namespace Starbase.Presentation.Views
 
         private void CreateBackdrop(Transform parent)
         {
-            GameObject quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            quad.name = "BlueprintDeepSpaceBackdrop";
-            Collider collider = quad.GetComponent<Collider>();
-            if (collider != null) { UnityEngine.Object.Destroy(collider); }
+            GameObject quad = new GameObject("BlueprintDeepSpaceBackdrop");
             quad.transform.SetParent(parent, false);
             float size = _camera.orthographicSize;
             float aspect = Mathf.Max(_camera.aspect, 0.1f);
@@ -792,7 +804,13 @@ namespace Starbase.Presentation.Views
             // Fit the sheet to the orthographic viewport so the full composition is visible.
             quad.transform.position = new Vector3(_camera.transform.position.x, _camera.transform.position.y, 3f);
             quad.transform.localScale = new Vector3(size * 2f * aspect * 1.004f, size * 2f * 1.004f, 1f);
-            MeshRenderer renderer = quad.GetComponent<MeshRenderer>();
+            MeshFilter filter = quad.AddComponent<MeshFilter>();
+            Mesh quadMesh = new Mesh(); quadMesh.name = "BlueprintBackdropQuad";
+            quadMesh.vertices = new[] { new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, -0.5f, 0f), new Vector3(0.5f, 0.5f, 0f), new Vector3(-0.5f, 0.5f, 0f) };
+            quadMesh.uv = new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 1f) };
+            quadMesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+            quadMesh.RecalculateBounds(); filter.sharedMesh = quadMesh; _ownedMeshes.Add(quadMesh);
+            MeshRenderer renderer = quad.AddComponent<MeshRenderer>();
             ConfigureRenderer(renderer, _materials.BackgroundMaterial);
         }
 
@@ -837,15 +855,57 @@ namespace Starbase.Presentation.Views
 
         private void BuildStaticStage(out MeshRenderer barFill, out Transform armLeft, out Transform armRight, out Transform seaWave)
         {
-            BlueprintMeshBuilder b = new BlueprintMeshBuilder();
-            BuildVab(b);
-            BuildConveyor(b);
-            BuildPad(b);
-            BuildRecovery(b);
-            BuildSeaAndGround(b);
-            CreateMeshObject(_stageRoot, "BlueprintStageWireframe", b, _materials.LineMaterial);
+            for (int i = 0; i < StarportDevelopment.FacilityCount; i++) { _facilityBlocks[i] = new MaterialPropertyBlock(); _facilityBeacons[i] = new List<int>(); }
+            _ghostMaterial = new Material(_materials.LineMaterial);
+            _ghostMaterial.SetColor("_Color", new Color(0.56f, 0.72f, 0.92f, 0.36f));
+            _ghostMaterial.SetFloat("_GlowStrength", 0.16f);
+            _ghostMaterial.SetFloat("_Intensity", 0.8f);
 
-            // VAB status bar fill: one unit quad, driven only by localScale and a cached colour property.
+            // Stage 0: only the starter deck and its service mast are lit from the first frame.
+            BlueprintMeshBuilder starter = new BlueprintMeshBuilder();
+            PadSpec p = _art.pad;
+            Color deckFill = _materials.Lin(_art.palette.rocketFill, 0.95f);
+            float sl = p.centerX - p.deckHalfWidth, sr = p.centerX + p.deckHalfWidth;
+            float sfl = p.centerX - p.deckFootHalfWidth, sfr = p.centerX + p.deckFootHalfWidth;
+            float sdb = p.deckY - p.deckThickness;
+            starter.Fill(deckFill, sfl, p.baseY, sfr, sdb, 0.04f);
+            starter.FillConvex(deckFill, new List<Vector2>(4) { new Vector2(sfl, sdb), new Vector2(sfr, sdb), new Vector2(sr, p.deckY), new Vector2(sl, p.deckY) }, 0.04f);
+            starter.Line2(sl, p.deckY, sr, p.deckY, 0f, _art.line.bold, _materials.Lin(_art.palette.padLine, 0.95f));
+            starter.Line2(p.mastX, p.mastBaseY, p.mastX, p.mastTopY, 0f, _art.line.thin, _materials.Lin(_art.palette.alert, 0.9f));
+            _facilityActive[(int)StarportFacilityKind.LaunchPad] = CreateMeshObject(_stageRoot, "Facility_LaunchPad_Active", starter, _materials.LineMaterial);
+
+            // Stage 1: core manufacturing centre (saw-tooth hall and chimney).
+            BlueprintMeshBuilder factory = new BlueprintMeshBuilder();
+            BuildConveyor(factory, true, false);
+            _facilityActive[(int)StarportFacilityKind.Manufacturing] = CreateMeshObject(_stageRoot, "Facility_Manufacturing_Active", factory, _materials.LineMaterial);
+
+            // Stage 2: VAB tower and the automatic roller/riser conveyor.
+            BlueprintMeshBuilder assembly = new BlueprintMeshBuilder();
+            BuildVab(assembly);
+            BuildConveyor(assembly, false, true);
+            _facilityActive[(int)StarportFacilityKind.Assembly] = CreateMeshObject(_stageRoot, "Facility_Assembly_Active", assembly, _materials.LineMaterial);
+
+            // Stage 3: cargo/tower and umbilical fill tower.
+            BlueprintMeshBuilder fuelling = new BlueprintMeshBuilder();
+            BuildPad(fuelling);
+            _facilityActive[(int)StarportFacilityKind.Propellant] = CreateMeshObject(_stageRoot, "Facility_Propellant_Active", fuelling, _materials.LineMaterial);
+
+            // Stage 4: offshore truss, capture arms and recovery vessel.
+            BlueprintMeshBuilder offshore = new BlueprintMeshBuilder();
+            BuildRecovery(offshore);
+            _facilityActive[(int)StarportFacilityKind.Offshore] = CreateMeshObject(_stageRoot, "Facility_Offshore_Active", offshore, _materials.LineMaterial);
+
+            BlueprintMeshBuilder env = new BlueprintMeshBuilder();
+            BuildSeaAndGround(env);
+            CreateMeshObject(_stageRoot, "BlueprintStageEnvironment", env, _materials.LineMaterial);
+
+            for (int i = 0; i < StarportDevelopment.FacilityCount; i++)
+            {
+                BlueprintMeshBuilder ghost = new BlueprintMeshBuilder();
+                BuildFacilityGhost(ghost, (StarportFacilityKind)i);
+                _facilityGhost[i] = CreateMeshObject(_stageRoot, "Facility_" + ((StarportFacilityKind)i) + "_Blueprint", ghost, _ghostMaterial);
+            }
+
             BlueprintMeshBuilder unit = new BlueprintMeshBuilder();
             unit.Fill(new Color(1f, 1f, 1f, 1f), 0f, 0f, 1f, 1f, 0f);
             barFill = CreateMeshObject(_stageRoot, "VabStatusBarFill", unit, _materials.LineMaterial);
@@ -866,12 +926,102 @@ namespace Starbase.Presentation.Views
             seaWave = CreateMeshObject(_stageRoot, "RecoverySeaWaves", seaBuilder, _materials.LineMaterial).transform;
 
             AddBeacon(new Vector3(_art.vab.roofBeaconX, _art.vab.roofBeaconY, -0.08f), 0.022f, _art.palette.beacon, 0.4f, 0.95f);
+            _facilityBeacons[(int)StarportFacilityKind.Manufacturing].Add(_beacons.Count - 1);
             AddBeacon(new Vector3(_art.pad.mastX, _art.pad.mastTopY + _art.pad.mastBeaconRadius, -0.08f), _art.pad.mastBeaconRadius, _art.palette.alert, 1.7f, 0.95f);
+            _facilityBeacons[(int)StarportFacilityKind.LaunchPad].Add(_beacons.Count - 1);
             AddBeacon(new Vector3(_art.recovery.centerX, _art.recovery.mastTopY + 0.035f, -0.08f), _art.recovery.platformBeaconRadius, _art.palette.beacon, 2.6f, 0.95f);
+            _facilityBeacons[(int)StarportFacilityKind.Offshore].Add(_beacons.Count - 1);
             for (int i = 0; i < _art.recovery.platformBeaconXs.Length; i++)
             {
                 AddBeacon(new Vector3(_art.recovery.platformBeaconXs[i], _art.recovery.platformTopY + 0.045f, -0.08f), _art.recovery.platformBeaconRadius, _art.palette.recovered, 3.1f + i * 1.4f, 0.9f);
+                _facilityBeacons[(int)StarportFacilityKind.Offshore].Add(_beacons.Count - 1);
             }
+            ApplyFacilityStates(null, false);
+        }
+
+        private void BuildFacilityGhost(BlueprintMeshBuilder b, StarportFacilityKind kind)
+        {
+            Color ink = new Color(0.42f, 0.66f, 0.92f, 0.62f);
+            float width = _art.line.thin * 1.15f;
+            float x0, x1, y0, y1;
+            if (kind == StarportFacilityKind.LaunchPad) { x0 = _art.pad.centerX - _art.pad.deckHalfWidth; x1 = _art.pad.centerX + _art.pad.deckHalfWidth; y0 = _art.pad.baseY; y1 = _art.pad.deckY; }
+            else if (kind == StarportFacilityKind.Manufacturing) { FactorySpec f = _art.conveyor.factory; x0 = f.x0; x1 = f.x1; y0 = f.baseY; y1 = Mathf.Max(f.chimneyTopY, f.toothPeakY); }
+            else if (kind == StarportFacilityKind.Assembly) { x0 = _art.vab.x0; x1 = Mathf.Max(_art.vab.x1, _art.conveyor.armEndX); y0 = _art.vab.baseY; y1 = Mathf.Max(_art.vab.topY, _art.conveyor.armY1); }
+            else if (kind == StarportFacilityKind.Propellant) { x0 = _art.pad.centerX - _art.pad.deckFootHalfWidth; x1 = _art.pad.mastX + _art.pad.mastHalfWidth * 2f; y0 = _art.pad.baseY; y1 = _art.pad.mastTopY + _art.pad.mastBeaconRadius * 2f; }
+            else { RecoverySpec r = _art.recovery; x0 = r.centerX - Mathf.Max(r.platformHalfWidth, r.platformFootHalfWidth); x1 = r.centerX + Mathf.Max(r.platformHalfWidth, r.platformFootHalfWidth); y0 = Mathf.Min(r.platformFootY, r.platformBottomY); y1 = r.mastTopY; }
+            const float dash = 0.085f, gap = 0.06f;
+            for (float x = x0; x < x1; x += dash + gap)
+            {
+                float xe = Mathf.Min(x + dash, x1);
+                b.Line2(x, y0, xe, y0, -0.015f, width, ink);
+                b.Line2(x, y1, xe, y1, -0.015f, width, ink);
+            }
+            for (float y = y0; y < y1; y += dash + gap)
+            {
+                float ye = Mathf.Min(y + dash, y1);
+                b.Line2(x0, y, x0, ye, -0.015f, width, ink);
+                b.Line2(x1, y, x1, ye, -0.015f, width, ink);
+            }
+            // Cross-braces make the unfinished footprint read as a construction plan, not a dim active building.
+            float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f;
+            b.Line2(cx - 0.08f, cy, cx + 0.08f, cy, -0.015f, width, ink);
+            b.Line2(cx, cy - 0.08f, cx, cy + 0.08f, -0.015f, width, ink);
+        }
+
+        private void HandleStarportFacilityChanged(object sender, StarportFacilityChangedEventArgs e)
+        {
+            int index = (int)e.Kind;
+            if (index >= 0 && index < _facilityPulse.Length) { _facilityPulse[index] = 1f; }
+            ApplyFacilityStates(_orchestrator, false);
+        }
+
+        private void ApplyFacilityStates(PipelineOrchestrator orchestrator, bool quiet)
+        {
+            for (int i = 0; i < StarportDevelopment.FacilityCount; i++)
+            {
+                StarportFacilityKind kind = (StarportFacilityKind)i;
+                StarportFacilityState state = orchestrator != null ? orchestrator.Starport.StateOf(kind) : (i == 0 ? StarportFacilityState.BuiltActive : StarportFacilityState.LockedBlueprint);
+                bool built = state != StarportFacilityState.LockedBlueprint;
+                if (_facilityActive[i] != null) { _facilityActive[i].enabled = built; }
+                if (_facilityGhost[i] != null) { _facilityGhost[i].enabled = !built; }
+                if (_facilityBeacons[i] != null)
+                {
+                    for (int n = 0; n < _facilityBeacons[i].Count; n++) { Beacon beacon = _beacons[_facilityBeacons[i][n]]; if (beacon.Renderer != null) { beacon.Renderer.enabled = built; } }
+                }
+                ApplyFacilityTint(i, orchestrator != null ? orchestrator.Starport.UpgradeTier(kind) : 0);
+            }
+            bool offshore = orchestrator == null ? false : orchestrator.Starport.IsBuilt(StarportFacilityKind.Offshore);
+            if (_armLeft != null) { _armLeft.gameObject.SetActive(offshore); }
+            if (_armRight != null) { _armRight.gameObject.SetActive(offshore); }
+            if (_seaWave != null) { _seaWave.gameObject.SetActive(offshore); }
+            if (_itemRenderer != null) { _itemRenderer.enabled = orchestrator != null && orchestrator.Starport.IsBuilt(StarportFacilityKind.Assembly); }
+            if (_vabBarFill != null) { _vabBarFill.enabled = orchestrator != null && orchestrator.Starport.IsBuilt(StarportFacilityKind.Assembly); }
+        }
+
+        private void ApplyFacilityTint(int index, int upgradeTier)
+        {
+            MeshRenderer renderer = _facilityActive[index];
+            if (renderer == null) { return; }
+            float pulse = _facilityPulse[index];
+            float boost = 1f + Mathf.Max(0, upgradeTier) * 0.075f + pulse * 0.8f;
+            Color tint = new Color(boost, boost * (0.98f + Mathf.Min(0.08f, upgradeTier * 0.02f)), boost * (0.92f + pulse * 0.12f), 1f);
+            _facilityBlocks[index].SetColor(ColorId, tint);
+            renderer.SetPropertyBlock(_facilityBlocks[index]);
+        }
+
+        private void UpdateFacilityFeedback(float dt)
+        {
+            bool dirty = false;
+            for (int i = 0; i < _facilityPulse.Length; i++)
+            {
+                if (_facilityPulse[i] <= 0f) { continue; }
+                _facilityPulse[i] = Mathf.Max(0f, _facilityPulse[i] - dt * 1.9f);
+                StarportFacilityKind kind = (StarportFacilityKind)i;
+                int tier = _orchestrator != null ? _orchestrator.Starport.UpgradeTier(kind) : 0;
+                ApplyFacilityTint(i, tier);
+                dirty = true;
+            }
+            if (dirty) { }
         }
 
         private Transform CreateArmObject(string name, Mesh mesh, float x, float y, float scaleX)
@@ -1035,7 +1185,7 @@ namespace Starbase.Presentation.Views
 
         // ------------------------------------------------------------------ factory, conveyor, umbilical tower (ice cyan)
 
-        private void BuildConveyor(BlueprintMeshBuilder b)
+        private void BuildConveyor(BlueprintMeshBuilder b, bool includeFactory = true, bool includeConveyor = true)
         {
             PaletteSpec pal = _art.palette;
             LineSpec L = _art.line;
@@ -1046,6 +1196,8 @@ namespace Starbase.Presentation.Views
             Color cyan = _materials.Cyan;
             Color fill = _materials.Lin(f.fill, 0.94f);
 
+            if (includeFactory)
+            {
             // Saw-tooth factory.
             b.Fill(fill, f.x0, f.baseY, f.x1, f.wallY, fz);
             float tw = (f.x1 - f.x0) / Mathf.Max(1, f.toothCount);
@@ -1079,6 +1231,9 @@ namespace Starbase.Presentation.Views
                     b.StrokeRect(cx - f.windowW * 0.5f, y, cx + f.windowW * 0.5f, y + f.windowH, z, L.hair, _materials.Lin(pal.factory, 0.92f));
                 }
             }
+
+            }
+            if (!includeConveyor) { return; }
 
             // Roller belt.
             float bh = c.beltHalfHeight;

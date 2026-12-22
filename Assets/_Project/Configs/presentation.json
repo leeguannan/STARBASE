@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "runtime": {
-    "startingFunds": 1000,
-    "startRocketTier": 2,
-    "autoUnlockMilestoneId": "ms_karman",
+    "startingFunds": 120,
+    "startRocketTier": 1,
+    "autoUnlockMilestoneId": "",
     "telemetryRefreshIntervalSec": 0.1
   },
   "persistence": {

@@ -166,6 +166,7 @@ namespace WeChatWASM
         public static int HideRegistrations;
         public static int ShowRegistrations;
         public static int TriggerGCCalls;
+        public static int ReportGameStartCalls;
         public static int ShareMenuCalls;
         public static ShowShareMenuOption LastShareMenu;
         public static bool ThrowOnCreate;
@@ -295,6 +296,12 @@ namespace WeChatWASM
         public static void TriggerGC()
         {
             TriggerGCCalls++;
+        }
+
+        // WXBase.ReportGameStart is inherited by the official SDK's partial WX class.
+        public static void ReportGameStart()
+        {
+            ReportGameStartCalls++;
         }
 
         public static void OnHide(Action<GeneralCallbackResult> listener)

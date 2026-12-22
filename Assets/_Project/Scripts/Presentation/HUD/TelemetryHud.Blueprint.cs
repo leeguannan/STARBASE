@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Starbase.Simulation.Starport;
 using Starbase.Data;
 using Starbase.Data.Configuration;
 using Starbase.Presentation.Audio;
@@ -34,8 +35,13 @@ namespace Starbase.Presentation.HUD
         private TMP_FontAsset _bpFont;
         private StarbaseAudioEngine _audio;
         /// <summary>Connects terminal feedback to the runtime synthesizer. Keeps the HUD usable without an audio device.</summary>
-        public void BindAudio(StarbaseAudioEngine audio) { _audio = audio; if (audio != null && _bpAudioMuted) { audio.SetMuted(true); } }
-        private void BpClick() { if (_audio != null) { _audio.PlayClick(); } }
+        public void BindAudio(StarbaseAudioEngine audio) { _audio = audio; }
+        private void BpClick() { BpClick(Starbase.Platform.HapticStyle.Light); }
+        private void BpClick(Starbase.Platform.HapticStyle style)
+        {
+            if (_audio != null) { _audio.PlayClick(); }
+            if (_saveManager != null) { _saveManager.Vibrate(style); }
+        }
         private GameObject _bpCanvasRoot;
         private RectTransform _bpHeader;
         private RectTransform _bpDeck;
@@ -61,6 +67,9 @@ namespace Starbase.Presentation.HUD
         private TextMeshProUGUI _bpMilestoneTitle, _bpMilestoneValue, _bpMilestonePct;
         private Image _bpMilestoneBar, _bpHomeStationIcon, _bpHomeRecoveryIcon, _bpHomeTaskIcon, _bpCtaIcon;
         private Button _bpCtaButton, _bpStationShortcut, _bpRecoveryShortcut, _bpTaskShortcut;
+        private Button _bpBuildButton, _bpAssistButton, _bpQuickUpgradeButton;
+        private TextMeshProUGUI _bpBuildLabel, _bpBuildStage, _bpBuildNext, _bpBuildCost, _bpBuildHint, _bpBuildPct;
+        private Image _bpBuildBarFill;
 
         // Hangar: five launch platforms, five module rows, nine factory upgrades.
         private readonly Button[] _bpHullTabs = new Button[5];
@@ -257,7 +266,7 @@ namespace Starbase.Presentation.HUD
                 int index = navTargets[i];
                 RectTransform item = BpTopRect(_bpNav, "Nav" + labels[i], 26f + i * (navW + gap), 10f, navW, 92f);
                 Image bg = BpImage(item, "Background", null, new Color(0f, 0f, 0f, 0f), true);
-                _bpNavButtons[i] = bg.gameObject.AddComponent<Button>(); _bpNavButtons[i].targetGraphic = bg;
+                _bpNavButtons[i] = bg.gameObject.AddComponent<Button>(); _bpNavButtons[i].targetGraphic = bg; bg.raycastTarget = true;
                 _bpNavButtons[i].onClick.AddListener(delegate { BpSelectTab(index, false); });
                 ColorBlock cb = _bpNavButtons[i].colors; cb.normalColor = Color.white; cb.highlightedColor = new Color(0.8f, 0.92f, 1f, 0.22f); cb.pressedColor = new Color(0.5f, 0.8f, 1f, 0.3f); cb.selectedColor = Color.white; cb.fadeDuration = 0.06f; cb.colorMultiplier = 1f; _bpNavButtons[i].colors = cb;
                 _bpNavIcons[i] = BpImageTop(item, "Icon", 74f, 9f, 42f, 42f, icons[i], BpMuted);
@@ -415,53 +424,45 @@ namespace Starbase.Presentation.HUD
         // ---------------- Home : launch operations at a glance ----------------
         private void BpBuildHome(RectTransform page)
         {
-            RectTransform hero = BpTopRect(page, "LaunchConsole", 32f, 104f, 944f, 224f);
+            // The main line is the starport itself: build, fund and operate the base before flying challenges.
+            RectTransform hero = BpTopRect(page, "StarportConstructionConsole", 32f, 104f, 944f, 224f);
             BpImage(hero, "Panel", "ui_card_plain", new Color(0.88f, 0.95f, 1f, 1f), true);
-            // Instrument corner ticks and a quiet orbit motif on the right.
-            Image halo = BpImageTop(hero, "OrbitHaloOuter", 606f, -74f, 332f, 332f, "ui_circle_dashed", new Color(0.36f, 0.88f, 1f, 0.12f));
-            Image haloInner = BpImageTop(hero, "OrbitHaloInner", 650f, -30f, 244f, 244f, "ui_circle_dashed", new Color(0.91f, 0.72f, 0.294f, 0.14f));
-            BpImageTop(hero, "TopRail", 22f, 0f, 150f, 3f, null, BpGold);
-            BpImageTop(hero, "CornerTickA", 0f, 18f, 3f, 42f, null, new Color(0.36f, 0.88f, 1f, 0.55f));
-            TextMeshProUGUI eyebrow = BpTextTop(hero, "Eyebrow", 24f, 17f, 480f, 28f, 20f, BpGold, FontStyles.Normal, TextAlignmentOptions.Left, "现役运载火箭  ·  当前型号");
-            eyebrow.characterSpacing = 1.5f;
-            _bpHomeRocket = BpTextTop(hero, "RocketName", 24f, 45f, 590f, 55f, 43f, BpInk, FontStyles.Bold, TextAlignmentOptions.Left, "猎隼 IX");
-            _bpHomeRocketMeta = BpTextTop(hero, "RocketMeta", 26f, 101f, 590f, 30f, 22f, BpMuted, FontStyles.Normal, TextAlignmentOptions.Left, "T2  ·  可回收入轨平台");
-            BpImageTop(hero, "StatDivider", 24f, 143f, 590f, 1f, null, new Color(0.20f, 0.38f, 0.52f, 0.72f));
-            BpTextTop(hero, "HeightCaption", 24f, 154f, 180f, 25f, 19f, BpMuted, FontStyles.Normal, TextAlignmentOptions.Left, "理论升限");
-            BpTextTop(hero, "ReliabilityCaption", 218f, 154f, 180f, 25f, 19f, BpMuted, FontStyles.Normal, TextAlignmentOptions.Left, "任务可靠度");
-            BpTextTop(hero, "IncomeCaption", 412f, 154f, 180f, 25f, 19f, BpMuted, FontStyles.Normal, TextAlignmentOptions.Left, "收益倍率");
-            _bpHomeHeight = BpTextTop(hero, "HeightValue", 24f, 178f, 180f, 36f, 29f, BpInk, FontStyles.Bold, TextAlignmentOptions.Left, "—");
-            _bpHomeReliability = BpTextTop(hero, "ReliabilityValue", 218f, 178f, 180f, 36f, 29f, BpGreen, FontStyles.Bold, TextAlignmentOptions.Left, "—");
-            _bpHomeIncome = BpTextTop(hero, "IncomeValue", 412f, 178f, 180f, 36f, 29f, BpGoldHot, FontStyles.Bold, TextAlignmentOptions.Left, "—");
-            // Primary ignition action.
-            _bpCtaButton = BpButton(hero, "IgnitionAction", "点火试飞", "ui_button_green", 666f, 53f, 246f, 84f, 28f, new Color(0.025f, 0.10f, 0.075f, 1f), BpInvokeManual, out _bpHomeLaunchLabel);
-            _bpHomeLaunchLabel.enableAutoSizing = true; _bpHomeLaunchLabel.fontSizeMin = 20f; _bpHomeLaunchLabel.fontSizeMax = 27f;
-            _bpCtaIcon = BpImageTop(_bpCtaButton.transform, "RocketGlyph", 24f, 20f, 44f, 44f, "icon_rocket", new Color(0.03f, 0.16f, 0.11f, 0.95f));
-            _bpHomeLaunchLabel.rectTransform.offsetMin = new Vector2(56f, 0f);
-            _bpHomeLaunchHint = BpTextTop(hero, "LaunchHint", 658f, 162f, 262f, 32f, 20f, BpGreen, FontStyles.Normal, TextAlignmentOptions.Center, "进入驾驶舱，亲自完成入轨");
-            Image activePulse = BpImageTop(hero, "StatusDot", 677f, 193f, 10f, 10f, "ui_circle", BpGreen);
+            BpImageTop(hero, "BlueprintHalo", 620f, -66f, 310f, 310f, "ui_circle_dashed", new Color(0.36f, 0.88f, 1f, 0.10f));
+            BpImageTop(hero, "TopRail", 22f, 0f, 168f, 3f, null, BpCyan);
+            BpImageTop(hero, "CornerTick", 0f, 18f, 3f, 42f, null, new Color(0.36f, 0.88f, 1f, 0.55f));
+            TextMeshProUGUI eyebrow = BpTextTop(hero, "Eyebrow", 24f, 16f, 580f, 28f, 20f, BpCyan, FontStyles.Normal, TextAlignmentOptions.Left, "星港建设主线  ·  从一座发射台开始");
+            eyebrow.characterSpacing = 1.2f;
+            _bpBuildStage = BpTextTop(hero, "StageTitle", 24f, 43f, 600f, 48f, 38f, BpInk, FontStyles.Bold, TextAlignmentOptions.Left, "阶段 0 / 4  ·  基础 1 号发射台");
+            _bpBuildNext = BpTextTop(hero, "NextFacility", 24f, 91f, 600f, 32f, 23f, BpMuted, FontStyles.Normal, TextAlignmentOptions.Left, "下一设施：核心制造中心");
+            Image track = BpImageTop(hero, "FundingTrack", 24f, 136f, 578f, 10f, "ui_bar_track", Color.white);
+            _bpBuildBarFill = BpImageTop(track.transform, "FundingFill", 1f, 1f, 0f, 8f, "ui_bar_cyan", Color.white);
+            _bpBuildCost = BpTextTop(hero, "FundingCost", 24f, 155f, 390f, 34f, 23f, BpGoldHot, FontStyles.Bold, TextAlignmentOptions.Left, "建造资金  ¥260 / ¥260");
+            _bpBuildPct = BpTextTop(hero, "FundingPct", 420f, 155f, 182f, 34f, 23f, BpCyan, FontStyles.Bold, TextAlignmentOptions.Right, "0%");
+            _bpBuildHint = BpTextTop(hero, "BuildHint", 24f, 189f, 578f, 28f, 19f, BpMuted, FontStyles.Normal, TextAlignmentOptions.Left, "探空火箭自动循环发射，为你积累第一笔建设资金");
+            _bpBuildButton = BpButton(hero, "BuildNextFacility", "一键建造", "ui_button_gold", 640f, 54f, 276f, 86f, 29f, new Color(0.11f, 0.075f, 0.02f, 1f), BpInvokeBuild, out _bpBuildLabel);
+            _bpBuildLabel.enableAutoSizing = true; _bpBuildLabel.fontSizeMin = 21f; _bpBuildLabel.fontSizeMax = 29f;
 
-            // Secondary consoles.
-            _bpStationShortcut = BpShortcutCard(page, "StationShortcut", 32f, 340f, 306f, "icon_orbit", BpCyan, "轨道空间站", "在轨基础设施", BpOpenOrbitFromHome, out _bpHomeStationState, out _bpHomeStationIcon);
-            _bpRecoveryShortcut = BpShortcutCard(page, "RecoveryShortcut", 352f, 340f, 306f, "icon_recovery", BpGreen, "精准回收", "助推器/整流罩", BpInvokeRecovery, out _bpHomeRecoveryState, out _bpHomeRecoveryIcon);
-            _bpTaskShortcut = BpShortcutCard(page, "MissionShortcut", 672f, 340f, 304f, "icon_terminal", BpOrange, "任务合同", "商业订单与声誉", BpOpenMissionsFromHome, out _bpHomeTaskState, out _bpHomeTaskIcon);
-            // Deep-space progress strip.
+            // Secondary entries: challenge flight is clearly labelled, while base interactions stay closest to the player's thumb.
+            _bpStationShortcut = BpShortcutCard(page, "ChallengeFlightShortcut", 32f, 340f, 306f, "icon_rocket", BpGreen, "点火试飞", "挑战模式 · 冲击高度里程碑", BpInvokeManual, out _bpHomeStationState, out _bpHomeStationIcon);
+            _bpRecoveryShortcut = BpShortcutCard(page, "AssistPadShortcut", 352f, 340f, 306f, "icon_settings", BpGoldHot, "加速整备", "点按发射台 · 缩短装填", BpInvokeAssist, out _bpHomeRecoveryState, out _bpHomeRecoveryIcon);
+            _bpTaskShortcut = BpShortcutCard(page, "FacilityUpgradeShortcut", 672f, 340f, 304f, "icon_factory", BpCyan, "设施升级", "速度 / 收益 / 工位扩容", BpInvokeQuickUpgrade, out _bpHomeTaskState, out _bpHomeTaskIcon);
+            _bpAssistButton = _bpRecoveryShortcut; _bpQuickUpgradeButton = _bpTaskShortcut;
             RectTransform progress = BpTopRect(page, "MilestoneStrip", 32f, 492f, 944f, 116f);
             BpImage(progress, "Panel", "ui_card_plain", new Color(0.88f, 0.95f, 1f, 1f), true);
-            BpTextTop(progress, "TrackingCaption", 24f, 14f, 400f, 28f, 20f, BpGold, FontStyles.Normal, TextAlignmentOptions.Left, "深空追踪  ·  下一高度里程碑");
+            BpTextTop(progress, "TrackingCaption", 24f, 14f, 560f, 28f, 20f, BpGold, FontStyles.Normal, TextAlignmentOptions.Left, "挑战模式  ·  下一高度里程碑");
             _bpMilestoneTitle = BpTextTop(progress, "MilestoneName", 24f, 42f, 380f, 40f, 31f, BpInk, FontStyles.Bold, TextAlignmentOptions.Left, "—");
             _bpMilestoneValue = BpTextTop(progress, "MilestoneTarget", 390f, 46f, 280f, 34f, 26f, BpMuted, FontStyles.Normal, TextAlignmentOptions.Left, "—");
             _bpMilestonePct = BpTextTop(progress, "MilestonePercent", 740f, 44f, 180f, 38f, 31f, BpCyan, FontStyles.Bold, TextAlignmentOptions.Right, "0%");
-            Image track = BpImageTop(progress, "BarTrack", 24f, 86f, 896f, 10f, "ui_bar_track", Color.white);
-            Image mask = BpImageTop(track.transform, "BarMask", 0f, 0f, 896f, 10f, "ui_bar_track", new Color(1f, 1f, 1f, 0f));
-            _bpMilestoneBar = BpImageTop(track.transform, "BarFill", 1f, 1f, 0f, 8f, "ui_bar_cyan", Color.white);
+            Image track2 = BpImageTop(progress, "BarTrack", 24f, 86f, 896f, 10f, "ui_bar_track", Color.white);
+            Image mask = BpImageTop(track2.transform, "BarMask", 0f, 0f, 896f, 10f, "ui_bar_track", new Color(1f, 1f, 1f, 0f));
+            _bpMilestoneBar = BpImageTop(track2.transform, "BarFill", 1f, 1f, 0f, 8f, "ui_bar_cyan", Color.white);
         }
 
         private Button BpShortcutCard(Transform parent, string name, float left, float top, float width, string icon, Color accent, string title, string caption, UnityEngine.Events.UnityAction action, out TextMeshProUGUI state, out Image iconImage)
         {
             RectTransform card = BpTopRect(parent, name, left, top, width, 140f);
             Image bg = BpImage(card, "Panel", "ui_card_plain", new Color(0.88f, 0.95f, 1f, 1f), true);
-            Button hit = BpImage(card, "HitArea", null, new Color(0f, 0f, 0f, 0f), true).gameObject.AddComponent<Button>(); hit.targetGraphic = null; hit.transition = Selectable.Transition.None; hit.onClick.AddListener(action);
+            Button hit = bg.gameObject.AddComponent<Button>(); hit.targetGraphic = bg; bg.raycastTarget = true; hit.transition = Selectable.Transition.None; hit.onClick.AddListener(action);
             Image wafer = BpImageTop(card, "IconWafer", 18f, 16f, 58f, 58f, "ui_circle", new Color(accent.r * 0.18f, accent.g * 0.24f, accent.b * 0.28f, 0.98f));
             iconImage = BpImageTop(wafer.transform, "Icon", 11f, 11f, 36f, 36f, icon, accent);
             BpTextTop(card, "Title", 88f, 17f, width - 100f, 38f, 30f, BpInk, FontStyles.Bold, TextAlignmentOptions.Left, title);
@@ -470,8 +471,36 @@ namespace Starbase.Presentation.HUD
             return hit;
         }
 
-        private void BpInvokeManual() { BpClick(); if (_manualFlightButton != null && _manualFlightButton.interactable) { _manualFlightButton.onClick.Invoke(); } }
-        private void BpInvokeRecovery() { BpClick(); if (_recoveryButton != null && _recoveryButton.interactable) { _recoveryButton.onClick.Invoke(); } }
+        private void BpQuietClick() { if (_audio != null) { _audio.PlayClick(); } }
+        private void BpRequestRefresh() { _bpDirty = true; _bpRefreshTimer = 99f; }
+        private void BpInvokeBuild()
+        {
+            PipelineOrchestrator o = _boundOrchestrator; if (o == null) { return; }
+            StarportFacilityKind kind; string error;
+            if (o.TryBuildNextFacility(out kind, out error)) { BpClick(Starbase.Platform.HapticStyle.Medium); }
+            else { BpQuietClick(); }
+            BpRequestRefresh();
+        }
+        private void BpInvokeAssist()
+        {
+            PipelineOrchestrator o = _boundOrchestrator; if (o == null) { return; }
+            BpClick(Starbase.Platform.HapticStyle.Light);
+            o.TryAssistLaunchPad();
+            BpRequestRefresh();
+        }
+        private void BpInvokeQuickUpgrade()
+        {
+            PipelineOrchestrator o = _boundOrchestrator; if (o == null) { return; }
+            StarportFacilityKind kind; FacilityUpgradeTrack track;
+            if (o.Starport.IsBuilt(StarportFacilityKind.Assembly)) { kind = StarportFacilityKind.Assembly; track = FacilityUpgradeTrack.Speed; }
+            else if (o.Starport.IsBuilt(StarportFacilityKind.Manufacturing)) { kind = StarportFacilityKind.Manufacturing; track = FacilityUpgradeTrack.Revenue; }
+            else { kind = StarportFacilityKind.LaunchPad; track = FacilityUpgradeTrack.Speed; }
+            bool ok = o.TryUpgradeStarport(kind, track);
+            if (ok) { BpClick(Starbase.Platform.HapticStyle.Medium); } else { BpQuietClick(); }
+            BpRequestRefresh();
+        }
+        private void BpInvokeManual() { BpClick(Starbase.Platform.HapticStyle.Heavy); if (_manualFlightButton != null && _manualFlightButton.interactable) { _manualFlightButton.onClick.Invoke(); } }
+        private void BpInvokeRecovery() { BpClick(Starbase.Platform.HapticStyle.Heavy); if (_recoveryButton != null && _recoveryButton.interactable) { _recoveryButton.onClick.Invoke(); } }
         private void BpOpenOrbitFromHome() { BpSelectTab(BpOrbit, false); }
         private void BpOpenMissionsFromHome() { BpSelectTab(BpMission, false); }
 
@@ -549,9 +578,30 @@ namespace Starbase.Presentation.HUD
             if (_bpHangarModeFactory != null && _bpHangarModeFactory.GetComponentInChildren<TextMeshProUGUI>() != null) { _bpHangarModeFactory.GetComponentInChildren<TextMeshProUGUI>().color = _bpHangarMode == 1 ? new Color(0.03f, 0.08f, 0.12f, 1f) : BpMuted; }
             _bpDirty = true; _bpRefreshTimer = 99f;
         }
-        private void BpHangarSelect(int index) { BpClick(); if (_boundOrchestrator != null && _generationButtons[index] != null && _generationButtons[index].interactable) { _generationButtons[index].onClick.Invoke(); } }
-        private void BpInvokeModule(int kind) { BpClick(); if (_moduleButtons[kind] != null && _moduleButtons[kind].interactable) { _moduleButtons[kind].onClick.Invoke(); } }
-        private void BpInvokeFacility(int slot) { BpClick(); if (_facilityButtons[slot] != null && _facilityButtons[slot].interactable) { _facilityButtons[slot].onClick.Invoke(); } }
+        private void BpHangarSelect(int index)
+        {
+            if (_boundOrchestrator == null || !_boundOrchestrator.IsRocketGenerationUnlocked(index + 1) || index + 1 == _boundOrchestrator.ActiveRocket.Tier) { return; }
+            BpClick();
+            if (_generationButtons[index] != null && _generationButtons[index].interactable) { _generationButtons[index].onClick.Invoke(); }
+        }
+        private void BpInvokeModule(int kind)
+        {
+            if (_boundOrchestrator == null || !_boundOrchestrator.IsRocketModuleUnlocked((RocketModuleKind)kind)
+                || _moduleButtons[kind] == null || !_moduleButtons[kind].interactable) { return; }
+            BpClick(Starbase.Platform.HapticStyle.Medium);
+            _moduleButtons[kind].onClick.Invoke();
+        }
+        private void BpInvokeFacility(int slot)
+        {
+            PipelineOrchestrator o = _boundOrchestrator; if (o == null || slot < 0 || slot >= 9) { return; }
+            int family = slot / 3; int trackIndex = slot % 3;
+            StarportFacilityKind kind = family == 0 ? (trackIndex == 1 ? StarportFacilityKind.Manufacturing : StarportFacilityKind.Assembly)
+                : family == 1 ? (trackIndex == 0 ? StarportFacilityKind.LaunchPad : StarportFacilityKind.Propellant) : StarportFacilityKind.Offshore;
+            FacilityUpgradeTrack track = trackIndex == 0 ? FacilityUpgradeTrack.Speed : trackIndex == 1 ? FacilityUpgradeTrack.Revenue : FacilityUpgradeTrack.Capacity;
+            bool ok = o.TryUpgradeStarport(kind, track);
+            if (ok) { BpClick(Starbase.Platform.HapticStyle.Medium); } else { BpQuietClick(); }
+            BpRequestRefresh();
+        }
 
         // ---------------- Orbital station programme ----------------
         private void BpBuildOrbit(RectTransform page)
@@ -585,8 +635,8 @@ namespace Starbase.Presentation.HUD
                 _bpStationActionBg[i] = _bpStationActionButtons[i].targetGraphic as Image;
             }
         }
-        private void BpInvokeStationModule(int index) { BpClick(); if (_stationModuleButtons[index] != null && _stationModuleButtons[index].interactable) { _stationModuleButtons[index].onClick.Invoke(); } }
-        private void BpInvokeStationScientist() { BpClick(); if (_stationPostButton != null && _stationPostButton.interactable) { _stationPostButton.onClick.Invoke(); } }
+        private void BpInvokeStationModule(int index) { BpClick(Starbase.Platform.HapticStyle.Medium); if (_stationModuleButtons[index] != null && _stationModuleButtons[index].interactable) { _stationModuleButtons[index].onClick.Invoke(); } }
+        private void BpInvokeStationScientist() { BpClick(Starbase.Platform.HapticStyle.Medium); if (_stationPostButton != null && _stationPostButton.interactable) { _stationPostButton.onClick.Invoke(); } }
 
         // ---------------- Missions and astronauts ----------------
         private void BpBuildMission(RectTransform page)
@@ -649,9 +699,9 @@ namespace Starbase.Presentation.HUD
             if (b != null) { b.color = _bpMissionMode == 1 ? new Color(0.03f, 0.08f, 0.12f, 1f) : BpMuted; }
             _bpDirty = true; _bpRefreshTimer = 99f;
         }
-        private void BpInvokeContractClaim(int index) { BpClick(); if (_contractClaimButtons[index] != null && _contractClaimButtons[index].interactable) { _contractClaimButtons[index].onClick.Invoke(); } }
+        private void BpInvokeContractClaim(int index) { BpClick(Starbase.Platform.HapticStyle.Medium); if (_contractClaimButtons[index] != null && _contractClaimButtons[index].interactable) { _contractClaimButtons[index].onClick.Invoke(); } }
         private void BpInvokeContractRefresh() { BpClick(); if (_contractsAdButton != null && _contractsAdButton.interactable) { _contractsAdButton.onClick.Invoke(); } }
-        private void BpInvokeOfficerPrimary(int index) { BpClick(); if (_officerPrimaryButtons[index] != null && _officerPrimaryButtons[index].interactable) { _officerPrimaryButtons[index].onClick.Invoke(); } }
+        private void BpInvokeOfficerPrimary(int index) { BpClick(Starbase.Platform.HapticStyle.Medium); if (_officerPrimaryButtons[index] != null && _officerPrimaryButtons[index].interactable) { _officerPrimaryButtons[index].onClick.Invoke(); } }
         private void BpInvokeOfficerAssign(int index) { BpClick(); if (_officerAssignButtons[index] != null && _officerAssignButtons[index].interactable) { _officerAssignButtons[index].onClick.Invoke(); } }
         private void BpInvokeCrewedMode() { BpClick(); if (_crewedModeToggleButton != null && _crewedModeToggleButton.interactable) { _crewedModeToggleButton.onClick.Invoke(); } }
 
@@ -682,12 +732,16 @@ namespace Starbase.Presentation.HUD
         }
         private void BpInvokeOverclock() { BpClick(); if (_overclockButton != null && _overclockButton.interactable) { _overclockButton.onClick.Invoke(); } }
         private void BpInvokeOfflineReward() { BpClick(); if (_offlineRewardedButton != null && _offlineRewardedButton.interactable) { _offlineRewardedButton.onClick.Invoke(); } }
-        private void BpInvokeHaptics() { BpClick(); if (_hapticsButton != null && _hapticsButton.interactable) { _hapticsButton.onClick.Invoke(); } }
+        private void BpInvokeHaptics()
+        {
+            bool turningOff = _saveManager != null && _saveManager.HapticsEnabled;
+            if (turningOff) { if (_audio != null) { _audio.PlayClick(); } } else { BpClick(); }
+            if (_hapticsButton != null && _hapticsButton.interactable) { _hapticsButton.onClick.Invoke(); }
+        }
 
         // ---------------- Settings and age advisory ----------------
-        private TextMeshProUGUI _bpSettingsAudioLabel, _bpSettingsHapticsLabel;
-        private Button _bpSettingsAudioButton;
-        private bool _bpAudioMuted;
+        private TextMeshProUGUI _bpSettingsAudioLabel, _bpSettingsHapticsLabel, _bpSettingsBgmLabel;
+        private Button _bpSettingsAudioButton, _bpSettingsBgmButton;
         private void BpBuildSettingsOverlay()
         {
             RectTransform overlay = BpStretchRect(_bpCanvasRoot.transform, "SettingsOverlay", 0f, 0f, 0f, 0f);
@@ -699,26 +753,45 @@ namespace Starbase.Presentation.HUD
             BpTextTop(panel, "Overline", 38f, 28f, 650f, 28f, 20f, BpGold, FontStyles.Normal, TextAlignmentOptions.Left, "终端配置  ·  适龄提示");
             BpTextTop(panel, "Title", 38f, 60f, 680f, 56f, 40f, BpInk, FontStyles.Bold, TextAlignmentOptions.Left, "终端设置");
             Button close = BpIconButton(panel, "Close", "icon_settings", 688f, 34f, 56f, 30f, BpMuted, "ui_circle", new Color(0.1f, 0.18f, 0.27f, 1f)); close.onClick.AddListener(BpCloseSettings);
-            BpImageTop(panel, "Divider", 38f, 130f, 704f, 1f, null, BpEdge);
-            BpTextTop(panel, "AudioLabel", 40f, 164f, 280f, 40f, 30f, BpInk, FontStyles.Normal, TextAlignmentOptions.Left, "音效");
-            _bpSettingsAudioButton = BpButton(panel, "AudioToggle", "已开启", "ui_button_dark", 470f, 154f, 260f, 62f, 25f, BpCyan, BpToggleAudio, out _bpSettingsAudioLabel);
-            BpTextTop(panel, "AudioHint", 40f, 210f, 600f, 30f, 20f, BpMuted, FontStyles.Normal, TextAlignmentOptions.Left, "控制点火、回收与终端提示音");
-            BpTextTop(panel, "HapticsLabel", 40f, 260f, 280f, 40f, 30f, BpInk, FontStyles.Normal, TextAlignmentOptions.Left, "触觉反馈");
-            _bpSettingsHapticsButton = BpButton(panel, "HapticsToggle", "已开启", "ui_button_dark", 470f, 250f, 260f, 62f, 25f, BpGreen, BpInvokeHaptics, out _bpSettingsHapticsLabel);
-            BpTextTop(panel, "HapticsHint", 40f, 306f, 650f, 30f, 20f, BpMuted, FontStyles.Normal, TextAlignmentOptions.Left, "关键操作与任务节点提供轻触反馈");
-            BpImageTop(panel, "Divider2", 38f, 360f, 704f, 1f, null, BpEdge);
-            Image age = BpImageTop(panel, "AgeBadge", 40f, 388f, 232f, 52f, "ui_pill_gold", Color.white);
-            BpTextTop(age.transform, "AgeValue", 0f, 10f, 232f, 34f, 24f, BpGoldHot, FontStyles.Bold, TextAlignmentOptions.Center, "适龄提示  12+");
-            _bpSettingsAge = BpTextTop(panel, "AgeNote", 40f, 456f, 704f, 82f, 24f, BpMuted, FontStyles.Normal, TextAlignmentOptions.TopLeft, "本作包含航天发射、工业经营与科幻模拟内容，适合 12 周岁及以上用户。游戏内购与激励广告均为自愿选择。");
-            _bpSettingsAge.enableWordWrapping = true; _bpSettingsAge.lineSpacing = 8f; _bpSettingsAge.overflowMode = TextOverflowModes.Overflow;
+            BpImageTop(panel, "Divider", 38f, 126f, 704f, 1f, null, BpEdge);
+            BpTextTop(panel, "BgmLabel", 40f, 150f, 300f, 40f, 29f, BpInk, FontStyles.Normal, TextAlignmentOptions.Left, "背景音乐");
+            _bpSettingsBgmButton = BpButton(panel, "BgmToggle", "已开启", "ui_button_dark", 470f, 140f, 260f, 58f, 25f, BpCyan, BpToggleBgm, out _bpSettingsBgmLabel);
+            BpTextTop(panel, "BgmHint", 40f, 194f, 650f, 28f, 20f, BpMuted, FontStyles.Normal, TextAlignmentOptions.Left, "深空氛围和弦循环  ·  与提示音独立控制");
+            BpTextTop(panel, "AudioLabel", 40f, 238f, 300f, 40f, 29f, BpInk, FontStyles.Normal, TextAlignmentOptions.Left, "游戏音效");
+            _bpSettingsAudioButton = BpButton(panel, "AudioToggle", "已开启", "ui_button_dark", 470f, 228f, 260f, 58f, 25f, BpCyan, BpToggleAudio, out _bpSettingsAudioLabel);
+            BpTextTop(panel, "AudioHint", 40f, 282f, 650f, 28f, 20f, BpMuted, FontStyles.Normal, TextAlignmentOptions.Left, "点火、回收与终端提示音");
+            BpTextTop(panel, "HapticsLabel", 40f, 326f, 300f, 40f, 29f, BpInk, FontStyles.Normal, TextAlignmentOptions.Left, "触觉反馈");
+            _bpSettingsHapticsButton = BpButton(panel, "HapticsToggle", "已开启", "ui_button_dark", 470f, 316f, 260f, 58f, 25f, BpGreen, BpInvokeHaptics, out _bpSettingsHapticsLabel);
+            BpTextTop(panel, "HapticsHint", 40f, 370f, 650f, 28f, 20f, BpMuted, FontStyles.Normal, TextAlignmentOptions.Left, "轻触、操作确认与关键节点分级反馈");
+            BpImageTop(panel, "Divider2", 38f, 410f, 704f, 1f, null, BpEdge);
+            Image age = BpImageTop(panel, "AgeBadge", 40f, 430f, 232f, 48f, "ui_pill_gold", Color.white);
+            BpTextTop(age.transform, "AgeValue", 0f, 8f, 232f, 32f, 24f, BpGoldHot, FontStyles.Bold, TextAlignmentOptions.Center, "适龄提示  12+");
+            _bpSettingsAge = BpTextTop(panel, "AgeNote", 40f, 490f, 704f, 58f, 23f, BpMuted, FontStyles.Normal, TextAlignmentOptions.TopLeft, "本作含航天发射、工业经营与科幻模拟内容，适合 12 周岁及以上用户。内购与激励广告均为自愿选择。");
+            _bpSettingsAge.enableWordWrapping = true; _bpSettingsAge.lineSpacing = 6f; _bpSettingsAge.overflowMode = TextOverflowModes.Overflow;
             Button done = BpButton(panel, "Done", "完成", "ui_button_blue", 470f, 552f, 260f, 64f, 27f, new Color(0.025f, 0.08f, 0.12f, 1f), BpCloseSettings, out _);
             overlay.gameObject.SetActive(false);
         }
         private void BpOpenSettings() { if (_bpSettingsOverlay == null) { return; } BpClick(); _bpSettingsOverlay.SetActive(true); _bpDirty = true; _bpRefreshTimer = 99f; }
         private void BpCloseSettings() { BpClick(); if (_bpSettingsOverlay != null) { _bpSettingsOverlay.SetActive(false); } }
-        private void BpToggleAudio() { _bpAudioMuted = !_bpAudioMuted; if (_audio != null) { _audio.SetMuted(_bpAudioMuted); } AudioListener.volume = _bpAudioMuted ? 0f : 1f; _bpDirty = true; _bpRefreshTimer = 99f; if (!_bpAudioMuted) { BpClick(); } }
+        private void BpToggleBgm()
+        {
+            bool enabled = _saveManager != null ? !_saveManager.BgmEnabled : (_audio == null || _audio.IsBgmMuted);
+            if (_saveManager != null) { _saveManager.SetBgmEnabled(enabled); }
+            if (_audio != null) { _audio.SetBgmMuted(!enabled); if (enabled) { _audio.NotifyUserGesture(); } }
+            _bpDirty = true; _bpRefreshTimer = 99f; BpClick();
+        }
+        private void BpToggleAudio()
+        {
+            bool enabled = _saveManager != null ? !_saveManager.SfxEnabled : (_audio == null || !_audio.IsMuted);
+            if (_saveManager != null) { _saveManager.SetSfxEnabled(enabled); }
+            if (_audio != null) { _audio.SetSfxMuted(!enabled); }
+            _bpDirty = true; _bpRefreshTimer = 99f; BpClick();
+        }
 
         // ---------------- Runtime projection : pure reads, skin swaps only on throttle ----------------
+        /// <summary>True only while the operator is actually viewing the orbital-station tab.</summary>
+        public bool IsOrbitShowcaseActive { get { return _bpCanvasRoot != null && _bpCanvasRoot.activeSelf && _bpTab == BpOrbit && _bpChromeRequested; } }
+
         public void SetBlueprintChromeVisible(bool visible) { BpSetChromeVisible(visible); }
         private void BpSetChromeVisible(bool visible)
         {
@@ -732,6 +805,7 @@ namespace Starbase.Presentation.HUD
         private void BpTickBlueprint(float deltaTime, PipelineOrchestrator orchestrator)
         {
             if (_bpCanvasRoot == null || !_bpChromeRequested) { return; }
+            if (_bpHeader != null) { TopSafeAreaLayout.PlaceHeader(_bpHeader, (float)_rules.Hud.ReferenceWidth, (float)_rules.Hud.ReferenceHeight); }
             _bpRefreshTimer += deltaTime;
             if (orchestrator == null || (!_bpDirty && _bpRefreshTimer < 0.14f)) { return; }
             _bpRefreshTimer = 0f; _bpDirty = false;
@@ -768,35 +842,51 @@ namespace Starbase.Presentation.HUD
 
         private void BpRefreshHome(PipelineOrchestrator o)
         {
-            int tier = Math.Max(1, Math.Min(5, o.ActiveRocket.Tier)); int idx = tier - 1;
-            RocketPerformanceResult perf = o.EvaluateActiveRocketPerformance();
-            BpSetLabel(_bpHomeRocket, BpHangarShortNames[idx]);
-            BpSetLabel(_bpHomeRocketMeta, "T" + tier + "  ·  " + BpPlatformNotes[idx]);
-            BpSetLabel(_bpHomeHeight, BpCompact(perf.TheoreticalMaxHeightKm) + " km");
-            BpSetLabel(_bpHomeReliability, (Math.Max(0.0, Math.Min(1.0, perf.Reliability)) * 100.0).ToString("0.0") + "%");
-            BpSetLabel(_bpHomeIncome, "×" + perf.FairingIncomeMultiplier.ToString("0.00"));
+            StarportDevelopment starport = o.Starport;
+            int stage = starport.HighestBuiltStage;
+            // Headline-sized stage names leave breathing room beside the primary build button;
+            // the full facility names remain available in the blueprint detail and next-facility line.
+            string[] stageNames = { "基础 1 号发射台", "核心制造中心", "总装中心与输送带", "装货脐带加注塔", "海上回收塔与船坞" };
+            BpSetLabel(_bpBuildStage, "阶段 " + stage + " / 4  ·  " + stageNames[Math.Max(0, Math.Min(4, stage))]);
+            bool all = starport.AllBuilt;
+            if (all)
+            {
+                BpSetLabel(_bpBuildNext, "星港已全面建成  ·  探空火箭与全设施协同运转");
+                BpSetLabel(_bpBuildCost, "建设完成  ·  产值 ×" + starport.ProductionMultiplier.ToString("0.00") + "  收益 ×" + starport.RevenueMultiplier.ToString("0.00"));
+                BpSetLabel(_bpBuildPct, "100%"); _bpBuildBarFill.rectTransform.sizeDelta = new Vector2(576f, 8f);
+                BpSetLabel(_bpBuildLabel, "星港已满配"); BpSetLabel(_bpBuildHint, "继续升级设施，或进入挑战模式冲击更高里程碑");
+                BpSkin(_bpBuildButton, _bpBuildButton != null ? _bpBuildButton.targetGraphic as Image : null, "ui_button_dark", false);
+            }
+            else
+            {
+                StarportFacilityKind next = starport.NextBuildable;
+                StarportConstructionConfig cfg = starport.Config(next);
+                BigDouble cost = starport.NextCost; BigDouble cash = o.Economy.Cash;
+                double ratio = cost > BigDouble.Zero ? Math.Max(0.0, Math.Min(1.0, (cash / cost).ToDouble())) : 1.0;
+                bool can = starport.CanAffordNext;
+                BpSetLabel(_bpBuildNext, "下一设施：" + cfg.DisplayName + "  ·  阶段 " + cfg.Stage);
+                BpSetLabel(_bpBuildCost, (can ? "可立即建造  " : "建造资金  ") + BpCompact(cash.ToDouble()) + " / " + BpCompact(cost.ToDouble()));
+                BpSetLabel(_bpBuildPct, (ratio * 100.0).ToString("0") + "%"); _bpBuildBarFill.rectTransform.sizeDelta = new Vector2(Math.Max(0f, 576f * (float)ratio), 8f);
+                BpSetLabel(_bpBuildLabel, can ? "一键建造" : "积累资金中");
+                BpSetLabel(_bpBuildHint, "自动产值 ×" + starport.ProductionMultiplier.ToString("0.00") + "  ·  整备速度 ×" + starport.SpeedMultiplier.ToString("0.00") + (can ? "  ·  资金充足，点亮下一设施" : "  ·  探空火箭正在自动赚取资金"));
+                BpSkin(_bpBuildButton, _bpBuildButton != null ? _bpBuildButton.targetGraphic as Image : null, can ? "ui_button_gold" : "ui_button_dark", can);
+            }
             bool canLaunch = _manualFlightButton != null && _manualFlightButton.interactable;
-            BpSkin(_bpCtaButton, _bpCtaButton != null ? _bpCtaButton.targetGraphic as Image : null, canLaunch ? "ui_button_green" : "ui_button_dark", canLaunch);
-            _bpHomeLaunchLabel.color = canLaunch ? new Color(0.025f, 0.10f, 0.075f, 1f) : BpMuted;
-            _bpCtaIcon.color = canLaunch ? new Color(0.03f, 0.16f, 0.11f, 0.95f) : BpMuted;
-            BpSetLabel(_bpHomeLaunchLabel, "点火试飞");
-            BpSetLabel(_bpHomeLaunchHint, canLaunch ? "进入驾驶舱，亲自完成入轨" : "等待发射工位准备就绪");
-            _bpHomeLaunchHint.color = canLaunch ? BpGreen : BpMuted;
-            _bpHomeStationState.text = "已建成 " + o.Station.CompletedModuleCount + " / 4" + (o.Station.UnderConstructionCount > 0 ? "  ·  建造中" : "");
-            _bpHomeRecoveryState.text = "回收充能  " + o.RecoveryCharges + " / " + o.RecoveryMaximumCharges;
-            int ready = 0; for (int i = 0; i < o.Contracts.Slots.Count; i++) { ActiveContract c = o.Contracts.Slots[i]; if (c != null && c.IsCompleted) { ready++; } }
-            _bpHomeTaskState.text = o.Contracts.ActiveCount + " 项进行中" + (ready > 0 ? "  ·  " + ready + " 项待领取" : "");
-            MilestoneConfig next = o.NextMilestone;
-            if (next == null)
+            _bpHomeStationState.text = canLaunch ? "挑战模式 · 点击出击" : "整备中 · 稍候可挑战";
+            _bpHomeRecoveryState.text = "点按加速整备  ·  轻触反馈";
+            bool hasBuilt = starport.BuiltCount > 1;
+            _bpHomeTaskState.text = hasBuilt ? "已建设施 " + starport.BuiltCount + " / 5  ·  点击升级" : "建成制造中心后开启升级";
+            MilestoneConfig nextMilestone = o.NextMilestone;
+            if (nextMilestone == null)
             {
                 BpSetLabel(_bpMilestoneTitle, "深空航线已全部点亮"); BpSetLabel(_bpMilestoneValue, "全部里程碑完成"); BpSetLabel(_bpMilestonePct, "100%");
                 _bpMilestoneBar.rectTransform.sizeDelta = new Vector2(896f, 8f);
             }
             else
             {
-                double target = next.TargetAltitudeKm ?? 0.0; double reached = Math.Max(0.0, o.MaxAltitudeReachedKm);
+                double target = nextMilestone.TargetAltitudeKm ?? 0.0; double reached = Math.Max(0.0, o.MaxAltitudeReachedKm);
                 double ratio = target > 0.0 ? Math.Max(0.0, Math.Min(1.0, reached / target)) : 0.0;
-                string milestoneName = next.DisplayName; string[] namesEn = { "STRATOSPHERE", "KARMAN LINE", "LOW EARTH ORBIT", "ORBITAL STATION", "GEOSTATIONARY", "LUNAR TRANSFER", "MARS TRANSFER" }; string[] namesZh = { "平流层巡航", "卡门线", "近地轨道", "轨道空间站", "地球同步轨道", "地月转移", "火星转移" }; for (int n = 0; n < namesEn.Length; n++) { if (milestoneName == namesEn[n]) { milestoneName = namesZh[n]; break; } }
+                string milestoneName = nextMilestone.DisplayName; string[] namesEn = { "STRATOSPHERE", "KARMAN LINE", "LOW EARTH ORBIT", "ORBITAL STATION", "GEOSTATIONARY", "LUNAR TRANSFER", "MARS TRANSFER" }; string[] namesZh = { "平流层巡航", "卡门线", "近地轨道", "轨道空间站", "地球同步轨道", "地月转移", "火星转移" }; for (int n = 0; n < namesEn.Length; n++) { if (milestoneName == namesEn[n]) { milestoneName = namesZh[n]; break; } }
                 BpSetLabel(_bpMilestoneTitle, milestoneName);
                 BpSetLabel(_bpMilestoneValue, BpCompact(reached) + " / " + BpCompact(target) + " km");
                 BpSetLabel(_bpMilestonePct, (ratio * 100.0).ToString("0") + "%");
@@ -822,10 +912,11 @@ namespace Starbase.Presentation.HUD
             for (int i = 0; i < 5; i++)
             {
                 RocketModuleKind kind = (RocketModuleKind)i; double level = o.RocketModuleLevel(kind); bool maxed = o.RocketModuleAtMaxLevel(kind);
-                BigDouble cost = o.RocketModuleUpgradeCost(kind); bool can = _moduleButtons[i] != null && _moduleButtons[i].interactable;
+                bool unlocked = o.IsRocketModuleUnlocked(kind);
+                BigDouble cost = o.RocketModuleUpgradeCost(kind); bool can = unlocked && !maxed && o.Economy.Cash >= cost;
                 BpSetLabel(_bpModuleLevels[i], "Lv." + level.ToString("0.#"));
                 BpSetLabel(_bpModuleEffects[i], effects[i]);
-                BpSetLabel(_bpModuleCosts[i], maxed ? "已满级" : can ? "升级  " + BpMoney(cost) : "资源不足  ·  " + BpMoney(cost));
+                BpSetLabel(_bpModuleCosts[i], maxed ? "已满级" : !unlocked ? "加注塔解锁" : can ? "升级  " + BpMoney(cost) : "资源不足  ·  " + BpMoney(cost));
                 BpSkin(_bpModuleActionButtons[i], _bpModuleActionBg[i], maxed ? "ui_button_dark" : can ? "ui_button_gold" : "ui_button_dark", can && !maxed);
                 _bpModuleCosts[i].color = maxed ? BpMuted : can ? new Color(0.11f, 0.075f, 0.02f, 1f) : BpGoldHot;
             }
@@ -836,6 +927,10 @@ namespace Starbase.Presentation.HUD
             ProductionFacility[] facilities = { o.Vab, o.Launch, o.Recovery };
             string[] names = { "VAB 总装厂", "发射工位", "回收船坞" };
             string[] tracks = { "速度升级", "收益升级", "工位扩容" };
+            string[] owners = { "总装中心", "制造中心", "总装中心", "发射台", "加注塔", "加注塔", "回收塔", "回收塔", "回收塔" };
+            StarportFacilityKind[] ownerKinds = { StarportFacilityKind.Assembly, StarportFacilityKind.Manufacturing, StarportFacilityKind.Assembly,
+                StarportFacilityKind.LaunchPad, StarportFacilityKind.Propellant, StarportFacilityKind.Propellant,
+                StarportFacilityKind.Offshore, StarportFacilityKind.Offshore, StarportFacilityKind.Offshore };
             for (int f = 0; f < 3; f++)
             {
                 ProductionFacility facility = facilities[f];
@@ -843,10 +938,13 @@ namespace Starbase.Presentation.HUD
                 BpSetLabel(_bpFactoryLevels[f], "速度 Lv." + facility.SpeedLevel + "   ·   收益 Lv." + facility.BenefitLevel + "   ·   工位 " + facility.Slots + "/" + facility.MaxSlots);
                 for (int t = 0; t < 3; t++)
                 {
-                    int slot = f * 3 + t; Button b = _bpFactoryButtons[slot]; bool can = b != null && b.interactable;
+                    int slot = f * 3 + t; Button b = _bpFactoryButtons[slot];
+                    bool owned = o.Starport.IsBuilt(ownerKinds[slot]);
+                    bool can = owned && b != null && b.interactable;
                     BigDouble cost = t == 0 ? facility.SpeedUpgradeCost : t == 1 ? facility.BenefitUpgradeCost : facility.NextSlotUpgrade != null ? BigDouble.FromDouble(facility.NextSlotUpgrade.Cost) : BigDouble.Zero;
                     bool soldOut = t == 2 && facility.NextSlotUpgrade == null;
-                    BpSetLabel(_bpFactoryButtonLabels[slot], soldOut ? tracks[t] + "\n已满级" : tracks[t] + "\n" + (can ? BpMoney(cost) : BpMoney(cost) + " · 暂不可用"));
+                    BpSetLabel(_bpFactoryButtonLabels[slot], !owned ? tracks[t] + "\n" + owners[slot] + "未建"
+                        : soldOut ? tracks[t] + "\n已满级" : tracks[t] + "\n" + (can ? BpMoney(cost) : BpMoney(cost) + " · 暂不可用"));
                     BpSkin(b, _bpFactoryButtonBg[slot], can ? "ui_button_blue" : "ui_button_dark", can);
                     _bpFactoryButtonLabels[slot].color = can ? BpInk : BpMuted;
                 }
@@ -1001,8 +1099,11 @@ namespace Starbase.Presentation.HUD
         private void BpRefreshSettings(PipelineOrchestrator o)
         {
             if (_bpSettingsOverlay == null || !_bpSettingsOverlay.activeSelf) { return; }
-            BpSetLabel(_bpSettingsAudioLabel, _bpAudioMuted ? "已关闭" : "已开启"); _bpSettingsAudioLabel.color = _bpAudioMuted ? BpMuted : BpCyan;
-            bool haptics = _saveManager != null && _saveManager.HapticsEnabled; bool can = _hapticsButton != null && _hapticsButton.interactable;
+            bool bgm = _saveManager == null || _saveManager.BgmEnabled;
+            bool sfx = _saveManager == null || _saveManager.SfxEnabled;
+            BpSetLabel(_bpSettingsBgmLabel, bgm ? "已开启" : "已关闭"); _bpSettingsBgmLabel.color = bgm ? BpCyan : BpMuted;
+            BpSetLabel(_bpSettingsAudioLabel, sfx ? "已开启" : "已关闭"); _bpSettingsAudioLabel.color = sfx ? BpCyan : BpMuted;
+            bool haptics = _saveManager == null || _saveManager.HapticsEnabled; bool can = _hapticsButton == null || _hapticsButton.interactable;
             BpSetLabel(_bpSettingsHapticsLabel, haptics ? "已开启" : "已关闭"); _bpSettingsHapticsLabel.color = haptics ? BpGreen : BpMuted;
             if (_bpSettingsHapticsButton != null) { _bpSettingsHapticsButton.interactable = can; }
         }

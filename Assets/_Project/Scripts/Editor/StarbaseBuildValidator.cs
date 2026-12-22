@@ -52,6 +52,8 @@ namespace Starbase.EditorTools
                 project.GetType().GetField("compressDataPackage", Instance).SetValue(project, false);
                 project.GetType().GetField("CDN", Instance).SetValue(project, string.Empty);
                 compile.GetType().GetField("Webgl2", Instance).SetValue(compile, true);
+                // Keep developer console diagnostics, but never interrupt play with the best-practice suggestion modal.
+                compile.GetType().GetField("showMonitorSuggestModal", Instance).SetValue(compile, false);
                 EditorUtility.SetDirty((UnityEngine.Object)config);
                 Debug.Log("[STARBASE-WX] Starting official WXConvertCore.DoExport with WebGL2 and output /tmp/starbase-wechat-export");
                 object result = converter.GetMethod("DoExport", Static).Invoke(null, new object[] { true });

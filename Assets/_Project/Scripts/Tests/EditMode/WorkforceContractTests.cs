@@ -268,7 +268,7 @@ namespace Starbase.Tests.EditMode
             Assert.That(p.TryRefreshContractsWithAd(), Is.True);
             SaveData saved = p.ExportSaveSnapshot(1234);
             string json = SaveSerializer.Serialize(saved);
-            Assert.That(json, Does.Contain("\"schemaVersion\":6"));
+            Assert.That(json, Does.Contain("\"schemaVersion\":7"));
             Assert.That(json, Does.Contain("\"crewRoster\""));
             Assert.That(json, Does.Contain("\"contractBoard\""));
                         SaveData parsed = SaveSerializer.Deserialize(json);

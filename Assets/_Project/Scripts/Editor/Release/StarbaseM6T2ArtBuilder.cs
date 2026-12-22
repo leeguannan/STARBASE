@@ -147,7 +147,7 @@ namespace Starbase.EditorTools
             foreach (char c in set) { b.Append(c); }
             return b.ToString();
         }
-        private static void BuildChineseFont()
+        public static void BuildChineseFont()
         {
             string chars = CollectCharacters();
             Font osFont = AssetDatabase.LoadAssetAtPath<Font>(SourceFontPath);

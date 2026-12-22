@@ -387,11 +387,12 @@ namespace Starbase.Tests.EditMode
             int mono = current.IndexOf(",\"monetization\":", StringComparison.Ordinal);
             Assert.That(mono, Is.GreaterThan(0));
             string v5 = current.Substring(0, mono) + "}";
-            v5 = v5.Replace("\"schemaVersion\":6", "\"schemaVersion\":5");
+            v5 = v5.Replace("\"schemaVersion\":7", "\"schemaVersion\":5");
             Assert.That(v5, Does.Contain("\"schemaVersion\":5"));
             SaveData migrated = SaveSerializer.Deserialize(v5);
             Assert.That(migrated.SchemaVersion, Is.EqualTo(SaveMigrationPipeline.CurrentVersion));
-            Assert.That(migrated.SchemaVersion, Is.EqualTo(6));
+            Assert.That(migrated.SchemaVersion, Is.EqualTo(7));
+            Assert.That(migrated.Starport.BuiltFacilityIds.Count, Is.EqualTo(5), "A legacy full starport stays built after migration.");
             Assert.That(migrated.Monetization.OverclockRemainingSec, Is.EqualTo(0.0));
             Assert.That(migrated.Monetization.HapticsEnabled, Is.True);
             Assert.That(migrated.Monetization.InviteSource, Is.EqualTo(""));
@@ -445,7 +446,7 @@ namespace Starbase.Tests.EditMode
             Assert.That(manager.IsCloudSaveAvailable, Is.True);
             Assert.That(manager.RequestCloudUpload(), Is.True);
             Assert.That(manager.IsCloudOperationPending, Is.True);
-            Assert.That(cloud.UploadPayload, Does.Contain("\"schemaVersion\":6"));
+            Assert.That(cloud.UploadPayload, Does.Contain("\"schemaVersion\":7"));
             Assert.That(cloud.UploadTimestamp, Is.EqualTo(now));
             Assert.That(manager.RequestCloudUpload(), Is.False, "Second upload while pending is rejected.");
             cloud.CompleteUpload(CloudSaveReceipt.Success("", cloud.UploadTimestamp));

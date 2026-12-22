@@ -40,9 +40,9 @@ namespace Starbase.Tests.EditMode
         public void PresentationRules_LoadArtDirectionFromJson()
         {
             PresentationRules rules = ConfigLoader.LoadPresentationRules(Read("presentation.json"));
-            Assert.That(rules.Runtime.StartingFunds, Is.EqualTo(1000L));
-            Assert.That(rules.Runtime.StartRocketTier, Is.EqualTo(2));
-            Assert.That(rules.Runtime.AutoUnlockMilestoneId, Is.EqualTo("ms_karman"));
+            Assert.That(rules.Runtime.StartingFunds, Is.EqualTo(120L));
+            Assert.That(rules.Runtime.StartRocketTier, Is.EqualTo(1));
+            Assert.That(rules.Runtime.AutoUnlockMilestoneId, Is.EqualTo(""));
             Assert.That(rules.Layout.Vab.X, Is.LessThan(rules.Layout.Pad.X));
             Assert.That(rules.Layout.Pad.X, Is.LessThan(rules.Layout.Recovery.X));
             Assert.That(rules.DirectionalLightIntensity, Is.EqualTo(1.15).Within(0.0001));
@@ -58,18 +58,20 @@ namespace Starbase.Tests.EditMode
             PresentationRules presentation;
             PipelineOrchestrator orchestrator = GameBootFactory.CreateOrchestrator(Documents(), out presentation);
             Assert.That(orchestrator, Is.Not.Null);
-            Assert.That(orchestrator.Economy.Cash.Equals(Data.BigDouble.FromLong(1000)), Is.True);
-            Assert.That(orchestrator.Economy.Science, Is.EqualTo(80.0).Within(0.0001));
-            Assert.That(orchestrator.Economy.MilestoneMultiplier, Is.EqualTo(2.0).Within(0.0001));
-            Assert.That(orchestrator.ActiveRocket.Tier, Is.EqualTo(2));
-            Assert.That(orchestrator.Recovery.IsUnlocked, Is.True);
+            Assert.That(orchestrator.Economy.Cash.Equals(Data.BigDouble.FromLong(120)), Is.True);
+            Assert.That(orchestrator.Economy.Science, Is.EqualTo(0.0).Within(0.0001));
+            Assert.That(orchestrator.Economy.MilestoneMultiplier, Is.EqualTo(1.0).Within(0.0001));
+            Assert.That(orchestrator.ActiveRocket.Tier, Is.EqualTo(1));
+            Assert.That(orchestrator.Recovery.IsUnlocked, Is.False);
+            Assert.That(orchestrator.Starport.IsBuilt(Starbase.Simulation.Starport.StarportFacilityKind.LaunchPad), Is.True);
+            Assert.That(orchestrator.Starport.BuiltCount, Is.EqualTo(1));
             Assert.That(orchestrator.Vab.SpeedLevel, Is.EqualTo(1));
         }
 
         [Test]
         public void BootFactory_RejectsUnknownStartupMilestone()
         {
-            string presentation = Read("presentation.json").Replace("\"autoUnlockMilestoneId\": \"ms_karman\"", "\"autoUnlockMilestoneId\": \"missing_milestone\"");
+            string presentation = Read("presentation.json").Replace("\"autoUnlockMilestoneId\": \"\"", "\"autoUnlockMilestoneId\": \"missing_milestone\"");
             GameConfigDocuments documents = new GameConfigDocuments(Read("rockets.json"), Read("facilities.json"), Read("milestones.json"), Read("pipeline.json"), presentation);
             PresentationRules ignored;
             Throws<ConfigException>(() => GameBootFactory.CreateOrchestrator(documents, out ignored));
@@ -87,7 +89,7 @@ namespace Starbase.Tests.EditMode
             telemetry.MarkApplied();
             int revision = telemetry.Revision;
             Assert.That(telemetry.IsDirty, Is.False);
-            Assert.That(telemetry.FundsText, Is.EqualTo("$1.00K"));
+            Assert.That(telemetry.FundsText, Is.EqualTo("$120.00"));
             Assert.That(telemetry.BottleneckText, Is.EqualTo(TelemetryViewModel.BottleneckLabel(orchestrator.CurrentBottleneck)));
             Assert.That(telemetry.Refresh(orchestrator), Is.False);
             Assert.That(telemetry.Revision, Is.EqualTo(revision));

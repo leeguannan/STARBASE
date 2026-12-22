@@ -103,6 +103,7 @@ namespace Starbase.Presentation.HUD
         private int _shownShareCount = -1;
         private int _messageCode = -1;
         private bool _disposed;
+        private RectTransform _topBand;
 
         public PrecisionRecoveryOverlay(Transform parent, ZoneCameraDirector director, PresentationRules rules, TMP_FontAsset font)
         {
@@ -178,6 +179,7 @@ namespace Starbase.Presentation.HUD
             At(_velocityLabel.rectTransform, 536f, 116f, width - pad - 536f, 62f);
             _stageLabel = Text(top.transform, "RecoveryStage", font, small + 4f, _cyan, TextAlignmentOptions.Left, "01  再入滑行", true);
             At(_stageLabel.rectTransform, pad, 196f, width - 2f * pad, 40f);
+            _topBand = top.rectTransform; TopSafeAreaLayout.PlaceFlightBand(_topBand, (float)h.ReferenceWidth, (float)h.ReferenceHeight, 0f);
             TextMeshProUGUI scaleCaption = Text(top.transform, "RecoveryScaleCaption", font, small - 4f, _muted, TextAlignmentOptions.Left,
                 "实时制导  //  距甲板高度  //  舵面 / 推进剂遥测", false);
             At(scaleCaption.rectTransform, pad, 244f, width - 2f * pad, 28f);
@@ -390,6 +392,7 @@ namespace Starbase.Presentation.HUD
 
         public void Tick(float deltaTime, PipelineOrchestrator orchestrator)
         {
+            TopSafeAreaLayout.PlaceFlightBand(_topBand, (float)_rules.Hud.ReferenceWidth, (float)_rules.Hud.ReferenceHeight, 0f);
             if (_disposed || _controller == null || orchestrator == null || !ReferenceEquals(_orchestrator, orchestrator)) { return; }
             if (_state == PrecisionRecoveryOverlayState.Hidden) { return; }
             float dt = deltaTime > 0f && !float.IsNaN(deltaTime) && !float.IsInfinity(deltaTime) ? deltaTime : 0f;

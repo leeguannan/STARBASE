@@ -19,7 +19,7 @@ namespace Starbase.Data.Persistence
     /// <summary>Ordered, in-memory schema upgrades; no I/O and no implicit economy rewards.</summary>
     public sealed class SaveMigrationPipeline
     {
-        public const int CurrentVersion = 6;
+        public const int CurrentVersion = 7;
         private readonly ISaveMigration[] _migrations;
 
         public SaveMigrationPipeline(IEnumerable<ISaveMigration> migrations)
@@ -43,7 +43,8 @@ namespace Starbase.Data.Persistence
             return new SaveMigrationPipeline(new ISaveMigration[]
             {
                 new LegacyV0ToV1Migration(), new V1ToV2PrecisionRecoveryMigration(), new V2ToV3CrewedProgramMigration(),
-                new V3ToV4CrewProgramMigration(), new V4ToV5OrbitalStationMigration(), new V5ToV6MonetizationMigration()
+                new V3ToV4CrewProgramMigration(), new V4ToV5OrbitalStationMigration(), new V5ToV6MonetizationMigration(),
+                new V6ToV7ProgressiveStarportMigration()
             });
         }
 
@@ -163,6 +164,27 @@ namespace Starbase.Data.Persistence
                 // attribution and zero lifetime reward/share counters. Nothing is gifted.
                 save.Monetization = new SaveMonetizationData();
                 save.SchemaVersion = 6;
+            }
+        }
+
+        private sealed class V6ToV7ProgressiveStarportMigration : ISaveMigration
+        {
+            public int FromVersion { get { return 6; } }
+            public int ToVersion { get { return 7; } }
+            public void Apply(SaveData save)
+            {
+                // v6 always rendered the whole spaceport. Preserve that investment by treating
+                // every legacy facility as built; fresh profiles start with the pad ledger only.
+                save.Starport = new SaveStarportData();
+                string[] ids = { "launch_pad", "manufacturing", "assembly", "propellant", "offshore" };
+                save.Starport.BuiltFacilityIds.Clear();
+                save.Starport.UpgradeTiers.Clear();
+                for (int i = 0; i < ids.Length; i++)
+                {
+                    save.Starport.BuiltFacilityIds.Add(ids[i]);
+                    save.Starport.UpgradeTiers.Add(0);
+                }
+                save.SchemaVersion = 7;
             }
         }
     }

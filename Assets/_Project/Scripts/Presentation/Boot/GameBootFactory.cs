@@ -47,7 +47,7 @@ namespace Starbase.Presentation.Boot
             AstronautTable astronauts = documents.AstronautsJson != null ? ConfigLoader.LoadAstronauts(documents.AstronautsJson) : null;
             ContractTable contracts = documents.ContractsJson != null ? ConfigLoader.LoadContracts(documents.ContractsJson) : null;
             EconomyState economy = new EconomyState(BigDouble.FromLong(presentationRules.Runtime.StartingFunds));
-            PipelineOrchestrator orchestrator = new PipelineOrchestrator(rockets, facilities, pipeline, milestones, economy, random, null, astronauts, contracts);
+            PipelineOrchestrator orchestrator = new PipelineOrchestrator(rockets, facilities, pipeline, milestones, economy, random, null, astronauts, contracts, legacyStarport: false);
             if (unlocked.Length > 0) { orchestrator.UnlockMilestone(unlocked); }
             orchestrator.SelectRocket(presentationRules.Runtime.StartRocketTier);
             return orchestrator;

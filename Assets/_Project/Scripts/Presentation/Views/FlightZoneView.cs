@@ -22,6 +22,7 @@ namespace Starbase.Presentation.Views
         private readonly GameObject _root;
         private readonly GameObject _rocketRoot;
         private readonly Transform _backdrop;
+        private Mesh _backdropMesh;
         private readonly RocketRig _rig;
         private readonly PooledVehicleView _vehicle;
         private MeshRenderer[] _renderers;
@@ -51,14 +52,16 @@ namespace Starbase.Presentation.Views
             _root.transform.localRotation = Quaternion.identity;
             _root.transform.localScale = Vector3.one;
 
-            GameObject sky = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            sky.name = "DeepSpaceFlightBackdrop";
-            Collider collider = sky.GetComponent<Collider>();
-            if (collider != null) { UnityEngine.Object.Destroy(collider); }
+            GameObject sky = new GameObject("DeepSpaceFlightBackdrop");
+            Mesh skyMesh = new Mesh(); skyMesh.name = "FlightBackdropUnitQuad";
+            skyMesh.vertices = new[] { new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, -0.5f, 0f), new Vector3(0.5f, 0.5f, 0f), new Vector3(-0.5f, 0.5f, 0f) };
+            skyMesh.uv = new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 1f) };
+            skyMesh.triangles = new[] { 0, 2, 1, 0, 3, 2 }; skyMesh.RecalculateBounds();
+            _backdropMesh = skyMesh; sky.AddComponent<MeshFilter>().sharedMesh = skyMesh;
             _backdrop = sky.transform;
             _backdrop.SetParent(_root.transform, false);
             _backdrop.localRotation = Quaternion.identity;
-            MeshRenderer skyRenderer = sky.GetComponent<MeshRenderer>();
+            MeshRenderer skyRenderer = sky.AddComponent<MeshRenderer>();
             skyRenderer.sharedMaterial = _materials.BackgroundMaterial;
             skyRenderer.shadowCastingMode = ShadowCastingMode.Off;
             skyRenderer.receiveShadows = false;
@@ -147,21 +150,18 @@ namespace Starbase.Presentation.Views
                 _vehicle.SetThrust(lit);
             }
             float lift = (float)_director.VehicleOffsetY;
-            float jitterX = 0f;
-            float jitterY = 0f;
-            float roll = 0f;
+            // Thrust vibration is expressed only along the longitudinal axis. The airframe never sways
+            // sideways or rolls: its X coordinate stays at the pad centre throughout ascent.
+            float vibrationY = 0f;
             if (_manualEffectsActive && _manualShake > 0.0)
             {
                 double elapsed = _director.ElapsedSec;
                 float primary = (float)(elapsed * _zone.ShakeFrequencyPrimaryHz);
-                float secondary = (float)(elapsed * _zone.ShakeFrequencySecondaryHz);
                 float amplitude = (float)_zone.ShakeAmplitude * (float)_manualShake;
-                jitterX = amplitude * Mathf.Sin(primary * Mathf.PI * 2f);
-                jitterY = amplitude * Mathf.Sin(secondary * Mathf.PI * 2f);
-                roll = amplitude * (float)_zone.ShakeSecondaryRatio * Mathf.Sin(primary * Mathf.PI * 2f) * Mathf.Rad2Deg;
+                vibrationY = amplitude * Mathf.Sin(primary * Mathf.PI * 2f);
             }
-            _rocketRoot.transform.localPosition = new Vector3(jitterX, lift - 0.92f + jitterY, 0f);
-            _rocketRoot.transform.localRotation = jitterX == 0f && jitterY == 0f ? Quaternion.identity : Quaternion.Euler(0f, 0f, roll);
+            _rocketRoot.transform.localPosition = new Vector3(0f, lift - 0.92f + vibrationY, 0f);
+            _rocketRoot.transform.localRotation = Quaternion.identity;
             if (_engineLit)
             {
                 _rig.PlumeThickness = _manualEffectsActive ? Mathf.Max(0.06f, (float)_manualPower) : 1f;
@@ -182,6 +182,7 @@ namespace Starbase.Presentation.Views
             }
             if (_shown) { _materials.SetFlightBlend(0f); _shown = false; }
             if (_root != null) { UnityEngine.Object.Destroy(_root); }
+            if (_backdropMesh != null) { UnityEngine.Object.Destroy(_backdropMesh); _backdropMesh = null; }
         }
 
         private void HandleRocketChanged(object sender, RocketModuleUpgradedEventArgs e) { ApplyAppearancePreservingThrust(); }
@@ -213,6 +214,9 @@ namespace Starbase.Presentation.Views
             float margin = (float)_zone.AtmosphereMargin;
             _backdrop.localPosition = new Vector3((float)camera.X, (float)camera.Y + (float)_director.VehicleOffsetY, (float)_zone.AtmosphereDistance);
             _backdrop.localScale = new Vector3(ortho * 2f * aspect * margin, ortho * 2f * margin, 1f);
+            float altitude = (float)_director.SmoothedAltitudeNormalized;
+            float speed = _manualEffectsActive ? (float)_manualPower : 1f;
+            _materials.SetFlightTravel((float)_director.ElapsedSec * (0.12f + altitude * 0.42f) * (0.6f + 0.4f * speed));
         }
 
         private int CountActiveRenderers()

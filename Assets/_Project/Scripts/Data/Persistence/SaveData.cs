@@ -16,7 +16,7 @@ namespace Starbase.Data.Persistence
     /// </summary>
     public sealed class SaveData
     {
-        public int SchemaVersion { get; set; } = 6;
+        public int SchemaVersion { get; set; } = 7;
         public long LastSavedUnixSec { get; set; }
         public int ActiveRocketTier { get; set; } = 1;
         public SaveEconomyData Economy { get; set; } = new SaveEconomyData();
@@ -32,6 +32,7 @@ namespace Starbase.Data.Persistence
         public SaveContractBoardData ContractBoard { get; set; } = new SaveContractBoardData();
         public SaveOrbitalStationData OrbitalStation { get; set; } = new SaveOrbitalStationData();
         public SaveMonetizationData Monetization { get; set; } = new SaveMonetizationData();
+        public SaveStarportData Starport { get; set; } = new SaveStarportData();
     }
 
     public sealed class SaveEconomyData
@@ -151,9 +152,18 @@ namespace Starbase.Data.Persistence
     {
         public double OverclockRemainingSec { get; set; }
         public bool HapticsEnabled { get; set; } = true;
+        public bool BgmEnabled { get; set; } = true;
+        public bool SfxEnabled { get; set; } = true;
         public long RewardedCompleted { get; set; }
         public long RewardedDeclined { get; set; }
         public long SharesCount { get; set; }
         public string InviteSource { get; set; } = "";
+    }
+
+    /// <summary>Version-7 progressive starport: ordered built ids and monotonic visual upgrade tiers.</summary>
+    public sealed class SaveStarportData
+    {
+        public List<string> BuiltFacilityIds { get; set; } = new List<string> { "launch_pad" };
+        public List<int> UpgradeTiers { get; set; } = new List<int> { 0 };
     }
 }
