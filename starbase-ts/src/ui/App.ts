@@ -783,7 +783,8 @@ export class App implements UiHost, ChallengeHost {
 
     // 首页提示条浮在操作条上方，绝不遮挡主行动按钮。
     const drawerOpen = Boolean(this.drawer || this.configOpen || this.eventOpen);
-    this.renderToastAndChrome(ctx, W, H, this.activeTab === 'home' ? (drawerOpen ? this.safeTop + TOP_H + 64 : tabY - ACTION_H - 10) : tabY);
+    // 抽屉/浮层打开时，Toast 居中浮在抽屉顶边正上方（约 0.54H 处）的上层天空带，既不碰左上天气微章，也不遮挡抽屉内容。
+    this.renderToastAndChrome(ctx, W, H, this.activeTab === 'home' ? (drawerOpen ? Math.round(H * 0.54) - 18 : tabY - ACTION_H - 10) : tabY);
   }
 
   private renderToastAndChrome(ctx: Ctx, W: number, H: number, baseY: number, allowToast = true): void {

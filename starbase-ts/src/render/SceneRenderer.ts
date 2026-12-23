@@ -1857,36 +1857,20 @@ export class SceneRenderer {
           nextCost = Math.min(nextCost, st.cost);
         }
       }
-      if (affordable && (state.autoLaunch || state.launchesTotal >= 1)) {
-        // 绿色升级箭头徽章 ▲ Lv.N（克制、小巧）
-        const label = maxLv > 0 ? `▲ Lv.${maxLv}` : '▲';
-        const pulse = 0.72 + 0.28 * Math.sin(t * 3.4 + bb.cx);
-        const isFocus = opts.focus === id;
-        let bx = bb.cx;
-        let by: number;
-        if (id === 'pad1') { bx = L.rocket.towerX + 2; by = L.rocket.towerTop - 74; }
-        else if (id === 'cryo') { by = bb.top - 34; }
-        else if (id === 'vab') { by = bb.top - 30; }
-        else by = bb.top - 34;
-        const bw = 132;
-        const bh = 44;
-        ctx.save();
-        ctx.globalAlpha = pulse * (isFocus ? 1 : 0.94);
-        drawRoundRect(ctx, bx - bw / 2, by - bh / 2, bw, bh, {
-          radius: bh / 2,
-          fill: 'rgba(8,34,30,0.92)',
-          stroke: hexA(GR, 0.95),
-          lw: 2.2,
-          shadowColor: hexA(GR, 0.55),
-          shadowBlur: 14,
-          shadowY: 0,
-        });
-        drawText(ctx, label, bx, by + 1, { size: 26, weight: 800, color: '#8CFFD2', align: 'center', baseline: 'middle' });
-        ctx.restore();
-        void nextCost;
-      }
-      // 瓶颈微光
-      if (bnMap[bn] === id) {
+      const isFocus = opts.focus === id;
+      const isBn = bnMap[bn] === id;
+      // 徽章锚点：发射坪跟随塔顶；其它建筑跟随屋顶，并避开右上角的瓶颈感叹号。
+      let bx = bb.cx;
+      let by: number;
+      if (id === 'pad1') { bx = L.rocket.towerX + 2; by = L.rocket.towerTop - 74; }
+      else if (id === 'cryo') { by = bb.top - 34; }
+      else if (id === 'vab') { by = bb.top - 30; }
+      else by = bb.top - 34;
+      if (isBn) by -= 26;
+      const bw = 132;
+      const bh = 44;
+      // 瓶颈微光：琥珀虚线框 + 感叹号徽章（先画，避免盖住升级胶囊）
+      if (isBn) {
         const glowA = 0.35 + 0.3 * Math.sin(t * 2.8);
         ctx.save();
         ctx.globalAlpha = glowA;
@@ -1897,6 +1881,41 @@ export class SceneRenderer {
         drawCircle(ctx, px, py, 9 + Math.sin(t * 4) * 1.6, hexA(AM, 0.9), '#FFF0C8', 1.6);
         drawText(ctx, '!', px, py + 1, { size: 16, weight: 900, color: '#1A1206', align: 'center', baseline: 'middle' });
       }
+      if (affordable && (state.autoLaunch || state.launchesTotal >= 1)) {
+        // 绿色升级徽章：始终包含等级数字（未升过级显示 Lv.0），数字在胶囊内完整居中。
+        const label = `▲ Lv.${maxLv}`;
+        const pulse = 0.88 + 0.12 * Math.sin(t * 3.4 + bb.cx);
+        ctx.save();
+        ctx.globalAlpha = pulse * (isFocus ? 1 : 0.97);
+        drawRoundRect(ctx, bx - bw / 2, by - bh / 2, bw, bh, {
+          radius: bh / 2,
+          fill: 'rgba(8,34,30,0.95)',
+          stroke: hexA(GR, 0.95),
+          lw: 2.2,
+          shadowColor: hexA(GR, 0.55),
+          shadowBlur: 14,
+          shadowY: 0,
+        });
+        // 三角与文字分色排版：整体作为一组水平居中（不再依赖字体回退）
+        const txt = `Lv.${maxLv}`;
+        ctx.font = '800 26px "PingFang SC", "Noto Sans CJK SC", sans-serif';
+        const tw = ctx.measureText(txt).width;
+        const triW = 20;
+        const gap = 8;
+        const totalW = triW + gap + tw;
+        const startX = bx - totalW / 2;
+        const cy = by;
+        ctx.beginPath();
+        ctx.moveTo(startX + triW / 2, cy - 11);
+        ctx.lineTo(startX + triW - 1, cy + 10);
+        ctx.lineTo(startX + 1, cy + 10);
+        ctx.closePath();
+        ctx.fillStyle = '#8CFFD2';
+        ctx.fill();
+        ctx.restore();
+        drawText(ctx, txt, startX + triW + gap, by + 1, { size: 26, weight: 800, color: '#8CFFD2', align: 'left', baseline: 'middle', mono: false });
+      }
+      void nextCost;
       void cash;
     }
 
@@ -1924,6 +1943,14 @@ export class SceneRenderer {
         bx = Math.min(L.pad2.cx - 24, L.W - 110);
         by = Math.max(L.safeTop + 110, Math.min(L.pad2.y - 248, rocketTop - 252));
         label = `深海台 ¥${formatCompact(unlock.cash)}`;
+      } else if (id === 'cryo') {
+        // 加注站价签：整体左移出右侧发射塔立柱的范围（立柱在塔顶到地面之间），右缘与塔柱保持 ≥ 12px 间距。
+        label = `加注站 ¥${formatCompact(unlock.cash)}`;
+        const cw = Math.max(150, label.length * 22 + 34);
+        const towerLeft = L.rocket.towerX - L.rocket.towerW / 2;
+        const maxRight = Math.min(towerLeft - 12, bb.cx + bb.w / 2 - 10);
+        bx = Math.min(bb.cx, maxRight - cw / 2);
+        by = bb.top - 32;
       } else {
         bx = bb.cx;
         by = bb.top - 32;

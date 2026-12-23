@@ -6,25 +6,40 @@ import { clamp, hexA, lerp } from './CanvasKit';
 export type Ctx = CanvasRenderingContext2D;
 
 /**
- * 箭体轮廓半宽系数（以 bodyHalfWidth 为单位，按距底部高度比例 f∈[0,1] 取值）。
+ * 视觉瘦身系数：只作用于绘制层的横向比例（场景 / 机库 / 小游戏统一走这里），
+ * 让 8 代火箭更修长、接近真实运载火箭的高径比；config 中的基础尺寸与玩法数值不变。
+ */
+const SLIM: Record<RocketId, number> = {
+  T1: 0.68,
+  T2: 0.78,
+  T3: 0.8,
+  T4: 0.8,
+  T5: 0.83,
+  T6: 0.8,
+  T7: 0.8,
+  T8: 0.82,
+};
+
+/**
+ * 箭体轮廓半宽系数（以 bodyHalfWidth × SLIM 为单位，按距底部高度比例 f∈[0,1] 取值）。
  * 场景中的脐带摆臂端点与视觉箭体共用同一套轮廓函数，保证贴合误差 ≤ 2px。
  */
 const PROFILES: Record<RocketId, (f: number) => number> = {
   T1: () => 1,
   T2: (f) => (f > 0.86 ? lerp(1, 1.1, clamp((f - 0.86) / 0.14, 0, 1)) : 1),
   T3: (f) => (f > 0.84 ? lerp(1, 1.08, clamp((f - 0.84) / 0.16, 0, 1)) : 1),
-  T4: (f) => (f <= 0.69 ? 1.56 : f < 0.77 ? lerp(1.56, 1, (f - 0.69) / 0.08) : 1),
+  T4: () => 1,
   T5: (f) =>
     f < 0.12 ? lerp(1.45, 1, clamp(f / 0.12, 0, 1)) : f > 0.88 ? lerp(1, 1.35, clamp((f - 0.88) / 0.12, 0, 1)) : 1,
   T6: (f) => (f > 0.76 ? 1.06 : 1),
-  T7: (f) => (f <= 0.64 ? 1.56 : f < 0.7 ? lerp(1.56, 1, (f - 0.64) / 0.06) : 1),
+  T7: (f) => (f <= 0.6 ? 1.25 : f < 0.64 ? lerp(1.25, 1, (f - 0.6) / 0.04) : 1),
   T8: (f) => (f <= 0.46 ? 1.42 : 1.08),
 };
 
 export function rocketHalfWidthAt(rocketId: RocketId, frac: number): number {
   const def = ROCKETS[rocketId];
   const f = clamp(frac, 0, 1);
-  return def.bodyHalfWidth * PROFILES[rocketId](f);
+  return def.bodyHalfWidth * SLIM[rocketId] * PROFILES[rocketId](f);
 }
 
 export function rocketLeftEdgeX(rocketId: RocketId, centerX: number, frac: number): number {
@@ -115,7 +130,9 @@ export function validateRocketHeights(): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Vector blueprint rocket art
+// V4.1 · Neon engineering-blueprint rocket line art
+//   深空半透明蓝图底色 + 高对比冰白/青色发光轮廓 + CAD 内部结构线。
+//   全部构型（整箭 / 上面级 / 回收一级 / 机库预览）共用同一套笔触。
 // ---------------------------------------------------------------------------
 
 interface FlamePalette {
@@ -136,6 +153,25 @@ const FLAMES: Record<RocketId, FlamePalette> = {
   T8: { outer: '#7D6BFF', mid: '#6BE4FF', core: '#F3ECFF', glow: '#9D8CFF' },
 };
 
+/** 每代克制的点缀色（只用于细环、栅格舵、贮箱线框与能量核心，不做大面积实心涂抹）。 */
+interface BpPal {
+  hi: string;
+  ice: string;
+  accent: string;
+  flame: FlamePalette;
+}
+
+const BP: Record<RocketId, BpPal> = {
+  T1: { hi: '#EAF8FF', ice: '#6CE5FF', accent: '#F2B84B', flame: FLAMES.T1 },
+  T2: { hi: '#EAF8FF', ice: '#6CE5FF', accent: '#47D1FF', flame: FLAMES.T2 },
+  T3: { hi: '#EAF8FF', ice: '#6CE5FF', accent: '#B9C9D8', flame: FLAMES.T3 },
+  T4: { hi: '#EAF8FF', ice: '#6CE5FF', accent: '#F2B84B', flame: FLAMES.T4 },
+  T5: { hi: '#F2FDFF', ice: '#6CE5FF', accent: '#9AE8FF', flame: FLAMES.T5 },
+  T6: { hi: '#EAF8FF', ice: '#6CE5FF', accent: '#FFB14D', flame: FLAMES.T6 },
+  T7: { hi: '#EAF8FF', ice: '#6CE5FF', accent: '#FF8B5C', flame: FLAMES.T7 },
+  T8: { hi: '#EFE9FF', ice: '#6CE5FF', accent: '#9D8CFF', flame: FLAMES.T8 },
+};
+
 interface ArtOpts {
   flame?: number;
   /** 0 = 正常实体；1 = 蓝图待装/虚影 */
@@ -154,34 +190,156 @@ interface ArtOpts {
   legsDeployed?: boolean;
 }
 
-function poly(ctx: Ctx, pts: Array<[number, number]>, fill?: string | CanvasGradient, stroke?: string, lw = 2): void {
+type PathFn = (c: Ctx) => void;
+
+function polyPath(pts: Array<[number, number]>): PathFn {
+  return (c) => {
+    pts.forEach(([x, y], i) => (i === 0 ? c.moveTo(x, y) : c.lineTo(x, y)));
+    c.closePath();
+  };
+}
+
+function rectPath(x: number, y: number, w: number, h: number): PathFn {
+  return (c) => {
+    c.moveTo(x, y);
+    c.lineTo(x + w, y);
+    c.lineTo(x + w, y + h);
+    c.lineTo(x, y + h);
+    c.closePath();
+  };
+}
+
+/** 深空半透明蓝图透底：极弱的纵向渐变，让背景星点/网格隐约可见。 */
+function bpFill(ctx: Ctx, h: number, strength = 1): CanvasGradient {
+  const g = ctx.createLinearGradient(0, -h, 0, 0);
+  g.addColorStop(0, `rgba(15,42,74,${0.62 * strength})`);
+  g.addColorStop(0.45, `rgba(11,30,54,${0.66 * strength})`);
+  g.addColorStop(1, `rgba(8,22,40,${0.74 * strength})`);
+  return g;
+}
+
+/** 高对比发光描边：宽而淡的外晕 + 收紧的光晕 + 锐利亮线三层叠出霓虹感。 */
+function strokeGlow(ctx: Ctx, build: PathFn, color: string, lw: number, glow = 0): void {
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  build(ctx);
+  if (glow > 0) {
+    ctx.strokeStyle = hexA(color, 0.1);
+    ctx.lineWidth = lw + glow * 1.5;
+    ctx.stroke();
+    ctx.strokeStyle = hexA(color, 0.2);
+    ctx.lineWidth = lw + glow * 0.55;
+    ctx.stroke();
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function shape(ctx: Ctx, build: PathFn, fill: string | CanvasGradient | null, line: string | null, lw = 2, glow = 0): void {
+  if (fill) {
+    ctx.save();
+    ctx.beginPath();
+    build(ctx);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.restore();
+  }
+  if (line) strokeGlow(ctx, build, line, lw, glow);
+}
+
+/** 内部 CAD 细线（折线 / 虚线）。 */
+function cad(ctx: Ctx, pts: Array<[number, number]>, color: string, lw = 1.1, dash?: number[]): void {
+  if (pts.length < 2) return;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (dash) ctx.setLineDash(dash);
   ctx.beginPath();
   pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-  ctx.closePath();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function cadEllipse(ctx: Ctx, cx: number, cy: number, rx: number, ry: number, color: string, lw = 1.05, fill?: string): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, Math.PI * 2);
   if (fill) {
     ctx.fillStyle = fill;
     ctx.fill();
   }
-  if (stroke) {
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = lw;
-    ctx.lineJoin = 'round';
-    ctx.stroke();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function dot(ctx: Ctx, x: number, y: number, r: number, color: string): void {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(0.1, r), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** 中轴虚线。 */
+function axisDash(ctx: Ctx, x: number, y0: number, y1: number, color: string, lw = 1.05): void {
+  cad(ctx, [[x, y0], [x, y1]], color, lw, [8, 7]);
+}
+
+/** 贮箱椭圆封头焊缝线框。 */
+function tankSeam(ctx: Ctx, cx: number, y: number, halfW: number, color: string, lw = 1.1): void {
+  cadEllipse(ctx, cx, y, halfW, Math.max(3.2, halfW * 0.22), color, lw);
+}
+
+/** 环带 / 环缝：横跨箭体的主细线（可带端点小圆）。 */
+function ringLine(ctx: Ctx, x0: number, x1: number, y: number, color: string, lw = 1.4, glow = 0, ticks = false): void {
+  strokeGlow(ctx, (c) => { c.moveTo(x0, y); c.lineTo(x1, y); }, color, lw, glow);
+  if (ticks) {
+    dot(ctx, x0, y, 1.9, color);
+    dot(ctx, x1, y, 1.9, color);
   }
 }
 
-function rect(ctx: Ctx, x: number, y: number, w: number, h: number, fill?: string | CanvasGradient, stroke?: string, lw = 2): void {
-  if (fill) {
-    ctx.fillStyle = fill;
-    ctx.fillRect(x, y, w, h);
+/** 级间舱桁架斜撑带（上下弦杆 + 交替斜腹杆 + 竖杆）。 */
+function trussBand(ctx: Ctx, xL: number, xR: number, y0: number, y1: number, color: string, bays = 4, lw = 1.05): void {
+  const w = xR - xL;
+  const dy = (y1 - y0) / bays;
+  const pts: Array<[[number, number], [number, number]]> = [];
+  const seg = (a: [number, number], b: [number, number]): void => {
+    pts.push([a, b]);
+  };
+  seg([xL, y0], [xR, y0]);
+  seg([xL, y1], [xR, y1]);
+  for (let i = 0; i < bays; i++) {
+    const ya = y0 + dy * i;
+    const yb = y0 + dy * (i + 1);
+    seg(i % 2 === 0 ? [xL, ya] : [xR, ya], i % 2 === 0 ? [xR, yb] : [xL, yb]);
+    if (i > 0) seg([xL, ya], [xR, ya]);
   }
-  if (stroke) {
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = lw;
-    ctx.strokeRect(x, y, w, h);
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (const [a, b] of pts) {
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
   }
+  ctx.stroke();
+  ctx.restore();
+  void w;
 }
 
+/** 尾焰：外焰 + 内焰 + 马赫环 + 炽光核心（叠加混合，炽热通透）。 */
 function drawFlamePlume(
   ctx: Ctx,
   x: number,
@@ -199,16 +357,25 @@ function drawFlamePlume(
   const w = nozW;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
+  // 外层柔晕
+  const halo = ctx.createRadialGradient(x, y + L * 0.28, 2, x, y + L * 0.28, Math.max(w * 1.6, L * 0.72));
+  halo.addColorStop(0, hexA(palette.glow, 0.36));
+  halo.addColorStop(0.55, hexA(palette.outer, 0.14));
+  halo.addColorStop(1, hexA(palette.outer, 0));
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(x, y + L * 0.28, Math.max(w * 1.6, L * 0.72), 0, Math.PI * 2);
+  ctx.fill();
   // 外焰
   const g = ctx.createLinearGradient(0, y, 0, y + L);
   g.addColorStop(0, hexA(palette.outer, 0.95));
-  g.addColorStop(0.35, hexA(palette.mid, 0.72));
+  g.addColorStop(0.35, hexA(palette.mid, 0.76));
   g.addColorStop(1, hexA(palette.glow, 0));
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.moveTo(x - w * 0.46, y);
-  ctx.bezierCurveTo(x - w * 0.95, y + L * 0.26, x - w * 0.5, y + L * 0.66, x + Math.sin(time * 47 + seed) * w * 0.12, y + L);
-  ctx.bezierCurveTo(x + w * 0.55, y + L * 0.62, x + w * 0.95, y + L * 0.24, x + w * 0.46, y);
+  ctx.bezierCurveTo(x - w * 0.98, y + L * 0.26, x - w * 0.5, y + L * 0.66, x + Math.sin(time * 47 + seed) * w * 0.12, y + L);
+  ctx.bezierCurveTo(x + w * 0.55, y + L * 0.62, x + w * 0.98, y + L * 0.24, x + w * 0.46, y);
   ctx.closePath();
   ctx.fill();
   // 内焰
@@ -219,16 +386,16 @@ function drawFlamePlume(
   ctx.fillStyle = g2;
   ctx.beginPath();
   ctx.moveTo(x - w * 0.24, y);
-  ctx.quadraticCurveTo(x - w * 0.32, y + L * 0.32, x, y + L * 0.74);
-  ctx.quadraticCurveTo(x + w * 0.32, y + L * 0.32, x + w * 0.24, y);
+  ctx.quadraticCurveTo(x - w * 0.34, y + L * 0.32, x, y + L * 0.76);
+  ctx.quadraticCurveTo(x + w * 0.34, y + L * 0.32, x + w * 0.24, y);
   ctx.closePath();
   ctx.fill();
   // 马赫环
   if (diamonds) {
     for (let i = 0; i < 4; i++) {
       const dy = y + L * (0.12 + i * 0.13);
-      const r = w * (0.34 - i * 0.055);
-      ctx.fillStyle = hexA(palette.core, 0.62 - i * 0.11);
+      const r = w * (0.36 - i * 0.058);
+      ctx.fillStyle = hexA(palette.core, 0.66 - i * 0.115);
       ctx.beginPath();
       ctx.ellipse(x, dy, r, r * 0.55, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -236,8 +403,8 @@ function drawFlamePlume(
   }
   // 炽光核心
   const rg = ctx.createRadialGradient(x, y + L * 0.12, 2, x, y + L * 0.12, Math.max(18, L * 0.55));
-  rg.addColorStop(0, hexA(palette.glow, 0.42));
-  rg.addColorStop(0.4, hexA(palette.outer, 0.16));
+  rg.addColorStop(0, hexA(palette.glow, 0.46));
+  rg.addColorStop(0.4, hexA(palette.outer, 0.18));
   rg.addColorStop(1, hexA(palette.outer, 0));
   ctx.fillStyle = rg;
   ctx.beginPath();
@@ -246,211 +413,229 @@ function drawFlamePlume(
   ctx.restore();
 }
 
-function nozzle(ctx: Ctx, x: number, yTop: number, yBot: number, wTop: number, wBot: number): void {
-  const g = ctx.createLinearGradient(x - wBot / 2, 0, x + wBot / 2, 0);
-  g.addColorStop(0, '#33475C');
-  g.addColorStop(0.45, '#14212F');
-  g.addColorStop(1, '#0A121C');
-  poly(
-    ctx,
-    [
-      [x - wTop / 2, yTop],
-      [x + wTop / 2, yTop],
-      [x + wBot / 2, yBot],
-      [x - wBot / 2, yBot],
-    ],
-    g,
-    '#8FB4D4',
-    1.8,
-  );
-  ctx.strokeStyle = 'rgba(154,232,255,0.45)';
-  ctx.lineWidth = 1.2;
-  for (let i = -1; i <= 1; i++) {
-    ctx.beginPath();
-    ctx.moveTo(x + i * wTop * 0.24, yTop + 1);
-    ctx.lineTo(x + i * wBot * 0.24, yBot - 1);
-    ctx.stroke();
-  }
-}
-
-function bodyGradient(ctx: Ctx, w: number, tint = '#EAF3FF'): CanvasGradient {
-  const g = ctx.createLinearGradient(-w, 0, w, 0);
-  g.addColorStop(0, '#7F9DBB');
-  g.addColorStop(0.2, tint);
-  g.addColorStop(0.48, '#FFFFFF');
-  g.addColorStop(0.72, tint);
-  g.addColorStop(1, '#5C7A98');
-  return g;
-}
-
-function accentGradient(ctx: Ctx, w: number, color: string): CanvasGradient {
-  const g = ctx.createLinearGradient(-w, 0, w, 0);
-  g.addColorStop(0, hexA(color, 0.55));
-  g.addColorStop(0.45, hexA(color, 1));
-  g.addColorStop(1, hexA(color, 0.5));
-  return g;
-}
-
-function rivets(ctx: Ctx, x: number, y0: number, y1: number, step: number, color = 'rgba(154,232,255,0.38)'): void {
-  ctx.fillStyle = color;
-  for (let y = y0; y <= y1; y += step) {
-    ctx.beginPath();
-    ctx.arc(x, y, 1.25, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
-
-function boilerStripe(ctx: Ctx, w: number, y: number, h: number, color: string): void {
-  rect(ctx, -w, y, w * 2, h, accentGradient(ctx, w, color));
-  ctx.strokeStyle = 'rgba(7,17,31,0.45)';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(-w, y);
-  ctx.lineTo(w, y);
-  ctx.moveTo(-w, y + h);
-  ctx.lineTo(w, y + h);
-  ctx.stroke();
-}
-
-/** 栅格舵：深色钛合金外框、青色高光与真实网格，不随背景线稿消失。 */
-function drawGridFin(ctx: Ctx, sx: number, x: number, y: number, w: number, h: number, hot = true): void {
+/** 发动机喷管：蓝图钟形线稿 + 冷却肋线（半透明底，不做金属实心）。 */
+function nozzle(ctx: Ctx, x: number, yTop: number, yBot: number, wTop: number, wBot: number, pal: BpPal): void {
+  const p: PathFn = (c) => {
+    c.moveTo(x - wTop / 2, yTop);
+    c.quadraticCurveTo(x - wTop * 0.62, (yTop + yBot) / 2, x - wBot / 2, yBot);
+    c.lineTo(x + wBot / 2, yBot);
+    c.quadraticCurveTo(x + wTop * 0.62, (yTop + yBot) / 2, x + wTop / 2, yTop);
+    c.closePath();
+  };
+  shape(ctx, p, 'rgba(9,24,42,0.78)', hexA(pal.hi, 0.86), 1.4, 1.8);
+  // 冷却肋线：自喉部放射到出口唇缘
+  const ribs = [-0.62, -0.3, 0.0, 0.3, 0.62];
   ctx.save();
-  ctx.translate(x + sx * w / 2, y);
-  ctx.rotate(sx * 0.12);
-  rect(ctx, -w / 2, -h / 2, w, h, '#122A3E', hot ? '#9AE8FF' : '#6388A5', 1.8);
-  ctx.strokeStyle = hot ? 'rgba(154,232,255,0.85)' : 'rgba(143,180,212,0.55)';
-  ctx.lineWidth = 1;
-  for (let i = 1; i < 4; i++) {
+  ctx.strokeStyle = hexA(pal.ice, 0.42);
+  ctx.lineWidth = 0.9;
+  for (let i = 0; i < ribs.length; i++) {
+    const k = ribs[i];
+    const xt0 = x + k * wTop * 0.5;
+    const xt1 = x + k * wBot * 0.5;
+    const xm = x + k * lerp(wTop, wBot, 0.35) * 0.42;
     ctx.beginPath();
-    ctx.moveTo(-w / 2 + w * i / 4, -h / 2);
-    ctx.lineTo(-w / 2 + w * i / 4, h / 2);
+    ctx.moveTo(xt0, yTop + 1.2);
+    ctx.quadraticCurveTo(xm, (yTop + yBot) / 2, xt1, yBot - 1.2);
     ctx.stroke();
   }
-  for (let i = 1; i < 4; i++) {
-    ctx.beginPath();
-    ctx.moveTo(-w / 2, -h / 2 + h * i / 4);
-    ctx.lineTo(w / 2, -h / 2 + h * i / 4);
-    ctx.stroke();
-  }
+  // 出口唇缘双线
+  ctx.strokeStyle = hexA(pal.hi, 0.92);
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.moveTo(x - wBot / 2, yBot);
+  ctx.lineTo(x + wBot / 2, yBot);
+  ctx.stroke();
   ctx.restore();
 }
 
-/** 上面级真空发动机：大面积冷色喷钟与冷却管，分离后与海平面发动机簇明显不同。 */
-function drawVacuumEngine(ctx: Ctx, bw: number, palette: FlamePalette, t: number, flameLevel: number, seed: number): void {
-  // 万向节与涡轮泵
-  rect(ctx, -bw * 0.42, -6, bw * 0.84, 12, '#243B51', '#9ABAD6', 1.5);
-  rect(ctx, -bw * 0.68, 2, bw * 1.36, 4, '#7E9AB5', '#D7ECFF', 1.2);
-  // 铌合金延伸喷管，宽口钟形
-  const g = ctx.createLinearGradient(-bw * 1.22, 0, bw * 1.22, 0);
-  g.addColorStop(0, '#263442');
-  g.addColorStop(0.24, '#8E9CAB');
-  g.addColorStop(0.48, '#E8F1F8');
-  g.addColorStop(0.69, '#67798D');
-  g.addColorStop(1, '#192633');
+/** 栅格舵：纯线框网格（钛灰 / 冰青 / 点缀色），不做实心黑块。 */
+function drawGridFin(ctx: Ctx, sx: number, x: number, y: number, w: number, h: number, pal: BpPal, tint?: string, hot = true): void {
+  const col = tint ?? pal.ice;
+  const base = hot ? 1 : 0.58;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(sx * 0.1);
+  shape(ctx, rectPath(-w / 2, -h / 2, w, h), `rgba(12,30,52,${0.42 * base})`, hexA(col, hot ? 0.95 : 0.6), hot ? 1.45 : 1.2, hot ? 1.3 : 0);
+  // 精细网格：外框内 4×4 单元 + 中肋
+  ctx.strokeStyle = hexA(col, hot ? 0.82 : 0.42);
+  ctx.lineWidth = hot ? 0.95 : 0.8;
   ctx.beginPath();
-  ctx.moveTo(-bw * 0.39, 5);
-  ctx.bezierCurveTo(-bw * 0.58, 17, -bw * 0.94, 29, -bw * 1.32, 35);
-  ctx.quadraticCurveTo(0, 42, bw * 1.32, 35);
-  ctx.bezierCurveTo(bw * 0.94, 29, bw * 0.58, 17, bw * 0.39, 5);
-  ctx.closePath();
-  ctx.fillStyle = g;
-  ctx.fill();
-  ctx.strokeStyle = '#B9D6EA';
-  ctx.lineWidth = 1.6;
+  for (let i = 1; i < 4; i++) {
+    ctx.moveTo(-w / 2 + (w * i) / 4, -h / 2);
+    ctx.lineTo(-w / 2 + (w * i) / 4, h / 2);
+  }
+  for (let i = 1; i < 4; i++) {
+    ctx.moveTo(-w / 2, -h / 2 + (h * i) / 4);
+    ctx.lineTo(w / 2, -h / 2 + (h * i) / 4);
+  }
+  // 对角斜撑（仅主格）
+  ctx.moveTo(-w / 4, -h / 2);
+  ctx.lineTo(0, 0);
+  ctx.lineTo(w / 4, -h / 2);
+  ctx.moveTo(-w / 4, h / 2);
+  ctx.lineTo(0, 0);
+  ctx.lineTo(w / 4, h / 2);
   ctx.stroke();
+  ctx.restore();
+}
+
+/** 上面级真空发动机：大面积冷色钟形线稿 + 再生冷却环肋。 */
+function drawVacuumEngine(ctx: Ctx, bw: number, pal: BpPal, t: number, flameLevel: number, seed: number): void {
+  // 万向节与涡轮泵
+  shape(ctx, rectPath(-bw * 0.42, -6, bw * 0.84, 11), 'rgba(10,26,46,0.8)', hexA(pal.hi, 0.8), 1.35, 1.6);
+  cad(ctx, [[-bw * 0.68, 3.6], [bw * 0.68, 3.6]], hexA(pal.ice, 0.85), 1.3);
+  // 铌合金延伸喷管：宽口钟形
+  const bell: PathFn = (c) => {
+    c.moveTo(-bw * 0.39, 5);
+    c.bezierCurveTo(-bw * 0.58, 17, -bw * 0.94, 29, -bw * 1.32, 35);
+    c.quadraticCurveTo(0, 42, bw * 1.32, 35);
+    c.bezierCurveTo(bw * 0.94, 29, bw * 0.58, 17, bw * 0.39, 5);
+    c.closePath();
+  };
+  shape(ctx, bell, 'rgba(8,22,42,0.82)', hexA(pal.hi, 0.92), 1.55, 2.2);
+  // 冷却肋骨：放射线
+  ctx.save();
+  ctx.strokeStyle = hexA(pal.ice, 0.46);
+  ctx.lineWidth = 0.9;
+  for (const k of [-0.78, -0.42, 0, 0.42, 0.78]) {
+    ctx.beginPath();
+    ctx.moveTo(k * bw * 0.39, 6);
+    ctx.bezierCurveTo(k * bw * 0.62, 17, k * bw * 1.0, 29, k * bw * 1.3, 35);
+    ctx.stroke();
+  }
+  ctx.restore();
   // 再生冷却环
   for (const k of [0.45, 0.72]) {
+    ctx.save();
     ctx.beginPath();
     ctx.ellipse(0, 7 + 28 * k, bw * (0.5 + k * 0.58), 2.6 + k * 1.6, 0, 0, Math.PI);
-    ctx.strokeStyle = `rgba(71,209,255,${0.35 + k * 0.35})`;
-    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = hexA(pal.ice, 0.35 + k * 0.4);
+    ctx.lineWidth = 1.25;
     ctx.stroke();
+    ctx.restore();
   }
   if (flameLevel > 0.01) {
     // 真空羽流：宽阔、半透明、带马赫环；不继承一级的火焰。
-    const vacuum: FlamePalette = { outer: '#398DFF', mid: '#78D9FF', core: '#F2FDFF', glow: palette.glow };
+    const vacuum: FlamePalette = { outer: '#398DFF', mid: '#78D9FF', core: '#F2FDFF', glow: pal.flame.glow };
     drawFlamePlume(ctx, 0, 36, bw * 1.72, 132 * flameLevel, vacuum, t, seed, true);
-    drawFlamePlume(ctx, 0, 36, bw * 0.72, 92 * flameLevel, { outer: '#A5E5FF', mid: '#E8F9FF', core: '#FFFFFF', glow: palette.glow }, t, seed + 1.7, false);
+    drawFlamePlume(ctx, 0, 36, bw * 0.72, 92 * flameLevel, { outer: '#A5E5FF', mid: '#E8F9FF', core: '#FFFFFF', glow: pal.flame.glow }, t, seed + 1.7, false);
   }
 }
 
-/** 抛罩后真正可见的载荷：蓝色太阳能帆板、金色隔热层、银色总线与通信天线。 */
-function drawExposedPayload(ctx: Ctx, bw: number, h: number, t: number): void {
+/** 抛罩后真正可见的载荷：线框太阳能帆板（蓝青玻璃栅格）、总线与通信天线。 */
+function drawExposedPayload(ctx: Ctx, bw: number, h: number, t: number, pal: BpPal): void {
   const y = -h * 0.395;
-  // 展开桁架与帆板（左右各两联，带玻璃高光和电池栅格）
   ctx.save();
   ctx.translate(0, y);
   for (const sx of [-1, 1]) {
-    ctx.strokeStyle = '#A6C9E8';
-    ctx.lineWidth = 2.3;
-    ctx.beginPath();
-    ctx.moveTo(sx * bw * 0.48, 0);
-    ctx.lineTo(sx * bw * 2.52, 0);
-    ctx.stroke();
+    // 展开桁架
+    cad(ctx, [[sx * bw * 0.48, 0], [sx * bw * 2.52, 0]], hexA(pal.hi, 0.9), 2.1);
+    cad(ctx, [[sx * bw * 0.48, -3.2], [sx * bw * 2.5, -3.2]], hexA(pal.ice, 0.45), 0.9);
     for (let k = 0; k < 2; k++) {
       const x0 = sx * bw * (0.66 + k * 0.95);
       const ww = bw * 0.88;
       const xl = Math.min(x0, x0 + sx * ww);
-      const pg = ctx.createLinearGradient(xl, -18, xl + ww, 18);
-      pg.addColorStop(0, '#1C69F2');
-      pg.addColorStop(0.48, '#42B7FF');
-      pg.addColorStop(1, '#1252C9');
-      ctx.shadowColor = 'rgba(71,209,255,0.7)';
-      ctx.shadowBlur = 10;
-      rect(ctx, xl, -20, ww, 40, pg, '#A7E6FF', 1.6);
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = 'rgba(6,30,89,0.62)';
-      ctx.lineWidth = 0.9;
+      // 帆板：深蓝玻璃透底 + 发光边框 + 电池栅格（蓝图化，非实心亮蓝）
+      const pg = ctx.createLinearGradient(xl, -20, xl + ww, 20);
+      pg.addColorStop(0, 'rgba(28,105,242,0.42)');
+      pg.addColorStop(0.5, 'rgba(66,183,255,0.30)');
+      pg.addColorStop(1, 'rgba(18,82,201,0.42)');
+      shape(ctx, rectPath(xl, -20, ww, 40), pg, hexA('#A7E6FF', 0.92), 1.5, 2.6);
+      ctx.strokeStyle = hexA(pal.ice, 0.55);
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
       for (let i = 1; i < 5; i++) {
-        ctx.beginPath();
-        ctx.moveTo(xl + ww * i / 5, -20);
-        ctx.lineTo(xl + ww * i / 5, 20);
-        ctx.stroke();
+        ctx.moveTo(xl + (ww * i) / 5, -20);
+        ctx.lineTo(xl + (ww * i) / 5, 20);
       }
       for (let i = 1; i < 4; i++) {
-        ctx.beginPath();
-        ctx.moveTo(xl, -20 + 40 * i / 4);
-        ctx.lineTo(xl + ww, -20 + 40 * i / 4);
-        ctx.stroke();
+        ctx.moveTo(xl, -20 + (40 * i) / 4);
+        ctx.lineTo(xl + ww, -20 + (40 * i) / 4);
       }
+      ctx.stroke();
+      // 电池片中点微光
+      dot(ctx, xl + ww * 0.3, -10, 1.5, hexA('#9AE8FF', 0.75));
+      dot(ctx, xl + ww * 0.72, 10, 1.5, hexA('#9AE8FF', 0.55));
     }
-    // 面板根部铰链与冷色高光
-    circle(ctx, sx * bw * 0.52, 0, 3.4, '#DFF6FF', '#47D1FF', 1.3);
+    cadEllipse(ctx, sx * bw * 0.52, 0, 3.4, 3.4, pal.hi, 1.2, '#0E2438');
   }
-  // 载荷适配器、金箔与仪器总线
-  poly(ctx, [[-bw * 0.66, -14], [bw * 0.66, -14], [bw * 0.48, 16], [-bw * 0.48, 16]], accentGradient(ctx, bw, '#DFA94C'), '#FFE1A0', 1.5);
-  rect(ctx, -bw * 0.48, -32, bw * 0.96, 38, '#11263B', '#D9F3FF', 1.8);
-  rect(ctx, -bw * 0.37, -25, bw * 0.74, 12, '#233F5A', '#7FE7FF', 1);
-  for (let i = 0; i < 3; i++) circle(ctx, -bw * 0.24 + i * bw * 0.24, -10, 2.7, i === 0 ? '#3CE39A' : i === 1 ? '#FFCC66' : '#FF7088');
-  // 通信天线与地球指向镜
-  ctx.strokeStyle = '#D8F6FF';
-  ctx.lineWidth = 2;
+  // 载荷适配器（琥珀细线框）与仪器总线
+  shape(ctx, polyPath([[-bw * 0.66, -14], [bw * 0.66, -14], [bw * 0.48, 16], [-bw * 0.48, 16]]), 'rgba(30,24,10,0.4)', hexA('#FFC66B', 0.9), 1.45, 2);
+  cad(ctx, [[-bw * 0.56, -7], [bw * 0.56, -7]], hexA('#FFC66B', 0.5), 0.9);
+  shape(ctx, rectPath(-bw * 0.48, -32, bw * 0.96, 38), 'rgba(10,24,42,0.88)', hexA(pal.hi, 0.92), 1.7, 2.2);
+  shape(ctx, rectPath(-bw * 0.37, -25, bw * 0.74, 12), 'rgba(14,36,58,0.9)', hexA(pal.ice, 0.9), 1);
+  for (let i = 0; i < 3; i++) dot(ctx, -bw * 0.24 + i * bw * 0.24, -10, 2.5, i === 0 ? '#7CFFD0' : i === 1 ? '#FFD37A' : '#FF9AB0');
+  // 通信天线与指向碟
+  cad(ctx, [[0, -32], [0, -45]], hexA(pal.hi, 0.95), 1.7);
+  ctx.save();
   ctx.beginPath();
-  ctx.moveTo(0, -32);
-  ctx.lineTo(0, -45);
-  ctx.stroke();
-  ctx.fillStyle = '#D8F6FF';
-  ctx.beginPath();
-  ctx.ellipse(0, -46, bw * 0.52, 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, -46, bw * 0.52, 6, 0, Math.PI, Math.PI * 2);
+  ctx.fillStyle = hexA(pal.ice, 0.2);
   ctx.fill();
-  ctx.strokeStyle = '#47D1FF';
-  ctx.lineWidth = 1.3;
-  ctx.beginPath();
-  ctx.ellipse(0, -46, bw * 0.52, 6, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = hexA(pal.hi, 0.95);
+  ctx.lineWidth = 1.5;
   ctx.stroke();
-  // 星点反光，避免帆板与深空背景糊成一块。
+  ctx.restore();
+  cadEllipse(ctx, 0, -46, bw * 0.52, 6, hexA(pal.ice, 0.8), 1.15);
+  cad(ctx, [[-bw * 0.24, -46], [0, -12]], hexA(pal.ice, 0.45), 0.85);
+  cad(ctx, [[bw * 0.24, -46], [0, -12]], hexA(pal.ice, 0.45), 0.85);
+  // 星点反光
   const gl = ctx.createLinearGradient(-bw * 2, -20, bw * 0.4, 20);
   gl.addColorStop(0, 'rgba(255,255,255,0)');
-  gl.addColorStop(0.45, `rgba(255,255,255,${0.18 + 0.08 * Math.sin(t * 2.2)})`);
+  gl.addColorStop(0.45, `rgba(190,235,255,${0.1 + 0.06 * Math.sin(t * 2.2)})`);
   gl.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = gl;
   ctx.fillRect(-bw * 2.52, -20, bw * 5.04, 40);
   ctx.restore();
 }
 
+/** 通用整流/锥形舱段路径：底部 yBot → 肩部 ySh → 尖顶 yTip。a/tight/low 控制流线尖锐度。 */
+function taper(hw: number, yBot: number, ySh: number, yTip: number, a = 0.3, tight = 0.12, low = 0.42): PathFn {
+  const dy = ySh - yTip;
+  return (c) => {
+    c.moveTo(-hw, yBot);
+    c.lineTo(-hw, ySh);
+    c.bezierCurveTo(-hw, ySh - dy * a, -hw * tight, yTip + dy * low, 0, yTip);
+    c.bezierCurveTo(hw * tight, yTip + dy * low, hw, ySh - dy * a, hw, ySh);
+    c.lineTo(hw, yBot);
+    c.closePath();
+  };
+}
+
+/** 箭体外壳：深空半透蓝图底 + 高对比发光外轮廓。 */
+function hull(ctx: Ctx, p: PathFn, pal: BpPal, h: number, lw = 1.7, glow = 2.4): void {
+  shape(ctx, p, bpFill(ctx, h), hexA(pal.hi, 0.94), lw, glow);
+}
+
+/** 内侧细冰青副线（双线轮廓感）。 */
+function rails(ctx: Ctx, hw: number, y0: number, y1: number, pal: BpPal, alpha = 0.42): void {
+  const col = hexA(pal.ice, alpha);
+  for (const sx of [-1, 1]) {
+    cad(ctx, [[sx * (hw - 2.6), y0], [sx * (hw - 2.6), y1]], col, 1.0);
+  }
+}
+
+/** 线框尾翼/翼片：半透明透底 + 发光边 + 内部斜撑。 */
+function fin(ctx: Ctx, pts: Array<[number, number]>, pal: BpPal, col?: string, inner = true): void {
+  const c = col ?? hexA(pal.ice, 0.9);
+  const n = pts.length;
+  shape(ctx, polyPath(pts), 'rgba(10,28,50,0.5)', c, 1.55, 1.8);
+  if (inner) {
+    const a = pts[0];
+    const b = pts[n - 2];
+    cad(ctx, [[lerp(a[0], b[0], 0.25), lerp(a[1], b[1], 0.25)], [lerp(a[0], b[0], 0.82), lerp(a[1], b[1], 0.82)]], hexA(pal.ice, 0.44), 0.9);
+    cad(ctx, [[lerp(a[0], b[0], 0.25), lerp(a[1], b[1], 0.25)], [pts[1][0] * 0.5 + a[0] * 0.5, lerp(a[1], b[1], 0.25) - 6]], hexA(pal.ice, 0.3), 0.85);
+  }
+}
+
+/** 线框紧固件小圆点。 */
+function rivetLine(ctx: Ctx, x: number, y0: number, y1: number, step: number, color: string, r = 1.25): void {
+  const n = Math.max(1, Math.round((y1 - y0) / step));
+  for (let i = 0; i <= n; i++) dot(ctx, x, lerp(y0, y1, i / n), r, color);
+}
+
 /**
- * 分离后的上面级/抛罩载荷。只在这里使用飞行挑战的 stageSeparated/fairingJettisoned，
- * 主场景、机库蓝图与图鉴仍走原 drawRocketArt 分支，像素不受影响。
+ * 分离后的上面级/抛罩载荷（蓝色线稿版）。local y=0 是真空喷口安装面。
  */
 function drawUpperStageOnly(
   ctx: Ctx,
@@ -458,70 +643,57 @@ function drawUpperStageOnly(
   h: number,
   bw: number,
   def: (typeof ROCKETS)[RocketId],
-  palette: FlamePalette,
+  pal: BpPal,
   t: number,
   flameLevel: number,
   jettisoned: boolean,
 ): void {
-  // 将独立的上面级放回整箭上半部的视觉位置；local y=0 是真空喷口安装面。
   const baseline = jettisoned ? -h * 0.535 : -h * 0.55;
   ctx.save();
   ctx.translate(0, baseline);
   const uH = h * 0.245;
-  drawVacuumEngine(ctx, bw, palette, t, flameLevel, 5.2 + def.tier * 0.37);
-  // 低温贮箱：上下收弧、金属焊缝、纵向管线。
+  drawVacuumEngine(ctx, bw, pal, t, flameLevel, 5.2 + def.tier * 0.37);
   const w2 = bw * 0.82;
-  const tank = ctx.createLinearGradient(-w2, 0, w2, 0);
-  tank.addColorStop(0, '#617C99');
-  tank.addColorStop(0.18, '#C8D9E9');
-  tank.addColorStop(0.45, '#FFFFFF');
-  tank.addColorStop(0.72, '#D1E0EB');
-  tank.addColorStop(1, '#506C87');
-  ctx.beginPath();
-  ctx.moveTo(-w2, -uH + 12);
-  ctx.quadraticCurveTo(-w2, -uH, -w2 * 0.78, -uH);
-  ctx.lineTo(w2 * 0.78, -uH);
-  ctx.quadraticCurveTo(w2, -uH, w2, -uH + 12);
-  ctx.lineTo(w2 * 0.87, -10);
-  ctx.quadraticCurveTo(w2 * 0.72, 2, w2 * 0.42, 4);
-  ctx.lineTo(-w2 * 0.42, 4);
-  ctx.quadraticCurveTo(-w2 * 0.72, 2, -w2 * 0.87, -10);
-  ctx.closePath();
-  ctx.fillStyle = tank;
-  ctx.fill();
-  ctx.strokeStyle = '#E8F5FF';
-  ctx.lineWidth = 2.1;
-  ctx.stroke();
-  // 低温推进剂标识、纵向液管与金属环。
-  rect(ctx, -w2 * 0.87, -uH * 0.51, w2 * 1.74, h * 0.022, accentGradient(ctx, w2, def.accent));
-  rect(ctx, -w2 * 0.87, -uH * 0.43, w2 * 1.74, 2.2, 'rgba(9,24,42,0.68)');
-  rect(ctx, w2 - 4.5, -uH * 0.86, 4.5, uH * 0.77, '#426786', '#A9D8F4', 1.1);
-  rect(ctx, -w2 + 1.5, -uH * 0.82, 3.2, uH * 0.68, '#6387A5');
+  const tank: PathFn = (c) => {
+    c.moveTo(-w2, -uH + 12);
+    c.quadraticCurveTo(-w2, -uH, -w2 * 0.78, -uH);
+    c.lineTo(w2 * 0.78, -uH);
+    c.quadraticCurveTo(w2, -uH, w2, -uH + 12);
+    c.lineTo(w2 * 0.87, -10);
+    c.quadraticCurveTo(w2 * 0.72, 2, w2 * 0.42, 4);
+    c.lineTo(-w2 * 0.42, 4);
+    c.quadraticCurveTo(-w2 * 0.72, 2, -w2 * 0.87, -10);
+    c.closePath();
+  };
+  hull(ctx, tank, pal, h * 0.3, 2.0, 2.8);
+  // 贮箱封头焊缝、中轴、冷氦加注管
+  tankSeam(ctx, 0, -uH * 0.86, w2 * 0.74, hexA(pal.ice, 0.42), 1.0);
+  tankSeam(ctx, 0, -uH * 0.12, w2 * 0.72, hexA(pal.ice, 0.42), 1.0);
+  axisDash(ctx, 0, -uH * 0.94, -4, hexA(pal.ice, 0.36), 0.95);
+  cad(ctx, [[w2 - 4.2, -uH * 0.86], [w2 - 4.2, -uH * 0.12]], hexA(pal.ice, 0.55), 1.05);
+  cad(ctx, [[-w2 + 3.6, -uH * 0.82], [-w2 + 3.6, -uH * 0.18]], hexA(pal.ice, 0.42), 0.95);
   for (let k = 0; k < 2; k++) {
-    ctx.strokeStyle = 'rgba(37,67,94,0.46)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-w2 * 0.9, -uH * (0.4 + k * 0.3));
-    ctx.quadraticCurveTo(0, -uH * (0.4 + k * 0.3) + 4, w2 * 0.9, -uH * (0.4 + k * 0.3));
-    ctx.stroke();
+    cadEllipse(ctx, 0, -uH * (0.4 + k * 0.26), w2 * 0.86, 3.2, hexA(pal.ice, 0.42), 1.0);
   }
-  rivets(ctx, -w2 * 0.62, -uH * 0.91, -uH * 0.56, 9.5, 'rgba(22,52,80,0.48)');
-  for (let i = 0; i < 3; i++) circle(ctx, w2 * 0.45, -uH * (0.2 + i * 0.07), 2.2, '#47D1FF', '#0C2033', 0.8);
-  // 级间分离后可见的冷气姿控喷口与低温排气。
+  // 克制的点缀色环带（细线，双线夹出空槽）
+  strokeGlow(ctx, rectPath(-w2 * 0.985, -uH * 0.53, w2 * 1.97, 1.9), pal.accent, 1.5, 1.8);
+  strokeGlow(ctx, rectPath(-w2 * 0.985, -uH * 0.47, w2 * 1.97, 1.2), hexA(pal.accent, 0.65), 0.9, 0);
+  rivetLine(ctx, w2 * 0.62, -uH * 0.9, -uH * 0.58, 9, hexA(pal.ice, 0.55), 1.05);
+  for (let i = 0; i < 3; i++) dot(ctx, w2 * 0.45, -uH * (0.22 + i * 0.07), 1.9, hexA(pal.ice, 0.9));
+  // 冷气姿控喷口（线框小方盒）
   for (const sx of [-1, 1]) {
-    rect(ctx, sx * bw * 0.81, -uH * 0.18, bw * 0.17, 7, '#263D52', '#8FD8FF', 1.2);
-    rect(ctx, sx * bw * 0.72, -uH * 0.8, 5, uH * 0.22, '#5C7A97', '#C8E8FF', 1);
+    shape(ctx, rectPath(sx * bw * 0.81, -uH * 0.18, bw * 0.17, 7), 'rgba(10,26,46,0.85)', hexA(pal.ice, 0.9), 1.15, 1.2);
+    shape(ctx, rectPath(sx * bw * 0.72, -uH * 0.8, 5, uH * 0.22), 'rgba(12,30,52,0.7)', hexA(pal.hi, 0.75), 1.0, 0);
   }
   if (def.fairing) {
     if (jettisoned) {
-      // 整流罩已完全离开：适配器环上方是真正暴露的载荷与蓝色帆板。
-      rect(ctx, -w2 * 0.68, -uH - 7, w2 * 1.36, 9, '#243D54', '#A4DAFF', 1.4);
-      drawExposedPayload(ctx, bw, h, t);
-      // 两片整流罩远去的冷色轮廓残影（远离载荷，不遮盖帆板）。
+      shape(ctx, rectPath(-w2 * 0.68, -uH - 7, w2 * 1.36, 9), 'rgba(12,30,52,0.85)', hexA(pal.hi, 0.9), 1.35, 1.6);
+      drawExposedPayload(ctx, bw, h, t, pal);
       ctx.save();
-      ctx.globalAlpha = 0.38 + 0.1 * Math.sin(t * 3.1);
-      ctx.strokeStyle = '#8FC8E8';
-      ctx.lineWidth = 1.8;
+      ctx.globalAlpha = 0.42 + 0.1 * Math.sin(t * 3.1);
+      ctx.strokeStyle = hexA(pal.ice, 0.9);
+      ctx.lineWidth = 1.7;
+      ctx.setLineDash([7, 6]);
       for (const sx of [-1, 1]) {
         ctx.save();
         ctx.translate(sx * (bw * 2.0 + 9), -h * 0.285);
@@ -534,193 +706,170 @@ function drawUpperStageOnly(
       }
       ctx.restore();
     } else {
-      // 级间分离但尚未到抛罩窗：载荷仍被整流罩保护，外形与整箭上面部一致。
-      const fair = ctx.createLinearGradient(-w2, 0, w2, 0);
-      fair.addColorStop(0, '#7D9BB8');
-      fair.addColorStop(0.25, def.color);
-      fair.addColorStop(0.5, '#FFFFFF');
-      fair.addColorStop(0.78, def.color);
-      fair.addColorStop(1, '#6686A5');
-      ctx.beginPath();
-      ctx.moveTo(-w2, -uH + 2);
-      ctx.bezierCurveTo(-w2 * 1.02, -h * 0.37, -w2 * 0.85, -h * 0.43, 0, -h * 0.465);
-      ctx.bezierCurveTo(w2 * 0.85, -h * 0.43, w2 * 1.02, -h * 0.37, w2, -uH + 2);
-      ctx.closePath();
-      ctx.fillStyle = fair;
-      ctx.fill();
-      ctx.strokeStyle = '#EEF9FF';
-      ctx.lineWidth = 2.2;
-      ctx.stroke();
-      // 整流罩分缝、纵向锁定销与识别线。
-      ctx.strokeStyle = 'rgba(30,66,98,0.55)';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(0, -h * 0.463);
-      ctx.quadraticCurveTo(bw * 0.16, -h * 0.37, 0, -uH);
-      ctx.stroke();
-      rect(ctx, -w2, -uH - 9, w2 * 2, h * 0.018, accentGradient(ctx, w2, def.accent));
-      for (const sx of [-1, 1]) circle(ctx, sx * w2 * 0.58, -uH - 14, 2.1, '#D8F6FF', '#527694', 1);
-      ctx.save();
-      ctx.translate(0, -uH - h * 0.025);
-      circle(ctx, 0, 0, 3, '#47D1FF', '#E4F8FF', 1.2);
-      ctx.restore();
+      const dy = h * 0.465 - uH - 2;
+      const fair: PathFn = (c) => {
+        c.moveTo(-w2, -uH + 2);
+        c.bezierCurveTo(-w2 * 1.02, -uH - 2 - dy * 0.3, -w2 * 0.85, -h * 0.43, 0, -h * 0.465);
+        c.bezierCurveTo(w2 * 0.85, -h * 0.43, w2 * 1.02, -uH - 2 - dy * 0.3, w2, -uH + 2);
+        c.closePath();
+      };
+      hull(ctx, fair, pal, h * 0.42, 2.0, 2.8);
+      cad(ctx, [[0, -h * 0.463], [0, -uH]], hexA(pal.ice, 0.4), 1.0);
+      cadEllipse(ctx, 0, -uH - 14, w2 * 0.9, 4, hexA(pal.ice, 0.42), 1.0);
+      axisDash(ctx, 0, -h * 0.44, -uH * 0.8, hexA(pal.ice, 0.32), 0.95);
+      strokeGlow(ctx, rectPath(-w2, -uH - 9, w2 * 2, 2.2), pal.accent, 1.6, 2.0);
+      strokeGlow(ctx, rectPath(-w2, -uH - 3.4, w2 * 2, 1.2), hexA(pal.accent, 0.7), 0.9, 0);
+      for (const sx of [-1, 1]) dot(ctx, sx * w2 * 0.58, -uH - 14, 1.8, hexA(pal.ice, 0.85));
+      dot(ctx, 0, -uH - h * 0.025, 2.4, hexA(pal.accent, 0.95));
     }
   } else {
-    // 一体化上面级/空天船：无独立整流罩，保留原箭型的钝头船体与气动舵。
-    const nose = ctx.createLinearGradient(-w2, 0, w2, 0);
-    nose.addColorStop(0, '#6B88A5');
-    nose.addColorStop(0.2, def.color);
-    nose.addColorStop(0.48, '#FFFFFF');
-    nose.addColorStop(0.8, def.color);
-    nose.addColorStop(1, '#597692');
-    ctx.beginPath();
-    ctx.moveTo(-w2, -uH + 3);
-    ctx.bezierCurveTo(-w2 * 1.05, -uH - 24, -w2 * 0.58, -h * 0.435, 0, -h * 0.44);
-    ctx.bezierCurveTo(w2 * 0.58, -h * 0.435, w2 * 1.05, -uH - 24, w2, -uH + 3);
-    ctx.closePath();
-    ctx.fillStyle = nose;
-    ctx.fill();
-    ctx.strokeStyle = '#E8F6FF';
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-    rect(ctx, -w2, -uH - 9, w2 * 2, h * 0.02, accentGradient(ctx, w2, def.accent));
-    // 侧舷姿态翼与蓝光舷窗。
+    const noseY = -h * 0.44;
+    const nose: PathFn = (c) => {
+      c.moveTo(-w2, -uH + 3);
+      c.bezierCurveTo(-w2 * 1.05, -uH - 24, -w2 * 0.58, -h * 0.435, 0, noseY);
+      c.bezierCurveTo(w2 * 0.58, -h * 0.435, w2 * 1.05, -uH - 24, w2, -uH + 3);
+      c.closePath();
+    };
+    hull(ctx, nose, pal, h * 0.42, 2.0, 2.8);
+    strokeGlow(ctx, rectPath(-w2, -uH - 9, w2 * 2, 2.2), pal.accent, 1.6, 2.0);
+    cad(ctx, [[0, noseY + h * 0.02], [0, -uH]], hexA(pal.ice, 0.38), 1.0);
+    cadEllipse(ctx, 0, -uH - h * 0.035, w2 * 0.86, 3.6, hexA(pal.ice, 0.42), 1.0);
     for (const sx of [-1, 1]) {
-      poly(ctx, [[sx * w2 * 0.86, -uH - 5], [sx * w2 * 1.67, -uH + 2], [sx * w2 * 1.35, -uH + 14], [sx * w2 * 0.88, -uH + 11]], accentGradient(ctx, w2, def.accent), '#DDF7FF', 1.6);
+      fin(ctx, [[sx * w2 * 0.9, -uH - 6], [sx * w2 * 1.62, -uH - 1], [sx * w2 * 1.32, -uH + 12], [sx * w2 * 0.9, -uH + 9]], pal, hexA(pal.ice, 0.88), false);
     }
-    for (let i = 0; i < 3; i++) circle(ctx, -w2 * 0.4 + i * w2 * 0.4, -uH * 0.62, 2.7, '#55D8FF', '#E3F8FF', 1);
-    circle(ctx, 0, -h * 0.383, 3, '#C9F1FF', '#47D1FF', 1);
+    for (let i = 0; i < 3; i++) dot(ctx, -w2 * 0.4 + i * w2 * 0.4, -uH * 0.62, 2.3, hexA(pal.ice, 0.95));
+    dot(ctx, 0, -h * 0.383, 2.5, hexA(pal.hi, 0.95));
   }
   ctx.restore();
 }
 
 /**
- * 回收专用一级：平顶级间段、深色栅格舵、三台海平面发动机，绝无上面级/整流罩。
- * legsDeployed 由挑战层控制：ready 在 800m 高空收拢，低空与 landed 展开。
+ * 回收专用一级（蓝色线稿版）：平顶级间段、钛灰/青色线框栅格舵、三台海平面发动机。
  */
-function drawRecoveryBooster(ctx: Ctx, id: RocketId, h: number, bw: number, def: (typeof ROCKETS)[RocketId], palette: FlamePalette, t: number, flameLevel: number, legsDeployed: boolean): void {
+function drawRecoveryBooster(
+  ctx: Ctx,
+  id: RocketId,
+  h: number,
+  bw: number,
+  def: (typeof ROCKETS)[RocketId],
+  pal: BpPal,
+  t: number,
+  flameLevel: number,
+  legsDeployed: boolean,
+): void {
   const top = -h * 0.685;
   const bodyTop = -h * 0.635;
-  const stroke = '#E6F4FF';
-  const body = bodyGradient(ctx, bw, def.color);
-  // 发动机簇：海平面喷钟（与上面的真空钟明显不同）。
+  // 发动机簇：海平面喷钟
   if (flameLevel > 0.01) {
-    drawFlamePlume(ctx, 0, 6, bw * 1.32, 128 * flameLevel, palette, t, 3.2 + def.tier, true);
-    drawFlamePlume(ctx, -bw * 0.62, 4, bw * 0.62, 104 * flameLevel, palette, t, 4.1 + def.tier, false);
-    drawFlamePlume(ctx, bw * 0.62, 4, bw * 0.62, 104 * flameLevel, palette, t, 4.7 + def.tier, false);
+    drawFlamePlume(ctx, 0, 8, bw * 1.32, 132 * flameLevel, pal.flame, t, 3.2 + def.tier, true);
+    drawFlamePlume(ctx, -bw * 0.63, 4, bw * 0.64, 106 * flameLevel, pal.flame, t, 4.1 + def.tier, false);
+    drawFlamePlume(ctx, bw * 0.63, 4, bw * 0.64, 106 * flameLevel, pal.flame, t, 4.7 + def.tier, false);
   }
-  nozzle(ctx, 0, -12, 8, bw * 0.59, bw * 1.04);
-  nozzle(ctx, -bw * 0.63, -11, 4, bw * 0.45, bw * 0.74);
-  nozzle(ctx, bw * 0.63, -11, 4, bw * 0.45, bw * 0.74);
-  // 热防护裙、主贮箱与四道纵向加强梁
-  rect(ctx, -bw * 0.94, bodyTop, bw * 1.88, h * 0.635 - 10, body, stroke, 2.3);
+  nozzle(ctx, 0, -12, 9, bw * 0.59, bw * 1.08, pal);
+  nozzle(ctx, -bw * 0.63, -11, 4, bw * 0.45, bw * 0.76, pal);
+  nozzle(ctx, bw * 0.63, -11, 4, bw * 0.45, bw * 0.76, pal);
+
+  // 主贮箱（平顶一级）：深空透底 + 冰白发光轮廓
+  const body: PathFn = (c) => {
+    c.moveTo(-bw * 0.94, bodyTop);
+    c.lineTo(bw * 0.94, bodyTop);
+    c.lineTo(bw * 0.94, -6);
+    c.lineTo(-bw * 0.94, -6);
+    c.closePath();
+  };
+  hull(ctx, body, pal, h * 0.7, 2.05, 2.8);
+  // 不锈钢腹板纵向加强筋（透明白线）
+  for (const k of [-0.56, -0.2, 0.2, 0.56]) {
+    cad(ctx, [[k * bw, bodyTop + 8], [k * bw, -h * 0.03]], hexA(pal.ice, 0.3), 0.95);
+  }
+  // 中轴、贮箱封头、隔框环线
+  axisDash(ctx, 0, bodyTop + 4, -h * 0.03, hexA(pal.ice, 0.38), 1.0);
+  for (const f of [0.045, 0.155, 0.255, 0.44, 0.56]) {
+    cadEllipse(ctx, 0, -h * f * 0.635 * 1.52, bw * 0.9, 3.0, hexA(pal.ice, 0.34), 1.0);
+  }
+  // 环缝点缀：青白双线环带
+  for (const y of [-h * 0.235, -h * 0.145]) {
+    strokeGlow(ctx, rectPath(-bw * 0.94, y, bw * 1.88, 1.9), hexA(pal.ice, 0.85), 1.25, 1.4);
+  }
+  strokeGlow(ctx, (c) => { c.moveTo(-bw * 0.94, -h * 0.29); c.lineTo(-bw * 0.94, -h * 0.27); c.moveTo(bw * 0.94, -h * 0.29); c.lineTo(bw * 0.94, -h * 0.27); }, pal.accent, 1.6, 1.8);
+  strokeGlow(ctx, rectPath(-bw * 0.94, -h * 0.278, bw * 1.88, 1.7), hexA(pal.accent, 0.85), 1.25, 1.4);
+  rivetLine(ctx, -bw * 0.74, bodyTop + 10, -h * 0.29, 13, hexA(pal.ice, 0.42), 1.05);
+  rivetLine(ctx, bw * 0.8, bodyTop + 10, -h * 0.29, 13, hexA(pal.ice, 0.42), 1.05);
+  shape(ctx, rectPath(bw * 0.66, bodyTop + h * 0.07, 4.2, h * 0.34), 'rgba(10,26,46,0.7)', hexA(pal.hi, 0.78), 1.05, 0);
+  for (const sx of [-1, 1]) shape(ctx, rectPath(sx * bw * 0.74 - (sx > 0 ? 0 : bw * 0.18), -h * 0.2, bw * 0.18, 7), 'rgba(10,26,46,0.8)', hexA(pal.ice, 0.9), 1.05, 0);
+
+  // 平顶级间段：线框承载环 + 暗色透底 + 分离面高亮
+  shape(ctx, rectPath(-bw * 1.02, top, bw * 2.04, h * 0.074), 'rgba(12,30,54,0.82)', hexA(pal.hi, 0.9), 1.85, 2.2);
+  trussBand(ctx, -bw * 0.98, bw * 0.98, top + h * 0.016, top + h * 0.058, hexA(pal.ice, 0.42), 6, 1.0);
+  strokeGlow(ctx, rectPath(-bw * 1.04, top, bw * 2.08, 1.9), hexA(pal.ice, 0.9), 1.2, 1.4);
+  strokeGlow(ctx, (c) => { c.moveTo(-bw * 0.92, bodyTop + 2); c.quadraticCurveTo(0, bodyTop + 8, bw * 0.92, bodyTop + 2); }, pal.accent, 1.9, 2.0);
+  for (let i = -2; i <= 2; i++) dot(ctx, i * bw * 0.32, top + 5, 1.45, hexA(pal.hi, 0.85));
+
+  // 四片线框栅格舵（左右各一近一远）
   for (const sx of [-1, 1]) {
-    const g = ctx.createLinearGradient(sx * bw * 0.5, 0, sx * bw, 0);
-    g.addColorStop(0, 'rgba(20,42,64,0)');
-    g.addColorStop(1, 'rgba(16,38,61,0.65)');
-    rect(ctx, sx > 0 ? bw * 0.52 : -bw, bodyTop + 3, bw * 0.48, h * 0.635 - 16, g);
+    drawGridFin(ctx, sx, sx * bw * 1.2, top + h * 0.012, bw * 0.64, h * 0.094, pal, pal.accent, true);
+    drawGridFin(ctx, sx, sx * bw * 1.14, top + h * 0.087, bw * 0.48, h * 0.052, pal, pal.ice, true);
   }
-  rect(ctx, -bw * 0.94, -h * 0.145, bw * 1.88, h * 0.078, accentGradient(ctx, bw, '#102235'));
-  rect(ctx, -bw * 0.94, -h * 0.235, bw * 1.88, h * 0.026, accentGradient(ctx, bw, def.accent));
-  rect(ctx, -bw * 0.94, -h * 0.278, bw * 1.88, 2.4, 'rgba(9,24,42,0.58)');
-  rect(ctx, bw * 0.68, bodyTop + h * 0.07, 4, h * 0.39, '#35536F', '#A7D5F2', 1);
-  rivets(ctx, -bw * 0.68, bodyTop + 9, -h * 0.29, 12, 'rgba(24,55,83,0.46)');
-  rivets(ctx, bw * 0.79, bodyTop + 9, -h * 0.29, 12, 'rgba(24,55,83,0.46)');
-  // 发动机防护瓦与冷气姿控喷口
-  for (const sx of [-1, 1]) rect(ctx, sx * bw * 0.74, -h * 0.198, bw * 0.18, 8, '#1A3147', '#8BD5F4', 1.1);
-  // 平顶级间段：深色承力框、锁定环与连接器；没有任何上面级继续向上。
-  rect(ctx, -bw * 1.02, top, bw * 2.04, h * 0.074, '#142B3E', '#8AB6D1', 2);
-  rect(ctx, -bw * 0.91, top + 3, bw * 1.82, h * 0.021, 'rgba(111,170,207,0.28)');
-  ctx.beginPath();
-  ctx.moveTo(-bw * 0.92, bodyTop + 2);
-  ctx.quadraticCurveTo(0, bodyTop + 8, bw * 0.92, bodyTop + 2);
-  ctx.strokeStyle = accentGradient(ctx, bw, def.accent);
-  ctx.lineWidth = 2.4;
-  ctx.stroke();
-  for (let i = -2; i <= 2; i++) rect(ctx, i * bw * 0.32 - 3, top + 4, 6, 5, '#5F89A8', '#B7DDF2', 0.8);
-  // 四片栅格舵：左右各一近一远，全部展开在顶部迎风面。
-  for (const sx of [-1, 1]) {
-    drawGridFin(ctx, sx, sx * bw * 1.19, top + h * 0.012, bw * 0.62, h * 0.094, true);
-    drawGridFin(ctx, sx, sx * bw * 1.12, top + h * 0.087, bw * 0.46, h * 0.052, false);
-  }
-  // 收拢/展开两级着陆腿。展开时每侧可见主承力腿、液压作动筒和宽脚垫。
+
+  // 着陆腿机械连杆：展开=主承力腿+液压作动筒+脚垫；收拢=贴壁矢状锁杆
   for (const sx of [-1, 1]) {
     if (legsDeployed) {
       const hip: [number, number] = [sx * bw * 0.82, -h * 0.27];
       const knee: [number, number] = [sx * bw * 1.36, -h * 0.16];
-      const foot: [number, number] = [sx * bw * 2.48, -4];
-      ctx.strokeStyle = '#9EBBD3';
-      ctx.lineWidth = 7;
-      ctx.lineCap = 'round';
+      const foot: [number, number] = [sx * bw * 2.48, -3];
+      // 主连杆（线框桁架：双线 + 中间斜撑）
+      strokeGlow(ctx, polyPath([hip, knee, foot]), hexA(pal.hi, 0.95), 2.4, 2.2);
+      const ox = sx * 2.2;
+      for (let k = 0; k < 3; k++) {
+        const f0 = k / 3;
+        const f1 = (k + 1) / 3;
+        const a: [number, number] = [lerp(hip[0], knee[0], f0) + ox, lerp(hip[1], knee[1], f0)];
+        const b: [number, number] = [lerp(knee[0], foot[0], f1) - ox, lerp(knee[1], foot[1], f1)];
+        cad(ctx, [a, b], hexA(pal.ice, 0.55), 0.95);
+      }
+      // 液压作动筒（伸缩双段）
+      cad(ctx, [[sx * bw * 0.94, -h * 0.115], [sx * bw * 1.75, -h * 0.042]], pal.accent, 1.9);
+      cad(ctx, [[sx * bw * 0.94, -h * 0.115], [sx * bw * 1.36, -h * 0.078]], hexA(pal.accent, 0.55), 3.2);
+      dot(ctx, hip[0], hip[1], 3.4, hexA(pal.hi, 0.95));
+      dot(ctx, knee[0], knee[1], 2.6, hexA(pal.ice, 0.9));
+      // 宽脚垫（线框椭圆）
+      ctx.save();
       ctx.beginPath();
-      ctx.moveTo(hip[0], hip[1]);
-      ctx.lineTo(knee[0], knee[1]);
-      ctx.lineTo(foot[0], foot[1]);
-      ctx.stroke();
-      ctx.strokeStyle = '#EAF7FF';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(hip[0] - sx * 2, hip[1]);
-      ctx.lineTo(knee[0], knee[1]);
-      ctx.lineTo(foot[0] - sx * 3, foot[1] - 1);
-      ctx.stroke();
-      // 液压活塞：深色缸体、高光活塞杆、暖色警示环
-      ctx.strokeStyle = '#2C4B64';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(sx * bw * 0.94, -h * 0.115);
-      ctx.lineTo(sx * bw * 1.75, -h * 0.042);
-      ctx.stroke();
-      ctx.strokeStyle = def.accent;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(sx * bw * 0.94, -h * 0.115);
-      ctx.lineTo(sx * bw * 1.75, -h * 0.042);
-      ctx.stroke();
-      circle(ctx, hip[0], hip[1], 4.5, '#244158', '#D8EFFF', 1.7);
-      circle(ctx, knee[0], knee[1], 3.4, '#E3F5FF', '#416987', 1.3);
-      ctx.fillStyle = '#B6CEE2';
-      ctx.strokeStyle = '#F2FBFF';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.ellipse(foot[0], foot[1], bw * 0.56, 4.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(foot[0], foot[1], bw * 0.58, 4.2, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(12,30,54,0.7)';
       ctx.fill();
+      ctx.strokeStyle = hexA(pal.hi, 0.95);
+      ctx.lineWidth = 1.55;
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(9,24,42,0.7)';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = hexA(pal.ice, 0.55);
+      ctx.lineWidth = 0.95;
       for (let k = -1; k <= 1; k++) {
         ctx.beginPath();
-        ctx.moveTo(foot[0] + k * bw * 0.22, foot[1] - 2.4);
-        ctx.lineTo(foot[0] + k * bw * 0.22 - sx * 2, foot[1] + 3.2);
+        ctx.moveTo(foot[0] + k * bw * 0.22, foot[1] - 2.2);
+        ctx.lineTo(foot[0] + k * bw * 0.22 - sx * 2, foot[1] + 2.8);
         ctx.stroke();
       }
-      ctx.lineCap = 'butt';
+      ctx.restore();
     } else {
-      // 收拢状态：沿一级外壁的矢状收拢腿与锁扣，保持干净平顶轮廓。
-      ctx.strokeStyle = '#9FBAD0';
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.moveTo(sx * bw * 0.82, -h * 0.275);
-      ctx.lineTo(sx * (bw * 1.03 + 3), -h * 0.09);
-      ctx.lineTo(sx * (bw + 4), -4);
-      ctx.stroke();
-      ctx.strokeStyle = '#D6E8F6';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(sx * bw * 0.82, -h * 0.275);
-      ctx.lineTo(sx * (bw * 1.03 + 3), -h * 0.09);
-      ctx.stroke();
-      rect(ctx, sx > 0 ? bw - 1 : -bw - 5, -h * 0.355, 6, 9, def.accent, '#F5FCFF', 1);
-      circle(ctx, sx * (bw + 4), -4, 3.1, '#1C334A', '#C9E5F9', 1.4);
+      // 收拢：贴壁的矢状收拢腿与锁扣
+      const a: [number, number] = [sx * bw * 0.82, -h * 0.275];
+      const b: [number, number] = [sx * (bw * 1.03 + 3), -h * 0.09];
+      const c2: [number, number] = [sx * (bw + 4), -4];
+      strokeGlow(ctx, polyPath([a, b, c2]), hexA(pal.ice, 0.75), 1.55, 1.2);
+      shape(ctx, rectPath(sx > 0 ? bw - 1 : -bw - 5, -h * 0.355, 6, 9), 'rgba(10,26,46,0.85)', pal.accent, 1.25, 1.4);
+      dot(ctx, c2[0], c2[1], 2.5, hexA(pal.hi, 0.9));
+      cad(ctx, [[sx * bw * 0.82, -h * 0.275], [sx * bw * 0.92, -h * 0.1]], hexA(pal.ice, 0.42), 1.0);
     }
   }
-  // 底部热反射与防热瓦纹理
-  ctx.strokeStyle = 'rgba(8,20,34,0.6)';
-  ctx.lineWidth = 1.5;
+  // 底部热反射弧
+  ctx.save();
+  ctx.strokeStyle = hexA(pal.ice, 0.45);
+  ctx.lineWidth = 1.35;
   ctx.beginPath();
   ctx.moveTo(-bw * 0.88, -h * 0.06);
   ctx.quadraticCurveTo(0, -h * 0.042, bw * 0.88, -h * 0.06);
   ctx.stroke();
+  ctx.restore();
 }
 
 export function drawRocketArt(
@@ -735,98 +884,91 @@ export function drawRocketArt(
   const def = ROCKETS[id];
   const H = heightOverride ?? def.heightPx;
   const scale = H / def.heightPx;
-  const w = def.bodyHalfWidth * scale;
   const flameLevel = opts.flame ?? 0;
   const ghost = opts.ghost ?? 0;
-  const palette = FLAMES[id];
+  const pal = BP[id];
   const t = opts.time ?? time;
-  const accent = def.accent;
+  const accent = pal.accent;
 
   ctx.save();
   // 箭体严格垂直：只允许垂直位移，无任何横向偏移或旋转。
   ctx.translate(centerX, baseY - (opts.lift ?? 0));
   ctx.scale(scale, scale);
-  // 使用原始设计高度坐标系，保证所有级间细节一致。
   const h = def.heightPx;
-  const bw = def.bodyHalfWidth;
+  const bw = def.bodyHalfWidth * SLIM[id];
 
-  // 飞行挑战专属构型。抛罩早于级间分离时仍是完整两级堆叠：一级托着
-  // 已露载荷的上面级，绝不能因为整流罩消失就把一级也一并隐藏。
   const recovery = opts.boosterOnly === true;
   const fairingGone = opts.fairingJettisoned === true;
   const upperOnly = opts.stageSeparated === true;
   if (recovery || upperOnly) {
     ctx.globalAlpha *= 1 - ghost * 0.58;
-    if (recovery) drawRecoveryBooster(ctx, id, h, bw, def, palette, t, flameLevel, opts.legsDeployed === true);
-    else drawUpperStageOnly(ctx, id, h, bw, def, palette, t, flameLevel, fairingGone);
+    if (recovery) drawRecoveryBooster(ctx, id, h, bw, def, pal, t, flameLevel, opts.legsDeployed === true);
+    else drawUpperStageOnly(ctx, id, h, bw, def, pal, t, flameLevel, fairingGone);
     ctx.restore();
     return;
   }
   if (fairingGone) {
     ctx.globalAlpha *= 1 - ghost * 0.58;
-    drawRecoveryBooster(ctx, id, h, bw, def, palette, t, flameLevel, false);
-    drawUpperStageOnly(ctx, id, h, bw, def, palette, t, 0, true);
+    drawRecoveryBooster(ctx, id, h, bw, def, pal, t, flameLevel, false);
+    drawUpperStageOnly(ctx, id, h, bw, def, pal, t, 0, true);
     ctx.restore();
     return;
   }
 
-  // 尾焰（在箭体下方，先绘制）
+  // 尾焰（在箭体下方，后绘的蓝图箭体形成“冷线稿 × 炽焰”的强对比）
   if (flameLevel > 0.01) {
     ctx.save();
-    const baseLen = {
-      T1: 74,
-      T2: 84,
-      T3: 96,
-      T4: 100,
-      T5: 112,
-      T6: 108,
-      T7: 112,
-      T8: 120,
-    }[id];
+    const baseLen = { T1: 84, T2: 92, T3: 104, T4: 108, T5: 122, T6: 116, T7: 122, T8: 132 }[id];
     const L = baseLen * flameLevel;
+    const fl = pal.flame;
     switch (id) {
       case 'T1':
-        drawFlamePlume(ctx, 0, 0, bw * 1.0, L, palette, t, 1.3, false);
+        drawFlamePlume(ctx, 0, 2, bw * 1.25, L, fl, t, 1.3, false);
+        drawFlamePlume(ctx, 0, 2, bw * 0.62, L * 0.74, fl, t, 1.9, true);
         break;
       case 'T2':
-        drawFlamePlume(ctx, 0, 0, bw * 1.2, L, palette, t, 2.1, true);
+        drawFlamePlume(ctx, 0, 2, bw * 1.34, L, fl, t, 2.1, true);
+        drawFlamePlume(ctx, -bw * 0.66, 0, bw * 0.56, L * 0.82, fl, t, 2.5, false);
+        drawFlamePlume(ctx, bw * 0.66, 0, bw * 0.56, L * 0.82, fl, t, 2.8, false);
         break;
       case 'T3':
-        drawFlamePlume(ctx, 0, 0, bw * 1.55, L, palette, t, 3.2, true);
-        drawFlamePlume(ctx, -bw * 0.55, -1, bw * 0.55, L * 0.88, palette, t, 3.8, false);
-        drawFlamePlume(ctx, bw * 0.55, -1, bw * 0.55, L * 0.88, palette, t, 4.1, false);
+        drawFlamePlume(ctx, 0, 2, bw * 1.5, L, fl, t, 3.2, true);
+        drawFlamePlume(ctx, -bw * 0.66, 0, bw * 0.58, L * 0.86, fl, t, 3.8, false);
+        drawFlamePlume(ctx, bw * 0.66, 0, bw * 0.58, L * 0.86, fl, t, 4.1, false);
         break;
       case 'T4': {
         const off = bw + 14;
-        drawFlamePlume(ctx, 0, 0, bw * 1.35, L * 1.06, palette, t, 4.0, true);
-        drawFlamePlume(ctx, -off, 0, bw * 0.82, L * 0.9, palette, t, 4.5, false);
-        drawFlamePlume(ctx, off, 0, bw * 0.82, L * 0.9, palette, t, 4.9, false);
+        drawFlamePlume(ctx, 0, 2, bw * 1.42, L * 1.04, fl, t, 4.0, true);
+        drawFlamePlume(ctx, -off, 0, bw * 0.8, L * 0.88, fl, t, 4.5, true);
+        drawFlamePlume(ctx, off, 0, bw * 0.8, L * 0.88, fl, t, 4.9, true);
         break;
       }
       case 'T5':
-        drawFlamePlume(ctx, 0, 0, bw * 2.05, L * 1.1, palette, t, 5.1, true);
-        drawFlamePlume(ctx, -bw * 0.7, -1, bw * 0.8, L * 0.92, palette, t, 5.6, true);
-        drawFlamePlume(ctx, bw * 0.7, -1, bw * 0.8, L * 0.92, palette, t, 5.9, true);
+        drawFlamePlume(ctx, 0, 2, bw * 1.55, L * 1.06, fl, t, 5.1, true);
+        drawFlamePlume(ctx, -bw * 0.62, 0, bw * 0.78, L * 0.94, fl, t, 5.6, true);
+        drawFlamePlume(ctx, bw * 0.62, 0, bw * 0.78, L * 0.94, fl, t, 5.9, true);
+        drawFlamePlume(ctx, -bw * 1.1, 0, bw * 0.5, L * 0.8, fl, t, 6.0, false);
+        drawFlamePlume(ctx, bw * 1.1, 0, bw * 0.5, L * 0.8, fl, t, 6.1, false);
         break;
       case 'T6':
-        drawFlamePlume(ctx, 0, 0, bw * 1.75, L, palette, t, 6.2, true);
-        drawFlamePlume(ctx, -bw * 0.62, -1, bw * 0.62, L * 0.8, palette, t, 6.7, false);
-        drawFlamePlume(ctx, bw * 0.62, -1, bw * 0.62, L * 0.8, palette, t, 7.1, false);
+        drawFlamePlume(ctx, 0, 2, bw * 1.7, L, fl, t, 6.2, true);
+        drawFlamePlume(ctx, -bw * 0.64, 0, bw * 0.62, L * 0.8, fl, t, 6.7, false);
+        drawFlamePlume(ctx, bw * 0.64, 0, bw * 0.62, L * 0.8, fl, t, 7.1, false);
         break;
       case 'T7': {
-        const off = bw + 17;
-        drawFlamePlume(ctx, 0, 0, bw * 1.5, L * 1.04, palette, t, 7.2, true);
-        drawFlamePlume(ctx, -off, 0, bw * 0.95, L * 0.95, palette, t, 7.6, true);
-        drawFlamePlume(ctx, off, 0, bw * 0.95, L * 0.95, palette, t, 7.9, true);
+        const off = bw * 1.32 * 0.62;
+        drawFlamePlume(ctx, 0, 2, bw * 1.85, L * 1.04, fl, t, 7.2, true);
+        drawFlamePlume(ctx, -off, 0, bw * 1.02, L * 0.95, fl, t, 7.6, true);
+        drawFlamePlume(ctx, off, 0, bw * 1.02, L * 0.95, fl, t, 7.9, true);
         break;
       }
       case 'T8': {
-        const off = bw + 15;
-        drawFlamePlume(ctx, 0, 0, bw * 1.55, L * 1.15, palette, t, 8.2, true);
-        drawFlamePlume(ctx, -bw * 0.8, 0, bw * 0.7, L * 0.95, palette, t, 8.6, true);
-        drawFlamePlume(ctx, bw * 0.8, 0, bw * 0.7, L * 0.95, palette, t, 8.9, true);
-        drawFlamePlume(ctx, -off, 0, bw * 0.7, L * 0.75, palette, t, 9.2, false);
-        drawFlamePlume(ctx, off, 0, bw * 0.7, L * 0.75, palette, t, 9.5, false);
+        const w1 = bw * 1.42;
+        drawFlamePlume(ctx, 0, 2, bw * 2.0, L * 1.12, fl, t, 8.2, true);
+        drawFlamePlume(ctx, -w1 * 0.46, 0, bw * 1.0, L * 0.96, fl, t, 8.6, true);
+        drawFlamePlume(ctx, w1 * 0.46, 0, bw * 1.0, L * 0.96, fl, t, 8.9, true);
+        drawFlamePlume(ctx, -w1 * 0.82, 0, bw * 0.56, L * 0.78, fl, t, 9.2, false);
+        drawFlamePlume(ctx, w1 * 0.82, 0, bw * 0.56, L * 0.78, fl, t, 9.5, false);
         break;
       }
     }
@@ -834,769 +976,540 @@ export function drawRocketArt(
   }
 
   ctx.globalAlpha = 1 - ghost * 0.58;
-  const strokeColor = ghost > 0.5 ? COLORS.cyan : '#E6F4FF';
-  const body = bodyGradient(ctx, bw, def.color);
-  const accentFill = accentGradient(ctx, bw, accent);
+  const ICE = (a: number): string => hexA(pal.ice, a);
 
   switch (id) {
     case 'T1': {
-      // 尾翼
-      poly(
-        ctx,
-        [
-          [-bw, -h * 0.25],
-          [-bw * 2.05, 0],
-          [-bw * 1.25, 0],
-          [-bw, -h * 0.13],
-        ],
-        accentFill,
-        strokeColor,
-        2.2,
-      );
-      poly(
-        ctx,
-        [
-          [bw, -h * 0.25],
-          [bw * 2.05, 0],
-          [bw * 1.25, 0],
-          [bw, -h * 0.13],
-        ],
-        accentFill,
-        strokeColor,
-        2.2,
-      );
-      poly(
-        ctx,
-        [
-          [-bw * 0.24, -h * 0.14],
-          [0, -h * 0.02],
-          [bw * 0.24, -h * 0.14],
-          [bw * 0.12, -h * 0.24],
-          [-bw * 0.12, -h * 0.24],
-        ],
-        accentFill,
-        strokeColor,
-        1.8,
-      );
-      nozzle(ctx, 0, -14, 2, bw * 0.75, bw * 1.42);
-      // 箭体：尖拱头锥 + 圆柱段
-      ctx.beginPath();
-      ctx.moveTo(-bw, -h + 50);
-      ctx.quadraticCurveTo(-bw * 0.86, -h + 18, 0, -h);
-      ctx.quadraticCurveTo(bw * 0.86, -h + 18, bw, -h + 50);
-      ctx.lineTo(bw, -10);
-      ctx.lineTo(-bw, -10);
-      ctx.closePath();
-      ctx.fillStyle = body;
-      ctx.fill();
-      ctx.strokeStyle = strokeColor;
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
-      // 头锥涂装
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(-bw, -h + 50);
-      ctx.quadraticCurveTo(-bw * 0.86, -h + 18, 0, -h);
-      ctx.quadraticCurveTo(bw * 0.86, -h + 18, bw, -h + 50);
-      ctx.closePath();
-      ctx.fillStyle = accentFill;
-      ctx.fill();
-      ctx.restore();
-      ctx.fillStyle = '#0A1727';
-      rect(ctx, -bw, -h * 0.56, bw * 2 * 0.36, 15, '#0B1A2E');
-      rect(ctx, bw * 0.28, -h * 0.56, bw * 2 * 0.24, 15, accent);
-      boilerStripe(ctx, bw, -h * 0.3, 9, '#F2B84B');
-      boilerStripe(ctx, bw, -h * 0.74, 5, '#0B1A2E');
-      rivets(ctx, -bw * 0.62, -h * 0.7, -22, 16);
-      // 侧面线缆管
-      rect(ctx, bw - 2.5, -h + 58, 4.5, h - 78, '#314C66', strokeColor, 1.2);
+      // 探空一号：单级固体探空火箭。纤细固推箭体 + 极尖 ogive 头锥 + 琥珀金细环。
+      const shoulder = -h * 0.735;
+      const body = taper(bw, 0, shoulder, -h, 0.26, 0.1, 0.46);
+      // 线框尾翼（在箭体后侧先画）
+      for (const sx of [-1, 1]) {
+        fin(ctx, [[sx * bw * 0.98, -h * 0.135], [sx * bw * 2.55, -h * 0.006], [sx * bw * 2.55, -h * 0.052], [sx * bw * 0.98, -h * 0.30]], pal, hexA(pal.ice, 0.88));
+        cad(ctx, [[sx * brow(bw), -h * 0.118], [sx * bw * 2.38, -h * 0.03]], ICE(0.42), 0.95);
+      }
+      nozzle(ctx, 0, -h * 0.085, h * 0.018, bw * 0.96, bw * 1.72, pal);
+      hull(ctx, body, pal, h, 1.7, 2.4);
+      rails(ctx, bw, shoulder, -h * 0.04, pal, 0.4);
+      // 头锥流线骨架与尖端
+      axisDash(ctx, 0, -h * 0.03, -h * 0.965, ICE(0.36), 1.0);
+      cad(ctx, [[-bw * 0.52, shoulder], [-bw * 0.5, -h * 0.865]], ICE(0.4), 0.95);
+      cad(ctx, [[bw * 0.52, shoulder], [bw * 0.5, -h * 0.865]], ICE(0.4), 0.95);
+      dot(ctx, 0, -h, 1.7, hexA(pal.hi, 0.98));
+      // 琥珀金点缀：头锥分离环 + 箭身识别环（细线，不做大面积实心）
+      strokeGlow(ctx, rectPath(-bw, shoulder - 1.7, bw * 2, 2.1), accent, 1.75, 2.6);
+      strokeGlow(ctx, rectPath(-bw, shoulder + 3.6, bw * 2, 1.1), hexA(accent, 0.62), 0.95, 0);
+      strokeGlow(ctx, rectPath(-bw, -h * 0.285, bw * 2, 1.9), accent, 1.5, 2.2);
+      strokeGlow(ctx, rectPath(-bw, -h * 0.268, bw * 2, 1.0), hexA(accent, 0.6), 0.9, 0);
+      dot(ctx, -bw, shoulder, 2.0, hexA(accent, 0.95));
+      dot(ctx, bw, shoulder, 2.0, hexA(accent, 0.95));
+      // 固体发动机：药柱燃烧内腔（线框椭圆）+ 壳体焊缝 + 尾部桁架
+      cadEllipse(ctx, 0, -h * 0.47, bw * 0.58, h * 0.118, ICE(0.5), 1.05);
+      cadEllipse(ctx, 0, -h * 0.47, bw * 0.26, h * 0.07, hexA(accent, 0.55), 1.0, 'rgba(242,184,75,0.06)');
+      cad(ctx, [[-bw * 0.58, -h * 0.47], [bw * 0.58, -h * 0.47]], hexA(accent, 0.32), 0.85);
+      tankSeam(ctx, 0, -h * 0.61, bw * 0.82, ICE(0.46), 1.0);
+      tankSeam(ctx, 0, -h * 0.688, bw * 0.82, ICE(0.34), 0.95);
+      trussBand(ctx, -bw * 0.98, bw * 0.98, -h * 0.215, -h * 0.105, ICE(0.45), 3, 1.0);
+      cad(ctx, [[bw - 3, shoulder + 8], [bw - 3, -h * 0.22]], ICE(0.42), 0.95);
+      rivetLine(ctx, -bw * 0.72, -h * 0.655, -h * 0.335, 7, ICE(0.42), 1.0);
+      rivetLine(ctx, bw * 0.72, -h * 0.655, -h * 0.335, 7, ICE(0.42), 1.0);
       break;
     }
+
     case 'T2': {
-      // 尾翼
-      poly(
-        ctx,
-        [
-          [-bw, -h * 0.16],
-          [-bw * 1.9, 0],
-          [-bw * 1.18, 0],
-          [-bw, -h * 0.08],
-        ],
-        accentFill,
-        strokeColor,
-        2,
-      );
-      poly(
-        ctx,
-        [
-          [bw, -h * 0.16],
-          [bw * 1.9, 0],
-          [bw * 1.18, 0],
-          [bw, -h * 0.08],
-        ],
-        accentFill,
-        strokeColor,
-        2,
-      );
-      nozzle(ctx, 0, -12, 2, bw * 0.8, bw * 1.35);
-      nozzle(ctx, -bw * 0.56, -10, 1, bw * 0.46, bw * 0.75);
-      nozzle(ctx, bw * 0.56, -10, 1, bw * 0.46, bw * 0.75);
-      // 一级
-      rect(ctx, -bw, -h * 0.56, bw * 2, h * 0.56 - 8, body, strokeColor, 2.3);
-      // 级间段
-      rect(ctx, -bw * 0.92, -h * 0.62, bw * 1.84, h * 0.07, '#1A2B3E', strokeColor, 2);
-      ctx.fillStyle = '#0B1728';
-      for (let i = 0; i < 5; i++) rect(ctx, -bw * 0.7 + i * bw * 0.31, -h * 0.602, bw * 0.14, h * 0.032, '#081321');
-      // 二级
-      const w2 = bw * 0.88;
-      rect(ctx, -w2, -h * 0.8, w2 * 2, h * 0.18, body, strokeColor, 2.2);
-      // 整流罩
-      ctx.beginPath();
-      ctx.moveTo(-w2, -h * 0.8);
-      ctx.bezierCurveTo(-bw * 1.18, -h * 0.86, -bw * 1.06, -h * 0.93, 0, -h);
-      ctx.bezierCurveTo(bw * 1.06, -h * 0.93, bw * 1.18, -h * 0.86, w2, -h * 0.8);
-      ctx.lineTo(w2, -h * 0.775);
-      ctx.lineTo(-w2, -h * 0.775);
-      ctx.closePath();
-      ctx.fillStyle = body;
-      ctx.fill();
-      ctx.strokeStyle = strokeColor;
-      ctx.lineWidth = 2.3;
-      ctx.stroke();
-      // 整流罩分缝
-      ctx.strokeStyle = 'rgba(11,26,46,0.65)';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(0, -h);
-      ctx.lineTo(0, -h * 0.78);
-      ctx.moveTo(-w2, -h * 0.86);
-      ctx.quadraticCurveTo(0, -h * 0.82, w2, -h * 0.86);
-      ctx.stroke();
-      boilerStripe(ctx, bw, -h * 0.26, h * 0.032, '#47D1FF');
-      boilerStripe(ctx, bw, -h * 0.1, h * 0.024, '#F2B84B');
-      // 栅格/电缆
-      rect(ctx, bw - 2, -h * 0.54, 4, h * 0.42, '#36536F', strokeColor, 1.1);
-      // 小栅格舵
+      // 星矢轻量级：两级半液氧煤油 + 尖整流罩。级间桁架、四机簇。
+      const wf = bw * 1.1;
+      const sepY = -h * 0.575;
+      // 尾翼线框
       for (const sx of [-1, 1]) {
-        ctx.strokeStyle = hexA('#47D1FF', 0.9);
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(sx * (bw + 1.5) - (sx < 0 ? 7 : 0), -h * 0.6, 7, 9);
+        fin(ctx, [[sx * bw * 0.98, -h * 0.04], [sx * bw * 2.02, -h * 0.004], [sx * bw * 2.02, -h * 0.024], [sx * bw * 0.98, -h * 0.115]], pal, ICE(0.86));
       }
-      rivets(ctx, -bw * 0.6, -h * 0.52, -20, 18);
+      nozzle(ctx, 0, -h * 0.075, h * 0.02, bw * 0.52, bw * 1.02, pal);
+      nozzle(ctx, -bw * 0.68, -h * 0.068, h * 0.006, bw * 0.4, bw * 0.68, pal);
+      nozzle(ctx, bw * 0.68, -h * 0.068, h * 0.006, bw * 0.4, bw * 0.68, pal);
+      nozzle(ctx, -bw * 0.38, -h * 0.07, h * 0.0, bw * 0.3, bw * 0.5, pal);
+      nozzle(ctx, bw * 0.38, -h * 0.07, h * 0.0, bw * 0.3, bw * 0.5, pal);
+      // 一级箭体
+      const s1: PathFn = (c) => {
+        c.moveTo(-bw, -h * 0.045); c.lineTo(-bw, sepY); c.lineTo(bw, sepY); c.lineTo(bw, -h * 0.045);
+        c.quadraticCurveTo(bw * 0.86, 0, bw * 0.62, 0); c.lineTo(-bw * 0.62, 0); c.quadraticCurveTo(-bw * 0.86, 0, -bw, -h * 0.045);
+        c.closePath();
+      };
+      hull(ctx, s1, pal, h, 1.7, 2.4);
+      rails(ctx, bw, sepY, -h * 0.05, pal, 0.42);
+      // 上面级 + 整流罩
+      const fair: PathFn = (c) => {
+        c.moveTo(-bw * 0.96, sepY + 1);
+        c.lineTo(-wf, -h * 0.745);
+        c.bezierCurveTo(-wf, -h * 0.745 + (h * 0.745 - h) * -0.22, -wf * 0.22, -h * 0.985, 0, -h);
+        c.bezierCurveTo(wf * 0.22, -h * 0.985, wf, -h * 0.745 + (h * 0.745 - h) * -0.22, wf, -h * 0.745);
+        c.lineTo(bw * 0.96, sepY + 1);
+        c.closePath();
+      };
+      hull(ctx, fair, pal, h, 1.65, 2.3);
+      // 级间段：暗色透底 + 桁架斜撑带
+      shape(ctx, rectPath(-bw * 0.985, sepY, bw * 1.97, h * 0.064), 'rgba(12,30,54,0.8)', HEXL(pal, 0.82), 1.75, 2.0);
+      trussBand(ctx, -bw * 0.96, bw * 0.96, sepY + 1.5, sepY + h * 0.064 - 1.5, ICE(0.55), 6, 1.0);
+      strokeGlow(ctx, rectPath(-bw, sepY, bw * 2, 1.8), ICE(0.9), 1.25, 1.4);
+      strokeGlow(ctx, rectPath(-bw, sepY + h * 0.064, bw * 2, 1.4), HEXL(pal, 0.75), 1.1, 1.2);
+      // 头锥：分缝、锁销、尖端
+      cad(ctx, [[0, -h * 0.992], [0, -h * 0.752]], ICE(0.4), 1.0);
+      axisDash(ctx, 0, -h * 0.97, -h * 0.03, ICE(0.34), 1.0);
+      tankSeam(ctx, 0, -h * 0.752, wf * 0.96, ICE(0.45), 1.05);
+      for (const sx of [-1, 1]) dot(ctx, sx * wf * 0.62, -h * 0.752, 1.8, ICE(0.9));
+      // 点亮缀：青色细环
+      strokeGlow(ctx, rectPath(-wf, -h * 0.738, wf * 2, 1.7), accent, 1.5, 2.2);
+      dot(ctx, 0, -h, 1.45, hexA(pal.hi, 0.98));
+      // 推进剂贮箱：双椭圆封头（一级 LOX / RP-1，上面级一枚）
+      cadEllipse(ctx, 0, -h * 0.47, bw * 0.86, 4.2, ICE(0.42), 1.0);
+      cadEllipse(ctx, 0, -h * 0.405, bw * 0.86, 4.2, ICE(0.42), 1.0);
+      cadEllipse(ctx, 0, -h * 0.255, bw * 0.86, 4.2, ICE(0.42), 1.0);
+      cadEllipse(ctx, 0, -h * 0.13, bw * 0.86, 4.2, ICE(0.42), 1.0);
+      cad(ctx, [[bw - 3.4, sepY - 4], [bw - 3.4, -h * 0.455]], ICE(0.55), 1.05);
+      cad(ctx, [[-bw + 3.4, -h * 0.05], [-bw + 3.4, sepY + 6]], ICE(0.42), 0.95);
+      rivetLine(ctx, -bw * 0.62, -h * 0.55, -h * 0.36, 8, ICE(0.4), 0.95);
       break;
     }
+
     case 'T3': {
-      // 着陆腿（收拢）
+      // 猎鹰复用级：深蓝线稿 + 钛灰线框栅格舵 + 贴壁收拢着陆腿连杆。
+      const wf = bw * 1.08;
+      const sepY = -h * 0.605;
+      // 收拢着陆腿：线框连杆 + 液压作动筒
       for (const sx of [-1, 1]) {
-        ctx.strokeStyle = '#B7D2EA';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(sx * bw * 0.8, -h * 0.26);
-        ctx.lineTo(sx * (bw + 6), -h * 0.08);
-        ctx.lineTo(sx * (bw + 4), -2);
-        ctx.stroke();
-        circle(ctx, sx * (bw + 4), -2, 3.5, '#1A2C41', strokeColor, 1.6);
+        const hinge: [number, number] = [sx * bw * 0.9, -h * 0.47];
+        const elbow: [number, number] = [sx * bw * 1.42, -h * 0.385];
+        const foot: [number, number] = [sx * bw * 1.12, -h * 0.012];
+        strokeGlow(ctx, polyPath([hinge, elbow, foot]), hexA(pal.accent, 0.92), 1.95, 1.8);
+        strokeGlow(ctx, polyPath([[hinge[0] - sx * 2.6, hinge[1] + 2], [elbow[0] - sx * 2.8, elbow[1] + 2], [foot[0] - sx * 2.2, foot[1]]]), ICE(0.75), 1.45, 1.2);
+        cad(ctx, [[sx * bw * 0.98, -h * 0.105], [elbow[0] - sx * 0.6, elbow[1] + 6]], ICE(0.32), 2.8);
+        cad(ctx, [[sx * bw * 0.98, -h * 0.105], [lerp(sx * bw * 0.98, elbow[0], 0.55), lerp(-h * 0.105, elbow[1], 0.55)]], hexA(accent, 0.85), 1.5);
+        dot(ctx, hinge[0], hinge[1], 2.9, hexA(pal.hi, 0.95));
+        dot(ctx, elbow[0], elbow[1], 2.3, hexA(accent, 0.95));
+        dot(ctx, foot[0], foot[1], 1.9, ICE(0.9));
       }
-      // 发动机簇
-      nozzle(ctx, -bw * 0.58, -12, 2, bw * 0.48, bw * 0.8);
-      nozzle(ctx, bw * 0.58, -12, 2, bw * 0.48, bw * 0.8);
-      nozzle(ctx, 0, -12, 3, bw * 0.56, bw * 0.95);
+      // 三机簇
+      nozzle(ctx, 0, -h * 0.072, h * 0.02, bw * 0.58, bw * 1.08, pal);
+      nozzle(ctx, -bw * 0.66, -h * 0.065, h * 0.004, bw * 0.42, bw * 0.7, pal);
+      nozzle(ctx, bw * 0.66, -h * 0.065, h * 0.004, bw * 0.42, bw * 0.7, pal);
       // 一级
-      rect(ctx, -bw, -h * 0.66, bw * 2, h * 0.66 - 8, body, strokeColor, 2.3);
-      // 级间段黑带
-      rect(ctx, -bw * 0.96, -h * 0.72, bw * 1.92, h * 0.065, '#132436', strokeColor, 2);
-      // 栅格舵 ×4（一级顶部两侧）
+      const s1: PathFn = (c) => {
+        c.moveTo(-bw, -h * 0.038); c.lineTo(-bw, sepY); c.lineTo(bw, sepY); c.lineTo(bw, -h * 0.038);
+        c.quadraticCurveTo(bw * 0.88, 0, bw * 0.64, 0); c.lineTo(-bw * 0.64, 0); c.quadraticCurveTo(-bw * 0.88, 0, -bw, -h * 0.038);
+        c.closePath();
+      };
+      hull(ctx, s1, pal, h, 1.7, 2.4);
+      rails(ctx, bw, sepY, -h * 0.045, pal, 0.42);
+      // 猎鹰特有：助推器顶端内凹的级间冷分离腔（浅拱线）
+      cad(ctx, [[-bw * 0.94, sepY - 3], [-bw * 0.5, -h * 0.625], [bw * 0.5, -h * 0.625], [bw * 0.94, sepY - 3]], ICE(0.5), 1.05);
+      // 整流罩 + 二级
+      const fair: PathFn = (c) => {
+        c.moveTo(-bw * 0.96, sepY + 1);
+        c.lineTo(-wf, -h * 0.755);
+        c.bezierCurveTo(-wf, -h * 0.755 - (h * 0.245) * 0.28, -wf * 0.2, -h * 0.982, 0, -h);
+        c.bezierCurveTo(wf * 0.2, -h * 0.982, wf, -h * 0.755 + (h * 0.245) * 0.28, wf, -h * 0.755);
+        c.lineTo(bw * 0.96, sepY + 1);
+        c.closePath();
+      };
+      hull(ctx, fair, pal, h, 1.65, 2.3);
+      cad(ctx, [[0, -h * 0.994], [0, -h * 0.76]], ICE(0.38), 1.0);
+      axisDash(ctx, 0, -h * 0.975, -h * 0.025, ICE(0.36), 1.0);
+      tankSeam(ctx, 0, -h * 0.76, wf * 0.96, ICE(0.42), 1.05);
+      tankSeam(ctx, 0, -h * 0.652, bw * 0.8, ICE(0.42), 1.0);
+      dot(ctx, 0, -h, 1.45, hexA(pal.hi, 0.98));
+      // 钛灰点缀：栅格舵（近/远两层，纯线框）+ 细环
       for (const sx of [-1, 1]) {
-        const gx = sx > 0 ? bw + 2 : -bw - 10;
-        rect(ctx, gx, -h * 0.655, 8, 14, 'rgba(71,209,255,0.22)', '#9AE8FF', 1.6);
-        ctx.strokeStyle = 'rgba(154,232,255,0.7)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(gx + 3, -h * 0.655);
-        ctx.lineTo(gx + 3, -h * 0.655 + 14);
-        ctx.moveTo(gx, -h * 0.655 + 5);
-        ctx.lineTo(gx + 8, -h * 0.655 + 5);
-        ctx.moveTo(gx, -h * 0.655 + 10);
-        ctx.lineTo(gx + 8, -h * 0.655 + 10);
-        ctx.stroke();
+        drawGridFin(ctx, sx, sx * (bw + bw * 0.32), -h * 0.568, bw * 0.66, bw * 1.24, pal, pal.accent, true);
+        drawGridFin(ctx, sx, sx * (bw + bw * 0.24), -h * 0.59, bw * 0.46, bw * 0.9, pal, pal.accent, true);
       }
-      // 二级
-      const w2 = bw * 0.9;
-      rect(ctx, -w2, -h * 0.86, w2 * 2, h * 0.15, body, strokeColor, 2.2);
-      // 整流罩
-      ctx.beginPath();
-      ctx.moveTo(-w2, -h * 0.85);
-      ctx.bezierCurveTo(-bw * 1.1, -h * 0.9, -bw * 0.96, -h * 0.96, 0, -h);
-      ctx.bezierCurveTo(bw * 0.96, -h * 0.96, bw * 1.1, -h * 0.9, w2, -h * 0.85);
-      ctx.closePath();
-      ctx.fillStyle = body;
-      ctx.fill();
-      ctx.strokeStyle = strokeColor;
-      ctx.lineWidth = 2.3;
-      ctx.stroke();
-      // 涂装与标识
-      boilerStripe(ctx, bw, -h * 0.24, h * 0.045, '#0B1A2E');
-      boilerStripe(ctx, bw, -h * 0.32, h * 0.022, '#47D1FF');
-      boilerStripe(ctx, bw, -h * 0.56, h * 0.014, '#F2B84B');
-      rect(ctx, -w2, -h * 0.79, w2 * 2, h * 0.02, accent);
-      // 冷气喷口与管线
-      rect(ctx, bw - 2.5, -h * 0.55, 5, h * 0.4, '#36536F', strokeColor, 1.2);
-      for (let i = 0; i < 3; i++) rect(ctx, -bw * 0.6, -h * 0.18 - i * 8, bw * 0.36, 3, 'rgba(71,209,255,0.75)');
-      rivets(ctx, -bw * 0.63, -h * 0.5, -20, 17);
+      strokeGlow(ctx, (c) => { c.moveTo(-bw, -h * 0.59); c.lineTo(bw, -h * 0.59); }, hexA(pal.accent, 0.9), 1.5, 1.9);
+      strokeGlow(ctx, rectPath(-bw, -h * 0.578, bw * 2, 1.2), hexA(pal.accent, 0.55), 0.9, 0);
+      strokeGlow(ctx, rectPath(-wf, -h * 0.742, wf * 2, 1.6), ICE(0.88), 1.25, 1.6);
+      for (const sx of [-1, 1]) dot(ctx, sx * wf * 0.62, -h * 0.756, 1.7, ICE(0.88));
+      // 贮箱线框 + 级间桁架
+      cadEllipse(ctx, 0, -h * 0.515, bw * 0.86, 4.0, ICE(0.42), 1.0);
+      cadEllipse(ctx, 0, -h * 0.445, bw * 0.86, 4.0, ICE(0.42), 1.0);
+      cadEllipse(ctx, 0, -h * 0.30, bw * 0.86, 4.0, ICE(0.42), 1.0);
+      cadEllipse(ctx, 0, -h * 0.18, bw * 0.86, 4.0, ICE(0.42), 1.0);
+      trussBand(ctx, -bw * 0.9, bw * 0.9, -h * 0.562, -h * 0.522, ICE(0.42), 4, 0.95);
+      cad(ctx, [[bw - 3.2, sepY - 5], [bw - 3.2, -h * 0.515]], ICE(0.55), 1.05);
+      cad(ctx, [[-bw + 3.2, -h * 0.05], [-bw + 3.2, sepY + 6]], ICE(0.42), 0.95);
       break;
     }
+
     case 'T4': {
-      const bh = bw * 0.48;
-      const bx = bw + 4 + bh;
-      // 助推器尾焰喷口/尾翼
+      // 泰坦重型：三芯并联重型运载。助推器在线框后层，芯级直上尖整流罩。
+      const bh = bw * 0.56;
+      const bc = bw + bh * 0.78;
+      const bTop = -h * 0.512;
+      // 两个助推器
       for (const sx of [-1, 1]) {
-        nozzle(ctx, sx * bx, -12, 2, bh * 1.0, bh * 1.55);
-        nozzle(ctx, sx * bx, -11, 1, bh * 0.6, bh * 0.95);
-        poly(
-          ctx,
-          [
-            [sx * (bx + bh * 0.8), -h * 0.15],
-            [sx * (bx + bh * 1.55), 0],
-            [sx * (bx + bh * 0.7), 0],
-          ],
-          accentFill,
-          strokeColor,
-          2,
-        );
-      }
-      nozzle(ctx, -bw * 0.52, -12, 2, bw * 0.44, bw * 0.74);
-      nozzle(ctx, bw * 0.52, -12, 2, bw * 0.44, bw * 0.74);
-      nozzle(ctx, 0, -12, 3, bw * 0.56, bw * 0.95);
-      // 双助推器
-      for (const sx of [-1, 1]) {
-        const x0 = sx * bx;
-        rect(ctx, x0 - bh, -h * 0.66, bh * 2, h * 0.66 - 8, body, strokeColor, 2.2);
-        // 助推器头锥
-        ctx.beginPath();
-        ctx.moveTo(x0 - bh, -h * 0.66);
-        ctx.quadraticCurveTo(x0 - bh * 0.85, -h * 0.72, x0, -h * 0.74);
-        ctx.quadraticCurveTo(x0 + bh * 0.85, -h * 0.72, x0 + bh, -h * 0.66);
-        ctx.closePath();
-        ctx.fillStyle = accentGradient(ctx, bh, accent);
-        ctx.fill();
-        ctx.strokeStyle = strokeColor;
-        ctx.lineWidth = 2.1;
-        ctx.stroke();
-        boilerStripe(ctx, bh, -h * 0.3, h * 0.035, '#0B1A2E');
-        boilerStripe(ctx, bh, -h * 0.38, h * 0.018, '#47D1FF');
-        ctx.save();
-        ctx.translate(x0, 0);
-        boilerStripe(ctx, bh, -h * 0.54, h * 0.022, '#F2B84B');
-        ctx.restore();
-        // 助推器分离连接杆
-        ctx.strokeStyle = '#9CC3E3';
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.moveTo(sx * bw, -h * 0.2);
-        ctx.lineTo(sx * (bx - bh), -h * 0.2);
-        ctx.moveTo(sx * bw, -h * 0.56);
-        ctx.lineTo(sx * (bx - bh), -h * 0.56);
-        ctx.stroke();
-      }
-      // 芯级
-      rect(ctx, -bw, -h * 0.79, bw * 2, h * 0.79 - 8, body, strokeColor, 2.3);
-      rect(ctx, -bw * 0.94, -h * 0.79, bw * 1.88, h * 0.075, '#15293E', strokeColor, 2);
-      // 芯级整流罩
-      ctx.beginPath();
-      ctx.moveTo(-bw * 0.94, -h * 0.79);
-      ctx.bezierCurveTo(-bw * 1.08, -h * 0.86, -bw * 0.96, -h * 0.94, 0, -h);
-      ctx.bezierCurveTo(bw * 0.96, -h * 0.94, bw * 1.08, -h * 0.86, bw * 0.94, -h * 0.79);
-      ctx.closePath();
-      ctx.fillStyle = body;
-      ctx.fill();
-      ctx.strokeStyle = strokeColor;
-      ctx.lineWidth = 2.3;
-      ctx.stroke();
-      boilerStripe(ctx, bw, -h * 0.2, h * 0.05, '#0B1A2E');
-      boilerStripe(ctx, bw, -h * 0.27, h * 0.02, '#47D1FF');
-      boilerStripe(ctx, bw, -h * 0.42, h * 0.025, '#F2B84B');
-      boilerStripe(ctx, bw * 0.94, -h * 0.86, h * 0.012, '#FF8B5C');
-      ctx.strokeStyle = 'rgba(11,26,46,0.6)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(0, -h);
-      ctx.lineTo(0, -h * 0.8);
-      ctx.stroke();
-      rivets(ctx, -bw * 0.58, -h * 0.74, -20, 16);
-      break;
-    }
-    case 'T5': {
-      // 后襟翼
-      poly(
-        ctx,
-        [
-          [-bw, -h * 0.12],
-          [-bw * 1.42, -h * 0.02],
-          [-bw * 1.38, -h * 0.075],
-          [-bw * 0.96, -h * 0.2],
-        ],
-        '#23374D',
-        strokeColor,
-        2.2,
-      );
-      poly(
-        ctx,
-        [
-          [bw, -h * 0.12],
-          [bw * 1.42, -h * 0.02],
-          [bw * 1.38, -h * 0.075],
-          [bw * 0.96, -h * 0.2],
-        ],
-        '#23374D',
-        strokeColor,
-        2.2,
-      );
-      // 六台发动机简化三喷口
-      nozzle(ctx, -bw * 0.68, -12, 2, bw * 0.44, bw * 0.72);
-      nozzle(ctx, bw * 0.68, -12, 2, bw * 0.44, bw * 0.72);
-      nozzle(ctx, 0, -12, 3, bw * 0.62, bw * 1.05);
-      // 超重助推器
-      rect(ctx, -bw, -h * 0.7, bw * 2, h * 0.7 - 8, body, strokeColor, 2.5);
-      // 不锈钢环纹
-      ctx.strokeStyle = 'rgba(71,209,255,0.22)';
-      ctx.lineWidth = 1.2;
-      for (let y = -h * 0.1; y > -h * 0.68; y -= h * 0.065) {
-        ctx.beginPath();
-        ctx.moveTo(-bw + 1, y);
-        ctx.lineTo(bw - 1, y);
-        ctx.stroke();
-      }
-      // 热分离环
-      rect(ctx, -bw * 0.985, -h * 0.72, bw * 1.97, h * 0.035, '#0B1728', strokeColor, 2);
-      ctx.fillStyle = accent;
-      for (let i = -4; i <= 4; i++) {
-        ctx.beginPath();
-        ctx.arc(i * bw * 0.19, -h * 0.702, 1.6, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      // 舰体
-      const w2 = bw * 0.97;
-      const shipBottom = -h * 0.7;
-      const shipTop = -h * 0.985;
-      ctx.beginPath();
-      ctx.moveTo(-w2, shipBottom);
-      ctx.lineTo(-w2, -h * 0.93);
-      ctx.quadraticCurveTo(-w2 * 0.9, -h, 0, -h);
-      ctx.quadraticCurveTo(w2 * 0.9, -h, w2, -h * 0.93);
-      ctx.lineTo(w2, shipBottom);
-      ctx.closePath();
-      ctx.fillStyle = body;
-      ctx.fill();
-      ctx.strokeStyle = strokeColor;
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-      // 迎风面隔热瓦（左侧深色）
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(-w2, shipBottom);
-      ctx.lineTo(-w2, -h * 0.93);
-      ctx.quadraticCurveTo(-w2 * 0.9, -h, 0, -h);
-      ctx.lineTo(-w2 * 0.24, -h);
-      ctx.lineTo(-w2 * 0.24, shipBottom);
-      ctx.closePath();
-      ctx.fillStyle = '#0E1D2F';
-      ctx.fill();
-      ctx.restore();
-      ctx.strokeStyle = 'rgba(71,209,255,0.2)';
-      ctx.lineWidth = 1.1;
-      for (let y = -h * 0.72; y > -h * 0.97; y -= h * 0.035) {
-        ctx.beginPath();
-        ctx.moveTo(-w2 + 2, y);
-        ctx.lineTo(-w2 * 0.3, y);
-        ctx.stroke();
-      }
-      // 前襟翼
-      poly(
-        ctx,
-        [
-          [-w2 * 0.86, -h * 0.9],
-          [-bw * 1.34, -h * 0.875],
-          [-bw * 1.3, -h * 0.925],
-          [-w2 * 0.72, -h * 0.955],
-        ],
-        '#23374D',
-        strokeColor,
-        2.1,
-      );
-      poly(
-        ctx,
-        [
-          [w2 * 0.86, -h * 0.9],
-          [bw * 1.34, -h * 0.875],
-          [bw * 1.3, -h * 0.925],
-          [w2 * 0.72, -h * 0.955],
-        ],
-        '#23374D',
-        strokeColor,
-        2.1,
-      );
-      // 舷窗带
-      for (let i = 0; i < 5; i++) {
-        rect(ctx, -w2 * 0.35 + i * w2 * 0.18, -h * 0.9, w2 * 0.09, 4, '#9AE8FF');
-      }
-      boilerStripe(ctx, bw, -h * 0.57, h * 0.02, accent);
-      boilerStripe(ctx, bw, -h * 0.46, h * 0.012, '#0B1A2E');
-      // 栅格舵 ×2
-      for (const sx of [-1, 1]) {
-        const gx = sx > 0 ? bw + 1 : -bw - 8;
-        rect(ctx, gx, -h * 0.685, 7, 12, 'rgba(71,209,255,0.25)', '#9AE8FF', 1.4);
-      }
-      rivets(ctx, bw * 0.56, -h * 0.66, -h * 0.1, 22);
-      break;
-    }
-    case 'T6': {
-      // 芯级喷口
-      nozzle(ctx, -bw * 0.6, -12, 2, bw * 0.48, bw * 0.78);
-      nozzle(ctx, bw * 0.6, -12, 2, bw * 0.48, bw * 0.78);
-      nozzle(ctx, 0, -12, 3, bw * 0.62, bw * 1.02);
-      // 一级橙色绝热芯级
-      const coreGrad = ctx.createLinearGradient(-bw, 0, bw, 0);
-      coreGrad.addColorStop(0, '#9E5A24');
-      coreGrad.addColorStop(0.35, '#F2A44B');
-      coreGrad.addColorStop(0.58, '#FFD28C');
-      coreGrad.addColorStop(1, '#A45B24');
-      rect(ctx, -bw, -h * 0.56, bw * 2, h * 0.56 - 8, coreGrad, strokeColor, 2.4);
-      // 芯级环带
-      ctx.strokeStyle = 'rgba(70,32,10,0.6)';
-      ctx.lineWidth = 1.5;
-      for (let y = -h * 0.08; y > -h * 0.54; y -= h * 0.06) {
-        ctx.beginPath();
-        ctx.moveTo(-bw + 1, y);
-        ctx.lineTo(bw - 1, y);
-        ctx.stroke();
-      }
-      boilerStripe(ctx, bw, -h * 0.2, h * 0.026, '#0B1A2E');
-      boilerStripe(ctx, bw, -h * 0.46, h * 0.018, '#47D1FF');
-      // 上面级
-      const w2 = bw * 0.88;
-      rect(ctx, -w2, -h * 0.77, w2 * 2, h * 0.215, body, strokeColor, 2.2);
-      rect(ctx, -w2 * 0.94, -h * 0.6, w2 * 1.88, h * 0.044, '#14273B', strokeColor, 1.8);
-      // 登月着陆器（下降级金色八角 + 上升级 + 4 着陆腿）
-      const ly = -h * 0.77;
-      ctx.strokeStyle = '#C3DDF4';
-      ctx.lineWidth = 2.4;
-      for (const sx of [-1, 1]) {
-        ctx.beginPath();
-        ctx.moveTo(sx * w2 * 0.62, ly);
-        ctx.lineTo(sx * bw * 1.14, ly + 9);
-        ctx.lineTo(sx * bw * 1.04, ly + 26);
-        ctx.stroke();
-        ctx.fillStyle = '#415B75';
-        ctx.beginPath();
-        ctx.ellipse(sx * bw * 1.04, ly + 27, 5.2, 2.2, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      const gold = ctx.createLinearGradient(-bw, 0, bw, 0);
-      gold.addColorStop(0, '#8B6320');
-      gold.addColorStop(0.4, '#F2C14B');
-      gold.addColorStop(0.62, '#FFE7A0');
-      gold.addColorStop(1, '#8F6321');
-      rect(ctx, -bw * 0.94, ly - 15, bw * 1.88, 17, gold, strokeColor, 2);
-      ctx.fillStyle = 'rgba(90,55,10,0.45)';
-      for (let i = 0; i < 5; i++) rect(ctx, -bw * 0.82 + i * bw * 0.34, ly - 13, 2, 13, 'rgba(90,55,10,0.45)');
-      // 上升级
-      const uw = bw * 0.6;
-      ctx.beginPath();
-      ctx.moveTo(-uw, ly - 15);
-      ctx.lineTo(-uw, ly - 30);
-      ctx.lineTo(-uw * 0.55, ly - 38);
-      ctx.lineTo(uw * 0.55, ly - 38);
-      ctx.lineTo(uw, ly - 30);
-      ctx.lineTo(uw, ly - 15);
-      ctx.closePath();
-      ctx.fillStyle = body;
-      ctx.fill();
-      ctx.strokeStyle = strokeColor;
-      ctx.lineWidth = 2.1;
-      ctx.stroke();
-      rect(ctx, -uw * 0.62, ly - 31, uw * 0.42, 5, '#47D1FF');
-      rect(ctx, uw * 0.1, ly - 27, uw * 0.3, 6, '#0B1A2E');
-      // 逃逸塔桁架
-      ctx.strokeStyle = '#B6D6F4';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(-uw * 0.42, ly - 38);
-      ctx.lineTo(-uw * 0.14, -h + 6);
-      ctx.moveTo(uw * 0.42, ly - 38);
-      ctx.lineTo(uw * 0.14, -h + 6);
-      ctx.moveTo(-uw * 0.34, ly - 46);
-      ctx.lineTo(uw * 0.34, ly - 46);
-      ctx.moveTo(-uw * 0.2, ly - 54);
-      ctx.lineTo(uw * 0.2, ly - 54);
-      ctx.stroke();
-      ctx.fillStyle = accent;
-      ctx.beginPath();
-      ctx.moveTo(0, -h);
-      ctx.lineTo(-5, -h + 11);
-      ctx.lineTo(5, -h + 11);
-      ctx.closePath();
-      ctx.fill();
-      for (const y of [-h * 0.2, -h * 0.33, -h * 0.47]) {
-        circle(ctx, -bw * 0.52, y, 2, '#081321');
-      }
-      rivets(ctx, bw * 0.62, -h * 0.53, -h * 0.1, 20);
-      break;
-    }
-    case 'T7': {
-      const bh = bw * 0.5;
-      const bx = bw + 5 + bh;
-      for (const sx of [-1, 1]) {
-        nozzle(ctx, sx * bx, -12, 2, bh, bh * 1.55);
-        nozzle(ctx, sx * (bx + bh * 0.36), -11, 1, bh * 0.52, bh * 0.86);
-        // 助推器
-        const x0 = sx * bx;
-        rect(ctx, x0 - bh, -h * 0.6, bh * 2, h * 0.6 - 8, body, strokeColor, 2.2);
-        ctx.beginPath();
-        ctx.moveTo(x0 - bh, -h * 0.6);
-        ctx.quadraticCurveTo(x0 - bh * 0.9, -h * 0.66, x0, -h * 0.69);
-        ctx.quadraticCurveTo(x0 + bh * 0.9, -h * 0.66, x0 + bh, -h * 0.6);
-        ctx.closePath();
-        ctx.fillStyle = accentGradient(ctx, bh, accent);
-        ctx.fill();
-        ctx.strokeStyle = strokeColor;
-        ctx.lineWidth = 2.1;
-        ctx.stroke();
-        boilerStripe(ctx, bh, -h * 0.24, h * 0.036, '#0B1A2E');
-        boilerStripe(ctx, bh, -h * 0.32, h * 0.018, '#FF8B5C');
-        boilerStripe(ctx, bh, -h * 0.47, h * 0.02, '#47D1FF');
-        // 助推器尾翼
-        poly(
-          ctx,
-          [
-            [sx * (bx + bh * 0.8), -h * 0.14],
-            [sx * (bx + bh * 1.52), 0],
-            [sx * (bx + bh * 0.65), 0],
-          ],
-          accentFill,
-          strokeColor,
-          2,
-        );
-        ctx.strokeStyle = '#9CC3E3';
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.moveTo(sx * bw, -h * 0.22);
-        ctx.lineTo(sx * (bx - bh), -h * 0.22);
-        ctx.moveTo(sx * bw, -h * 0.5);
-        ctx.lineTo(sx * (bx - bh), -h * 0.5);
-        ctx.stroke();
-      }
-      // 芯级
-      rect(ctx, -bw, -h, bw * 2, h - 8, body, strokeColor, 2.4);
-      // 橙色绝热贮箱段
-      const tank = ctx.createLinearGradient(-bw, 0, bw, 0);
-      tank.addColorStop(0, '#974A21');
-      tank.addColorStop(0.42, '#F08B45');
-      tank.addColorStop(0.62, '#FFC58D');
-      tank.addColorStop(1, '#9D4B21');
-      rect(ctx, -bw + 1.5, -h * 0.56, (bw - 1.5) * 2, h * 0.3, tank);
-      boilerStripe(ctx, bw, -h * 0.24, h * 0.044, '#0B1A2E');
-      boilerStripe(ctx, bw, -h * 0.55, h * 0.02, '#0B1A2E');
-      boilerStripe(ctx, bw, -h * 0.585, h * 0.016, '#47D1FF');
-      // 顶部乘员/货物整流罩
-      ctx.beginPath();
-      ctx.moveTo(-bw, -h * 0.76);
-      ctx.quadraticCurveTo(-bw * 0.95, -h * 0.9, -bw * 0.42, -h * 0.98);
-      ctx.lineTo(bw * 0.42, -h * 0.98);
-      ctx.quadraticCurveTo(bw * 0.95, -h * 0.9, bw, -h * 0.76);
-      ctx.closePath();
-      ctx.fillStyle = body;
-      ctx.fill();
-      ctx.strokeStyle = strokeColor;
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
-      rect(ctx, -bw, -h * 0.76, bw * 2, h * 0.026, '#0B1A2E');
-      // 火星任务徽章
-      circle(ctx, 0, -h * 0.86, bw * 0.42, '#5B1E14', '#FF8B5C', 2);
-      circle(ctx, -bw * 0.08, -h * 0.86 + 2, bw * 0.15, '#FF8B5C');
-      ctx.strokeStyle = '#FFB58F';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.ellipse(0, -h * 0.86, bw * 0.55, bw * 0.2, -0.4, 0, Math.PI * 2);
-      ctx.stroke();
-      // 辐射散热片
-      for (const sx of [-1, 1]) {
-        poly(
-          ctx,
-          [
-            [sx * bw, -h * 0.64],
-            [sx * (bw + 3), -h * 0.63],
-            [sx * (bw + 3), -h * 0.52],
-            [sx * bw, -h * 0.5],
-          ],
-          'rgba(157,140,255,0.35)',
-          '#B6ACFF',
-          1.6,
-        );
-      }
-      // 舷窗
-      for (let i = 0; i < 4; i++) rect(ctx, -bw * 0.6 + i * bw * 0.34, -h * 0.79, bw * 0.16, 4, '#47D1FF');
-      rivets(ctx, -bw * 0.58, -h * 0.72, -h * 0.32, 20);
-      break;
-    }
-    case 'T8': {
-      const bh = bw * 0.36;
-      const bx = bw + 12;
-      // 外挂推进舱（低温推进剂/反应堆散热）
-      for (const sx of [-1, 1]) {
-        nozzle(ctx, sx * bx, -10, 2, bh, bh * 1.45);
-        rect(ctx, sx * bx - bh, -h * 0.46, bh * 2, h * 0.46 - 7, body, strokeColor, 2.2);
-        ctx.beginPath();
-        ctx.moveTo(sx * bx - bh, -h * 0.46);
-        ctx.lineTo(sx * bx - bh * 0.55, -h * 0.52);
-        ctx.lineTo(sx * bx + bh * 0.55, -h * 0.52);
-        ctx.lineTo(sx * bx + bh, -h * 0.46);
-        ctx.closePath();
-        ctx.fillStyle = accentGradient(ctx, bh, accent);
-        ctx.fill();
-        ctx.strokeStyle = strokeColor;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        boilerStripe(ctx, bh, -h * 0.18, h * 0.03, '#0B1A2E');
-        boilerStripe(ctx, bh, -h * 0.26, h * 0.018, '#9D8CFF');
-        boilerStripe(ctx, bh, -h * 0.36, h * 0.014, '#47D1FF');
-        ctx.strokeStyle = '#A6C6E6';
-        ctx.lineWidth = 2.4;
-        ctx.beginPath();
-        ctx.moveTo(sx * bw * 1.1, -h * 0.12);
-        ctx.lineTo(sx * (bx - bh), -h * 0.12);
-        ctx.moveTo(sx * bw * 1.1, -h * 0.38);
-        ctx.lineTo(sx * (bx - bh), -h * 0.38);
-        ctx.stroke();
-      }
-      // 底部主推进段 + 三台核热钟形喷口
-      nozzle(ctx, -bw * 0.66, -24, 2, bw * 0.55, bw * 0.92);
-      nozzle(ctx, bw * 0.66, -24, 2, bw * 0.55, bw * 0.92);
-      nozzle(ctx, 0, -26, 4, bw * 0.72, bw * 1.22);
-      // 底部推进舱
-      rect(ctx, -bw * 1.1, -h * 0.14, bw * 2.2, h * 0.14 - 12, body, strokeColor, 2.4);
-      boilerStripe(ctx, bw * 1.1, -h * 0.105, h * 0.018, '#9D8CFF');
-      // 桁架脊柱
-      const trussTop = -h * 0.5;
-      const trussBot = -h * 0.14;
-      const tw = bw * 0.5;
-      ctx.strokeStyle = '#B7D4EF';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(-tw, trussBot);
-      ctx.lineTo(-tw, trussTop);
-      ctx.moveTo(tw, trussBot);
-      ctx.lineTo(tw, trussTop);
-      ctx.stroke();
-      ctx.lineWidth = 1.8;
-      const rungs = 5;
-      for (let i = 0; i < rungs; i++) {
-        const y0 = lerp(trussBot, trussTop, i / rungs);
-        const y1 = lerp(trussBot, trussTop, (i + 1) / rungs);
-        ctx.beginPath();
-        ctx.moveTo(-tw, y0);
-        ctx.lineTo(tw, y1);
-        ctx.moveTo(tw, y0);
-        ctx.lineTo(-tw, y1);
-        ctx.stroke();
-      }
-      // 中心推进剂球罐
-      circle(ctx, 0, lerp(trussBot, trussTop, 0.48), tw * 0.56, '#19324C', '#9AE8FF', 2);
-      // 旋转居住环 + 散热翼
-      const ringY = -h * 0.6;
-      ctx.save();
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.ellipse(0, ringY, bw * 1.08, 12, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = '#B6ACFF';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.ellipse(0, ringY, bw * 1.08, 12, 0, 0.3, Math.PI * 0.9);
-      ctx.stroke();
-      ctx.restore();
-      // 散热板阵列（左右）
-      for (const sx of [-1, 1]) {
-        poly(
-          ctx,
-          [
-            [sx * bw * 0.28, -h * 0.68],
-            [sx * bw * 1.08, -h * 0.69],
-            [sx * bw * 1.08, -h * 0.56],
-            [sx * bw * 0.28, -h * 0.57],
-          ],
-          'rgba(71,209,255,0.16)',
-          '#9AE8FF',
-          1.8,
-        );
-        ctx.strokeStyle = 'rgba(154,232,255,0.55)';
-        ctx.lineWidth = 1;
-        for (let i = 1; i < 6; i++) {
-          const xx = sx * lerp(bw * 0.28, bw * 1.08, i / 6);
-          ctx.beginPath();
-          ctx.moveTo(xx, -h * 0.68);
-          ctx.lineTo(xx, -h * 0.57);
-          ctx.stroke();
+        nozzle(ctx, sx * bc, -h * 0.065, h * 0.016, bw * 0.38, bw * 0.76, pal);
+        const bo = taper(bh, 0, bTop, -h * 0.592, 0.34, 0.18, 0.38);
+        hull(ctx, bo, pal, h, 1.95, 2.8);
+        cad(ctx, [[sx * (bc - bh + 3), -h * 0.03], [sx * (bc - bh + 3), bTop + 6]], hexA(pal.ice, 0.45), 1.0);
+        cad(ctx, [[sx * (bc + bh - 3), -h * 0.03], [sx * (bc + bh - 3), bTop + 6]], hexA(pal.ice, 0.45), 1.0);
+        cadEllipse(ctx, sx * bc, bTop, bh * 0.92, 3.2, hexA(pal.ice, 0.45), 1.0);
+        cadEllipse(ctx, sx * bc, -h * 0.33, bh * 0.92, 3.2, hexA(pal.ice, 0.42), 1.0);
+        cadEllipse(ctx, sx * bc, -h * 0.24, bh * 0.92, 3.2, hexA(pal.ice, 0.42), 1.0);
+        cad(ctx, [[sx * bc, -h * 0.53], [sx * bc, -h * 0.03]], hexA(pal.ice, 0.32), 0.95);
+        strokeGlow(ctx, rectPath(sx * bc - bh, -h * 0.46, bh * 2, 1.8), accent, 1.35, 1.9);
+        strokeGlow(ctx, rectPath(sx * bc - bh, -h * 0.44, bh * 2, 1.1), hexA(accent, 0.55), 0.85, 0);
+        rivetLine(ctx, sx * bc - bh * 0.6, -h * 0.42, -h * 0.1, 11, hexA(pal.ice, 0.42), 0.95);
+        for (const s2 of [-1, 1]) {
+          fin(ctx, [[sx * bc + s2 * bh * 0.96, -h * 0.032], [sx * bc + s2 * bh * 1.85, -h * 0.004], [sx * bc + s2 * bh * 1.85, -h * 0.028], [sx * bc + s2 * bh * 0.96, -h * 0.105]], pal, ICE(0.78), false);
         }
       }
-      // 中轴舰体
-      const sw = bw * 0.62;
-      rect(ctx, -sw, -h * 0.93, sw * 2, h * 0.34, body, strokeColor, 2.4);
-      boilerStripe(ctx, sw, -h * 0.72, h * 0.018, '#9D8CFF');
-      boilerStripe(ctx, sw, -h * 0.79, h * 0.025, '#0B1A2E');
-      boilerStripe(ctx, sw, -h * 0.86, h * 0.012, '#47D1FF');
-      // 顶部深空天线碟 + 探针
-      ctx.strokeStyle = '#B7D4EF';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(0, -h * 0.93);
-      ctx.lineTo(0, -h * 0.975);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.ellipse(0, -h * 0.955, bw * 0.62, 7, 0, Math.PI, Math.PI * 2);
-      ctx.strokeStyle = '#9AE8FF';
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
-      circle(ctx, 0, -h * 0.975, 3.4, '#F2B84B');
-      // 核热反应堆辉光
-      const rg = ctx.createRadialGradient(0, -h * 0.38, 2, 0, -h * 0.38, 20);
-      rg.addColorStop(0, 'rgba(157,140,255,0.75)');
-      rg.addColorStop(1, 'rgba(157,140,255,0)');
-      ctx.fillStyle = rg;
-      ctx.beginPath();
-      ctx.arc(0, -h * 0.38, 20, 0, Math.PI * 2);
-      ctx.fill();
-      circle(ctx, 0, -h * 0.38, 4.5, '#C8BEFF');
-      // 舷窗
-      for (let i = 0; i < 3; i++) rect(ctx, -sw * 0.5 + i * sw * 0.44, -h * 0.895, sw * 0.24, 4, '#47D1FF');
+      // 芯级发动机：中心大喷管 + 两侧小喷管
+      nozzle(ctx, 0, -h * 0.07, h * 0.022, bw * 0.56, bw * 1.08, pal);
+      nozzle(ctx, -bw * 0.66, -h * 0.064, h * 0.006, bw * 0.38, bw * 0.66, pal);
+      nozzle(ctx, bw * 0.66, -h * 0.064, h * 0.006, bw * 0.38, bw * 0.66, pal);
+      // 芯级整流罩一体化壳段（肩部 -h*0.752 → 尖端 -h）
+      const core = taper(bw, 0, -h * 0.752, -h, 0.3, 0.1, 0.44);
+      hull(ctx, core, pal, h, 1.7, 2.4);
+      rails(ctx, bw, -h * 0.752, -h * 0.045, pal, 0.42);
+      axisDash(ctx, 0, -h * 0.975, -h * 0.025, ICE(0.36), 1.0);
+      dot(ctx, 0, -h, 1.55, hexA(pal.hi, 0.98));
+      // 一/二级分离与整流罩分离面
+      const i1 = -h * 0.435;
+      shape(ctx, rectPath(-bw * 0.985, i1, bw * 1.97, h * 0.052), 'rgba(12,30,54,0.8)', HEXL(pal, 0.8), 1.7, 2.0);
+      trussBand(ctx, -bw * 0.955, bw * 0.955, i1 + 1.5, i1 + h * 0.052 - 1.5, ICE(0.52), 6, 1.0);
+      strokeGlow(ctx, rectPath(-bw, i1 + h * 0.052, bw * 2, 1.4), HEXL(pal, 0.75), 1.1, 1.2);
+      const i2 = -h * 0.752;
+      strokeGlow(ctx, rectPath(-bw, i2, bw * 2, 2.1), accent, 1.8, 2.6);
+      strokeGlow(ctx, rectPath(-bw, i2 + 4.2, bw * 2, 1.15), hexA(accent, 0.64), 0.95, 0);
+      for (const sx of [-1, 1]) dot(ctx, sx * bw, i2, 2.0, hexA(accent, 0.95));
+      cad(ctx, [[0, -h * 0.995], [0, i2 - 4]], ICE(0.36), 1.0);
+      // 贮箱：芯一级两枚 + 芯二级一枚
+      tankSeam(ctx, 0, -h * 0.405, bw * 0.86, ICE(0.42), 1.0);
+      tankSeam(ctx, 0, -h * 0.115, bw * 0.86, ICE(0.42), 1.0);
+      tankSeam(ctx, 0, -h * 0.55, bw * 0.86, ICE(0.42), 1.0);
+      tankSeam(ctx, 0, -h * 0.47, bw * 0.86, ICE(0.42), 1.0);
+      tankSeam(ctx, 0, -h * 0.705, bw * 0.86, ICE(0.42), 1.0);
+      tankSeam(ctx, 0, -h * 0.66, bw * 0.86, ICE(0.42), 1.0);
+      cad(ctx, [[bw - 3.4, i1 + h * 0.052], [bw - 3.4, -h * 0.125]], ICE(0.55), 1.05);
+      cad(ctx, [[-bw + 3.4, -h * 0.055], [-bw + 3.4, i1 + 4]], ICE(0.42), 0.95);
+      trussBand(ctx, -bw * 0.9, bw * 0.9, -h * 0.642, -h * 0.62, ICE(0.42), 4, 0.95);
+      rivetLine(ctx, bw * 0.62, -h * 0.735, -h * 0.6, 9, ICE(0.42), 0.95);
       break;
     }
-  }
 
-  // 蓝图待装/虚影扫描线
-  if (ghost > 0.05) {
-    ctx.globalAlpha = ghost * 0.55;
-    ctx.strokeStyle = COLORS.cyan;
-    ctx.lineWidth = 2;
-    ctx.setLineDash([8, 7]);
-    ctx.strokeRect(-bw - 6, -h - 4, bw * 2 + 12, h + 4);
-    ctx.setLineDash([]);
-    ctx.globalAlpha = 1;
+    case 'T5': {
+      // 星舰超重型：不锈钢青白双线 + 迎风面隔热瓦斜线纹理 + 线框栅格舵与气动舵。
+      const hotY = -h * 0.705;
+      // 超重助推器顶端栅格舵（近/远）
+      for (const sx of [-1, 1]) {
+        drawGridFin(ctx, sx, sx * (bw + bw * 0.34), -h * 0.676, bw * 0.68, bw * 1.25, pal, pal.ice, true);
+        drawGridFin(ctx, sx, sx * (bw + bw * 0.25), -h * 0.652, bw * 0.48, bw * 0.9, pal, pal.ice, true);
+      }
+      // 六机簇（三近三远）
+      nozzle(ctx, 0, -h * 0.068, h * 0.02, bw * 0.44, bw * 0.9, pal);
+      nozzle(ctx, -bw * 0.62, -h * 0.064, h * 0.008, bw * 0.38, bw * 0.76, pal);
+      nozzle(ctx, bw * 0.62, -h * 0.064, h * 0.006, bw * 0.38, bw * 0.72, pal);
+      nozzle(ctx, -bw * 1.12, -h * 0.06, 0, bw * 0.28, bw * 0.54, pal);
+      nozzle(ctx, bw * 1.12, -h * 0.06, -h * 0.004, bw * 0.28, bw * 0.54, pal);
+      // 超重助推器
+      const booster: PathFn = (c) => {
+        c.moveTo(-bw, -h * 0.022); c.lineTo(-bw, hotY); c.lineTo(bw, hotY); c.lineTo(bw, -h * 0.022);
+        c.quadraticCurveTo(bw * 0.9, 0, bw * 0.66, 0); c.lineTo(-bw * 0.66, 0); c.quadraticCurveTo(-bw * 0.9, 0, -bw, -h * 0.022);
+        c.closePath();
+      };
+      hull(ctx, booster, pal, h, 1.7, 2.4);
+      rails(ctx, bw, hotY, -h * 0.03, pal, 0.42);
+      // 不锈钢环纹（等距细环）+ 纵向焊缝
+      for (let y = -h * 0.07; y > hotY + 6; y -= h * 0.058) {
+        cad(ctx, [[-bw + 1.4, y], [bw - 1.4, y]], hexA(pal.ice, 0.3), 0.95);
+      }
+      for (const k of [-0.52, -0.16, 0.22, 0.56]) cad(ctx, [[k * bw, hotY + 6], [k * bw, -h * 0.03]], hexA(pal.ice, 0.24), 0.9);
+      axisDash(ctx, 0, -h * 0.03, hotY + 4, ICE(0.32), 1.0);
+      // 推进剂输送立管
+      cad(ctx, [[bw - 3.4, hotY + 5], [bw - 3.4, -h * 0.052]], ICE(0.55), 1.15);
+      cad(ctx, [[bw - 6.6, hotY + 8], [bw - 6.6, -h * 0.06]], hexA(pal.ice, 0.34), 0.95);
+      // 热分离环（明亮青白双线）
+      strokeGlow(ctx, rectPath(-bw, hotY - 2.2, bw * 2, 2.4), hexA(pal.hi, 0.95), 1.75, 2.4);
+      strokeGlow(ctx, rectPath(-bw, hotY + 2.0, bw * 2, 1.3), ICE(0.65), 1.05, 1.2);
+      for (let i = -4; i <= 4; i++) dot(ctx, i * bw * 0.235, hotY + 0.1, 1.35, hexA(pal.hi, 0.85));
+      // 飞船段：两侧不锈钢双线 + 尖鼻
+      const shipY = -h * 0.695;
+      const ship = taper(bw, shipY, -h * 0.845, -h, 0.5, 0.16, 0.3);
+      // 先画隔热瓦斜线（裁剪在船体内）
+      ctx.save();
+      ctx.beginPath();
+      ship(ctx);
+      ctx.clip();
+      // 迎风面（左侧）斜线纹理
+      ctx.strokeStyle = hexA(pal.ice, 0.34);
+      ctx.lineWidth = 0.95;
+      for (let d = -h * 0.02; d < h * 0.42; d += 8.5) {
+        ctx.beginPath();
+        ctx.moveTo(-bw * 1.05, shipY + 4 - d);
+        ctx.lineTo(bw * 0.12, shipY + 4 - d - bw * 1.6);
+        ctx.stroke();
+      }
+      ctx.restore();
+      hull(ctx, ship, pal, h, 1.7, 2.4);
+      // 青白双线（内侧副线紧贴外轮廓）
+      rails(ctx, bw, -h * 0.83, shipY + 4, pal, 0.62);
+      strokeGlow(ctx, (c) => {
+        c.moveTo(-bw + 5.5, -h * 0.835);
+        c.bezierCurveTo(-bw + 5.5, -h * 0.86, -bw * 0.42, -h * 0.965, 0, -h * 0.972);
+        c.moveTo(bw - 5.5, -h * 0.835);
+        c.bezierCurveTo(bw - 5.5, -h * 0.86, bw * 0.42, -h * 0.965, 0, -h * 0.972);
+      }, hexA(pal.ice, 0.62), 1.15, 0);
+      // 隔热瓦区域分界虚线（沿中轴偏左）
+      cad(ctx, [[bw * 0.1, -h * 0.99], [bw * 0.1, shipY + 6]], hexA(pal.ice, 0.4), 0.95, [4, 4]);
+      axisDash(ctx, 0, -h * 0.985, shipY + 10, ICE(0.3), 0.95);
+      dot(ctx, 0, -h, 1.45, hexA(pal.hi, 0.98));
+      // 舵面：前舵与后舵（线框，半透明透底）
+      for (const sx of [-1, 1]) {
+        fin(ctx, [[sx * bw * 0.96, -h * 0.722], [sx * bw * 1.56, -h * 0.752], [sx * bw * 1.56, -h * 0.792], [sx * bw * 0.96, -h * 0.775]], pal, ICE(0.9));
+        fin(ctx, [[sx * bw * 0.88, -h * 0.925], [sx * bw * 1.38, -h * 0.928], [sx * bw * 1.34, -h * 0.888], [sx * bw * 0.9, -h * 0.878]], pal, ICE(0.9), false);
+      }
+      // 飞船舷窗（3 个冰青小圆）+ 点缀色细环
+      for (let i = 0; i < 3; i++) dot(ctx, -bw * 0.42 + i * bw * 0.42, -h * 0.868, 2.1, hexA(pal.hi, 0.92));
+      strokeGlow(ctx, rectPath(-bw, hotY - 6.2, bw * 2, 1.5), hexA(pal.accent, 0.85), 1.25, 1.8);
+      dot(ctx, 0, -h * 0.868, 2.9, hexA(pal.ice, 0.95));
+      break;
+    }
+
+    case 'T6': {
+      // 月神登月型：三级半入轨 + 橙金贮箱线框（细线发光、内部斜纹填充）+ 三机并列。
+      const wf = bw * 1.05;
+      const i1 = -h * 0.522;
+      const i2 = -h * 0.672;
+      // 线框尾翼
+      for (const sx of [-1, 1]) {
+        fin(ctx, [[sx * bw * 0.98, -h * 0.032], [sx * bw * 1.92, -h * 0.002], [sx * bw * 1.92, -h * 0.03], [sx * bw * 0.98, -h * 0.115]], pal, ICE(0.86));
+      }
+      nozzle(ctx, 0, -h * 0.07, h * 0.02, bw * 0.6, bw * 1.14, pal);
+      nozzle(ctx, -bw * 0.66, -h * 0.064, h * 0.006, bw * 0.36, bw * 0.64, pal);
+      nozzle(ctx, bw * 0.66, -h * 0.064, h * 0.006, bw * 0.36, bw * 0.64, pal);
+      // 一体化芯级轮廓（底部 0 → 整流罩尖端 -h）
+      const core = taper(bw, 0, -h * 0.752, -h, 0.3, 0.105, 0.44);
+      hull(ctx, core, pal, h, 1.7, 2.4);
+      rails(ctx, bw, -h * 0.752, -h * 0.04, pal, 0.42);
+      axisDash(ctx, 0, -h * 0.975, -h * 0.025, ICE(0.36), 1.0);
+      dot(ctx, 0, -h, 1.5, hexA(pal.hi, 0.98));
+      // 橙金贮箱线框：液氢主贮箱（下段圆柱边 + 上下椭圆封头）
+      const tX = bw * 0.74;
+      const tTop = -h * 0.478;
+      const tBot = -h * 0.115;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-tX, tTop, tX * 2, tBot - tTop);
+      ctx.clip();
+      ctx.strokeStyle = hexA(accent, 0.3);
+      ctx.lineWidth = 0.95;
+      for (let d = 0; d < (tBot - tTop) + tX * 2; d += 7.5) {
+        ctx.beginPath();
+        ctx.moveTo(-tX, tTop + d);
+        ctx.lineTo(tX, tTop + d - tX * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      strokeGlow(ctx, rectPath(-tX, tTop, tX * 2, tBot - tTop), accent, 1.65, 2.4);
+      tankSeam(ctx, 0, tTop, tX, hexA(accent, 0.95), 1.45);
+      tankSeam(ctx, 0, tBot, tX, hexA(accent, 0.95), 1.45);
+      strokeGlow(ctx, rectPath(-tX, lerp(tTop, tBot, 0.56), tX * 2, 1.6), hexA(accent, 0.8), 1.3, 1.6);
+      for (const k of [-0.45, 0.45]) {
+        strokeGlow(ctx, rectPath(k * tX - 2.2, tTop, 4.4, tBot - tTop), hexA(accent, 0.6), 1.05, 1.0);
+      }
+      dot(ctx, 0, lerp(tTop, tBot, 0.56), 2.2, hexA(accent, 0.95));
+      // 上面级（二级）液氧贮箱：两枚椭圆封头 + 级间桁架
+      shape(ctx, rectPath(-bw * 0.985, i1, bw * 1.97, h * 0.05), 'rgba(12,30,54,0.8)', HEXL(pal, 0.8), 1.7, 2.0);
+      trussBand(ctx, -bw * 0.955, bw * 0.955, i1 + 1.4, i1 + h * 0.05 - 1.4, ICE(0.52), 6, 1.0);
+      strokeGlow(ctx, rectPath(-bw, i1 + h * 0.05, bw * 2, 1.35), HEXL(pal, 0.75), 1.1, 1.2);
+      cadEllipse(ctx, 0, -h * 0.56, bw * 0.86, 4.2, ICE(0.44), 1.0);
+      cadEllipse(ctx, 0, -h * 0.625, bw * 0.86, 4.2, ICE(0.44), 1.0);
+      cadEllipse(ctx, 0, -h * 0.642, bw * 0.86, 3.0, HEXL(pal, 0.55), 0.95);
+      // 整流罩分离面：橙金细环（与贮箱同色系）+ 分缝
+      strokeGlow(ctx, rectPath(-bw, i2, bw * 2, 2.0), accent, 1.75, 2.5);
+      strokeGlow(ctx, rectPath(-bw, i2 + 4.0, bw * 2, 1.1), hexA(accent, 0.62), 0.95, 0);
+      for (const sx of [-1, 1]) dot(ctx, sx * bw, i2, 2.0, hexA(accent, 0.95));
+      cad(ctx, [[0, -h * 0.994], [0, i2 - 4]], ICE(0.36), 1.0);
+      cadEllipse(ctx, 0, -h * 0.756, bw * 0.9, 3.4, HEXL(pal, 0.5), 1.0);
+      // 登月标识：四个冰青对位小点（十字准星式）
+      for (const [dx, dy] of [[-0.56, -0.72], [0.56, -0.72], [-0.56, -0.787], [0.56, -0.787]] as Array<[number, number]>) {
+        strokeGlow(ctx, rectPath(dx * wf - 0.9, dy * h - 0.9, 1.8, 1.8), hexA(pal.ice, 0.85), 1.1, 0);
+      }
+      cad(ctx, [[bw - 3.4, -h * 0.11], [bw - 3.4, i1 - 4]], ICE(0.55), 1.05);
+      cad(ctx, [[-bw + 3.4, -h * 0.05], [-bw + 3.4, i1 + 6]], ICE(0.42), 0.95);
+      break;
+    }
+
+    case 'T7': {
+      // 火神行星际型：宽体芯一级（5 机）+ 窄体行星际飞船（气动钝头 + 侧舷姿控翼）。
+      const wb = bw * 1.25;
+      const sepY = -h * 0.6;
+      const wf = bw;
+      // 一级尾翼
+      for (const sx of [-1, 1]) {
+        fin(ctx, [[sx * wb * 0.97, -h * 0.036], [sx * wb * 1.52, -h * 0.004], [sx * wb * 1.52, -h * 0.04], [sx * wb * 0.97, -h * 0.135]], pal, hexA(pal.ice, 0.86));
+      }
+      // 五机簇
+      nozzle(ctx, 0, -h * 0.075, h * 0.02, bw * 0.62, bw * 1.2, pal);
+      nozzle(ctx, -wb * 0.62, -h * 0.066, h * 0.008, bw * 0.42, bw * 0.8, pal);
+      nozzle(ctx, wb * 0.62, -h * 0.066, h * 0.008, bw * 0.42, bw * 0.8, pal);
+      nozzle(ctx, -wb * 0.9, -h * 0.06, 0, bw * 0.28, bw * 0.52, pal);
+      nozzle(ctx, wb * 0.9, -h * 0.06, -h * 0.004, bw * 0.28, bw * 0.52, pal);
+      // 宽体一级
+      const s1: PathFn = (c) => {
+        c.moveTo(-wb, -h * 0.02); c.lineTo(-wb, sepY); c.lineTo(wb, sepY); c.lineTo(wb, -h * 0.02);
+        c.quadraticCurveTo(wb * 0.93, 0, wb * 0.74, 0); c.lineTo(-wb * 0.74, 0); c.quadraticCurveTo(-wb * 0.93, 0, -wb, -h * 0.02);
+        c.closePath();
+      };
+      hull(ctx, s1, pal, h, 1.7, 2.4);
+      rails(ctx, wb, sepY, -h * 0.03, pal, 0.42);
+      // 一级结构：纵梁、贮箱封头、环带
+      for (const k of [-0.56, -0.19, 0.19, 0.56]) cad(ctx, [[k * wb, sepY + 6], [k * wb, -h * 0.03]], hexA(pal.ice, 0.26), 0.9);
+      axisDash(ctx, 0, -h * 0.03, sepY + 4, ICE(0.32), 1.0);
+      cadEllipse(ctx, 0, -h * 0.54, wb * 0.88, 4.2, ICE(0.42), 1.0);
+      cadEllipse(ctx, 0, -h * 0.46, wb * 0.88, 4.2, ICE(0.42), 1.0);
+      cadEllipse(ctx, 0, -h * 0.31, wb * 0.88, 4.2, ICE(0.42), 1.0);
+      cadEllipse(ctx, 0, -h * 0.155, wb * 0.88, 4.2, ICE(0.42), 1.0);
+      for (const f of [0.08, 0.2, 0.36]) {
+        cad(ctx, [[-wb + 1.5, -h * f], [wb - 1.5, -h * f]], hexA(pal.ice, 0.3), 0.95);
+      }
+      strokeGlow(ctx, rectPath(-wb, -h * 0.395, wb * 2, 1.8), hexA(accent, 0.88), 1.45, 2.0);
+      strokeGlow(ctx, rectPath(-wb, -h * 0.376, wb * 2, 1.0), hexA(accent, 0.55), 0.9, 0);
+      // 宽→窄过渡裙段：桁架带
+      const skirtY = sepY - h * 0.03;
+      const skirt: PathFn = polyPath([[-wb, sepY + 1], [wb, sepY + 1], [wf * 0.98, skirtY - h * 0.035], [-wf * 0.98, skirtY - h * 0.035]]);
+      shape(ctx, skirt, 'rgba(12,30,54,0.82)', HEXL(pal, 0.86), 1.85, 2.2);
+      trussBand(ctx, -wf * 1.02, wf * 1.02, skirtY - h * 0.028, sepY - 4, ICE(0.55), 5, 1.0);
+      // 行星际飞船舱体（二级）
+      const ship: PathFn = (c) => {
+        c.moveTo(-wf, -h * 0.628);
+        c.lineTo(-wf, -h * 0.832);
+        c.bezierCurveTo(-wf, -h * 0.832 - (h * 0.168) * 0.74, -wf * 0.58, -h * 0.985, 0, -h);
+        c.bezierCurveTo(wf * 0.58, -h * 0.985, wf, -h * 0.832 - (h * 0.168) * 0.74, wf, -h * 0.832);
+        c.lineTo(wf, -h * 0.628);
+        c.closePath();
+      };
+      hull(ctx, ship, pal, h, 1.7, 2.4);
+      rails(ctx, wf, -h * 0.832, -h * 0.632, pal, 0.46);
+      axisDash(ctx, 0, -h * 0.985, -h * 0.63, ICE(0.32), 0.95);
+      dot(ctx, 0, -h, 1.5, hexA(pal.hi, 0.98));
+      // 飞船舱段：热护盾分缝、舷窗带、橙红细环
+      cad(ctx, [[0, -h * 0.986], [0, -h * 0.834]], ICE(0.36), 1.0);
+      tankSeam(ctx, 0, -h * 0.832, wf * 0.95, ICE(0.45), 1.0);
+      strokeGlow(ctx, rectPath(-wf, -h * 0.822, wf * 2, 1.9), accent, 1.6, 2.2);
+      strokeGlow(ctx, rectPath(-wf, -h * 0.633, wf * 2, 1.9), hexA(accent, 0.88), 1.45, 2.0);
+      for (let i = -1; i <= 1; i++) dot(ctx, i * wf * 0.42, -h * 0.742, 2.4, hexA(pal.hi, 0.92));
+      cadEllipse(ctx, 0, -h * 0.78, wf * 0.86, 3.6, ICE(0.42), 1.0);
+      cadEllipse(ctx, 0, -h * 0.69, wf * 0.86, 3.6, ICE(0.42), 1.0);
+      for (const sx of [-1, 1]) {
+        fin(ctx, [[sx * wf * 0.95, -h * 0.808], [sx * wf * 1.42, -h * 0.812], [sx * wf * 1.4, -h * 0.86], [sx * wf * 0.95, -h * 0.845]], pal, ICE(0.88), false);
+        fin(ctx, [[sx * wf * 0.95, -h * 0.648], [sx * wf * 1.38, -h * 0.622], [sx * wf * 1.38, -h * 0.668], [sx * wf * 0.95, -h * 0.70]], pal, hexA(accent, 0.85), false);
+      }
+      cad(ctx, [[wf - 3.4, -h * 0.63], [wf - 3.4, -h * 0.83]], ICE(0.55), 1.05);
+      break;
+    }
+
+    case 'T8': {
+      // 深空核动力型：双直径箭体 + 紫青能量核心线框 + 辐射散热翼。
+      const w1 = bw * 1.42;
+      const w2 = bw * 1.08;
+      const sepY = -h * 0.458;
+      // 一级尾翼线框
+      for (const sx of [-1, 1]) {
+        fin(ctx, [[sx * w1 * 0.96, -h * 0.03], [sx * w1 * 1.45, -h * 0.004], [sx * w1 * 1.45, -h * 0.04], [sx * w1 * 0.96, -h * 0.125]], pal, ICE(0.84));
+      }
+      // 五机簇
+      nozzle(ctx, 0, -h * 0.075, h * 0.02, bw * 0.9, bw * 1.8, pal);
+      nozzle(ctx, -w1 * 0.46, -h * 0.068, h * 0.008, bw * 0.6, bw * 1.08, pal);
+      nozzle(ctx, w1 * 0.46, -h * 0.068, h * 0.008, bw * 0.6, bw * 1.08, pal);
+      nozzle(ctx, -w1 * 0.82, -h * 0.06, 0, bw * 0.34, bw * 0.62, pal);
+      nozzle(ctx, w1 * 0.82, -h * 0.06, -h * 0.002, bw * 0.34, bw * 0.62, pal);
+      // 辐射散热翼（画在二级外壳之前，位于后层）
+      for (const sx of [-1, 1]) {
+        fin(ctx, [[sx * w2 * 0.9, -h * 0.545], [sx * (w1 + 2), -h * 0.532], [sx * (w1 + 2), -h * 0.652], [sx * w2 * 0.9, -h * 0.665]], pal, hexA(pal.ice, 0.85), false);
+        for (let k = 1; k <= 3; k++) {
+          cad(ctx, [[sx * w2 * 0.92, lerp(-h * 0.665, -h * 0.545, k / 4)], [sx * (w1 + 0.5), lerp(-h * 0.652, -h * 0.532, k / 4)]], hexA(pal.ice, 0.42), 0.95);
+        }
+        cad(ctx, [[sx * w2 * 0.92, lerp(-h * 0.665, -h * 0.545, 0.5)], [sx * (w1 + 1), lerp(-h * 0.652, -h * 0.532, 0.5)]], hexA(pal.accent, 0.6), 1.15);
+      }
+      // 一级：宽体核热推进级
+      const s1: PathFn = (c) => {
+        c.moveTo(-w1, -h * 0.016); c.lineTo(-w1, sepY); c.lineTo(w1, sepY); c.lineTo(w1, -h * 0.016);
+        c.quadraticCurveTo(w1 * 0.94, 0, w1 * 0.76, 0); c.lineTo(-w1 * 0.76, 0); c.quadraticCurveTo(-w1 * 0.94, 0, -w1, -h * 0.016);
+        c.closePath();
+      };
+      hull(ctx, s1, pal, h, 1.7, 2.4);
+      rails(ctx, w1, sepY, -h * 0.026, pal, 0.42);
+      for (const k of [-0.62, -0.28, 0.08, 0.42, 0.66]) cad(ctx, [[k * w1, sepY + 6], [k * w1, -h * 0.026]], hexA(pal.ice, 0.24), 0.9);
+      axisDash(ctx, 0, -h * 0.025, sepY + 4, ICE(0.32), 1.0);
+      for (const f of [0.075, 0.17, 0.25, 0.36]) {
+        cadEllipse(ctx, 0, -h * f, w1 * 0.88, 4.2, ICE(0.42), 1.0);
+      }
+      for (const f of [0.1, 0.3, 0.42]) cad(ctx, [[-w1 + 1.5, -h * f], [w1 - 1.5, -h * f]], hexA(pal.ice, 0.28), 0.95);
+      // 氘/氦低温推进剂管线
+      cad(ctx, [[w1 - 3.8, sepY + 6], [w1 - 3.8, -h * 0.045]], ICE(0.55), 1.15);
+      cad(ctx, [[w1 - 7.2, sepY + 10], [w1 - 7.2, -h * 0.06]], hexA(pal.ice, 0.36), 0.95);
+      // 分离面：明亮紫青细环 + 内凹过渡
+      strokeGlow(ctx, rectPath(-w1, sepY - 1.6, w1 * 2, 2.2), hexA(pal.accent, 0.95), 1.75, 2.6);
+      strokeGlow(ctx, rectPath(-w1, sepY + 2.4, w1 * 2, 1.2), hexA(pal.hi, 0.75), 1.05, 1.2);
+      for (let i = -3; i <= 3; i++) dot(ctx, i * w1 * 0.27, sepY + 0.2, 1.5, hexA(pal.hi, 0.9));
+      // 二级：深空飞船（尖鼻，略窄于一级）
+      const ship: PathFn = taper(w2, sepY + 2, -h * 0.812, -h, 0.42, 0.22, 0.3);
+      hull(ctx, ship, pal, h, 1.7, 2.4);
+      rails(ctx, w2, -h * 0.812, sepY + 12, pal, 0.46);
+      axisDash(ctx, 0, -h * 0.985, sepY + 10, ICE(0.32), 0.95);
+      dot(ctx, 0, -h, 1.5, hexA(pal.hi, 0.98));
+      cad(ctx, [[0, -h * 0.988], [0, -h * 0.815]], ICE(0.36), 1.0);
+      strokeGlow(ctx, rectPath(-w2, -h * 0.812, w2 * 2, 1.8), hexA(pal.accent, 0.9), 1.55, 2.0);
+      for (let i = -1; i <= 1; i++) dot(ctx, i * w2 * 0.4, -h * 0.892, 2.2, hexA(pal.hi, 0.9));
+      // 能量核心线框：同心环反应堆压力容器 + 六向辐射支撑 + 脉冲光晕
+      const cy = -h * 0.612;
+      const pulse = 0.68 + 0.32 * Math.sin(t * 3.1 + 0.6);
+      const rg = ctx.createRadialGradient(0, cy, 1, 0, cy, w2 * 0.95);
+      rg.addColorStop(0, hexA(pal.accent, 0.34 * pulse));
+      rg.addColorStop(0.55, hexA(pal.accent, 0.16 * pulse));
+      rg.addColorStop(1, hexA(pal.accent, 0));
+      ctx.save();
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(0, cy, w2 * 0.95, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      strokeGlow(ctx, (c) => { c.arc(0, cy, w2 * 0.56, 0, Math.PI * 2); }, hexA(pal.accent, 0.95), 1.8, 2.6);
+      strokeGlow(ctx, (c) => { c.arc(0, cy, w2 * 0.42, 0, Math.PI * 2); }, hexA(pal.accent, 0.9 * pulse), 1.55, 2.2);
+      strokeGlow(ctx, (c) => { c.arc(0, cy, w2 * 0.2, 0, Math.PI * 2); }, hexA(pal.hi, 0.95), 1.5, 2.2);
+      strokeGlow(ctx, polyPath([[0, cy - w2 * 0.085], [w2 * 0.075, cy], [0, cy + w2 * 0.085], [-w2 * 0.075, cy]]), hexA(pal.accent, 0.45 + 0.35 * pulse), 1.35, 2.4);
+      for (let i = 0; i < 6; i++) {
+        const ang = (Math.PI / 3) * i + Math.PI / 6;
+        const r0 = w2 * 0.56;
+        const r1 = Math.min(w2 * 0.94, w2 * (i % 3 === 0 ? 0.9 : 0.8));
+        cad(ctx, [[Math.cos(ang) * r0, cy + Math.sin(ang) * r0], [Math.cos(ang) * r1, cy + Math.sin(ang) * r1]], hexA(pal.accent, 0.55), 1.05);
+      }
+      for (let i = 0; i < 6; i++) {
+        const ang = (Math.PI / 3) * i + Math.PI / 6;
+        dot(ctx, Math.cos(ang) * w2 * 0.56, cy + Math.sin(ang) * w2 * 0.56, 1.6, hexA(pal.hi, 0.9));
+      }
+      // 冷却回路（上下两条紫青虚线通向级间）
+      cad(ctx, [[-w2 * 0.78, cy - w2 * 0.56], [-w2 * 0.82, sepY + 14]], hexA(pal.accent, 0.5), 1.05, [5, 5]);
+      cad(ctx, [[w2 * 0.78, cy - w2 * 0.56], [w2 * 0.82, sepY + 14]], hexA(pal.accent, 0.5), 1.05, [5, 5]);
+      tankSeam(ctx, 0, -h * 0.745, w2 * 0.86, hexA(pal.ice, 0.42), 1.0);
+      tankSeam(ctx, 0, -h * 0.515, w2 * 0.86, hexA(pal.ice, 0.42), 1.0);
+      cadEllipse(ctx, 0, -h * 0.685, w2 * 0.8, 3.0, hexA(pal.ice, 0.34), 0.95);
+      break;
+    }
   }
   ctx.restore();
 }
 
-function circle(
-  ctx: Ctx,
-  x: number,
-  y: number,
-  r: number,
-  fill?: string | CanvasGradient,
-  stroke?: string,
-  lw = 2,
-): void {
+function brow(bw: number): number {
+  return bw * 0.98;
+}
+
+function HEXL(pal: BpPal, a: number): string {
+  return hexA(pal.hi, a);
+}
+
+function circle(ctx: Ctx, cx: number, cy: number, r: number, fill?: string, stroke?: string, lw = 1.6): void {
+  ctx.save();
   ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
   if (fill) {
     ctx.fillStyle = fill;
     ctx.fill();
@@ -1606,9 +1519,10 @@ function circle(
     ctx.lineWidth = lw;
     ctx.stroke();
   }
+  ctx.restore();
 }
 
-/** 火箭底部烟云与冲击环（非箭体部分，带随机扰动，不影响 x=0/rotation=0 约束）。 */
+/** 点火瞬间的烟火尘（保持旧版接口，供场景与旧管线调用）。 */
 export function drawIgnitionSmoke(
   ctx: Ctx,
   padCenterX: number,

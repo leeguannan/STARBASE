@@ -108,3 +108,49 @@
 - 小游戏：`src/challenges/Challenges.ts`（整体重写）。
 - 音频：删除 `scripts/generate-audio.mjs` 与全部 `.wav`（含 `dist-wechat/audio`）；新增 `scripts/generate-audio.py`、`scripts/audit-audio.py`、11 个 `.mp3`（源与 `dist-wechat/audio`）。
 - 脚本/测试：`scripts/audit-wechat-build.mjs`、`scripts/build-wechat.mjs`、`scripts/e2e-v4-evidence.mjs`（新）、`scripts/shot-v4.mjs`、`scripts/shot-rich.mjs`、`package.json`（`audio`/`audit:audio`/`e2e:v4`）；`tests/ui-regression.test.ts`（重写为 V4 回归护栏）、`tests/challenges.test.ts`、`tests/challenges-v4.test.ts`（新，25 用例）、`tests/v4-feedback.test.ts`（新）、`tests/economy.test.ts`（蒙特卡洛不变）、`tests/simulation.test.ts`、`tests/geometry.test.ts`。
+
+---
+
+# V4.1 — 霓虹工程蓝图火箭重绘与视觉统一
+
+> 目标：消除「蓝图场景 × 实心白黄卡通火箭」的视觉割裂，不改任何核心玩法逻辑（config 数值、仿真、经济、小游戏物理与判定均未改动）。
+
+## A. `starbase-ts/src/render/RocketArt.ts` 整体重写（1642 → 1556 行）
+
+| 维度 | V4.0（旧） | V4.1（新） |
+|------|-----------|-----------|
+| 箭体填充 | `bodyGradient()` 实心银灰→纯白→银灰 3D 金属柱 + `accentGradient()` 实心大黄头锥 | `bpFill()` 深空半透明蓝图透底 `rgba(15,42,74,.62) → rgba(11,30,54,.66) → rgba(8,22,40,.74)`，背景星轨/网格/雷暴云隐约可见 |
+| 外轮廓 | 单层 `#E6F4FF` 细线 | `strokeGlow()` 三层叠出霓虹感：宽淡外晕(0.10) + 收紧光晕(0.20) + 锐利冰白主线 `#EAF8FF`(0.94)，辅以 `#6CE5FF` 内侧副线 `rails()` 双线轮廓 |
+| 世代点缀色 | 大面积实心涂抹 | 只用于细环/线框：T1 琥珀金 `#F2B84B` 双线环 + 头锥分离环；T2 青 `#47D1FF`；T3 猎鹰钛灰 `#B9C9D8` 栅格舵线框 + 着陆腿连杆；T4 琥珀金助推器环；T5 星舰不锈钢青白 `#9AE8FF` 双线 + 隔热瓦斜线；T6 登月橙金 `#FFB14D` 液氢贮箱线框（斜纹填充，非实心）；T7 火神橙红 `#FF8B5C`；T8 深空紫 `#9D8CFF` 脉动能量核心同心环 |
+| 内部 CAD 结构线 | 仅铆钉与少数竖线 | `axisDash()` 中轴虚线、`tankSeam()/cadEllipse()` 液氧/甲烷/液氢贮箱椭圆封头线框、`trussBand()` 级间舱桁架斜撑、`nozzle()` 喷管冷却肋 5 条 + 出口唇缘双线、着陆腿机械连杆（主腿 + 液压作动筒伸缩双段 + 脚垫斜纹）、`drawGridFin()` 4×4 线框栅格舵 + 对角斜撑 |
+| 箭体比例 | T1 185px/半宽 20px（高径比 4.6:1），视觉矮胖 | 新增绘制层 `SLIM` 系数（T1 0.68、T2 0.78、T3/T4/T6/T7 0.80、T5 0.82、T8 0.82），T1 高径比 6.8:1，全系 ≥ 4.6:1（config 的 `heightPx/bodyHalfWidth` 未动，config/geometry 测试原样通过） |
+| 尾焰 | 已较亮但被实心白箭体压住 | 保留/增强 `drawFlamePlume()`：外层柔晕 + 外焰 + 内焰 + 4 级马赫环 + 炽光核心（`lighter` 叠加），深蓝透明线稿 × 橙金/青蓝炽焰强对比；T1 改为双羽流、T5 为五机簇、T8 为五机簇 |
+| 覆盖范围 | — | 全部经 `drawRocketArt()` 自动复用：主场景 T1/T5(及任意现役)、2 号深海工位、分离助推器、机库 8 代卡片、试飞整箭/抛级后上面级(`drawUpperStageOnly`)/脱落子级(`boosterOnly`)、抛罩后太阳能帆板(`drawExposedPayload` 改为蓝图青透底)、海上回收一级(`drawRecoveryBooster` 平顶一级 + 线框栅格舵 + 收拢/展开着陆腿 + 平顶三角线框 `trussBand()`) |
+
+几何守卫：`PROFILES` 与 `SLIM` 统一进入 `rocketHalfWidthAt()`，`umbilicalGeometry()` 摆臂端点继续共用同一函数——`tests/geometry.test.ts`（21 用例，含每代 `|toX - rocketLeftEdgeX| ≤ 2px`）全部通过。
+
+新增回归：`starbase-ts/tests/rocket-blueprint.test.ts`（7 用例）——禁止 `bodyGradient/accentGradient/#C8D9E9/#D1E0EB/#FFFFFF 实心渐变`；断言透底与发光描边、T1/T3/T5/T6/T8 点缀色、CAD 结构 token、8 个 `case` 全部 `hull()`、T1 高径比 > 6.5；上面级与回收一级无线稿填充；尾焰 `lighter`。
+
+## B. 三处 V4 截图细节缺陷
+
+1. **升级胶囊缺 `Lv.x` / 被遮挡**（`SceneRenderer.ts#drawBadges`）：旧逻辑 `maxLv > 0 ? '▲ Lv.N' : '▲'` 在设施刚建成（各轨 0 级）时只输出裸 `▲`；且瓶颈 `!` 徽章后绘在胶囊右端之上。修复：标签恒为 `▲ Lv.${maxLv}`（0 级显示 `▲ Lv.0`）；瓶颈虚线框与 `!` 徽章提前绘制，瓶颈设施的胶囊整体上移 26px 并改用满不透明 `rgba(8,34,30,0.95)`、脉冲幅度收敛到 0.88–1.0；三角与 `Lv.N` 分色、按实测文字宽度整体水平居中（不再依赖字体回退）。实拍：07 图 VAB 显示 `▲ Lv.0` 完整居中、其 `!` 徽章位于屋顶右角不遮挡；其余建筑 `▲ Lv.12`。
+2. **加注站虚线价签压塔柱**（`SceneRenderer.ts#drawBadges`）：`cryo` 价签旧位置 `bx=bb.cx=676`，标签右缘伸到 ~751px，与右侧发射塔立柱（`towerLeft = towerX - towerW/2 = 751px`）贴合重叠。修复：计算标签实测宽度 `cw`，右缘上限 `min(towerLeft - 12, bb.cx + bb.w/2 - 10)`，`bx = min(bb.cx, maxRight - cw/2)`，价签整体左移到塔柱左侧 ≥ 12px，仍贴近加注站虚线轮廓。
+3. **主屏 Toast 碰左上天气微章**（`App.ts` 首页 render 尾）：抽取抽屉/浮层打开时旧 `y = safeTop + TOP_H + 64` 与左上微章同行。修复：`drawerOpen ? Math.round(H * 0.54) - 18 : tabY - ACTION_H - 10`——Toast 浮在抽屉顶边正上方的上层天空带（实测 390×844：胶囊中心 ~276px 视口、位于抽屉上缘之上、距天气微章 > 110px），既不碰左上微章也不压抽屉内容；未开抽屉时仍在操作条上方不挡主按钮；小游戏模式仍在底部安全区。
+
+## C. 验证（V4.1 复跑）
+
+- `npm run typecheck`：0 错。
+- `npx vitest run`：**12 files / 139 tests 全绿**（原 132 + `rocket-blueprint` 7）；蒙特卡洛 3 seed 仍 day 22–23 打通 T8。
+- `npm run build:web`：`dist-web/app.js = 633,478 bytes`。
+- `npm run build:wechat` + `node scripts/audit-wechat-build.mjs`：**53/53 PASS**，14 文件 **1,657,721 bytes（1618.9 KB）**，`game.js = 393,248 bytes`；同步 `/tmp/starbase-wechat-export/minigame`。
+- `python3 scripts/audit-audio.py`：未改动音频，仍 PASS（11 MP3，1,262,590 bytes）。
+- `node scripts/e2e-v4-evidence.mjs`：**15/15，40 张证据图全部重拍**；全程真实鼠标：首飞离架 1 次 light；建厂 toast `航材制造工厂 建成`；点已建工厂弹抽屉；满建雷暴；试飞 PERFECT → 超时 RUD；回收自动飞行员 S 级（落地 3.04 m/s，+¥83.20K/+396/+160）；离线 12h 自动发射 430 次 + 双倍领取。
+- 目检清单：`01` 新档 T1 蓝图修长且琥珀金环清晰；`07` T5 星舰青白双线/隔热瓦与星港同语言、VAB `▲ Lv.0` 完整、加注站价签左移；`08` 机库 T1–T8 全部线稿卡片；`22/23` 试飞能量环与抛级瞬间蓝图箭体×炽热尾焰；`26/28` 回收高空反推与 S 级着陆；`03/04` 建厂与抽屉；另以 1500×1000@2x 陈列图核对 8 代整箭/静态/回收一级 + 上面级全部为线稿。
+
+## D. 改动文件
+
+- `starbase-ts/src/render/RocketArt.ts`（整体重写）
+- `starbase-ts/src/render/SceneRenderer.ts`（`drawBadges`）
+- `starbase-ts/src/ui/App.ts`（首页 Toast 位置）
+- `starbase-ts/tests/rocket-blueprint.test.ts`（新增）
+- `docs/evidence-ts-v4/*.png`（40 张重拍）、`starbase-ts/dist-web/*`、`starbase-ts/dist-wechat/*`（重建产物）
