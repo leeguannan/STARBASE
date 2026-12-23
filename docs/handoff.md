@@ -1,5 +1,7 @@
 # STARBASE 架构师接入说明
 
+> **路线 A 已交付（2026-12-23）**：纯 TypeScript + 原生 Canvas 2D 重构位于 `starbase-ts/`，分支 `feat/ts-canvas-minigame`，PR [#22](https://github.com/leeguannan/STARBASE/pull/22)。请优先阅读[致架构师交付报告](ARCHITECT_REPORT_TS.md)与[重构审计](TS_REBUILD_AUDIT.md)。32 张最终截图已提交在 [`docs/evidence-ts/`](https://github.com/leeguannan/STARBASE/tree/feat/ts-canvas-minigame/docs/evidence-ts)。**以下内容为旧占位工程的历史接入说明，不代表路线 A 新分支。**
+
 本文档说明初始化完成后仓库里**已经有什么、从哪里接入、边界在哪里**，方便架构方案直接落到现有工程上。当前代码只包含工程壳与占位场景，不包含任何正式玩法实现。
 
 ## 1. 现状一句话

@@ -5,6 +5,14 @@
 > 目标平台：Web 实时自测 + 零插件原生微信小游戏（竖屏 `1080 × 1920` 逻辑基准）  
 > 最终门禁：`tsc` 0 错误 · Vitest **7 文件 / 71 tests PASS** · Playwright **73/73 checks PASS** · 微信包审计 **42/42 PASS**
 
+## 致架构师 · 交付与截图路径
+
+面向架构师的单独交付报告见 [ARCHITECT_REPORT_TS.md](ARCHITECT_REPORT_TS.md)。
+
+- **截图目录已提交并推送**：仓库相对路径 `docs/evidence-ts/`，位于分支 `feat/ts-canvas-minigame`，随 PR #22 交付；GitHub 直接查看：[docs/evidence-ts](https://github.com/leeguannan/STARBASE/tree/feat/ts-canvas-minigame/docs/evidence-ts)。
+- **内容**：32 张最终重拍 PNG（1170 × 2532，DPR 3）+ `e2e-report.json`，共 33 个已跟踪文件；首次入库提交 `cec2e38`（Pass 6），远端 GitHub Contents API 已核验 33 个条目与本地一致。
+- **逐图说明**：见下方[最终截图索引](#最终截图索引32-张--1170×2532--dpr-3)；推荐架构师先看 08 / 09（Stage 5 全产业链）、12（科技树）、17（轨道站蓝图地球）、23（手动试飞深空）、27（精准回收 S 级）、30（Stage 6 全建）。
+
 ## 总览
 
 | Pass | 内容 | 状态 | 提交 |
@@ -203,12 +211,14 @@ Round 1 重拍后主流程保持全绿，并进入第二轮逐张放大 + OCR �
 | 24 | BGM + 8 SFX ≤650 KB，前后台暂停恢复 | BGM 387.6 KB，合计 555.5 KB；审计 onHide 暂停 / onShow 恢复；9 WAV 合法性 | PASS |
 | 25 | 分级触感、三开关持久化、关闭后 0 震动 | E2E #44–50 真实点击 / 重载后计数 0；沙箱审计 #34–35 计数不增；键 `project_starbase_settings_v1` | PASS |
 | 26 | Playwright 全流程 100% PASS | 最终 `e2e-report.json`：73 / 73、0 failed、0 errors | PASS |
-| 27 | ≥20 张清晰截图覆盖核心场景页签 | 本目录 32 张 1170×2532 PNG，索引见下 | PASS |
+| 27 | ≥20 张清晰截图覆盖核心场景页签 | `docs/evidence-ts/` 32 张 1170×2532 PNG 已提交 GitHub，索引见下 | PASS |
 | 28 | 审计文档完整 7 Pass + 至少两轮看图返工闭环，最终 P0=0 / P1=0 | 本文档 Pass 1–7、Round 1 / Round 2 缺陷表、最终重拍与 OCR | PASS |
 
 ---
 
 ## 最终截图索引（32 张 · 1170×2532 · DPR 3）
+
+> 截图目录：`docs/evidence-ts/` · [GitHub 查看](https://github.com/leeguannan/STARBASE/tree/feat/ts-canvas-minigame/docs/evidence-ts) · 下表的相对链接均指向已提交的最终截图。
 
 | # | 文件 | 展示内容 |
 |---|---|---|
