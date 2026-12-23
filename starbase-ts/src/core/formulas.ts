@@ -13,6 +13,25 @@ import { CREW } from '../config/crew';
 import { STATION_MODULES, STATION_MODULE_ORDER } from '../config/station';
 import { EXPEDITIONS, EXPEDITION_ORDER } from '../config/expeditions';
 import { QUALIFICATION_THRESHOLDS } from '../config/contracts';
+import {
+  ACHIEVEMENT_GLOBAL_BONUS,
+  MAINTENANCE_MAX_SEC,
+  MAINTENANCE_MIN_SEC,
+  ACCIDENT_LEARNING_MAX,
+  INSURANCE_PAYOUT_RATE,
+  INSURANCE_PREMIUM_RATE,
+  MILESTONE_STEP,
+  PROTOCOLS,
+  RISK_TIERS,
+  STATION_MILESTONE_MULT,
+  SUBSYSTEM_MILESTONE_MULT,
+  TRACK_MILESTONE_MULT,
+  WEATHER_PERIOD_SEC,
+  flightDurationForTier,
+  milestoneFactor,
+  weatherAt,
+} from '../config/v3';
+import type { EventModifier } from './types';
 import type {
   CrewEffectKey,
   CrewSlot,
@@ -78,6 +97,12 @@ export interface DerivedStats {
   depotStockCap: number;
   expCostScale: Record<string, number>;
   bottleneck: BottleneckInfo;
+  achievementBonus: number;
+  weatherId: ReturnType<typeof weatherAt>['id'];
+  weather: ReturnType<typeof weatherAt>;
+  protocolMod: number;
+  accidentLearning: number;
+  insurancePremiumRate: number;
 }
 
 const EMPTY_SLOT_REASON: Record<string, string> = {};
@@ -191,7 +216,10 @@ export function facilityMaxedLevel(state: GameState, id: FacilityId): number {
 }
 
 export function facilityBuildingLevel(state: GameState, id: FacilityId): number {
-  return state.facilities[id].built ? 1 + facilityMaxedLevel(state, id) : 0;
+  if (!state.facilities[id].built) return 0;
+  // 建筑等级以已建 Lv.1 为起点随最高轨成长，但不得越过轨道上限（100）显示成 Lv.101。
+  const cap = Math.max(...FACILITIES[id].tracks.map((t) => t.maxLevel));
+  return Math.min(cap, 1 + facilityMaxedLevel(state, id));
 }
 
 export function stationModuleLevel(state: GameState, id: StationModuleId): number {
@@ -230,7 +258,9 @@ export function monthlyStationRaw(state: GameState, id: StationModuleId, level: 
   rep: number;
 } {
   const def = STATION_MODULES[id];
-  const k = 1 + INDUSTRY.stationLevelOutputPerLv * Math.max(0, level - 1);
+  const k =
+    (1 + INDUSTRY.stationLevelOutputPerLv * Math.max(0, level - 1)) *
+    milestoneFactor(level, MILESTONE_STEP, STATION_MILESTONE_MULT);
   return { cash: def.cashPerMin * k, science: def.sciencePerMin * k, rep: def.repPerMin * k };
 }
 
@@ -243,6 +273,12 @@ export function deriveStats(state: GameState, economy: TestingEconomyConfig = TE
   for (const id of FACILITY_ORDER) facilityLevel[id] = facilityBuildingLevel(state, id);
 
   const lv = (id: FacilityId, track: string): number => (f[id].built ? f[id].tracks[track] ?? 0 : 0);
+  const tm = (level: number): number => milestoneFactor(level, MILESTONE_STEP, TRACK_MILESTONE_MULT);
+  const weather = weatherAt(state.gameTimeSec);
+  const protocol = PROTOCOLS[state.protocol] ?? PROTOCOLS.standard;
+  const eventPrepMult = (state.management?.modifiers ?? [])
+    .filter((m) => (m.untilSec === null || m.untilSec > state.gameTimeSec) && (m.launchesLeft === null || m.launchesLeft > 0))
+    .reduce((acc, m) => acc * (m.prepMult || 1), 1);
 
   // ------------------------- 工业流水线 -------------------------
   const factoryBuilt = f.factory.built;
@@ -255,19 +291,21 @@ export function deriveStats(state: GameState, economy: TestingEconomyConfig = TE
   const factoryRate = factoryBuilt
     ? INDUSTRY.factoryBaseRate *
       (1 + INDUSTRY.factorySpeedPerLv * lv('factory', 'speed')) *
+      tm(lv('factory', 'speed')) *
       (1 + techEffect(state, 'factoryRate')) *
       (1 + crewBonus(state, 'factoryRate'))
     : 0;
-  const factoryStorage = INDUSTRY.factoryStorageBase + INDUSTRY.factoryStoragePerLv * lv('factory', 'capacity');
-  const factoryQualityRevenue = INDUSTRY.factoryQualityRevenuePerLv * lv('factory', 'quality');
+  const factoryStorage = (INDUSTRY.factoryStorageBase + INDUSTRY.factoryStoragePerLv * lv('factory', 'capacity')) * tm(lv('factory', 'capacity'));
+  const factoryQualityRevenue = INDUSTRY.factoryQualityRevenuePerLv * lv('factory', 'quality') * tm(lv('factory', 'quality'));
 
   const transportTripsPerSec = transportBuilt
     ? INDUSTRY.transportTripRateBase *
       (1 + INDUSTRY.transportSpeedPerLv * lv('transport', 'speed') + INDUSTRY.transportMaintPerLv * lv('transport', 'maintenance')) *
+      tm(lv('transport', 'speed')) * tm(lv('transport', 'maintenance')) *
       (1 + techEffect(state, 'transportRate')) *
       (1 + crewBonus(state, 'transportRate'))
     : 0;
-  const transportCapacity = INDUSTRY.transportCapacityBase + INDUSTRY.transportCapacityPerLv * lv('transport', 'capacity');
+  const transportCapacity = (INDUSTRY.transportCapacityBase + INDUSTRY.transportCapacityPerLv * lv('transport', 'capacity')) * tm(lv('transport', 'capacity'));
   const transportThroughput = transportTripsPerSec * transportCapacity;
 
   const vabStations =
@@ -275,30 +313,33 @@ export function deriveStats(state: GameState, economy: TestingEconomyConfig = TE
   const vabPartsPerSec = vabBuilt
     ? INDUSTRY.vabBasePartsPerSec *
       (1 + INDUSTRY.vabEfficiencyPerLv * lv('vab', 'efficiency')) *
+      tm(lv('vab', 'efficiency')) *
       (1 + techEffect(state, 'vabRate')) *
       (1 + crewBonus(state, 'vabRate')) *
       vabStations
     : 0;
   const vabKitCap = INDUSTRY.vabKitBaseCap + vabStations;
-  const vabCalibrationRevenue = INDUSTRY.vabCalibrationRevenuePerLv * lv('vab', 'calibration');
+  const vabCalibrationRevenue = INDUSTRY.vabCalibrationRevenuePerLv * lv('vab', 'calibration') * tm(lv('vab', 'calibration'));
 
   const cryoRate = cryoBuilt
     ? INDUSTRY.cryoBaseRate *
       (1 + INDUSTRY.cryoSpeedPerLv * lv('cryo', 'speed')) *
+      tm(lv('cryo', 'speed')) *
       (1 + techEffect(state, 'cryoRate')) *
       (1 + crewBonus(state, 'cryoRate'))
     : 0;
-  const cryoFuelCap = INDUSTRY.cryoTankBase + INDUSTRY.cryoTankPerLv * lv('cryo', 'tank');
+  const cryoFuelCap = (INDUSTRY.cryoTankBase + INDUSTRY.cryoTankPerLv * lv('cryo', 'tank')) * tm(lv('cryo', 'tank'));
   const padFuelRate = cryoBuilt
     ? INDUSTRY.padFuelRateCryoBase *
         (1 + INDUSTRY.padFuelRateCryoPerLv * lv('cryo', 'speed')) *
+        tm(lv('cryo', 'speed')) *
         (1 + techEffect(state, 'cryoRate')) *
         (1 + crewBonus(state, 'cryoRate')) *
         (1 + crewBonus(state, 'loadRate'))
     : INDUSTRY.padFuelRateBase;
-  const cryoPurityRevenue = INDUSTRY.cryoPurityRevenuePerLv * lv('cryo', 'purity');
+  const cryoPurityRevenue = INDUSTRY.cryoPurityRevenuePerLv * lv('cryo', 'purity') * tm(lv('cryo', 'purity'));
 
-  const basePrepTech = 1 + techEffect(state, 'prepRate');
+  const basePrepTech = (1 + techEffect(state, 'prepRate')) * (1 + protocol.prepMod + weather.prepMod) * eventPrepMult;
   const padPrepRate: Record<PadId, number> = {
     pad1:
       INDUSTRY.padPrepRateBase *
@@ -316,8 +357,8 @@ export function deriveStats(state: GameState, economy: TestingEconomyConfig = TE
     pad1: Math.max(0.4, INDUSTRY.padCooldownBase - INDUSTRY.padCooldownPerLv * lv('pad1', 'capacity')),
     pad2: Math.max(0.4, INDUSTRY.padCooldownBase - INDUSTRY.padCooldownPerLv * lv('pad2_deep', 'capacity')),
   };
-  const pad1QualityRevenue = INDUSTRY.pad1QualityRevenuePerLv * lv('pad1', 'quality');
-  const pad2PrecisionRevenue = INDUSTRY.pad2PrecisionRevenuePerLv * lv('pad2_deep', 'precision');
+  const pad1QualityRevenue = INDUSTRY.pad1QualityRevenuePerLv * lv('pad1', 'quality') * tm(lv('pad1', 'quality'));
+  const pad2PrecisionRevenue = INDUSTRY.pad2PrecisionRevenuePerLv * lv('pad2_deep', 'precision') * tm(lv('pad2_deep', 'precision'));
 
   const depotStockCap = vabKitCap;
 
@@ -340,14 +381,14 @@ export function deriveStats(state: GameState, economy: TestingEconomyConfig = TE
   const recoveryTolerance = 1 + techEffect(state, 'recoveryTolerance') + crewBonus(state, 'recoveryTolerance');
   const reuseDiscount = clamp(
     INDUSTRY.asdsBaseReuseDiscount +
-      INDUSTRY.asdsReusePerLv * lv('asds', 'quality') +
+      INDUSTRY.asdsReusePerLv * lv('asds', 'quality') * tm(lv('asds', 'quality')) +
       techEffect(state, 'reuseDiscount') +
       crewBonus(state, 'reuseDiscount'),
     0.35,
     INDUSTRY.asdsMaxReuseDiscount,
   );
   const refurbSpeed = asdsBuilt
-    ? (1 + INDUSTRY.asdsRefurbSpeedPerLv * lv('asds', 'recovery')) *
+    ? (1 + INDUSTRY.asdsRefurbSpeedPerLv * lv('asds', 'recovery')) * tm(lv('asds', 'recovery')) *
       (1 + techEffect(state, 'refurbSpeed')) *
       (1 + crewBonus(state, 'cryoRate') * 0)
     : 0;
@@ -372,9 +413,11 @@ export function deriveStats(state: GameState, economy: TestingEconomyConfig = TE
     stationScienceRaw += raw.science;
     stationRepRaw += raw.rep;
   }
-  const stationCashPerMin = stationCashRaw * stationIncomeMult * medalBonus * incomeMult;
-  const stationSciencePerMin = stationScienceRaw * stationIncomeMult * scienceMult * incomeMult;
-  const stationRepPerMin = stationRepRaw * stationIncomeMult * repMult * incomeMult;
+  const achievementBonus = 1 + Object.values(state.achievements ?? {}).filter((a) => a.claimed).length * ACHIEVEMENT_GLOBAL_BONUS;
+  const accidentLearning = Math.min(ACCIDENT_LEARNING_MAX, (state.management?.totalFailures ?? 0) * 0.005);
+  const stationCashPerMin = stationCashRaw * stationIncomeMult * medalBonus * incomeMult * achievementBonus;
+  const stationSciencePerMin = stationScienceRaw * stationIncomeMult * scienceMult * incomeMult * achievementBonus;
+  const stationRepPerMin = stationRepRaw * stationIncomeMult * repMult * incomeMult * achievementBonus;
 
   const stats: DerivedStats = {
     incomeMult,
@@ -421,16 +464,16 @@ export function deriveStats(state: GameState, economy: TestingEconomyConfig = TE
     depotStockCap,
     expCostScale: {},
     bottleneck: { code: 'ok', label: '产线待命', detail: '', advice: '', severity: 'info' },
+    achievementBonus,
+    weatherId: weather.id,
+    weather,
+    protocolMod: protocol.reliabilityMod,
+    accidentLearning,
+    insurancePremiumRate: Math.max(0.05, INSURANCE_PREMIUM_RATE - techEffect(state, 'insuranceDiscount')),
   };
   stats.bottleneck = diagnoseBottleneck(state, stats);
-  const activeDef = ROCKETS[state.activeRocket];
-  let publicCash = stationCashPerMin / 60;
-  if (activeDef) {
-    const cycleSec = Math.max(2, estimateCycle(state, stats, state.activeRocket));
-    const q = quoteLaunch(state, state.activeRocket, stats);
-    publicCash += (Math.max(0, q.net) * (60 / cycleSec) / 60) * offlineEfficiency;
-  }
-  stats.publicCashPerSec = publicCash;
+  // V3：顶栏与挂机只计入在轨被动产出；常规发射是主动经营，不再伪装成被动收入。
+  stats.publicCashPerSec = stationCashPerMin / 60;
   return stats;
 }
 
@@ -447,7 +490,7 @@ export function rocketQualityMult(state: GameState, rocketId: RocketId, stats?: 
   let mult = 1;
   mult += s.factoryQualityRevenue + s.vabCalibrationRevenue + s.pad1QualityRevenue + s.cryoPurityRevenue;
   if (def.tier >= 6) mult += s.pad2PrecisionRevenue;
-  mult += INDUSTRY.rocketEngineRevenuePerLv * (rs?.subsystems.engine ?? 0);
+  mult += INDUSTRY.rocketEngineRevenuePerLv * (rs?.subsystems.engine ?? 0) * milestoneFactor(rs?.subsystems.engine ?? 0, MILESTONE_STEP, SUBSYSTEM_MILESTONE_MULT);
   if (def.tier === 1) mult += techEffect(state, 't1Revenue');
   if (def.fuelType === 'rp1lox' || def.fuelType === 'methalox' || def.fuelType === 'hydrolox') {
     mult += techEffect(state, 'liquidRevenue');
@@ -465,10 +508,10 @@ export function rocketPayloadTons(state: GameState, rocketId: RocketId, stats?: 
   const s = stats ?? deriveStats(state);
   const def = ROCKETS[rocketId];
   const rs = state.rockets[rocketId];
-  let mult = 1 + techEffect(state, 'payload') + INDUSTRY.rocketAirframePayloadPerLv * (rs?.subsystems.airframe ?? 0);
+  let mult = 1 + techEffect(state, 'payload') + INDUSTRY.rocketAirframePayloadPerLv * (rs?.subsystems.airframe ?? 0) * milestoneFactor(rs?.subsystems.airframe ?? 0, MILESTONE_STEP, SUBSYSTEM_MILESTONE_MULT);
   if (def.tags.includes('lunar')) mult += techEffect(state, 'lunarPayload');
   if (def.tags.includes('mars')) mult += techEffect(state, 'marsPayload');
-  void s;
+  if (def.tier >= 6 && s.weather?.payloadMult > 1) mult *= s.weather.payloadMult;
   return round2(def.payloadTons * mult);
 }
 
@@ -489,12 +532,90 @@ export interface LaunchQuote {
   rep: number;
   reuseDiscount: number;
   usedReuse: boolean;
+  /** V3：以下字段用于把一次发射从「即时结算」升级为带风险与保险的真实工程。 */
+  reliability: number;
+  riskTier: number;
+  riskRevenueMult: number;
+  weatherId: string;
+  weatherLabel: string;
+  protocolLabel: string;
+  deposit: number;
+  insurancePremium: number;
+  totalUpfront: number;
+  insured: boolean;
+  insurancePayout: number;
+  penalty: number;
+  repLossOnFailure: number;
+  blackBoxScience: number;
+  manualBonus: number;
+  flightSec: number;
+}
+
+export interface ReliabilityPart {
+  label: string;
+  delta: number;
+}
+
+export interface ReliabilityBreakdown {
+  base: number;
+  parts: ReliabilityPart[];
+  total: number;
+}
+
+function activeEventMods(state: GameState): EventModifier[] {
+  return (state.management?.modifiers ?? []).filter((m) => (m.untilSec === null || m.untilSec > state.gameTimeSec) && (m.launchesLeft === null || m.launchesLeft > 0));
+}
+
+export function activeEventMultiplier(state: GameState, key: 'revenueMult' | 'costMult' | 'prepMult' | 'successBonus'): number {
+  let value = 1;
+  for (const m of activeEventMods(state)) {
+    if (key === 'successBonus') value += m.successBonus || 0;
+    else value *= m[key] || 1;
+  }
+  return value;
+}
+
+/** 可靠性逐项可审计：底数、天气、规程、风险档、科技、专家、设施、航电、事故学习与临时事件。 */
+export function reliabilityBreakdown(state: GameState, rocketId: RocketId, stats?: DerivedStats, opts?: { ignoreRisk?: boolean }): ReliabilityBreakdown {
+  const s = stats ?? deriveStats(state);
+  const def = ROCKETS[rocketId];
+  // T1 在标准规程/晴空下约 72%，随科技、质量、飞控、专家与事故学习成长至 99.5%。
+  const base = 0.68 - Math.max(0, def.tier - 1) * 0.012;
+  const padQ = state.facilities.pad1.built ? state.facilities.pad1.tracks.quality ?? 0 : 0;
+  const vabCal = state.facilities.vab.built ? state.facilities.vab.tracks.calibration ?? 0 : 0;
+  const avionics = state.rockets[rocketId]?.subsystems.avionics ?? 0;
+  const risk = RISK_TIERS[opts?.ignoreRisk ? 0 : state.riskTier] ?? RISK_TIERS[0];
+  const parts: ReliabilityPart[] = [];
+  const add = (label: string, delta: number) => { if (Math.abs(delta) > 1e-9) parts.push({ label, delta }); };
+  add('箭型基础', 0);
+  add(`天气 · ${s.weather.name}`, s.weather.successMod);
+  add(`规程 · ${PROTOCOLS[state.protocol]?.name ?? '标准流程'}`, s.protocolMod);
+  add(`风险档 · ${risk.name}`, risk.successMod);
+  add('可靠性科技', techEffect(state, 'reliability'));
+  add('专家把关', crewBonus(state, 'reliability'));
+  add('1 号坪质量轨', Math.min(0.07, padQ * 0.0012));
+  add('VAB 精密校准', Math.min(0.035, vabCal * 0.0007));
+  add('航电飞控', Math.min(0.06, avionics * 0.0015));
+  add('事故复盘学习', s.accidentLearning);
+  add('临时事件', activeEventMultiplier(state, 'successBonus') - 1);
+  const total = clamp(parts.reduce((acc, p) => acc + p.delta, base), 0.35, 0.995);
+  return { base, parts, total };
+}
+
+export function rocketLaunchReliability(state: GameState, rocketId: RocketId, stats?: DerivedStats, opts?: { ignoreRisk?: boolean }): number {
+  return reliabilityBreakdown(state, rocketId, stats, opts).total;
 }
 
 export function rocketGrossRevenue(state: GameState, rocketId: RocketId, stats?: DerivedStats, boost = true): number {
   const s = stats ?? deriveStats(state);
   const def = ROCKETS[rocketId];
-  let rev = def.baseRevenue * s.medalBonus * rocketQualityMult(state, rocketId, s);
+  let rev = def.baseRevenue * s.medalBonus * rocketQualityMult(state, rocketId, s) * s.achievementBonus;
+  const weather = s.weather ?? weatherAt(state.gameTimeSec);
+  rev *= weather.revenueMult;
+  if (def.tier >= 6) rev *= weather.deepRevenueMult;
+  const risk = RISK_TIERS[state.riskTier] ?? RISK_TIERS[0];
+  rev *= risk.revenueMult;
+  rev *= activeEventMultiplier(state, 'revenueMult');
   if (!boost && s.boostActive) rev /= ECONOMY_NOTES.boostMultiplier;
   return Math.round(rev * s.incomeMult);
 }
@@ -502,7 +623,7 @@ export function rocketGrossRevenue(state: GameState, rocketId: RocketId, stats?:
 export function rocketLaunchCost(state: GameState, rocketId: RocketId, useReuse: boolean, stats?: DerivedStats): number {
   const s = stats ?? deriveStats(state);
   const def = ROCKETS[rocketId];
-  let cost = def.baseLaunchCost * s.launchCostMod;
+  let cost = def.baseLaunchCost * s.launchCostMod * activeEventMultiplier(state, 'costMult');
   if (useReuse && def.reusable) cost *= 1 - s.reuseDiscount;
   return Math.round(cost * s.costMult);
 }
@@ -511,7 +632,7 @@ export function rocketScienceGain(state: GameState, rocketId: RocketId, stats?: 
   const s = stats ?? deriveStats(state);
   const def = ROCKETS[rocketId];
   const rs = state.rockets[rocketId];
-  let mult = s.scienceMult + INDUSTRY.rocketAvionicsSciencePerLv * (rs?.subsystems.avionics ?? 0);
+  let mult = s.scienceMult + INDUSTRY.rocketAvionicsSciencePerLv * (rs?.subsystems.avionics ?? 0) * milestoneFactor(rs?.subsystems.avionics ?? 0, MILESTONE_STEP, SUBSYSTEM_MILESTONE_MULT);
   if (s.boostActive) mult *= ECONOMY_NOTES.boostMultiplier;
   return Math.max(1, Math.round(def.baseScience * mult * s.incomeMult));
 }
@@ -533,16 +654,39 @@ export function quoteLaunch(state: GameState, rocketId: RocketId, stats?: Derive
   const s = stats ?? deriveStats(state);
   const def = ROCKETS[rocketId];
   const eligibleForReuse = def.reusable && s.refurbSpeed > 0 && state.pipeline.refurbStock > 0;
+  const risk = RISK_TIERS[state.riskTier] ?? RISK_TIERS[0];
   const revenue = rocketGrossRevenue(state, rocketId, s);
   const cost = rocketLaunchCost(state, rocketId, eligibleForReuse, s);
+  const insured = !!state.insuranceEnabled;
+  const insurancePremium = insured ? Math.round(cost * s.insurancePremiumRate) : 0;
+  const deposit = Math.round(cost * risk.depositRate);
+  const reliability = rocketLaunchReliability(state, rocketId, s);
+  const baseRepLoss = Math.max(1, Math.round(def.baseRep * risk.repLoss));
   return {
     revenue,
     cost,
-    net: revenue - cost,
+    net: revenue - cost - insurancePremium,
     science: rocketScienceGain(state, rocketId, s),
     rep: rocketRepGain(state, rocketId, s),
     reuseDiscount: s.reuseDiscount,
     usedReuse: eligibleForReuse,
+    reliability,
+    riskTier: state.riskTier,
+    riskRevenueMult: risk.revenueMult,
+    weatherId: s.weather.id,
+    weatherLabel: s.weather.name,
+    protocolLabel: PROTOCOLS[state.protocol]?.name ?? '标准流程',
+    deposit,
+    insurancePremium,
+    totalUpfront: cost + insurancePremium + deposit,
+    insured,
+    insurancePayout: insured ? Math.round(cost * INSURANCE_PAYOUT_RATE) : 0,
+    // 投保后由保险人承担违约责任；未投保才按风险档预留违约金。
+    penalty: insured ? 0 : Math.round(cost * risk.penaltyRate),
+    repLossOnFailure: baseRepLoss,
+    blackBoxScience: Math.max(1, Math.round(def.baseScience * 0.2 * s.scienceMult * s.incomeMult * (1 + risk.tier * 0.15))),
+    manualBonus: risk.manualBonus,
+    flightSec: flightDurationForTier(def.tier),
   };
 }
 
@@ -556,7 +700,10 @@ function estimateCycle(state: GameState, s: DerivedStats, rocketId: RocketId): n
   const fp = Math.max(0.001, fuelPerSec);
   const pads = state.tech.includes('dual_pad_ops') && state.facilities.pad2_deep.built ? 2 : 1;
   const prep = 1 / Math.max(0.001, s.padPrepRate.pad1) + def.fuelNeeded / Math.max(0.001, s.padFuelRate);
-  return Math.max(def.partsNeeded / p / pads, def.fuelNeeded / fp / pads, prep + s.padCooldown.pad1 * 0.5);
+  const reliability = Math.max(0.35, rocketLaunchReliability(state, rocketId, s, { ignoreRisk: true }));
+  const flight = flightDurationForTier(def.tier);
+  const expectedMaintenance = (1 - reliability) * (MAINTENANCE_MIN_SEC + (MAINTENANCE_MAX_SEC - MAINTENANCE_MIN_SEC) * 0.4);
+  return Math.max(def.partsNeeded / p / pads, def.fuelNeeded / fp / pads, prep + s.padCooldown.pad1 * 0.5 + flight + expectedMaintenance);
 }
 
 export function estimateLaunchOutputsPerMin(state: GameState, s: DerivedStats, rocketId: RocketId): {
@@ -569,12 +716,13 @@ export function estimateLaunchOutputsPerMin(state: GameState, s: DerivedStats, r
   const cycle = Math.max(1.5, estimateCycle(state, s, rocketId));
   const launchesPerMin = 60 / cycle;
   const q = quoteLaunch(state, rocketId, s);
+  const p = q.reliability;
   return {
-    cash: Math.max(0, q.net * launchesPerMin),
-    science: q.science * launchesPerMin,
-    rep: q.rep * launchesPerMin,
+    cash: Math.max(0, q.net * launchesPerMin * p),
+    science: q.science * launchesPerMin * p,
+    rep: q.rep * launchesPerMin * p,
     launchesPerMin,
-    tonsPerMin: rocketPayloadTons(state, rocketId, s) * launchesPerMin,
+    tonsPerMin: rocketPayloadTons(state, rocketId, s) * launchesPerMin * p,
   };
 }
 
@@ -774,33 +922,66 @@ export const CREW_EFFECT_LABEL: Record<string, string> = {
   reuseDiscount: '复用折价',
   challengeReward: '挑战奖励',
   contractProgress: '合同进度',
+  reliability: '发射可靠性',
+  insuranceDiscount: '保险折扣',
 };
 
-export function facilityEffectsSummary(state: GameState, id: FacilityId): string[] {
+export function facilityEffectsSummary(state: GameState, id: FacilityId, economy: TestingEconomyConfig = TESTING_ECONOMY): string[] {
+  const s = deriveStats(state, economy);
   const f = state.facilities[id];
   const t = (track: string) => (f.built ? f.tracks[track] ?? 0 : 0);
+  const ms = (lv: number) => `下个里程碑 Lv.${(Math.floor(lv / MILESTONE_STEP) + 1) * MILESTONE_STEP}`;
   switch (id) {
     case 'pad1':
-      return [
-        `整备速率 ${(1 / (INDUSTRY.padPrepRateBase * (1 + 0.12 * t('speed')))).toFixed(1)}s 基准`,
-        `发射收益 +${Math.round(0.03 * t('quality') * 100)}%`,
-        `周转冷却 ${Math.max(0.4, 2.5 - 0.06 * t('capacity')).toFixed(2)}s`,
-      ];
+      return [`整备速率 ${s.padPrepRate.pad1.toFixed(2)} /秒（${ms(t('speed'))}）`, `发射收益 +${Math.round(s.pad1QualityRevenue * 100)}%`, `周转冷却 ${s.padCooldown.pad1.toFixed(2)}s`];
     case 'factory':
-      return [`部件产出 ${state.facilities.factory.built ? (INDUSTRY.factoryBaseRate * (1 + 0.16 * t('speed'))).toFixed(2) : '0.00'} 件/秒`, `品质收益 +${Math.round(0.04 * t('quality') * 100)}%`, `仓储上限 ${INDUSTRY.factoryStorageBase + 6 * t('capacity')} 件`];
+      return [`部件产出 ${s.factoryRate.toFixed(2)} 件/秒`, `品质收益 +${Math.round(s.factoryQualityRevenue * 100)}%`, `仓储上限 ${Math.round(s.factoryStorage)} 件`];
     case 'transport':
-      return [`转运吞吐 ${(INDUSTRY.transportTripRateBase * (1 + 0.12 * t('speed') + 0.05 * t('maintenance')) * (INDUSTRY.transportCapacityBase + 2 * t('capacity'))).toFixed(2)} 件/秒`, `单次运力 ${INDUSTRY.transportCapacityBase + 2 * t('capacity')} 件`, `维护加成 +${Math.round(0.05 * t('maintenance') * 100)}%`];
+      return [`转运吞吐 ${s.transportThroughput.toFixed(2)} 件/秒`, `单次运力 ${s.transportCapacity.toFixed(1)} 件`, `维护加成 +${Math.round(INDUSTRY.transportMaintPerLv * t('maintenance') * 100)}%`];
     case 'vab':
-      return [`总装 ${state.facilities.vab.built ? (INDUSTRY.vabBasePartsPerSec * (1 + 0.14 * t('efficiency')) * (1 + [6, 16].filter((th) => t('concurrency') >= th).length)).toFixed(2) : '0.00'} 件/秒`, `并发工位 ${1 + [6, 16].filter((th) => t('concurrency') >= th).length} / 3`, `校准收益 +${Math.round(0.03 * t('calibration') * 100)}%`];
+      return [`总装 ${s.vabPartsPerSec.toFixed(2)} 件/秒`, `并发工位 ${s.vabStations} / 3`, `校准收益 +${Math.round(s.vabCalibrationRevenue * 100)}%`];
     case 'cryo':
-      return [`制取 ${state.facilities.cryo.built ? (INDUSTRY.cryoBaseRate * (1 + 0.13 * t('speed'))).toFixed(2) : '0.00'} 单位/秒`, `纯度收益 +${Math.round(0.025 * t('purity') * 100)}%`, `储罐容积 ${INDUSTRY.cryoTankBase + 40 * t('tank')}`];
+      return [`制取 ${s.cryoRate.toFixed(2)} 单位/秒`, `纯度收益 +${Math.round(s.cryoPurityRevenue * 100)}%`, `储罐容积 ${Math.round(s.cryoFuelCap)} 单位`];
     case 'asds':
-      return [`翻新速度 +${Math.round(0.12 * t('recovery') * 100)}%`, `复用折价 ${Math.min(70, 35 + 2 * t('quality'))}%`, `翻新泊位 ${2 + [8, 18].filter((th) => t('capacity') >= th).length} / 4`];
+      return [`翻新速度 ×${s.refurbSpeed.toFixed(2)}`, `复用折价 ${Math.round(s.reuseDiscount * 100)}%`, `翻新泊位 ${s.refurbDockSlots} / 4`];
     case 'pad2_deep':
-      return [`重载整备 +${Math.round(0.12 * t('speed') * 100)}%`, `深空收益 +${Math.round(0.04 * t('precision') * 100)}%`, `周转冷却 ${Math.max(0.4, 2.5 - 0.06 * t('capacity')).toFixed(2)}s`];
+      return [`重载整备 ${s.padPrepRate.pad2.toFixed(2)} /秒`, `深空收益 +${Math.round(s.pad2PrecisionRevenue * 100)}%`, `周转冷却 ${s.padCooldown.pad2.toFixed(2)}s`];
     default:
       return [];
   }
+}
+
+/** 批量升级的几何级数和，受最大等级约束；UI 与原子批量接口共用。 */
+export function geometricUpgradeTotal(baseCost: number, growth: number, currentLevel: number, count: number | 'max', maxLevel: number, costMult: number): { total: number; levels: number } {
+  const levels = count === 'max' ? Math.max(0, maxLevel - currentLevel) : Math.max(0, Math.min(Math.floor(count), maxLevel - currentLevel));
+  let total = 0;
+  for (let i = 0; i < levels; i++) total += scaledCost(baseCost * Math.pow(growth, currentLevel + i), costMult);
+  return { total, levels };
+}
+
+export function trackBatchUpgradeCost(state: GameState, id: FacilityId, trackIdx: number, count: number | 'max', economy: TestingEconomyConfig = TESTING_ECONOMY): { total: number; levels: number } {
+  const track = FACILITIES[id].tracks[trackIdx];
+  return geometricUpgradeTotal(track.baseCost, track.costGrowth, state.facilities[id].tracks[track.id] ?? 0, count, track.maxLevel, getCostMultiplier(economy));
+}
+
+export function subsystemBatchUpgradeCost(state: GameState, rocketId: RocketId, subIdx: number, count: number | 'max', economy: TestingEconomyConfig = TESTING_ECONOMY): { total: number; levels: number } {
+  const sub = ROCKETS[rocketId].subsystems[subIdx];
+  return geometricUpgradeTotal(sub.baseCost, sub.costGrowth, state.rockets[rocketId].subsystems[sub.id] ?? 0, count, sub.maxLevel, getCostMultiplier(economy));
+}
+
+export function stationBatchUpgradeCost(state: GameState, id: StationModuleId, count: number | 'max', economy: TestingEconomyConfig = TESTING_ECONOMY): { cash: number; science: number; levels: number } {
+  const def = STATION_MODULES[id];
+  const st = state.station[id];
+  if (!st.built) return { cash: 0, science: 0, levels: 0 };
+  const m = getCostMultiplier(economy);
+  const maxLevel = def.maxLevel;
+  const levels = count === 'max' ? Math.max(0, maxLevel - st.level) : Math.max(0, Math.min(Math.floor(count), maxLevel - st.level));
+  let cash = 0; let science = 0;
+  for (let i = 0; i < levels; i++) {
+    cash += scaledCost(def.upgradeCash * Math.pow(def.upgradeGrowth, st.level - 1 + i), m);
+    science += scaledCost(def.upgradeScience * Math.pow(def.upgradeGrowth, st.level - 1 + i), m);
+  }
+  return { cash, science, levels };
 }
 
 export function techStatus(state: GameState, techId: string): 'owned' | 'available' | 'locked' {

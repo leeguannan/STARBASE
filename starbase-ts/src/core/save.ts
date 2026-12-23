@@ -4,8 +4,11 @@ import { ROCKETS, ROCKET_ORDER } from '../config/rockets';
 import { STATION_MODULES, STATION_MODULE_ORDER } from '../config/station';
 import { EXPEDITIONS, EXPEDITION_ORDER } from '../config/expeditions';
 import { TECHS } from '../config/tech';
+import { PROTOCOL_ORDER, RISK_TIER_ORDER, WEATHER_CYCLE, ACHIEVEMENT_MAP, MANAGEMENT_EVENT_MAP } from '../config/v3';
+import { SKINS } from '../config/expeditions';
 import { SAVE_VERSION, createFreshState, fillContractSlots } from './state';
 import type {
+  ActiveFlight,
   ContractState,
   CrewSlot,
   CrewState,
@@ -19,6 +22,9 @@ import type {
   PadId,
   PadSlotState,
   PrestigeReport,
+  ProtocolId,
+  RiskTier,
+  MaintenanceState,
   RefurbItem,
   RocketId,
   RocketState,
@@ -99,7 +105,32 @@ function normalizePad(raw: unknown, fallback: PadSlotState): PadSlotState {
     cooldown: num(r.cooldown, fallback.cooldown, 0, 10000),
     holdSec: num(r.holdSec, fallback.holdSec, 0, 100),
     launchQueued: bool(r.launchQueued, fallback.launchQueued),
+    flight: null,
+    maintenance: null,
   };
+}
+
+function normalizeFlight(raw: unknown, pad: PadId): ActiveFlight | null {
+  if (!isRecord(raw) || typeof raw.rocketId !== 'string' || !ROCKET_IDS.includes(raw.rocketId)) return null;
+  const tier = int(raw.riskTier, 0, 0, 4) as RiskTier;
+  if (!RISK_TIER_ORDER.includes(tier)) return null;
+  const protocol = PROTOCOL_ORDER.includes(raw.protocol as ProtocolId) ? (raw.protocol as ProtocolId) : 'standard';
+  const weather = WEATHER_CYCLE.includes(raw.weather as ActiveFlight['weather']) ? (raw.weather as ActiveFlight['weather']) : 'clear';
+  return {
+    id: str(raw.id, 'fl-migrated', 64), pad, rocketId: raw.rocketId as RocketId,
+    startedAt: num(raw.startedAt, 0, 0, 1e12), durationSec: num(raw.durationSec, 5, 1, 30), elapsedSec: num(raw.elapsedSec, 0, 0, 30),
+    success: bool(raw.success, false), failureReason: str(raw.failureReason, '', 160), riskTier: tier, protocol, weather,
+    reliability: num(raw.reliability, 0.7, 0, 1), manual: bool(raw.manual, false), insured: bool(raw.insured, false),
+    insurancePremium: num(raw.insurancePremium, 0, 0, 1e15), launchCost: num(raw.launchCost, 0, 0, 1e15), deposit: num(raw.deposit, 0, 0, 1e15),
+    penaltyRate: num(raw.penaltyRate, 0, 0, 10), grossRevenue: num(raw.grossRevenue, 0, 0, 1e15), science: num(raw.science, 0, 0, 1e15), rep: num(raw.rep, 0, 0, 1e15),
+    reused: bool(raw.reused, false), reuseDiscount: num(raw.reuseDiscount, 0, 0, 0.95), repLossOnFailure: num(raw.repLossOnFailure, 1, 0, 1e12), blackBoxScience: num(raw.blackBoxScience, 1, 0, 1e15),
+  };
+}
+
+function normalizeMaintenance(raw: unknown): MaintenanceState | null {
+  if (!isRecord(raw)) return null;
+  const totalSec = num(raw.totalSec, 25, 1, 120);
+  return { totalSec, remainingSec: num(raw.remainingSec, totalSec, 0, totalSec), reason: str(raw.reason, '发射失利 · 事故检修', 160), rocketId: typeof raw.rocketId === 'string' && ROCKET_IDS.includes(raw.rocketId) ? (raw.rocketId as RocketId) : null, startedAt: num(raw.startedAt, 0, 0, 1e12) };
 }
 
 function normalizeFacility(id: FacilityId, raw: unknown, fallback: FacilityState): FacilityState {
@@ -233,6 +264,33 @@ export function normalizeState(raw: unknown, now = Date.now()): GameState | null
   out.autoLaunch = bool(raw.autoLaunch, rawVersion < SAVE_VERSION ? false : out.autoLaunch);
   out.tutorialStep = int(raw.tutorialStep, 0, 0, 3);
   out.tutorialDone = bool(raw.tutorialDone, false);
+  out.launchesSucceeded = int(raw.launchesSucceeded, 0, 0, 1e12);
+  out.launchesFailed = int(raw.launchesFailed, 0, 0, 1e12);
+  out.protocol = PROTOCOL_ORDER.includes(raw.protocol as ProtocolId) ? (raw.protocol as ProtocolId) : 'standard';
+  out.insuranceEnabled = bool(raw.insuranceEnabled, false);
+  const riskRaw = int(raw.riskTier, 0, 0, 4) as RiskTier;
+  out.riskTier = RISK_TIER_ORDER.includes(riskRaw) ? riskRaw : 0;
+  out.activeSkinId = SKINS.some((x) => x.id === raw.activeSkinId) ? String(raw.activeSkinId) : 'classic';
+  if (isRecord(raw.management)) {
+    const rm = raw.management; const m = out.management;
+    m.successStreak = int(rm.successStreak, 0, 0, 1e9); m.bestSuccessStreak = int(rm.bestSuccessStreak, 0, 0, 1e9);
+    m.totalSuccesses = int(rm.totalSuccesses, 0, 0, 1e12); m.totalFailures = int(rm.totalFailures, 0, 0, 1e12);
+    m.accidents = int(rm.accidents, 0, 0, 1e12); m.blackBoxes = int(rm.blackBoxes, 0, 0, 1e12); m.insuredLosses = int(rm.insuredLosses, 0, 0, 1e12);
+    m.insurancePayoutTotal = num(rm.insurancePayoutTotal, 0, 0, 1e18); m.manualSuccessBonus = num(rm.manualSuccessBonus, 0, 0, 1e18);
+    m.nextEventAtSec = num(rm.nextEventAtSec, 95, 0, 1e12); m.eventsResolved = int(rm.eventsResolved, 0, 0, 1e9); m.highestRiskCleared = int(rm.highestRiskCleared, 0, 0, 4) as RiskTier;
+    if (isRecord(rm.activeEvent) && typeof rm.activeEvent.id === 'string' && MANAGEMENT_EVENT_MAP[rm.activeEvent.id]) {
+      m.activeEvent = { id: rm.activeEvent.id, offeredAtSec: num(rm.activeEvent.offeredAtSec, out.gameTimeSec, 0, 1e12), expiresAtSec: num(rm.activeEvent.expiresAtSec, out.gameTimeSec + 120, 0, 1e12) };
+    }
+    if (Array.isArray(rm.modifiers)) m.modifiers = rm.modifiers.filter(isRecord).filter((x) => typeof x.id === 'string' && typeof x.label === 'string').slice(0, 12).map((x) => ({ id: String(x.id).slice(0, 80), label: String(x.label).slice(0, 40), successBonus: num(x.successBonus, 0, -0.5, 0.5), revenueMult: num(x.revenueMult, 1, 0.1, 5), prepMult: num(x.prepMult, 1, 0.1, 5), costMult: num(x.costMult, 1, 0.1, 5), untilSec: typeof x.untilSec === 'number' ? num(x.untilSec, 0, 0, 1e12) : null, launchesLeft: typeof x.launchesLeft === 'number' ? int(x.launchesLeft, 0, 0, 1e6) : null }));
+    if (Array.isArray(rm.eventHistory)) m.eventHistory = rm.eventHistory.filter(isRecord).slice(-40).map((x) => ({ id: str(x.id, '', 40), optionId: str(x.optionId, '', 40), at: num(x.at, 0, 0, 1e12), result: str(x.result, '', 200) }));
+  }
+  if (isRecord(raw.achievements)) {
+    for (const [id, val] of Object.entries(raw.achievements)) {
+      if (!ACHIEVEMENT_MAP[id] || !isRecord(val)) continue;
+      const unlocked = bool(val.unlocked, false);
+      out.achievements[id] = { unlocked, claimed: unlocked && bool(val.claimed, false), at: val.at === null ? null : num(val.at, 0, 0, 1e12), ...(typeof val.claimedAt === 'number' ? { claimedAt: num(val.claimedAt, 0, 0, 1e12) } : {}) };
+    }
+  }
 
   const rFacilities = isRecord(raw.facilities) ? raw.facilities : {};
   for (const id of FACILITY_IDS) {
@@ -334,6 +392,10 @@ export function normalizeState(raw: unknown, now = Date.now()): GameState | null
   const rPads = isRecord(rPipe.pads) ? rPipe.pads : {};
   for (const pad of ['pad1', 'pad2'] as PadId[]) {
     p.pads[pad] = normalizePad(rPads[pad], p.pads[pad]);
+    const rp = isRecord(rPads[pad]) ? (rPads[pad] as Dict) : {};
+    p.pads[pad].flight = normalizeFlight(rp.flight, pad);
+    p.pads[pad].maintenance = p.pads[pad].flight ? null : normalizeMaintenance(rp.maintenance);
+    if (p.pads[pad].flight || p.pads[pad].maintenance) { p.pads[pad].rocketOnPad = false; p.pads[pad].rocketId = null; p.pads[pad].holdSec = 0; p.pads[pad].launchQueued = false; }
   }
   if (Array.isArray(rPipe.refurbQueue)) {
     p.refurbQueue = rPipe.refurbQueue
@@ -383,6 +445,9 @@ export function normalizeState(raw: unknown, now = Date.now()): GameState | null
       at: num(l.at, 0, 0),
       contractsAdvanced: int(l.contractsAdvanced, 0, 0, 100),
       expeditionTons: num(l.expeditionTons, 0, 0, 1e6),
+      success: bool(l.success, true), outcome: l.success === false ? 'failed' : 'success', failureReason: str(l.failureReason, '', 160), grossRevenue: num(l.grossRevenue, num(l.revenue, 0, 0, 1e15), 0, 1e15),
+      riskTier: int(l.riskTier, 0, 0, 4) as RiskTier, weather: WEATHER_CYCLE.includes(l.weather as ActiveFlight['weather']) ? (l.weather as ActiveFlight['weather']) : 'clear', protocol: PROTOCOL_ORDER.includes(l.protocol as ProtocolId) ? (l.protocol as ProtocolId) : 'standard', reliability: num(l.reliability, 0.8, 0, 1),
+      insurancePayout: num(l.insurancePayout, 0, 0, 1e15), penalty: num(l.penalty, 0, 0, 1e15), depositForfeited: num(l.depositForfeited, 0, 0, 1e15), repLoss: num(l.repLoss, 0, 0, 1e12), blackBoxScience: num(l.blackBoxScience, 0, 0, 1e15), maintenanceSec: num(l.maintenanceSec, 0, 0, 120), manualBonus: num(l.manualBonus, 0, 0, 1e15),
     } satisfies LaunchSummary;
   } else {
     out.lastLaunch = null;
@@ -408,6 +473,7 @@ export function normalizeState(raw: unknown, now = Date.now()): GameState | null
       challengesWon: int(rf.challengesWon, 0, 0, 1e7),
       bestFlightAltitudeKm: num(rf.bestFlightAltitudeKm, 0, 0, 1e9),
       bestLandingGrade: typeof rf.bestLandingGrade === 'string' ? rf.bestLandingGrade.slice(0, 2) : '-',
+      recoveriesTotal: int(rf.recoveriesTotal, 0, 0, 1e9), maxReliabilityEver: num(rf.maxReliabilityEver, 0, 0, 1), challengeGrades: Array.isArray(rf.challengeGrades) ? Array.from(new Set(rf.challengeGrades.filter((x): x is string => typeof x === 'string' && ['S', 'A', 'B', 'C'].includes(x)))).slice(0, 8) : [],
     };
   }
   if (out.lastLaunch) out.lastTickAt = Math.max(out.lastTickAt, 0);

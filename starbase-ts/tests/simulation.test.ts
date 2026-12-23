@@ -9,7 +9,7 @@ import { STATION_MODULE_ORDER } from '../src/config/station';
 import { EXPEDITION_ORDER, EXPEDITIONS } from '../src/config/expeditions';
 import { CONTRACT_TEMPLATES } from '../src/config/contracts';
 import { quoteLaunch } from '../src/core/formulas';
-import { createFreshState } from '../src/core/state';
+import { createFreshState, nextRandom } from '../src/core/state';
 import type { FacilityId } from '../src/core/types';
 
 const NOW = 1735000000000;
@@ -75,11 +75,17 @@ describe('GameSimulation · core loop and manual launch', () => {
     // 保持窗口结束前即使整备就绪也不会自动点火（autoLaunch=false）
     sim.tick(8);
     expect(sim.state.launchesTotal).toBe(0);
+    // V3：用确定性有利随机流验证手动点火，不把 68–74% 的 T1 基础成功率当作必然成功。
+    for (let s = 1; s < 200000; s++) {
+      const probe = { rngState: s };
+      if (nextRandom(probe as never) < 0.2) { sim.state.rngState = s; break; }
+    }
     expect(sim.requestLaunch('pad1').ok).toBe(true);
     expect(slot.launchQueued).toBe(true);
     guard = 0;
-    while (sim.state.launchesTotal === 0 && guard++ < 80) sim.tick(0.25);
-    expect(sim.state.launchesTotal).toBe(1);
+    while (!sim.state.lastLaunch && guard++ < 200) sim.tick(0.25);
+    expect(sim.state.launchesTotal).toBeGreaterThanOrEqual(1);
+    expect(sim.state.lastLaunch?.success).toBe(true);
     expect(sim.state.lastLaunch?.manual).toBe(true);
     expect(sim.state.lastLaunch?.pad).toBe('pad1');
   });
@@ -300,16 +306,18 @@ describe('GameSimulation · station, expeditions, prestige, offline', () => {
     expect(sim.state.lastPrestige?.bonus).toBeCloseTo(1 + 0.12 * sim.state.medals, 5);
   });
 
-  it('settles offline earnings from timestamp with 8h cap, double claim and dismissal', () => {
+  it('settles offline station earnings with V3 4h base cap, double claim and dismissal', () => {
     const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+    sim.state.station.core.built = true;
+    sim.state.station.core.level = 5;
     sim.advance(30);
     expect(sim.applyOfflineRewards(10)).toBeNull();
     const cashBefore = sim.state.cash;
     const report = sim.applyOfflineRewards(9 * 3600);
     expect(report).not.toBeNull();
     expect(report!.capped).toBe(true);
-    expect(report!.creditedSec).toBe(8 * 3600);
-    expect(report!.capHours).toBe(8);
+    expect(report!.creditedSec).toBe(4 * 3600);
+    expect(report!.capHours).toBe(4);
     expect(report!.cash).toBeGreaterThan(0);
     expect(sim.state.cash).toBe(cashBefore + report!.cash);
     expect(sim.state.pendingOfflineReport).toBe(report);

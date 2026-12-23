@@ -16,7 +16,10 @@ import { TECH_MAP, TECHS } from '../config/tech';
 import { CREW, CREW_ORDER } from '../config/crew';
 import { CONTRACT_GRADES, QUALIFICATION_THRESHOLDS, QUALIFICATION_TITLES } from '../config/contracts';
 import { STATION_MODULES, STATION_MODULE_ORDER } from '../config/station';
-import { EXPEDITIONS, EXPEDITION_ORDER } from '../config/expeditions';
+import { EXPEDITIONS, EXPEDITION_ORDER, getSkin, SKINS } from '../config/expeditions';
+import {
+  ACHIEVEMENTS, ACHIEVEMENT_MAP, INSURANCE_PAYOUT_RATE, MAINTENANCE_MAX_SEC, MAINTENANCE_MIN_SEC, MANAGEMENT_EVENTS, MANAGEMENT_EVENT_MAP, PROTOCOLS, PROTOCOL_ORDER, RISK_TIERS, RISK_TIER_ORDER,
+} from '../config/v3';
 import {
   clamp,
   completedExpeditions,
@@ -32,10 +35,15 @@ import {
   qualificationLevelFor,
   quoteLaunch,
   rocketPayloadTons,
+  rocketLaunchCost,
+  rocketLaunchReliability,
   rocketUnlockCost,
   stationBuildCost,
   stationNextUpgradeCost,
   subsystemUpgradeCost,
+  trackBatchUpgradeCost,
+  subsystemBatchUpgradeCost,
+  stationBatchUpgradeCost,
   techCost,
   techStatus,
   trackUpgradeCost,
@@ -43,6 +51,7 @@ import {
   crewUpgradeCost,
   expeditionUnlockReason,
   type DerivedStats,
+  type LaunchQuote,
 } from './formulas';
 import {
   SAVE_VERSION,
@@ -53,6 +62,7 @@ import {
   rollContract,
 } from './state';
 import type {
+  ActiveFlight,
   BannerEvent,
   ContractState,
   CouponResult,
@@ -64,6 +74,9 @@ import type {
   LaunchSummary,
   OfflineReport,
   PadId,
+  ProtocolId,
+  RiskTier,
+  WeatherId,
   PadSlotState,
   RefurbItem,
   RocketId,
@@ -143,7 +156,8 @@ function dateKeyDiffDays(fromKey: string, toKey: string): number {
 }
 
 export function trackMaxLevel(state: GameState, baseMax: number): number {
-  return baseMax + Math.min(20, state.medals * 2);
+  void state;
+  return baseMax;
 }
 
 export class GameSimulation {
@@ -246,7 +260,10 @@ export class GameSimulation {
     this.pumpVab(dt, s);
     this.pumpCryo(dt, s);
     this.pumpPads(dt, s);
+    this.pumpFlights(dt);
     this.pumpRefurb(dt, s);
+    this.updateManagement();
+    this.checkAchievements();
     this.updateQualification();
   }
 
@@ -391,6 +408,7 @@ export class GameSimulation {
     for (const pad of PAD_IDS) {
       if (!this.isPadOperational(pad)) continue;
       const slot = state.pipeline.pads[padKey(pad)];
+      if (slot.flight || slot.maintenance) continue;
       if (slot.cooldown > 0 && !slot.rocketOnPad) {
         slot.cooldown = Math.max(0, slot.cooldown - dt);
         continue;
@@ -535,29 +553,103 @@ export class GameSimulation {
     return { ok: true };
   }
 
-  /** 立即点火（仅在保持窗口完成后执行；供自动循环与测试调用）。 */
+  /** 统一报价入口：UI、结算与 QA 共用同一份可靠性/保险/押金快照。 */
+  launchQuote(rocketId: RocketId = this.state.activeRocket): LaunchQuote {
+    return quoteLaunch(this.state, rocketId, this.stats());
+  }
+
+  /** 资金抢修报价：按待修时长占本次检修的比例递减，测试/正式经济沿用同一成本倍率。 */
+  maintenanceRushCost(pad: PadId = 'pad1'): number {
+    const m = this.state.pipeline.pads[pad].maintenance;
+    if (!m) return 0;
+    const ratio = clamp(m.remainingSec / Math.max(1, m.totalSec), 0, 1);
+    const base = rocketLaunchCost(this.state, m.rocketId ?? this.state.activeRocket, false, this.stats());
+    return Math.max(1, Math.round(base * (0.45 + 0.55 * ratio)));
+  }
+
+  /** 检修支路 A：支付流动资金立即抢修，不改变事故学习、历史声誉或已获得的黑匣子。 */
+  rushRepairPad(pad: PadId = 'pad1'): ActionResult {
+    const slot = this.state.pipeline.pads[pad];
+    if (!slot.maintenance) return { ok: false, reason: '当前没有需要抢修的事故工位' };
+    const cost = this.maintenanceRushCost(pad);
+    if (this.state.cash + 1e-9 < cost) return { ok: false, reason: `流动资金不足，资金抢修需要 ${fmtNum(cost)}` };
+    this.state.cash -= cost;
+    slot.maintenance = null;
+    this.emit('info', `资金抢修完成 · 支付 ${fmtNum(cost)}，${pad === 'pad1' ? '1 号' : '2 号'}工位立即重新开放整备`, '#3CE39A');
+    this.invalidate();
+    return { ok: true, message: `已支付 ${fmtNum(cost)} 完成抢修，工位立即复工` };
+  }
+
+  /** 检修支路 B：激励回调立即清理事故现场，不扣现金；等待自然倒计时仍由 pumpFlights 处理。 */
+  clearMaintenanceWithIncentive(pad: PadId = 'pad1'): ActionResult {
+    const slot = this.state.pipeline.pads[pad];
+    if (!slot.maintenance) return { ok: false, reason: '当前没有需要清理的事故工位' };
+    const sec = Math.ceil(slot.maintenance.remainingSec);
+    slot.maintenance = null;
+    this.emit('info', `激励回调成功 · 事故现场已清理，节省 ${sec}s 等待，工位立即复工`, '#47D1FF');
+    this.invalidate();
+    return { ok: true, message: `激励立即清理完成，节省 ${sec}s 等待` };
+  }
+
+  /** 立即点火：先扣款、采样并进入飞行时序；收入与损失只在终局结算。 */
   firePad(pad: PadId = 'pad1', manual = false): ActionResult {
     const state = this.state;
     if (!this.isPadOperational(pad)) return { ok: false, reason: '工位尚未启用' };
     const slot = state.pipeline.pads[padKey(pad)];
     const rid = slot.rocketId;
     if (!slot.rocketOnPad || !rid) return { ok: false, reason: '发射坪上尚无待发火箭' };
+    if (slot.flight || slot.maintenance) return { ok: false, reason: '工位正在执行发射或事故检修' };
     const def = ROCKETS[rid];
     if (slot.prepProgress < 1 - 1e-9 || slot.fuelLoaded < def.fuelNeeded - 1e-6) {
       return { ok: false, reason: '整备或加注尚未完成' };
     }
     const s = this.stats();
     const quote = quoteLaunch(state, rid, s);
-    // 反软锁：流动资金不足时由航天局应急基金补足本次发射成本，绝不让产线因破产永久停摆。
-    const costPaid = Math.min(state.cash, quote.cost);
-    const netCash = quote.revenue - costPaid;
-    const recovered = this.tryAutoRecover(rid, s);
+    const risk = RISK_TIERS[quote.riskTier as RiskTier] ?? RISK_TIERS[0];
+    const roll = nextRandom(state);
+    const success = roll < quote.reliability;
+    const reasons = [
+      '一级发动机涡轮泵压力异常，推力不足',
+      '跨声速段姿控漂移，触发自主终止',
+      '级间分离火工品未按时序动作',
+      '二级推进剂管路泄漏，轨道注入失败',
+      '航电总线掉电，载荷未能入轨',
+    ];
+    const failureReason = success ? '' : reasons[Math.min(reasons.length - 1, Math.max(0, Math.floor(((roll - quote.reliability) / Math.max(1e-9, 1 - quote.reliability)) * reasons.length)))];
+    // 航天局过桥周转金：现金不足时只补足本次点火缺口，成功入轨后从营收中连本带 5% 手续费归还。
+    const paidNow = Math.min(state.cash, quote.totalUpfront);
+    const emergencyLoan = Math.max(0, quote.totalUpfront - paidNow);
+    state.cash -= paidNow;
+    if (emergencyLoan > 0) this.emit('info', `航天局过桥周转金垫付 ${fmtNum(emergencyLoan)}，入轨后归还`, '#F2B84B');
     if (quote.usedReuse) state.pipeline.refurbStock = Math.max(0, state.pipeline.refurbStock - 1);
-    state.cash += netCash;
-    state.science += quote.science;
-    this.addReputation(quote.rep, false);
-
-    // 重置发射工位
+    const flight: ActiveFlight = {
+      id: `fl-${state.launchesTotal + 1}-${rid}`,
+      pad,
+      rocketId: rid,
+      startedAt: state.gameTimeSec,
+      durationSec: quote.flightSec,
+      elapsedSec: 0,
+      success,
+      failureReason,
+      riskTier: quote.riskTier as RiskTier,
+      protocol: state.protocol,
+      weather: quote.weatherId as WeatherId,
+      reliability: quote.reliability,
+      manual,
+      insured: quote.insured,
+      insurancePremium: quote.insurancePremium,
+      launchCost: quote.cost,
+      deposit: quote.deposit,
+      penaltyRate: risk.penaltyRate,
+      grossRevenue: Math.round(quote.revenue * (manual ? 1 + risk.manualBonus : 1)),
+      science: quote.science,
+      rep: quote.rep,
+      reused: quote.usedReuse,
+      reuseDiscount: quote.usedReuse ? s.reuseDiscount : 0,
+      repLossOnFailure: quote.repLossOnFailure,
+      blackBoxScience: quote.blackBoxScience,
+      emergencyLoan,
+    };
     slot.rocketOnPad = false;
     slot.rocketId = null;
     slot.fuelLoaded = 0;
@@ -565,44 +657,286 @@ export class GameSimulation {
     slot.buildParts = 0;
     slot.holdSec = 0;
     slot.launchQueued = false;
-    slot.cooldown = s.padCooldown[pad];
-
+    slot.cooldown = 0;
+    slot.flight = flight;
     state.launchesTotal += 1;
     state.launchesByRocket[rid] = (state.launchesByRocket[rid] ?? 0) + 1;
     state.rockets[rid].launches += 1;
-
-    const summary: LaunchSummary = {
-      rocketId: rid,
-      revenue: quote.revenue,
-      cost: costPaid,
-      netCash,
-      science: quote.science,
-      rep: quote.rep,
-      reused: quote.usedReuse,
-      reuseDiscount: quote.usedReuse ? s.reuseDiscount : 0,
-      recovered,
-      manual,
-      pad,
-      at: state.gameTimeSec,
-      contractsAdvanced: 0,
-      expeditionTons: 0,
-    };
-    summary.contractsAdvanced = this.advanceContracts(rid, s);
-    summary.expeditionTons = this.advanceExpeditions(rid, s);
-    state.lastLaunch = summary;
-
     const seq = ++this.launchSeq;
     this.fx.launch = { pad, rocketId: rid, seq, at: state.gameTimeSec, manual };
     this.fx.launchSeq = seq;
     this.fx.launchCount += 1;
-    this.emit(
-      'launch',
-      `${manual ? '手动点火' : '自动发射'} · ${def.name} 升空｜净收益 +${fmtNum(netCash)} 资金 · +${quote.science} 科研${recovered ? ' · 一级回收成功' : ''}`,
-      '#3CE39A',
-    );
+    this.emit('launch', `${manual ? '手动点火' : '自动发射'} · ${def.name} 升空｜遥测在轨 · 预估可靠度 ${(quote.reliability * 100).toFixed(1)}%`, '#F2B84B');
+    this.invalidate();
+    return { ok: true, message: '已点火，飞行遥测中' };
+  }
+
+  private pumpFlights(dt: number): void {
+    const state = this.state;
+    for (const pad of PAD_IDS) {
+      const slot = state.pipeline.pads[padKey(pad)];
+      if (slot.flight) {
+        slot.flight.elapsedSec += dt;
+        if (slot.flight.elapsedSec >= slot.flight.durationSec - 1e-9) this.settleFlight(pad, slot.flight);
+        continue;
+      }
+      if (slot.maintenance) {
+        slot.maintenance.remainingSec = Math.max(0, slot.maintenance.remainingSec - dt);
+        if (slot.maintenance.remainingSec <= 1e-9) {
+          this.emit('info', `${pad === 'pad1' ? '1 号' : '2 号'}工位事故检修完成，重新开放整备`, '#3CE39A');
+          slot.maintenance = null;
+          slot.cooldown = 0;
+        }
+      }
+    }
+  }
+
+  private settleFlight(pad: PadId, flight: ActiveFlight): void {
+    const state = this.state;
+    const slot = state.pipeline.pads[padKey(pad)];
+    const s = this.stats();
+    const def = ROCKETS[flight.rocketId];
+    const mgmt = state.management;
+    slot.flight = null;
+    slot.cooldown = s.padCooldown[pad];
+    state.flags.maxReliabilityEver = Math.max(state.flags.maxReliabilityEver ?? 0, flight.reliability);
+    let recovered = false;
+    let contractsAdvanced = 0;
+    let expeditionTons = 0;
+    let summary: LaunchSummary;
+    if (flight.success) {
+      const revenue = flight.grossRevenue;
+      const loanRepay = flight.emergencyLoan ? Math.round(flight.emergencyLoan * 1.05) : 0;
+      state.cash += revenue + flight.deposit - loanRepay;
+      state.science += flight.science;
+      this.addReputation(flight.rep, false);
+      mgmt.successStreak += 1;
+      mgmt.bestSuccessStreak = Math.max(mgmt.bestSuccessStreak, mgmt.successStreak);
+      mgmt.totalSuccesses += 1;
+      state.launchesSucceeded += 1;
+      const manualBonus = revenue - Math.round(revenue / (flight.manual ? 1 + (RISK_TIERS[flight.riskTier]?.manualBonus ?? 0) : 1));
+      mgmt.manualSuccessBonus += flight.manual ? manualBonus : 0;
+      recovered = this.tryAutoRecover(flight.rocketId, s);
+      contractsAdvanced = this.advanceContracts(flight.rocketId, s);
+      expeditionTons = this.advanceExpeditions(flight.rocketId, s);
+      const netCash = revenue - flight.launchCost - flight.insurancePremium - loanRepay;
+      summary = {
+        rocketId: flight.rocketId, revenue, cost: flight.launchCost, netCash, science: flight.science, rep: flight.rep,
+        reused: flight.reused, reuseDiscount: flight.reuseDiscount, recovered, manual: flight.manual, pad, at: state.gameTimeSec,
+        contractsAdvanced, expeditionTons, success: true, outcome: 'success', failureReason: '', grossRevenue: revenue,
+        riskTier: flight.riskTier, weather: flight.weather, protocol: flight.protocol, reliability: flight.reliability,
+        insurancePayout: 0, penalty: 0, depositForfeited: 0, repLoss: 0, blackBoxScience: 0, maintenanceSec: 0, manualBonus, emergencyLoan: flight.emergencyLoan ?? 0,
+      };
+      this.emit('flight', `入轨成功 · ${def.name} 载荷分离｜营收 +${fmtNum(revenue)} · 净收益 ${netCash >= 0 ? '+' : ''}${fmtNum(netCash)}${recovered ? ' · 一级回收成功' : ''}`, '#3CE39A');
+    } else {
+      const payout = flight.insured ? Math.round(flight.launchCost * INSURANCE_PAYOUT_RATE) : 0;
+      const penalty = flight.insured ? 0 : Math.min(Math.max(0, state.cash), Math.round(flight.launchCost * flight.penaltyRate));
+      state.cash += payout - penalty;
+      const repLoss = Math.min(state.reputation, flight.repLossOnFailure);
+      state.reputation -= repLoss;
+      const blackBox = Math.max(1, Math.round(flight.blackBoxScience));
+      state.science += blackBox;
+      mgmt.successStreak = 0;
+      mgmt.totalFailures += 1;
+      mgmt.accidents += 1;
+      mgmt.blackBoxes += 1;
+      if (flight.insured) { mgmt.insuredLosses += 1; mgmt.insurancePayoutTotal += payout; }
+      state.launchesFailed += 1;
+      const maintenanceSec = Math.round(Math.min(MAINTENANCE_MAX_SEC, Math.max(MAINTENANCE_MIN_SEC, MAINTENANCE_MIN_SEC + def.tier * 2.2 + flight.riskTier * 4)));
+      slot.maintenance = { totalSec: maintenanceSec, remainingSec: maintenanceSec, reason: flight.failureReason, rocketId: flight.rocketId, startedAt: state.gameTimeSec };
+      const netCash = -flight.launchCost - flight.insurancePremium - penalty + payout;
+      summary = {
+        rocketId: flight.rocketId, revenue: 0, cost: flight.launchCost, netCash, science: blackBox, rep: -repLoss,
+        reused: flight.reused, reuseDiscount: flight.reuseDiscount, recovered: false, manual: flight.manual, pad, at: state.gameTimeSec,
+        contractsAdvanced: 0, expeditionTons: 0, success: false, outcome: 'failed', failureReason: flight.failureReason,
+        grossRevenue: 0, riskTier: flight.riskTier, weather: flight.weather, protocol: flight.protocol, reliability: flight.reliability,
+        insurancePayout: payout, penalty, depositForfeited: flight.deposit, repLoss, blackBoxScience: blackBox, maintenanceSec, manualBonus: 0, emergencyLoan: flight.emergencyLoan ?? 0,
+      };
+      this.emit('accident', `发射失利 · ${def.name}｜${flight.failureReason} · 黑匣子回收 +${blackBox} 科研${payout > 0 ? ` · 保险赔付 +${fmtNum(payout)}` : ''}${flight.deposit > 0 ? ' · 风险押金已扣' : ''}`, '#FF8B5C');
+    }
+    state.lastLaunch = summary;
+    this.consumeLaunchModifiers();
+    this.checkAchievements();
     this.updateQualification();
     this.invalidate();
-    return { ok: true, summary, recovered };
+  }
+
+  // =========================================================================
+  // V3 经营管理：抉择事件、规程、风险、保险、成就
+  // =========================================================================
+
+  private updateManagement(): void {
+    const state = this.state;
+    const m = state.management;
+    m.modifiers = m.modifiers.filter((x) => (x.untilSec === null || x.untilSec > state.gameTimeSec) && (x.launchesLeft === null || x.launchesLeft > 0));
+    if (m.activeEvent) {
+      if (state.gameTimeSec >= m.activeEvent.expiresAtSec) {
+        const def = MANAGEMENT_EVENT_MAP[m.activeEvent.id];
+        m.activeEvent = null;
+        m.nextEventAtSec = state.gameTimeSec + 70;
+        this.emit('info', `经营事件「${def?.title ?? ''}」窗口已关闭，团队按常规流程执行`, '#7A9AB8');
+      }
+      return;
+    }
+    if (!state.tutorialDone || state.gameTimeSec < m.nextEventAtSec) return;
+    const stage = FACILITY_ORDER.filter((id) => state.facilities[id].built).length - 1;
+    const pool = MANAGEMENT_EVENTS.filter((e) => e.minStage <= stage && !m.eventHistory.some((h) => h.id === e.id && state.gameTimeSec - h.at < 900));
+    if (pool.length === 0) return;
+    const pick = pool[Math.floor(nextRandom(state) * pool.length) % pool.length];
+    m.activeEvent = { id: pick.id, offeredAtSec: state.gameTimeSec, expiresAtSec: state.gameTimeSec + 150 };
+    this.emit('event', `经营抉择 · ${pick.title}｜${pick.source} 发来协办方案，150 秒内决定`, pick.color);
+  }
+
+  private consumeLaunchModifiers(): void {
+    const m = this.state.management;
+    for (const mod of m.modifiers) {
+      if (mod.launchesLeft !== null) mod.launchesLeft -= 1;
+    }
+    m.modifiers = m.modifiers.filter((x) => (x.untilSec === null || x.untilSec > this.state.gameTimeSec) && (x.launchesLeft === null || x.launchesLeft > 0));
+  }
+
+  resolveManagementEvent(optionId: string): ActionResult {
+    const state = this.state;
+    const m = state.management;
+    const offer = m.activeEvent;
+    if (!offer) return { ok: false, reason: '当前没有待决经营事件' };
+    const def = MANAGEMENT_EVENT_MAP[offer.id];
+    const opt = def?.options.find((o) => o.id === optionId);
+    if (!opt) return { ok: false, reason: '该选项不存在或已失效' };
+    if (state.gameTimeSec >= offer.expiresAtSec) return { ok: false, reason: '该经营事件已超时' };
+    if (opt.cashPct) state.cash = Math.max(0, state.cash + state.cash * opt.cashPct);
+    if (opt.cashFlat) state.cash = Math.max(0, state.cash + opt.cashFlat);
+    if (opt.science) state.science = Math.max(0, state.science + opt.science);
+    if (opt.rep) {
+      if (opt.rep > 0) this.addReputation(opt.rep, false);
+      else state.reputation = Math.max(0, state.reputation + opt.rep);
+    }
+    const affectsLaunch = opt.successBonus !== undefined || opt.revenueMult !== undefined || opt.prepMult !== undefined || opt.costMult !== undefined;
+    if (affectsLaunch) {
+      m.modifiers.push({
+        id: `${def.id}:${opt.id}:${state.gameTimeSec}`,
+        label: def.title,
+        successBonus: opt.successBonus ?? 0,
+        revenueMult: opt.revenueMult ?? 1,
+        prepMult: opt.prepMult ?? 1,
+        costMult: opt.costMult ?? 1,
+        untilSec: opt.durationSec ? state.gameTimeSec + opt.durationSec : null,
+        launchesLeft: opt.launches ?? null,
+      });
+    }
+    m.eventHistory.push({ id: def.id, optionId: opt.id, at: state.gameTimeSec, result: opt.result });
+    if (m.eventHistory.length > 40) m.eventHistory.shift();
+    m.activeEvent = null;
+    m.eventsResolved += 1;
+    m.nextEventAtSec = state.gameTimeSec + 135;
+    this.emit('event', `${def.title} · ${opt.label}｜${opt.result}`, def.color);
+    this.invalidate();
+    return { ok: true, message: opt.result };
+  }
+
+  skipManagementEvent(): ActionResult {
+    const state = this.state;
+    const m = state.management;
+    if (!m.activeEvent) return { ok: false, reason: '当前没有待决经营事件' };
+    const def = MANAGEMENT_EVENT_MAP[m.activeEvent.id];
+    m.activeEvent = null;
+    m.nextEventAtSec = state.gameTimeSec + 80;
+    this.emit('info', `暂缓处理「${def?.title ?? '经营事件'}」，按常规流程继续`, '#7A9AB8');
+    return { ok: true };
+  }
+
+  setProtocol(id: ProtocolId): ActionResult {
+    if (!PROTOCOL_ORDER.includes(id)) return { ok: false, reason: '未知的发射规程' };
+    this.state.protocol = id;
+    this.invalidate();
+    return { ok: true, message: `发射规程切换为「${PROTOCOLS[id].name}」` };
+  }
+
+  setRiskTier(tier: RiskTier): ActionResult {
+    if (!RISK_TIER_ORDER.includes(tier)) return { ok: false, reason: '未知的风险档位' };
+    this.state.riskTier = tier;
+    this.invalidate();
+    return { ok: true, message: `客户任务档位切换为「${RISK_TIERS[tier].name}」` };
+  }
+
+  setInsuranceEnabled(enabled: boolean): ActionResult {
+    this.state.insuranceEnabled = !!enabled;
+    this.invalidate();
+    return { ok: true, message: `发射保险已${enabled ? '投保' : '退保'}` };
+  }
+
+  selectSkin(id: string): ActionResult {
+    const skin = SKINS.find((x) => x.id === id);
+    if (!skin) return { ok: false, reason: '未知涂装' };
+    if (this.state.era < skin.minEra) return { ok: false, reason: `需达到第 ${skin.minEra} 纪元解锁「${skin.name}」` };
+    this.state.activeSkinId = id;
+    return { ok: true, message: `星港涂装切换为「${skin.name}」` };
+  }
+
+  /** 依据真实累计指标解锁 24 项成就；领取后才计入全局 +0.25%/项 永久加成。 */
+  checkAchievements(): void {
+    const state = this.state;
+    const m = state.management;
+    const s = this.stats();
+    const stageCount = FACILITY_ORDER.filter((id) => state.facilities[id].built).length;
+    const anyReliability = (threshold: number): boolean => stageCount >= 4 && ROCKET_ORDER.some((id) => id !== 'T1' && state.rockets[id]?.unlocked && rocketLaunchReliability(state, id, s, { ignoreRisk: true }) >= threshold);
+    const grades = new Set(state.flags.challengeGrades ?? []);
+    const cond: Record<string, boolean> = {
+      first_success: state.launchesSucceeded >= 1,
+      first_failure: state.launchesFailed >= 1,
+      streak_5: m.bestSuccessStreak >= 5,
+      streak_15: m.bestSuccessStreak >= 15,
+      streak_30: m.bestSuccessStreak >= 30,
+      accidents_5: m.totalFailures >= 5,
+      accidents_20: m.totalFailures >= 20,
+      reliability_90: anyReliability(0.9) && state.tech.length >= 5,
+      phoenix_95: m.totalFailures >= 1 && anyReliability(0.95) && state.tech.length >= 8,
+      reliability_96: anyReliability(0.96) && state.tech.length >= 10 && (state.flags.maxSubsystemLevel ?? 0) >= 8,
+      risk_1: m.highestRiskCleared >= 1,
+      risk_2: m.highestRiskCleared >= 2,
+      risk_3: m.highestRiskCleared >= 3,
+      risk_4: m.highestRiskCleared >= 4,
+      challenge_first: grades.has('S') || grades.has('A'),
+      challenge_all: grades.size >= 4,
+      recoveries_10: (state.flags.recoveriesTotal ?? 0) >= 10,
+      blackbox_20: state.launchesSucceeded >= 20,
+      insured_10: m.insuredLosses >= 10,
+      stage4: state.facilities.cryo.built,
+      t8: state.rockets.T8.unlocked,
+      station_6: STATION_MODULE_ORDER.every((id) => state.station[id].built),
+      europa: state.expeditions.europa_station.completed,
+      tech_20: state.tech.length >= 20,
+    };
+    for (const def of ACHIEVEMENTS) {
+      if (!cond[def.id]) continue;
+      const cur = state.achievements[def.id];
+      if (cur?.unlocked) continue;
+      state.achievements[def.id] = { unlocked: true, claimed: false, at: state.gameTimeSec };
+      this.emit('achievement', `成就解锁 · ${def.title}｜${def.desc}，可前往任务页领取奖励`, def.color);
+    }
+  }
+
+  claimAchievement(id: string): ActionResult {
+    const state = this.state;
+    const def = ACHIEVEMENT_MAP[id];
+    const cur = state.achievements[id];
+    if (!def) return { ok: false, reason: '未知成就' };
+    if (!cur?.unlocked) return { ok: false, reason: '尚未达成该成就' };
+    if (cur.claimed) return { ok: false, reason: '该成就奖励已领取' };
+    const s = this.stats();
+    const rewards: RewardBundle = {
+      cash: Math.round(def.reward.cash * s.incomeMult * s.medalBonus),
+      science: Math.round(def.reward.science * s.incomeMult * s.medalBonus),
+      rep: Math.round(def.reward.rep * s.incomeMult * s.medalBonus),
+    };
+    cur.claimed = true;
+    cur.claimedAt = state.gameTimeSec;
+    state.cash += rewards.cash;
+    state.science += rewards.science;
+    this.addReputation(rewards.rep, false);
+    this.emit('achievement', `成就奖励 · ${def.title}｜+${fmtNum(rewards.cash)} 资金 · +${fmtNum(rewards.science)} 科研 · 永久全局产出 +0.25%`, def.color);
+    this.invalidate();
+    return { ok: true, rewards, message: def.title };
   }
 
   private tryAutoRecover(rid: RocketId, s: DerivedStats): boolean {
@@ -621,6 +955,7 @@ export class GameSimulation {
       source: 'auto',
     };
     state.pipeline.refurbQueue.push(item);
+    state.flags.recoveriesTotal = (state.flags.recoveriesTotal ?? 0) + 1;
     this.fx.recoverySeq += 1;
     this.emit('recovery_queued', `${def.name} 一级助推器垂直回收成功，进入翻新队列`, '#3CE39A');
     return true;
@@ -828,6 +1163,57 @@ export class GameSimulation {
     }
     this.invalidate();
     return { ok: true, message: `${track.name} → Lv.${prev + 1}` };
+  }
+
+  facilityTrackBatchStatus(id: FacilityId, trackIdx: number, count: number | 'max'): { total: number; levels: number; affordable: boolean } {
+    const st = this.state;
+    if (!st.facilities[id].built || !FACILITIES[id].tracks[trackIdx]) return { total: 0, levels: 0, affordable: false };
+    const r = trackBatchUpgradeCost(st, id, trackIdx, count, this.economy);
+    return { ...r, affordable: r.levels > 0 && st.cash >= r.total };
+  }
+
+  /** 1 / 5 / 10 / MAX 批量升级：一次校验总价、一次扣款、一次结算多个等级。 */
+  upgradeFacilityTrackBatch(id: FacilityId, trackIdx: number, count: number | 'max'): ActionResult {
+    const st = this.state;
+    const def = FACILITIES[id];
+    const track = def.tracks[trackIdx];
+    if (!track || !st.facilities[id].built) return { ok: false, reason: '设施尚未建成' };
+    const { total, levels } = trackBatchUpgradeCost(st, id, trackIdx, count, this.economy);
+    if (levels <= 0) return { ok: false, reason: '已达最高等级' };
+    if (st.cash < total) return { ok: false, reason: `资金不足（批量升级需 ${fmtNum(total)}）` };
+    const prev = st.facilities[id].tracks[track.id] ?? 0;
+    st.cash -= total;
+    st.facilities[id].tracks[track.id] = prev + levels;
+    this.fx.upgradeAt = st.gameTimeSec;
+    const nextMile = (Math.floor(prev / 10) + 1) * 10;
+    const reached = prev < nextMile && prev + levels >= nextMile;
+    this.emit('upgrade', `${def.shortName} · ${track.name} Lv.${prev} → Lv.${prev + levels}${reached ? ' · 里程碑达成，产出 ×1.7' : ''}`, '#47D1FF');
+    st.flags.maxFacilityLevel = Math.max(st.flags.maxFacilityLevel ?? 0, prev + levels);
+    this.invalidate();
+    return { ok: true, message: `升级 ${levels} 级，支出 ${fmtNum(total)}` };
+  }
+
+  subsystemBatchUpgradeStatus(id: RocketId, subIdx: number, count: number | 'max'): { total: number; levels: number; affordable: boolean } {
+    const st = this.state;
+    const r = subsystemBatchUpgradeCost(st, id, subIdx, count, this.economy);
+    return { ...r, affordable: st.rockets[id].unlocked && r.levels > 0 && st.cash >= r.total };
+  }
+
+  upgradeRocketSubsystemBatch(id: RocketId, subIdx: number, count: number | 'max'): ActionResult {
+    const st = this.state;
+    const sub = ROCKETS[id].subsystems[subIdx];
+    if (!sub || !st.rockets[id].unlocked) return { ok: false, reason: '尚未解锁该火箭' };
+    const { total, levels } = subsystemBatchUpgradeCost(st, id, subIdx, count, this.economy);
+    if (levels <= 0) return { ok: false, reason: '已达最高等级' };
+    if (st.cash < total) return { ok: false, reason: `资金不足（批量升级需 ${fmtNum(total)}）` };
+    const prev = st.rockets[id].subsystems[sub.id];
+    st.cash -= total;
+    st.rockets[id].subsystems[sub.id] = prev + levels;
+    this.fx.upgradeAt = st.gameTimeSec;
+    this.emit('upgrade', `${ROCKETS[id].name} · ${sub.name} Lv.${prev} → Lv.${prev + levels}`, '#47D1FF');
+    st.flags.maxSubsystemLevel = Math.max(st.flags.maxSubsystemLevel ?? 0, prev + levels);
+    this.invalidate();
+    return { ok: true, message: `升级 ${levels} 级，支出 ${fmtNum(total)}` };
   }
 
   // =========================================================================
@@ -1076,6 +1462,28 @@ export class GameSimulation {
     return { ok: true };
   }
 
+  stationBatchUpgradeStatus(id: StationModuleId, count: number | 'max'): { cash: number; science: number; levels: number; affordable: boolean } {
+    const st = this.state;
+    const r = stationBatchUpgradeCost(st, id, count, this.economy);
+    return { ...r, affordable: r.levels > 0 && st.cash >= r.cash && st.science >= r.science };
+  }
+
+  upgradeStationModuleBatch(id: StationModuleId, count: number | 'max'): ActionResult {
+    const st = this.state;
+    const def = STATION_MODULES[id];
+    const { cash, science, levels } = stationBatchUpgradeCost(st, id, count, this.economy);
+    if (!st.station[id].built) return { ok: false, reason: '尚未建造该舱段' };
+    if (levels <= 0) return { ok: false, reason: '已达最高等级' };
+    if (st.cash < cash || st.science < science) return { ok: false, reason: '资源不足（批量升级需同时满足资金与科研）' };
+    const prev = st.station[id].level;
+    st.cash -= cash; st.science -= science; st.station[id].level += levels;
+    this.fx.upgradeAt = st.gameTimeSec;
+    this.emit('upgrade', `空间站 · ${def.name} Lv.${prev} → Lv.${prev + levels}${prev < 60 && prev + levels >= 60 ? ' · 全面强化完成' : ''}`, '#47D1FF');
+    st.flags.maxStationLevel = Math.max(st.flags.maxStationLevel ?? 0, prev + levels);
+    this.invalidate();
+    return { ok: true, message: `舱段升级 ${levels} 级` };
+  }
+
   expeditionInfo(id: ExpeditionId) {
     return expeditionStatus(this.state, id);
   }
@@ -1103,6 +1511,11 @@ export class GameSimulation {
     }
     fresh.tutorialDone = true;
     fresh.tutorialStep = 3;
+    // 跨入新纪元时自动应用该纪元解锁的新涂装；玩家可随时在轨道站切换已解锁主题。
+    fresh.activeSkinId = getSkin(fresh.era).id;
+    fresh.achievements = JSON.parse(JSON.stringify(old.achievements));
+    fresh.management.highestRiskCleared = old.management.highestRiskCleared;
+    fresh.management.bestSuccessStreak = 0;
     fresh.flags = {
       ...fresh.flags,
       bestFlightAltitudeKm: old.flags.bestFlightAltitudeKm,
@@ -1140,14 +1553,21 @@ export class GameSimulation {
   applyOfflineRewards(elapsedSec: number): OfflineReport | null {
     if (!(elapsedSec > 0)) return null;
     const state = this.state;
+    // 离线期间正在飞行的任务继续按真实时序推进，抵达终局后结算成败；不会凭空生成发射收入。
+    for (const pad of PAD_IDS) {
+      const fl = state.pipeline.pads[padKey(pad)].flight;
+      if (!fl) continue;
+      const add = Math.min(elapsedSec, Math.max(0, fl.durationSec - fl.elapsedSec));
+      fl.elapsedSec += add;
+      if (fl.elapsedSec >= fl.durationSec - 1e-9) this.settleFlight(pad, fl);
+    }
     const s = this.stats();
     const capHours = s.offlineCapHours;
     const creditedSec = Math.min(elapsedSec, capHours * 3600);
     if (creditedSec < 15) return null;
-    const est = estimateLaunchOutputsPerMin(state, s, state.activeRocket);
-    const cashPerMin = s.stationCashPerMin + est.cash;
-    const sciencePerMin = s.stationSciencePerMin + est.science;
-    const repPerMin = s.stationRepPerMin + est.rep;
+    const cashPerMin = s.stationCashPerMin;
+    const sciencePerMin = s.stationSciencePerMin;
+    const repPerMin = s.stationRepPerMin;
     const cash = Math.floor((cashPerMin / 60) * creditedSec * s.offlineEfficiency);
     const science = Math.floor((sciencePerMin / 60) * creditedSec * s.offlineEfficiency);
     const rep = Math.floor((repPerMin / 60) * creditedSec * s.offlineEfficiency);
@@ -1276,7 +1696,7 @@ export class GameSimulation {
   // Challenge results
   // =========================================================================
 
-  applyFlightResult(p: { altitudeKm: number; science: number; cash: number; rep: number }): ActionResult {
+  applyFlightResult(p: { altitudeKm: number; science: number; cash: number; rep: number; grade?: 'S' | 'A' | 'B' | 'C' }): ActionResult {
     const state = this.state;
     const s = this.stats();
     const mult = (1 + crewBonus(state, 'challengeReward')) * s.incomeMult * s.medalBonus;
@@ -1290,7 +1710,16 @@ export class GameSimulation {
     this.addReputation(rewards.rep, false);
     state.flags.challengesWon += 1;
     state.flags.bestFlightAltitudeKm = Math.max(state.flags.bestFlightAltitudeKm, p.altitudeKm);
-    this.emit('challenge', `试飞结算：${p.altitudeKm.toFixed(1)} km 高度 · +${fmtNum(rewards.cash)} 资金 · +${fmtNum(rewards.science)} 科研`, '#47D1FF');
+    if (p.grade) {
+      const grades = new Set(state.flags.challengeGrades ?? []);
+      grades.add(p.grade);
+      state.flags.challengeGrades = Array.from(grades);
+      if (p.grade === 'S' || p.grade === 'A') {
+        state.management.challengeClears.push(['S', 'A', 'B', 'C'].indexOf(p.grade));
+      }
+    }
+    this.checkAchievements();
+    this.emit('challenge', `试飞结算：${p.altitudeKm.toFixed(1)} km 高度${p.grade ? ` · ${p.grade} 级` : ''} · +${fmtNum(rewards.cash)} 资金 · +${fmtNum(rewards.science)} 科研`, '#47D1FF');
     this.updateQualification();
     this.invalidate();
     return { ok: true, rewards };
@@ -1313,7 +1742,13 @@ export class GameSimulation {
     this.addReputation(rewards.rep, false);
     state.pipeline.refurbStock += 1;
     state.flags.manualRecoveries += 1;
+    state.flags.recoveriesTotal = (state.flags.recoveriesTotal ?? 0) + 1;
     state.flags.challengesWon += 1;
+    const gradeSet = new Set(state.flags.challengeGrades ?? []);
+    gradeSet.add(p.grade);
+    state.flags.challengeGrades = Array.from(gradeSet);
+    if (p.grade === 'S' || p.grade === 'A') state.management.challengeClears.push(['S', 'A', 'B', 'C'].indexOf(p.grade));
+    this.checkAchievements();
     const order = ['S', 'A', 'B', 'C', 'A', '-'];
     const cur = state.flags.bestLandingGrade;
     const curRank = ['S', 'A', 'B', 'C'].indexOf(cur);

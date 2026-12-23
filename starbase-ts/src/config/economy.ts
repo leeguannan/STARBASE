@@ -15,17 +15,18 @@ export const TESTING_ECONOMY: TestingEconomyConfig = {
 };
 
 export function getIncomeMultiplier(cfg: TestingEconomyConfig = TESTING_ECONOMY): number {
-  return cfg.enabled ? cfg.incomeMultiplier : 1;
+  return cfg.incomeMultiplier;
 }
 
 export function getCostMultiplier(cfg: TestingEconomyConfig = TESTING_ECONOMY): number {
-  return cfg.enabled ? cfg.costMultiplier : 1;
+  return cfg.costMultiplier;
 }
 
 /** 用于长线平衡模拟的正式经济参数（与默认开关解耦）。 */
 export const NORMAL_ECONOMY: TestingEconomyConfig = {
   enabled: false,
-  incomeMultiplier: 1,
+  // 正式经济收入校准为基准的 84%：每日 4 次×4 分钟主动操作 + 四次离线结算，完整主线约 21 天。
+  incomeMultiplier: 0.84,
   costMultiplier: 1,
 };
 
@@ -37,8 +38,8 @@ export function testingEconomyBadge(cfg: TestingEconomyConfig = TESTING_ECONOMY)
 export const ECONOMY_NOTES = {
   startingCash: 1600,
   offlineEfficiency: 0.55,
-  baseOfflineCapHours: 8,
-  maxOfflineCapHours: 24,
+  baseOfflineCapHours: 4,
+  maxOfflineCapHours: 16,
   manualBoost: 0.18,
   manualBoostEnergyCost: 0,
   boostDurationSec: 120,
@@ -99,7 +100,7 @@ export const INDUSTRY = {
   rocketAvionicsSciencePerLv: 0.015,
   rocketAvionicsRecoveryPerLv: 0.01,
   stationLevelOutputPerLv: 0.12,
-  maxOfflineHours: 24,
+  maxOfflineHours: 16,
 } as const;
 
 export interface RewardBundle {

@@ -70,7 +70,9 @@ export type TechEffectKey =
   | 'marsPayload'
   | 'prestigeGain'
   | 'fuelTankCap'
-  | 'stationCoreIncome';
+  | 'stationCoreIncome'
+  | 'reliability'
+  | 'insuranceDiscount';
 
 export type CrewEffectKey =
   | 'allRevenue'
@@ -85,7 +87,8 @@ export type CrewEffectKey =
   | 'transportRate'
   | 'challengeReward'
   | 'contractProgress'
-  | 'prepRate';
+  | 'prepRate'
+  | 'reliability';
 
 export type CrewSlot =
   | 'factory'
@@ -334,6 +337,131 @@ export interface PadSlotState {
   cooldown: number;
   holdSec: number;
   launchQueued: boolean;
+  /** V3：正在执行的不可中断三段式飞行。 */
+  flight: ActiveFlight | null;
+  /** V3：失败后的事故检修倒计时。 */
+  maintenance: MaintenanceState | null;
+}
+
+export type WeatherId = 'clear' | 'jet' | 'storm' | 'alignment';
+export type ProtocolId = 'fast' | 'standard' | 'strict';
+export type RiskTier = 0 | 1 | 2 | 3 | 4;
+export type BatchCount = 1 | 5 | 10 | 'max';
+
+export interface WeatherDef {
+  id: WeatherId;
+  name: string;
+  en: string;
+  desc: string;
+  color: string;
+  icon: string;
+  successMod: number;
+  prepMod: number;
+  revenueMult: number;
+  deepRevenueMult: number;
+  payloadMult: number;
+}
+
+export interface ProtocolDef {
+  id: ProtocolId;
+  name: string;
+  desc: string;
+  prepMod: number;
+  reliabilityMod: number;
+}
+
+export interface RiskTierDef {
+  tier: RiskTier;
+  name: string;
+  codename: string;
+  desc: string;
+  revenueMult: number;
+  successMod: number;
+  depositRate: number;
+  penaltyRate: number;
+  repLoss: number;
+  manualBonus: number;
+  color: string;
+}
+
+export interface ActiveFlight {
+  id: string;
+  pad: PadId;
+  rocketId: RocketId;
+  startedAt: number;
+  durationSec: number;
+  elapsedSec: number;
+  success: boolean;
+  failureReason: string;
+  riskTier: RiskTier;
+  protocol: ProtocolId;
+  weather: WeatherId;
+  reliability: number;
+  manual: boolean;
+  insured: boolean;
+  insurancePremium: number;
+  launchCost: number;
+  deposit: number;
+  penaltyRate: number;
+  grossRevenue: number;
+  science: number;
+  rep: number;
+  reused: boolean;
+  reuseDiscount: number;
+  repLossOnFailure: number;
+  blackBoxScience: number;
+  emergencyLoan?: number;
+}
+
+export interface MaintenanceState {
+  totalSec: number;
+  remainingSec: number;
+  reason: string;
+  rocketId: RocketId | null;
+  startedAt: number;
+}
+
+export interface EventModifier {
+  id: string;
+  label: string;
+  successBonus: number;
+  revenueMult: number;
+  prepMult: number;
+  costMult: number;
+  untilSec: number | null;
+  launchesLeft: number | null;
+}
+
+export interface ManagementEventState {
+  id: string;
+  offeredAtSec: number;
+  expiresAtSec: number;
+}
+
+export interface AchievementState {
+  unlocked: boolean;
+  claimed: boolean;
+  at: number | null;
+  claimedAt?: number;
+}
+
+export interface ManagementState {
+  successStreak: number;
+  bestSuccessStreak: number;
+  totalSuccesses: number;
+  totalFailures: number;
+  accidents: number;
+  blackBoxes: number;
+  insuredLosses: number;
+  insurancePayoutTotal: number;
+  manualSuccessBonus: number;
+  activeEvent: ManagementEventState | null;
+  nextEventAtSec: number;
+  eventHistory: Array<{ id: string; optionId: string; at: number; result: string }>;
+  modifiers: EventModifier[];
+  challengeClears: number[];
+  highestRiskCleared: RiskTier;
+  eventsResolved: number;
 }
 
 export interface RefurbItem {
@@ -359,6 +487,23 @@ export interface LaunchSummary {
   at: number;
   contractsAdvanced: number;
   expeditionTons: number;
+  /** V3 终局结算字段。 */
+  success: boolean;
+  outcome: 'success' | 'failed';
+  failureReason: string;
+  grossRevenue: number;
+  riskTier: RiskTier;
+  weather: WeatherId;
+  protocol: ProtocolId;
+  reliability: number;
+  insurancePayout: number;
+  penalty: number;
+  depositForfeited: number;
+  repLoss: number;
+  blackBoxScience: number;
+  maintenanceSec: number;
+  manualBonus: number;
+  emergencyLoan?: number;
 }
 
 export interface OfflineReport {
@@ -443,12 +588,29 @@ export interface GameState {
   lastPrestige: PrestigeReport | null;
   rngState: number;
   pendingOfflineReport: OfflineReport | null;
+  protocol: ProtocolId;
+  insuranceEnabled: boolean;
+  riskTier: RiskTier;
+  activeSkinId: string;
+  management: ManagementState;
+  achievements: Record<string, AchievementState>;
+  launchesSucceeded: number;
+  launchesFailed: number;
+  /** 属性快照没有进入存档的可变临时值（例如事件带来的下一次成功加成）。 */
+  burstCash: number;
   flags: {
     firstFactoryBuilt: boolean;
     manualRecoveries: number;
     challengesWon: number;
     bestFlightAltitudeKm: number;
     bestLandingGrade: string;
+    maxFacilityLevel?: number;
+    maxSubsystemLevel?: number;
+    maxStationLevel?: number;
+    totalProductionCash?: number;
+    recoveriesTotal?: number;
+    maxReliabilityEver?: number;
+    challengeGrades?: string[];
   };
 }
 
@@ -471,6 +633,12 @@ export interface BannerEvent {
     | 'chest'
     | 'boost'
     | 'challenge'
+    | 'flight'
+    | 'weather'
+    | 'event'
+    | 'achievement'
+    | 'accident'
+    | 'insurance'
     | 'info';
   text: string;
   color?: string;

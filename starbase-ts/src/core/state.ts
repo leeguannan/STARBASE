@@ -16,7 +16,7 @@ import type {
   RocketState,
 } from './types';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export function nextRandom(state: GameState): number {
   // mulberry32, state 存在存档中保证同档合同轮转可复现
@@ -180,8 +180,8 @@ export function createFreshState(now: number = Date.now(), seed?: number): GameS
       assembledKits,
       propellant: 8,
       pads: {
-        pad1: { rocketOnPad: false, rocketId: null, fuelLoaded: 0, prepProgress: 0, cooldown: 0, buildParts: 0, holdSec: 0, launchQueued: false },
-        pad2: { rocketOnPad: false, rocketId: null, fuelLoaded: 0, prepProgress: 0, cooldown: 0, buildParts: 0, holdSec: 0, launchQueued: false },
+        pad1: { rocketOnPad: false, rocketId: null, fuelLoaded: 0, prepProgress: 0, cooldown: 0, buildParts: 0, holdSec: 0, launchQueued: false, flight: null, maintenance: null },
+        pad2: { rocketOnPad: false, rocketId: null, fuelLoaded: 0, prepProgress: 0, cooldown: 0, buildParts: 0, holdSec: 0, launchQueued: false, flight: null, maintenance: null },
       },
       refurbQueue: [],
       refurbStock: 0,
@@ -201,6 +201,18 @@ export function createFreshState(now: number = Date.now(), seed?: number): GameS
     },
     lastLaunch: null,
     lastPrestige: null,
+    protocol: 'standard',
+    insuranceEnabled: false,
+    riskTier: 0,
+    activeSkinId: 'classic',
+    management: {
+      successStreak: 0, bestSuccessStreak: 0, totalSuccesses: 0, totalFailures: 0, accidents: 0, blackBoxes: 0,
+      insuredLosses: 0, insurancePayoutTotal: 0, manualSuccessBonus: 0, activeEvent: null, nextEventAtSec: 95, eventHistory: [], modifiers: [], challengeClears: [], highestRiskCleared: 0, eventsResolved: 0,
+    },
+    achievements: {},
+    launchesSucceeded: 0,
+    launchesFailed: 0,
+    burstCash: 0,
     rngState: (seed ?? (now ^ 0x5bd1e995)) >>> 0,
     pendingOfflineReport: null,
     flags: {
