@@ -1,5 +1,7 @@
 import { COLORS } from '../config/theme';
 import { ROCKETS } from '../config/rockets';
+import { getSkin, SKINS } from '../config/expeditions';
+import { weatherAt } from '../config/v3';
 import type { GameSimulation } from '../core/GameSimulation';
 import type { FacilityId, PadId, RocketId } from '../core/types';
 import {
@@ -174,15 +176,23 @@ export class SceneRenderer {
     const view = (id: FacilityId): SceneFacilityView | undefined => model.facilities.find((f) => f.id === id);
 
     ctx.save();
-    // 深空蓝黑底
+    const skin = SKINS.find((x) => x.id === state.activeSkinId) ?? getSkin(state.era);
+    const palettes: Record<string, [string, string, string]> = {
+      classic: ['#060F1C', '#081627', '#0B1A2E'],
+      aurora: ['#021518', '#052229', '#09303A'],
+      ember: ['#1B0C0C', '#281310', '#341B15'],
+      nebula: ['#100B25', '#191238', '#271C50'],
+    };
+    const pal = palettes[skin.id] ?? palettes.classic;
+    // 纪元涂装：深空底色随已装备的蓝图皮肤实时改变
     const bg = ctx.createLinearGradient(0, 0, 0, SCENE_H);
-    bg.addColorStop(0, '#060F1C');
-    bg.addColorStop(0.45, '#081627');
-    bg.addColorStop(1, '#0B1A2E');
+    bg.addColorStop(0, pal[0]);
+    bg.addColorStop(0.45, pal[1]);
+    bg.addColorStop(1, pal[2]);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, SCENE_W, SCENE_H);
 
-    this.drawGrid(ctx);
+    this.drawGrid(ctx, skin.glow, skin.accent);
     this.drawStars(ctx, now);
     this.drawCrescent(ctx);
     this.drawBlueprintLayer(ctx, model, view, now);
@@ -195,6 +205,7 @@ export class SceneRenderer {
     this.drawPad2(ctx, model, sim, view('pad2_deep'), now);
     this.drawPad1(ctx, model, sim, view('pad1'), now);
     this.drawAtmosphere(ctx, sim, now);
+    this.drawWeather(ctx, weatherAt(now).id, now);
     this.drawBuildFx(ctx, sim, now);
     ctx.restore();
   }
@@ -203,11 +214,11 @@ export class SceneRenderer {
   // Background
   // -------------------------------------------------------------------------
 
-  private drawGrid(ctx: Ctx): void {
+  private drawGrid(ctx: Ctx, glow: string = COLORS.cyan, accent: string = COLORS.cyan): void {
     ctx.save();
     for (let x = 0; x <= SCENE_W; x += 43) {
       const major = Math.round(x / 43) % 4 === 0;
-      ctx.strokeStyle = major ? 'rgba(71,209,255,0.085)' : 'rgba(71,209,255,0.04)';
+      ctx.strokeStyle = major ? hexA(glow, 0.11) : hexA(glow, 0.048);
       ctx.lineWidth = major ? 1.3 : 1;
       ctx.beginPath();
       ctx.moveTo(x + 0.5, 0);
@@ -216,7 +227,7 @@ export class SceneRenderer {
     }
     for (let y = 0; y <= SCENE_H; y += 43) {
       const major = Math.round(y / 43) % 4 === 0;
-      ctx.strokeStyle = major ? 'rgba(71,209,255,0.085)' : 'rgba(71,209,255,0.04)';
+      ctx.strokeStyle = major ? hexA(glow, 0.11) : hexA(glow, 0.048);
       ctx.lineWidth = major ? 1.3 : 1;
       ctx.beginPath();
       ctx.moveTo(0, y + 0.5);
@@ -224,7 +235,7 @@ export class SceneRenderer {
       ctx.stroke();
     }
     // 图纸坐标刻度
-    ctx.strokeStyle = 'rgba(143,232,255,0.22)';
+    ctx.strokeStyle = hexA(accent, 0.34);
     ctx.lineWidth = 1.5;
     for (let x = 86; x < SCENE_W; x += 172) {
       ctx.beginPath();
@@ -753,7 +764,8 @@ export class SceneRenderer {
     }
 
     // 标签
-    const label = fitText(ctx, `航材制造工厂 · Lv.${view.level}`, 270, 25, 700, false, 18);
+    // 右侧预留给工程阶徽标，避免高等级三位数字与 T4 叠写。
+    const label = fitText(ctx, `航材制造工厂 · Lv.${view.level}`, tier >= 1 ? 230 : 270, 25, 700, false, 18);
     drawText(ctx, label.text, x + 4, y - 10, { size: label.size, weight: 700, color: '#D5ECFF' });
     if (tier >= 1) {
       drawText(ctx, `T${tier + 1}`, x + 278, y - 10, { size: 19, weight: 700, mono: true, color: COLORS.amber, align: 'right' });
@@ -898,7 +910,7 @@ export class SceneRenderer {
     }
 
     // 标签（与蓝图阶段分离，不与轨道重叠）
-    const label = fitText(ctx, `重载转运 · Lv.${view.level}`, 280, 24, 700, false, 18);
+    const label = fitText(ctx, `重载转运 · Lv.${view.level}`, tier >= 1 ? 190 : 280, 24, 700, false, 18);
     drawText(ctx, label.text, 472, 548, { size: label.size, weight: 700, color: '#D5ECFF' });
     if (tier >= 1) {
       drawText(ctx, `T${tier + 1}`, 700, 548, { size: 18, weight: 700, mono: true, color: COLORS.amber, align: 'right' });
@@ -1934,14 +1946,7 @@ export class SceneRenderer {
       ctx.restore();
       // 转轴节点
       drawCircle(ctx, pivotX, pivotY, 7.5, '#0E2B45', '#C6F4FF', 2);
-      // 收回状态提示：摆臂竖直贴塔时淡出虚线原位置
-      if (retract > 0.3 && i === 0) {
-        ctx.save();
-        ctx.globalAlpha = clamp((retract - 0.3) * 1.1, 0, 0.5);
-        drawLine(ctx, arm.fromX, arm.y, arm.toX, arm.y, hexA(COLORS.amber, 0.8), 2, [6, 6]);
-        drawText(ctx, '摆臂已收回', arm.fromX + 8, arm.y - 22, { size: 18, weight: 700, color: COLORS.amber });
-        ctx.restore();
-      }
+      // 收回状态由塔架动作与右侧状态药丸共同表达；不在箭体上叠印半透明说明文字。
     }
 
     // 塔架内升降机微光
@@ -1983,16 +1988,117 @@ export class SceneRenderer {
     bottom.addColorStop(1, 'rgba(4,10,19,0.55)');
     ctx.fillStyle = bottom;
     ctx.fillRect(0, SCENE_H - 120, SCENE_W, 120);
-    // 微弱扫过的雷达线（氛围）
+    // 微弱扫过的雷达线：随当前纪元皮肤改变色调
+    const skin = SKINS.find((x) => x.id === sim.state.activeSkinId) ?? getSkin(sim.state.era);
     const sweep = (t * 0.045) % 1;
     const sy = sweep * SCENE_H;
-    ctx.strokeStyle = hexA(COLORS.cyan, 0.05);
+    ctx.strokeStyle = hexA(skin.glow, 0.1);
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, sy);
     ctx.lineTo(SCENE_W, sy);
     ctx.stroke();
-    void sim;
+    ctx.fillStyle = hexA(skin.accent, 0.035);
+    ctx.fillRect(0, Math.max(0, sy - 46), SCENE_W, 46);
+  }
+
+  /** 四种天气的实时场景层：不拦截输入，不影响几何和可读性，只改变视觉氛围。 */
+  private drawWeather(ctx: Ctx, id: string, t: number): void {
+    ctx.save();
+    if (id === 'jet') {
+      const tint = ctx.createLinearGradient(0, 0, SCENE_W, SCENE_H);
+      tint.addColorStop(0, 'rgba(71,209,255,0.03)');
+      tint.addColorStop(1, 'rgba(71,209,255,0.12)');
+      ctx.fillStyle = tint;
+      ctx.fillRect(0, 0, SCENE_W, SCENE_H);
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 26; i++) {
+        const speed = 120 + (i % 5) * 36;
+        const y = ((i * 89 + t * speed * 0.23) % (SCENE_H + 140)) - 70;
+        const x = ((i * 173 + t * speed) % (SCENE_W + 420)) - 160;
+        const len = 70 + (i % 4) * 36;
+        ctx.strokeStyle = hexA(i % 3 === 0 ? '#D8F6FF' : '#47D1FF', 0.08 + (i % 4) * 0.025);
+        ctx.lineWidth = 1.4 + (i % 3) * 0.7;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + len * 0.5, y - 8, x + len, y - 22);
+        ctx.stroke();
+      }
+    } else if (id === 'storm') {
+      ctx.fillStyle = 'rgba(5,10,24,0.27)';
+      ctx.fillRect(0, 0, SCENE_W, SCENE_H);
+      // 压顶雷暴云与斜雨
+      for (let i = 0; i < 7; i++) {
+        const cx = 80 + i * 155 + Math.sin(t * 0.22 + i) * 28;
+        const cy = 28 + (i % 3) * 24 + Math.sin(t * 0.35 + i * 2) * 5;
+        ctx.fillStyle = `rgba(31,48,76,${0.24 + (i % 3) * 0.06})`;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 132, 34 + (i % 3) * 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 52; i++) {
+        const x = ((i * 197 + t * (190 + (i % 5) * 42)) % (SCENE_W + 160)) - 80;
+        const y = ((i * 127 + t * (620 + (i % 4) * 90)) % (SCENE_H + 90)) - 40;
+        ctx.strokeStyle = hexA(i % 5 === 0 ? '#BFE9FF' : '#7FAFE0', 0.12 + (i % 4) * 0.025);
+        ctx.lineWidth = 1.2 + (i % 3) * 0.45;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 17, y + 40 + (i % 3) * 11);
+        ctx.stroke();
+      }
+      const flash = (t * 0.47) % 1;
+      if (flash < 0.085) {
+        const k = 1 - flash / 0.085;
+        ctx.fillStyle = `rgba(180,224,255,${0.12 * k})`;
+        ctx.fillRect(0, 0, SCENE_W, SCENE_H);
+        ctx.strokeStyle = `rgba(225,246,255,${0.9 * k})`;
+        ctx.lineWidth = 4.5;
+        ctx.shadowColor = '#7FDCFF';
+        ctx.shadowBlur = 28;
+        ctx.beginPath();
+        ctx.moveTo(766, 18); ctx.lineTo(724, 136); ctx.lineTo(778, 118); ctx.lineTo(704, 266); ctx.lineTo(742, 226); ctx.lineTo(684, 344);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+    } else if (id === 'alignment') {
+      const tint = ctx.createLinearGradient(0, 0, SCENE_W, SCENE_H);
+      tint.addColorStop(0, 'rgba(201,155,255,0.10)');
+      tint.addColorStop(0.55, 'rgba(255,122,217,0.025)');
+      tint.addColorStop(1, 'rgba(91,108,255,0.10)');
+      ctx.fillStyle = tint;
+      ctx.fillRect(0, 0, SCENE_W, SCENE_H);
+      // 行星连珠光束与星尘
+      for (let i = 0; i < 3; i++) {
+        const gx = 310 + i * 210 + Math.sin(t * 0.3 + i) * 10;
+        const g = ctx.createLinearGradient(gx - 38, 0, gx + 38, 0);
+        g.addColorStop(0, 'rgba(201,182,255,0)');
+        g.addColorStop(0.5, `rgba(201,182,255,${0.075 + i * 0.012})`);
+        g.addColorStop(1, 'rgba(255,122,217,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.moveTo(gx - 14, 0); ctx.lineTo(gx + 14, 0); ctx.lineTo(gx + 76, SCENE_H); ctx.lineTo(gx - 76, SCENE_H); ctx.fill();
+      }
+      for (let i = 0; i < 24; i++) {
+        const x = (i * 139 + 37) % SCENE_W;
+        const y = 70 + ((i * 211 + Math.sin(t * 0.4 + i) * 22) % (SCENE_H - 140));
+        const r = 1.4 + (i % 3) * 0.8;
+        ctx.fillStyle = hexA(i % 2 ? '#C9B6FF' : '#FF9BE6', 0.22 + 0.16 * Math.sin(t * 1.4 + i));
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      }
+    } else {
+      // 晴空：天顶暖金晨光与低速薄云，让窗口平稳可辨
+      const g = ctx.createLinearGradient(0, 0, 0, 260);
+      g.addColorStop(0, 'rgba(255,196,112,0.075)');
+      g.addColorStop(1, 'rgba(255,196,112,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, SCENE_W, 260);
+      for (let i = 0; i < 3; i++) {
+        const cx = ((i * 330 + t * 7) % (SCENE_W + 300)) - 150;
+        ctx.fillStyle = 'rgba(170,218,240,0.035)';
+        ctx.beginPath(); ctx.ellipse(cx, 138 + i * 38, 210, 22, 0, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
   }
 
   private drawBuildFx(ctx: Ctx, sim: GameSimulation, now: number): void {

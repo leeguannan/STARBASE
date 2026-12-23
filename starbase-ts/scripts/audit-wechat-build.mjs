@@ -60,7 +60,7 @@ check('主包直接运行、零分包依赖（仅 game.js 单 JS）', files.filt
 const audioFiles = files.filter((f) => f.startsWith('audio/') && f.endsWith('.wav'));
 const audioTotal = (await Promise.all(audioFiles.map(async (f) => (await readFile(path.join(dist, f))).byteLength))).reduce((a, b) => a + b, 0);
 const bgmInfo = await stat(path.join(dist, 'audio/bgm_orbital_dawn.wav')).catch(() => null);
-check('9 个音频文件（循环 BGM + 8 SFX）', audioFiles.length === 9, audioFiles.map((f) => f.replace('audio/', '')).join(', '));
+check('11 个音频文件（循环 BGM + 10 SFX）', audioFiles.length === 11, audioFiles.map((f) => f.replace('audio/', '')).join(', '));
 check('BGM ≤ 450 KB', bgmInfo && bgmInfo.size <= 450 * 1024, bgmInfo ? `${(bgmInfo.size / 1024).toFixed(1)} KB` : 'missing');
 check('音频总体积 ≤ 650 KB', audioTotal <= 650 * 1024, `${(audioTotal / 1024).toFixed(1)} KB`);
 let wavOk = true;
@@ -119,7 +119,7 @@ const makeCtx = () => {
   });
 };
 const audioContexts = [];
-const calls = { vibrateShort: [], storageSet: 0, storageGet: 0, touchStart: 0, onShow: [], onHide: [] };
+const calls = { vibrateShort: [], storageSet: 0, storageGet: 0, touchStart: 0, onShow: [], onHide: [], innerAudioOptions: [], interruptionBegin: [], interruptionEnd: [] };
 let rafDriven = false;
 const canvas = {
   width: 0, height: 0,
@@ -134,7 +134,7 @@ const makeAudio = () => {
     pause() { this.paused = true; this.pauseCount = (this.pauseCount || 0) + 1; },
     stop() { this.paused = true; this.stopCount = (this.stopCount || 0) + 1; },
     destroy() { this.destroyed = true; },
-    seek() {}, onCanplay() {}, onError() {}, onEnded() {}, onTimeUpdate() {}, onPlay() {}, onPause() {}, onStop() {},
+    seek(pos) { this.seekCount = (this.seekCount || 0) + 1; this.lastSeek = pos; }, onCanplay() {}, onError() {}, onEnded() {}, onTimeUpdate() {}, onPlay() {}, onPause() {}, onStop() {},
   };
   audioContexts.push(ctx);
   return ctx;
@@ -152,6 +152,9 @@ const wx = {
   vibrateShort: (o) => { calls.vibrateShort.push(o && o.type); },
   onShow: (cb) => calls.onShow.push(cb),
   onHide: (cb) => calls.onHide.push(cb),
+  setInnerAudioOption: (o) => calls.innerAudioOptions.push(o),
+  onAudioInterruptionBegin: (cb) => calls.interruptionBegin.push(cb),
+  onAudioInterruptionEnd: (cb) => calls.interruptionEnd.push(cb),
   onTouchStart: (cb) => { calls.touchStartCb = cb; },
   onTouchMove: (cb) => { calls.touchMoveCb = cb; },
   onTouchEnd: (cb) => { calls.touchEndCb = cb; },
@@ -209,6 +212,27 @@ if (app) {
   const resumedAfterShow = audioContexts[0]?.paused === false;
   check('wx onHide 自动暂停 BGM / onShow 自动恢复', pausedAfterHide && resumedAfterShow, `paused=${pausedAfterHide}, resumed=${resumedAfterShow}`);
 
+  check('iOS wx.setInnerAudioOption({obeyMuteSwitch:false}) 已调用', calls.innerAudioOptions.some((o) => o && o.obeyMuteSwitch === false), JSON.stringify(calls.innerAudioOptions));
+  check('前后台回调单点注册：wx.onHide / wx.onShow 各 1 次（无音频后端重复注册）', calls.onHide.length === 1 && calls.onShow.length === 1, `hide=${calls.onHide.length}, show=${calls.onShow.length}`);
+  check('音频打断监听已注册（Begin + End）', calls.interruptionBegin.length === 1 && calls.interruptionEnd.length === 1);
+  calls.interruptionBegin.forEach((cb) => cb());
+  const pausedByInterruption = audioContexts[0]?.paused === true;
+  calls.interruptionEnd.forEach((cb) => cb());
+  const resumedByInterruption = audioContexts[0]?.paused === false;
+  check('onAudioInterruptionEnd 自动恢复 BGM', pausedByInterruption && resumedByInterruption, `paused=${pausedByInterruption}, resumed=${resumedByInterruption}`);
+  app.audio.playSfx('sfx_click');
+  app.audio.playSfx('sfx_click');
+  app.audio.playSfx('sfx_click');
+  app.audio.playSfx('sfx_click');
+  app.audio.playSfx('sfx_click');
+  app.audio.playSfx('sfx_click');
+  const sfxPool = audioContexts.filter((c) => c.src === 'audio/sfx_click.wav');
+  const sfxPlayTotal = sfxPool.reduce((n, c) => n + (c.playCount || 0), 0);
+  const sfxSeekTotal = sfxPool.reduce((n, c) => n + (c.seekCount || 0), 0);
+  const sfxStopTotal = sfxPool.reduce((n, c) => n + (c.stopCount || 0), 0);
+  check('SFX 四槽对象池轮转（6 次播放覆盖 4 槽、每次 seek(0)+play）', sfxPool.length === 4 && sfxPlayTotal === 6 && sfxSeekTotal === 6 && sfxPool.every((c) => c.lastSeek === 0), `slots=${sfxPool.length}, play=${sfxPlayTotal}, seek=${sfxSeekTotal}`);
+  check('SFX 播放不调用同步 stop()', sfxStopTotal === 0, `stop=${sfxStopTotal}`);
+
   // 设置中关闭触感：先开启校验分级震动，再关闭验证严格 0 调用
   app.openModal('settings');
   pumpFrames(1);
@@ -251,7 +275,7 @@ if (app) {
   app.saveNow();
   check('wx.setStorageSync 已写入存档', [...storage.keys()].some((k) => k.includes('save')), [...storage.keys()].join(', '));
   // 音频资源均存在对应文件
-  const expectedAudio = ['bgm_orbital_dawn', 'sfx_click', 'sfx_build', 'sfx_upgrade', 'sfx_ignition', 'sfx_separation', 'sfx_cash', 'sfx_contract', 'sfx_landing'].map((n) => `audio/${n}.wav`);
+  const expectedAudio = ['bgm_orbital_dawn', 'sfx_click', 'sfx_build', 'sfx_upgrade', 'sfx_ignition', 'sfx_separation', 'sfx_cash', 'sfx_contract', 'sfx_landing', 'sfx_error', 'sfx_accident'].map((n) => `audio/${n}.wav`);
   check('运行时音频路径全部存在', expectedAudio.every((f) => files.includes(f)));
 }
 

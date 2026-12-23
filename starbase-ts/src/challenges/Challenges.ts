@@ -329,7 +329,7 @@ export class ChallengeManager {
     const raw = settleFlight(s);
     s.phase = 'ended';
     s.result = { ...raw, altitudeKm: +raw.altitudeKm.toFixed(raw.altitudeKm < 10 ? 2 : 1) };
-    const r = host.sim.applyFlightResult({ altitudeKm: raw.altitudeKm, science: raw.science, cash: raw.cash, rep: raw.rep });
+    const r = host.sim.applyFlightResult({ altitudeKm: raw.altitudeKm, science: raw.science, cash: raw.cash, rep: raw.rep, grade: raw.grade });
     const rewards = r.rewards ?? { cash: raw.cash, science: raw.science, rep: raw.rep };
     s.result = { ...raw, altitudeKm: +raw.altitudeKm.toFixed(raw.altitudeKm < 10 ? 2 : 1), cash: rewards.cash, science: rewards.science, rep: rewards.rep };
     host.sfx(raw.grade === 'S' || raw.grade === 'A' ? 'contract' : 'cash');

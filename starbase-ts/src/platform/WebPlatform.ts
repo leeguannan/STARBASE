@@ -137,7 +137,7 @@ class WebAudioBackend implements AudioBackend {
       let pool = this.state.pools.get(name);
       if (!pool) {
         pool = [];
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < 4; i++) {
           const a = new Audio(`audio/${name}.wav`);
           a.preload = 'auto';
           a.volume = BASE_SFX_VOLUME;

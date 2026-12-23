@@ -256,6 +256,21 @@ function buildSfx() {
       return desc + thump + ch;
     }), 0.85);
   }
+  // 9) 操作失败：短促下行双音提示
+  out.sfx_error = finish(make(0.36, (t) => {
+    let v = 0;
+    if (t < 0.13) v += (Math.sin(TAU * 415.3 * t) + 0.28 * Math.sin(TAU * 830.6 * t)) * Math.sin(Math.PI * Math.min(1, t / 0.13)) * 0.55;
+    if (t > 0.15) { const d = t - 0.15; v += (Math.sin(TAU * 293.66 * d) + 0.22 * Math.sin(TAU * 587.3 * d)) * Math.exp(-d * 13) * 0.62; }
+    return v;
+  }), 0.8);
+  // 10) 发射失利：低频告警脉冲 + 下坠遥测音
+  out.sfx_accident = finish(make(0.68, (t) => {
+    const pulse = (t < 0.16 || (t > 0.24 && t < 0.40) || (t > 0.48 && t < 0.62)) ? 1 : 0;
+    const alarm = (Math.sin(TAU * 196 * t) * 0.55 + Math.sin(TAU * 277.2 * t) * 0.22) * pulse * Math.exp(-(t % 0.24) * 4);
+    const sweep = Math.sin(TAU * (520 - 330 * Math.min(1, t / 0.66)) * t) * Math.exp(-t * 3.2) * 0.3;
+    const n = rng(88); const grain = (n() * 2 - 1) * Math.exp(-t * 16) * 0.28;
+    return alarm + sweep + grain;
+  }), 0.85);
   return out;
 }
 

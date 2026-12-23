@@ -12,7 +12,7 @@ declare const wx: any;
 const LOGICAL_WIDTH = 1080;
 const BASE_BGM_VOLUME = 0.34;
 const BASE_SFX_VOLUME = 0.62;
-const SFX_POOL_SIZE = 3;
+const SFX_POOL_SIZE = 4;
 
 class WeChatAudioBackend implements AudioBackend {
   private bgm: any = null;
@@ -22,22 +22,29 @@ class WeChatAudioBackend implements AudioBackend {
   private bgmEnabled = true;
   private sfxEnabled = true;
   private playing = false;
-  private hidden = false;
+  private interrupted = false;
   private pools: Record<string, any[]> = {};
   private cursor: Record<string, number> = {};
 
   constructor() {
     try {
-      if (typeof wx !== 'undefined' && typeof wx.onHide === 'function') {
-        wx.onHide(() => {
-          this.hidden = true;
-          if (this.playing) this.pauseBgm();
+      if (typeof wx !== 'undefined' && typeof wx.setInnerAudioOption === 'function') {
+        // iOS 静音拨片不应让游戏 BGM / 音效失声；前后台生命周期统一由 App 单点管理。
+        wx.setInnerAudioOption({ obeyMuteSwitch: false });
+      }
+      if (typeof wx !== 'undefined' && typeof wx.onAudioInterruptionBegin === 'function') {
+        wx.onAudioInterruptionBegin(() => {
+          if (this.playing) {
+            this.interrupted = true;
+            this.pauseBgm();
+          }
         });
       }
-      if (typeof wx !== 'undefined' && typeof wx.onShow === 'function') {
-        wx.onShow(() => {
-          this.hidden = false;
-          if (this.bgmEnabled && this.bgmTrack && !this.playing) this.resumeBgm();
+      if (typeof wx !== 'undefined' && typeof wx.onAudioInterruptionEnd === 'function') {
+        wx.onAudioInterruptionEnd(() => {
+          if (!this.interrupted) return;
+          this.interrupted = false;
+          if (this.bgmEnabled) this.resumeBgm();
         });
       }
     } catch {
@@ -112,7 +119,7 @@ class WeChatAudioBackend implements AudioBackend {
   }
 
   resumeBgm(): void {
-    if (!this.bgmEnabled || !this.bgm || this.hidden) return;
+    if (!this.bgmEnabled || !this.bgm) return;
     try {
       this.bgm.play();
       this.playing = true;
@@ -144,11 +151,8 @@ class WeChatAudioBackend implements AudioBackend {
       const idx = this.cursor[name] ?? 0;
       const ctx = pool[idx % pool.length];
       this.cursor[name] = (idx + 1) % pool.length;
-      try {
-        ctx.stop();
-      } catch {
-        // ignore
-      }
+      // 四槽对象池：抢占最旧槽位时直接 seek(0)+play，避免 stop 造成尾音硬切和同步阻塞。
+      ctx.seek(0);
       ctx.play();
     } catch {
       // ignore
