@@ -1,72 +1,106 @@
-# 《星港轨道计划 / Project STARBASE》纯 TypeScript + 原生 Canvas 2D 重构
+# 《星港轨道计划 / Project STARBASE》V3.0 深度经营版
 
-独立于旧团结工程的完整可玩实现：同一套 TypeScript 核心同时构建为 Web 实时自测版与零插件原生微信小游戏。进度、经济批文、截图证据和验收矩阵见 [TS_REBUILD_AUDIT.md](../docs/TS_REBUILD_AUDIT.md)。
+纯 TypeScript + 原生 Canvas 2D 的双端完整实现：同一套确定性核心构建为 Web 实时自测版与零插件原生微信小游戏。当前为 **V3.0**：点火前扣款、飞行遥测、终局可靠度结算的三段式发射；100/50/60 级长线成长；天气、风控、保险与经营抉择。完整验收与 44 张 V3 截图索引见 [TS_REBUILD_AUDIT.md](../docs/TS_REBUILD_AUDIT.md)，架构师导读见 [ARCHITECT_REPORT_TS.md](../docs/ARCHITECT_REPORT_TS.md)。
 
-- 分支：`feat/ts-canvas-minigame`；旧实现与 PR #21 保留在历史分支，不受影响。
-- 逻辑画布：`1080 × 1920` 竖屏；自动适配 DPR 与 `?wechatSim=1` 的 iPhone 15 灵动岛 / 微信胶囊安全区。
-- 运行时零第三方依赖、零位图 / 远程资源、零 CDN、零分包；全部图标、火箭、设施与场景由 Canvas 2D 程序化绘制。
+- 分支 `feat/ts-canvas-minigame`，PR [#22](https://github.com/leeguannan/STARBASE/pull/22)；旧 Unity 代码与 PR #21 保留不动。
+- 逻辑画布 `1080 × 1920`；双视口实拍 `390×844@3x`（1170×2532）与 `360×640@3x`（1080×1920）。
+- 运行时零第三方依赖、零位图 / 远程资源、零 CDN、零分包；图标、火箭、设施与天气全部程序化绘制。
 
 ## 快速开始
 
 ```bash
 cd starbase-ts
 npm install
-npm run check              # tsc + 71 项单测 + Web/微信构建 + 42 项微信包审计
-
-npm run dev:web            # 构建并启动 http://127.0.0.1:5173/
-                           # 压测微信安全区：http://127.0.0.1:5173/?wechatSim=1
-npm run e2e:visual         # 390×844@3x 真实坐标点击 73 项断言 + 32 张证据截图
-npm run build:web:prod     # 压缩版 Web 产物
-npm run build:wechat       # 生成 dist-wechat/ 并同步 /tmp/starbase-wechat-export/minigame/
-npm run audit:wechat       # 微信产物合规 / 零 DOM / 零网络 / wx 沙箱实跑
-npm run audio              # 重建期合成 BGM 与 8 个 SFX（已随仓库提交成品）
+npm run check              # tsc + 89 项单测 + Web/微信构建 + 48 项微信包审计
+npm run dev:web            # http://127.0.0.1:5173/；?wechatSim=1 模拟灵动岛与微信胶囊
+npm run e2e:v3             # 双视口真实坐标点击 44 项断言 + 44 张证据图
+npm run e2e:visual         # 保留的 V2 单视口回归（32 张旧证据，不与 V3 证据混用）
+npm run build:web:prod     # 压缩版 Web
+npm run build:wechat       # 生成 dist-wechat 并同步 /tmp/starbase-wechat-export/minigame
+npm run audit:wechat       # 配置/文件/静态扫描/wx 沙箱/音频与触感专项
+npm run audio              # 重建离线合成 BGM + 10 个 SFX
 ```
 
-`npm run e2e:visual` 需要本机 Chromium：默认查找 Playwright 缓存，也可用 `STARBASE_CHROMIUM` 指定可执行文件。它会自行启动本地静态服务器，不依赖常驻 dev server。
+`e2e:v3` 自行启动本地静态服务器，需要 Playwright Chromium；可用 `STARBASE_CHROMIUM` 指定可执行文件。默认输出 `docs/evidence-ts/v3-*.png` 与 `e2e-report-v3.json`，不覆盖 V2 历史证据。
+
+## V3.0 经营内核
+
+### 1. 三段式发射与透明可靠度
+
+- **点火前**：整备与加注完成才可点火；立即实扣发射成本、风险押金和可选保险保费。现金不足时由「航天局过桥周转金」补足缺口，成功后归还本金的 1.05 倍；它不替代真实扣款，也不产生发射即时收入。
+- **飞行中（4.5–7.0 s）**：工位显示在飞遥测，全程 **0 收入、0 合同进度、0 远征进度**；场景动画与点火反馈先行，结果只在终局写入。
+- **终局**：按点火时固化的透明 Reliability 采样成功/失败；`reliabilityBreakdown` 可逐项查看基础、天气、规程、风险、科技、乘员、设施质量、总装校准、航电与事故学习。常规 T1 起始约 68–74%，随科技、专家、设施和低事故率成长至 96–99.5%。
+- **成功**：净现金 = 毛收入 − 发射成本 − 保费（押金退还）；科研、声誉、合同、远征、回收复用只在此时入账；手动高危发射的可靠度加成对应成功收益乘区。
+- **失败**：0 收入，押金不退；未投保实扣违约金，已投保由保险赔 75% 发射成本并免违约金（保费不退）；仅扣当前可支配声誉，`totalReputation` 与已取得的历史资质不被抹去；黑匣子入账约 20–30% 基础科研；工位进入 25–60 s 事故检修。
+- **检修三路**：等待自然复工；「资金抢修」按剩余时间报价立即复工；「激励清理」开发模拟激励 0 成本立即复工。三条路径均保留已发生的事故记录。
+- 顶栏只显示真实被动挂机速率：轨道站资金 / 科研 / 声誉。常规发射期望不再伪装成「每分钟被动收入」。
+
+### 2. 成长上限、批量与离线
+
+| 系统 | 等级上限 | 单级成本增长 | 每 10 级里程碑 |
+|---|---:|---:|---:|
+| 设施三条轨（7 座 × 3） | 100 | 速度 1.155 / 品质 1.168 / 容量 1.20 | 对应产出 ×1.70 |
+| 火箭三子系统（8 型 × 3） | 50 | 1.20 / 1.215 / 1.205 | ×1.75 |
+| 空间站六舱 | 60 | 1.17 | ×1.65 |
+
+- 机库设施轨、火箭子系统与轨道站舱段均支持 **×1 / ×5 / ×10 / MAX**；一次校验总价、一次扣款、一次加级，不会半途扣空；价格用等比数列闭式求和，MAX 到真实上限。
+- 离线基础 4h，科技三节点各 +4h，上限 **8h → 12h → 16h**（最终可研至 16h）。离线收益先推进并结算离线期间完成的在飞任务，再按 `(轨道站资金 / 科研 / 声誉每分钟被动产出) × 离线折算效率` 入账；不再把常规主动发射估成挂机收益。离线双倍仍由激励领取。
+- 默认测试经济 `TESTING_ECONOMY.enabled=true`：收入 ×10 / 成本 ÷10，界面显著标注，便于 QA 覆盖全部后期状态。切到 `false` 或 `NORMAL_ECONOMY` 即正式经济。
+
+### 3. 五层经营系统
+
+- **天气**：每 180 s 轮换晴空（可靠 +4%）、急流（可靠 −6%、整备 +10%）、雷暴（可靠 −16%、收益 ×1.55）、冲日深空（深空收益 ×1.35、载重 +1.20）；首页、风控板与场景同步视觉。
+- **风控三规程**：极速整备（整备 +30%、可靠 −8%）、标准、严苛整备（整备 −25%、可靠 +8%）。
+- **五档商业风险**：常规、Ⅰ–Ⅳ；更高收益（×1.7 / 2.5 / 3.8 / 5.8）换更低成功率、更高押金/违约金与手动加成；押金、罚金、手动加成均为实际结算字段。
+- **经营抉择**：14 个二选一事件，覆盖加注、报价、排班、检修、媒体、供应链、深空保险、质量文化等；选择落 `management.eventHistory`、资源、限次/限时 `modifiers`，并非纯文案。
+- **24 项成就图鉴**：成长、可靠连续成功、浴火重生、四档高危通关、回收、发射/科研/经济里程碑等；手动领取资源奖励，每领取一项永久全局产出 +0.25%。
 
 ## 工程结构
 
-- `src/config/`：`economy.ts` 唯一测试经济开关与历史曲线参数；7 座设施 × 3 升级轨、8 型火箭 × 3 子系统、20 节点 / 4 分支科技树、12 位专家 × 4 类、6 个空间站舱段、5 大远征、D–S 合同池、主题配色。
-- `src/core/`：零 DOM / 零平台 API 的纯逻辑引擎。`GameSimulation.ts` 推进产业链、整备、点火、回收翻新、合同、科技、乘员、空间站、远征、补给与跨代；`formulas.ts` 为纯派生公式；`save.ts` 负责 FNV-1a 校验、字段清洗、旧档迁移与坏档恢复。
-- `src/render/`：`CanvasKit.ts` 绘图基元与文字测量；`RocketArt.ts` 8 型独立火箭蓝图；`sceneModel.ts` 主场景布局 / 发射轨道纯函数；`SceneRenderer.ts` 星港场景、4 阶设施进化与实时工业动画。
-- `src/ui/`：`App.ts` 主循环、输入、存档、事件到音效 / 触感 / Toast 的分发；`UIKit.ts` 居中 / 图标 / 卡片 / 按钮 / 命中；`Icons.ts` 全矢量图标；`Chrome.ts` 顶栏、五页签、设置 / 离线 / 跃迁 / 关于弹窗、胶囊避让；`HomeScreen.ts`、`HangarScreen.ts`、`MissionsScreen.ts`、`OrbitScreen.ts`、`SuppliesScreen.ts`。
-- `src/challenges/Challenges.ts`：纯函数手动试飞与一级精准回收动力学、`ChallengeState` 快照、`ChallengeManager` 渲染和输入。
-- `src/platform/`：`IPlatform` 双端契约；`WebPlatform.ts` 负责 DOM / WebAudio；`WeChatPlatform.ts` 负责 `wx.createCanvas` / `wx.createInnerAudioContext` / `wx.vibrateShort` / 存储 / 生命周期。两个入口分别打包，微信产物静态扫描零 DOM 引用。
-- `src/assets/audio/`：9 个构建期离线合成的 WAV 成品。
-- `scripts/`：Web / 微信构建、静态服务器、音频合成、微信包审计、Playwright E2E。
-- `tests/`：逻辑、存档、经济 bot（正常经济与多种子蒙特卡洛）、场景几何、挑战动力学、Canvas UI 排版回归护栏。
+- `src/config/`：`v3.ts` 天气/规程/风险/14 事件/24 成就/上限；`economy.ts` 唯一经济开关；设施、火箭、站、科技、乘员、远征、合同与补给配置。
+- `src/core/`：`GameSimulation.ts` 纯逻辑状态机（零 DOM）；`formulas.ts` 派生、可靠度分解、报价、等比批量成本；`save.ts` 版本 3、字段清洗、v2 迁移与坏档回退；`types.ts` / `state.ts`。
+- `src/ui/`：`App.ts` 生命周期/输入/存档/事件分发；`ManagementScreen.ts` 经营总控；`HangarScreen.ts`、`OrbitScreen.ts` 批量控制；`HomeScreen.ts` 在飞/检修 CTA；`Chrome.ts`、`MissionsScreen.ts`、`SuppliesScreen.ts`、`UIKit.ts`。
+- `src/render/`：CanvasKit、程序化火箭与全矢量图标、`SceneRenderer.ts` 四阶设施演化/天气/皮肤；`src/challenges/Challenges.ts` 纯函数试飞与回收动力学及挑战 HUD，S/A/B/C 回传经营成就。
+- `src/platform/`：`WebPlatform.ts`、`WeChatPlatform.ts`；`src/assets/audio/`：BGM 1 + SFX 10。
+- `scripts/`：双端构建、合成音频、微信审计、V3 Playwright E2E；`tests/`：核心/存档/场景/挑战/UI 回归/V3 经济与蒙特卡洛。
 
-## 经济模式
+## 正式经济实测
 
-`src/config/economy.ts` 的 `TESTING_ECONOMY.enabled` 是唯一总开关。交付默认 `true`：收入 ×10 / 成本 ÷10，首页与补给页均有测试经济标识，方便 QA 与评审快速走完后期。改成 `false`（或选用 `NORMAL_ECONOMY`）即切换为正式长线经济，首页不再显示测试标记。
+`tests/bot.ts` 是公开的确定性经营者策略：正式经济每天 **4 次上线 × 每次 4 分钟 = 16 分钟主动操作**，每 6 小时一次；每段结束结算其余离线时间。每 2 秒决策一次，购买设施/火箭/科技/站/专家，并领取合同、宝箱、签到与成就。
 
-正式经济由主动经营 bot（每 2 秒决策、5 秒结算步长）与 3 个确定性种子验证：
+| 里程碑（正式经济） | 主动操作分钟 | 运营日（按每日 16 分钟） |
+|---|---:|---:|
+| Stage 1 工厂 / Stage 2 转运 / Stage 3 VAB | 0 / 0 / 2.2 | 第 1 日 |
+| T2 / T3 解锁 | 2.2 / 36.3 | 第 1 / 3 日 |
+| Stage 4 低温农场 | 11.7 | 第 1 日 |
+| Stage 5 ASDS | 132.0 | 第 9 日 |
+| T4 / T5 解锁 | 147.2 / 227.4 | 第 10 / 15 日 |
+| 空间站核心舱 / 六舱全部建成 | 147.2 / 307.6 | 第 10 / 20 日 |
+| Stage 6 双工位 | 270.4 | 第 17 日 |
+| T6 / T7 / T8 解锁 | 273.4 / 308.2 / 325.4 | 第 18 / 20 / 21 日 |
+| 20 科技全部完成 | 306.1 | 第 20 日 |
+| 5 大远征全部完成 | 326.1 | 第 21 日 |
+| 主线通关（T8 + 20 科技 + 6 舱 + 5 远征 + 12 专家） | 326.1 | **第 21 个运营日** |
 
-| 里程碑 | 正式经济耗时 |
-|---|---|
-| Stage 4 低温推进剂农场 & 脐带塔 | 41.1 min |
-| 解锁 T3 猎鹰复用级 | 4.15 h |
-| 解锁 T4 泰坦重型 | 5.37 h |
-| 空间站核心节点舱 | 5.23 h |
-| Stage 6 双工位 + 深空测控阵 | 13.31 h |
-| 空间站 6 舱全部建成 | 28.50 h |
-| 20 节点科技全部研发 | 27.61 h |
-| T8 方舟深空母舰 / 木卫二深空站（全内容） | 40.02 h |
-
-测试经济下全内容约 22 分钟走完。完整曲线与断言见 [审计文档](../docs/TS_REBUILD_AUDIT.md)。
+- 31 个运营日模拟共 496 主动分钟；期末现金约 47.19 亿、科研 566 万、累计声誉 49.34 万；3,681 / 3,827 次发射成功；219 次经营抉择；未出现 NaN、负资源、死锁或后期断崖。
+- 满级长征：31 日末设施 5/21 轨满 100，其余 59–100；火箭子系统 24/24 满 50；空间站最高 57 级，六舱全部 ≥25 且至少四舱 ≥30；科技 20/20；16 项成就已解锁并领取。成长在高阶仍可见但不再指数爆炸。
+- 3 个固定种子 `20250308 / 42 / 20261222`：均第 21 运营日通关；T8 在主动 325.4 / 328.5 / 331.1 分钟；空间站最高 57 / 57 / 56；设施满轨 5/21。各 12 位专家、20 科技、5 远征全完成。
+- 测试经济：T8 10.2 主动分钟，六舱 11.1，五远征 19.5，全 20 科技 10.2；120 主动分钟时 21/21 设施轨满 100、24/24 子系统满 50、站 60、科技 20、12 专家、15/15 可解锁成就；主线远低于 60 分钟。测试倍率断言为研发现金成本恰好 10×、收入 >5×。
+- **实测偏差记录**：正式经济 T2/T3/Stage 4 达成 D1–D3 快线；但 ASDS/T4/核心舱落在运营日 9–10，比原始「D4–7」目标晚约 2–3 个运营日；主线通关仍在 21–45 日窗口内。此偏差属于节奏标定，不是死锁或功能缺失，测试阈值反映实测而非伪报目标。
 
 ## 当前验证快照
 
 | 门禁 | 结果 |
 |---|---|
 | `tsc --noEmit` | 通过，0 错误 |
-| `vitest run` | 7 个测试文件 / 71 tests 全通过 |
-| Playwright E2E | 73 / 73 checks 通过，32 张 1170×2532 PNG，0 console.error / 0 pageerror / 0 HTTP ≥ 400 |
-| 微信包审计 | 42 / 42 checks 通过；总包 893,664 bytes（872.7 KB）；零 DOM / HTTP / 第三方依赖 |
-| 视觉返工 | 两轮逐图审查 + 修复 + 重拍；终轮 OCR 32 张截图无 `¥¥`、无省略号截断；P0=0 / P1=0 |
+| Vitest | **8 文件 / 89 tests PASS**（含 V3 三段式/保险/检修/批量/离线/UI 回归/经济蒙特卡洛） |
+| Playwright `e2e:v3` | **44 / 44 checks PASS**，44 张双视口 PNG，0 `pageerror` / 0 `console.error` / 0 HTTP ≥400 |
+| 微信包审计 | **48 / 48 PASS**；14 文件总计 **992,540 bytes（969.3 KB）** ≤3 MB；`game.js` 388,473 bytes；BGM 387.6 KB；BGM+10 SFX 约 588 KB ≤650 KB |
+| 构建 | Web `dist-web/app.js` 606,166 bytes；微信 `dist-wechat/game.js` 388,473 bytes；`/tmp/starbase-wechat-export/minigame` 逐字节一致 |
+| 视觉审查 | Round 1 + Round 2 逐张放大；终轮 OCR 44 张无 `¥¥`、无省略号、无 `undefined/NaN/null`；最终视觉 **P0=P1=P2=0** |
 
-## 说明
+## 运行时说明
 
-- 运行期完全离线：BGM 和音效是本地文件，`IPlatform.createAudio()` 管理 BGM 循环与 SFX 池；Web 首次手势后解锁，微信在 `onHide` / `onShow` 暂停与恢复。
-- 设置持久化于 `project_starbase_settings_v1`；存档键为 `project_starbase_save_v2`，存档版本 `SAVE_VERSION = 2`，支持旧结构迁移与损坏回退。
-- 本项目已通过 `wx.*` 沙箱与产物体检；微信开发者工具真机预览需在具备 AppID 权限的客户端中导入 `dist-wechat/` 后完成。
+- 音频：Web 首次手势后解锁；微信 iOS `wx.setInnerAudioOption({obeyMuteSwitch:false})`，`wx.onAudioInterruptionEnd` 恢复 BGM；SFX 四槽对象池，播放中 `seek(0)+play`，不调用同步 `stop()`；`onHide/onShow` 仅 App 单点注册。新增事故/错误告警音。
+- 设置键 `project_starbase_settings_v1`（BGM/SFX/触感）；存档键 `project_starbase_save_v2`，`SAVE_VERSION=3`，兼容 v2 迁移。持久化 `activeSkinId`、天气/风险/规程、保险、管理事件/成就/在飞与检修；跨代保留已解锁皮肤并可实时切换。
+- 微信验证为官方配置、双目录字节一致、`wx.*` 沙箱启动/帧循环/音频打断/池/触感计数；未在微信开发者工具或真机预览，导入 `dist-wechat/` 后需在有 AppID 权限的客户端确认实际设备首屏、后台恢复与扬声器输出。

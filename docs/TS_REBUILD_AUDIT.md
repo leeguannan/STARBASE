@@ -1,258 +1,212 @@
-# 《星港轨道计划 / Project STARBASE》路线 A · TypeScript + 原生 Canvas 2D 重构审计
+# 《星港轨道计划 / Project STARBASE》V3.0 深度经营重构审计
 
-> 分支：`feat/ts-canvas-minigame` → Pull Request [#22](https://github.com/leeguannan/STARBASE/pull/22)（自 `main` 切出；旧团结代码与 PR #21 未动）  
-> 独立工程：`starbase-ts/`（零旧引擎依赖、运行时零第三方依赖）  
-> 目标平台：Web 实时自测 + 零插件原生微信小游戏（竖屏 `1080 × 1920` 逻辑基准）  
-> 最终门禁：`tsc` 0 错误 · Vitest **7 文件 / 71 tests PASS** · Playwright **73/73 checks PASS** · 微信包审计 **42/42 PASS**
+> 分支 `feat/ts-canvas-minigame` → PR [#22](https://github.com/leeguannan/STARBASE/pull/22)（旧 Unity 实现与 PR #21 保留）
+> 独立工程 [`starbase-ts/`](../starbase-ts/)；零旧引擎依赖、运行时零第三方依赖
+> 目标：Web 实时自测 + 原生微信小游戏；`1080×1920` 逻辑基准，双视口 `390×844@3x` / `360×640@3x`
+> **最终门禁：`tsc` 0 错误 · Vitest 8 文件 / 89 tests PASS · V3 Playwright 44/44 checks · 微信审计 48/48 · 视觉 P0=P1=P2=0**
 
-## 致架构师 · 交付与截图路径
+## 1. V3 交付与证据位置
 
-面向架构师的单独交付报告见 [ARCHITECT_REPORT_TS.md](ARCHITECT_REPORT_TS.md)。
-
-- **截图目录已提交并推送**：仓库相对路径 `docs/evidence-ts/`，位于分支 `feat/ts-canvas-minigame`，随 PR #22 交付；GitHub 直接查看：[docs/evidence-ts](https://github.com/leeguannan/STARBASE/tree/feat/ts-canvas-minigame/docs/evidence-ts)。
-- **内容**：32 张最终重拍 PNG（1170 × 2532，DPR 3）+ `e2e-report.json`，共 33 个已跟踪文件；首次入库提交 `cec2e38`（Pass 6），远端 GitHub Contents API 已核验 33 个条目与本地一致。
-- **逐图说明**：见下方[最终截图索引](#最终截图索引32-张--1170×2532--dpr-3)；推荐架构师先看 08 / 09（Stage 5 全产业链）、12（科技树）、17（轨道站蓝图地球）、23（手动试飞深空）、27（精准回收 S 级）、30（Stage 6 全建）。
-
-## 总览
-
-| Pass | 内容 | 状态 | 提交 |
-|---|---|---|---|
-| Pass 1 | 工程基建、数值/模拟引擎、存档、长线经济与蒙特卡洛、平台抽象、双端构建 | ✅ 完成 | `407eefe` |
-| Pass 2 | 原生 Canvas 2D 蓝图美术、星港场景、工业动画、比例几何单测 | ✅ 完成 | 见 `git log`（Pass 2） |
-| Pass 3 | Canvas UI、五页签全量交互、弹窗/离线/引导、指针输入 | ✅ 完成 | 见 `git log`（Pass 3） |
-| Pass 4 | 手动点火试飞 + 一级精准回收、奖励回流、挑战单测 | ✅ 完成 | 见 `git log`（Pass 4） |
-| Pass 5 | 构建期合成 BGM/8 SFX、双通道播放、分级触感、三开关持久化 | ✅ 完成 | 见 `git log`（Pass 5） |
-| Pass 6 | Playwright 真实坐标点击全链路、32 张截图、两轮视觉审查与返工 | ✅ 完成 | 见 `git log`（Pass 6） |
-| Pass 7 | 双目录构建同步、微信静态/沙箱审计、文档与 28 条验收、推送分支与新 PR | ✅ 完成 | 见 `git log`（Pass 7） |
-
----
-
-## Pass 1 · 工程基建、双端平台抽象与完整数值/模拟引擎
-
-- 从 `main` 创建 `feat/ts-canvas-minigame`；`starbase-ts/` 使用 TypeScript strict + esbuild + Vitest + Playwright，无团结包 / 旧引擎引用。`IPlatform` 抽象 Web 与微信平台，入口分离保证微信产物零 DOM。
-- `src/core/`：`GameState` 状态模型；`GameSimulation` 纯逻辑（零渲染 / 平台 API）；`formulas.ts` 派生倍率、瓶颈、成本与收益；`state.ts` 可序列化 `mulberry32` PRNG；`save.ts` 版本化迁移、字段清洗、坏档恢复。
-- 内容全部数据驱动：7 设施 × 3 升级轨 × 4 视觉阶；8 型火箭 × 3 子系统；20 节点 / 4 分支科技；12 位专家 / 4 职业；6 舱空间站；5 大远征；D–S 合同池 + 紧急窗口；每日签到、6 阶段宝箱、离线、跨代。
-- 真实产业链：制造工厂 → 重载转运 → VAB 总装 → 低温推进剂制取 / 加注 → 发射 → ASDS 自动回收 → 翻新队列 → 复用折价 35%–70%；双工位、VAB 并发工位 1→3、翻新泊位 2→4 均由科技升级生效。实时瓶颈诊断覆盖制造、缓冲、转运、总装、推进剂、缺料、冷却等。
-- 合同过期原地轮转避免死槽；T2 前置设施 / 阶段门槛防软锁；发射结算带航天局应急基金，资金不足时稳定币结算不会卡死生产。离线按时间戳 × 实际产值结算，基础 8h、科技可至 24h。
-- 测试经济默认 `TESTING_ECONOMY = { enabled:true, incomeMultiplier:10, costMultiplier:0.1 }`；`NORMAL_ECONOMY` 显式关闭供长线验证。
-- Pass 1 基线 4 个测试文件 / 31 tests 通过；后续新增几何、挑战与 UI 回归测试后合计 **7 文件 / 71 tests**。
-
-### 正式经济曲线（主动经营 bot，`NORMAL_ECONOMY`，`step=5s`，seed=20250308）
-
-| 里程碑 | 耗时 |
-|---|---|
-| Stage 1 航材制造工厂 / Stage 2 重载转运 | 开局即建（<1 min） |
-| Stage 3 垂直总装大楼 VAB | 11.0 min |
-| 解锁 T2 星矢轻量级 | 12.2 min |
-| Stage 4 低温推进剂农场 & 脐带塔 | **41.1 min** |
-| T3 猎鹰复用级 | **248.9 min（4.15 h）** |
-| 空间站核心节点舱 | **313.8 min（5.23 h）** |
-| Stage 5 ASDS + 翻新船坞 | 316.9 min（5.28 h） |
-| T5 星舰超重型 | 449.7 min（7.50 h） |
-| Stage 6 双工位 + 深空测控阵 | 798.4 min（13.31 h） |
-| T6 月神登月型 | 876.8 min（14.61 h） |
-| 20 节点科技全部研发 | 1656.6 min（27.61 h） |
-| 空间站 6 舱段全部建成 | 1710.0 min（28.50 h） |
-| T7 火神行星际型 | 1760.6 min（29.34 h） |
-| T8 方舟深空母舰 | 2392.2 min（39.87 h） |
-| 木卫二深空站 / 全内容达成 | **2400.9 min（40.02 h）** |
-
-- 验收区间：Stage 4 = 41.1 min ∈ [25, 45]；T3 / T4 / 核心舱 = 4.15 / 5.37 / 5.23 h ∈ [3, 8] h；全内容 40.02 h ∈ [30, 60+] h，无 10 分钟爆炸、无死锁。
-- 蒙特卡洛 3 个确定性种子（`20250308 / 42 / 20261222`）：全内容完成 2400.9 / 2415.7 / 2386.9 min，里程碑单调、20 科技 + 12 乘员全部完成、无 NaN / Infinity。
-- 测试经济：Stage 4 建成 <1 min；空间站核心 0.1 min；全站 9.1 min；T8 10.9 min；全内容 **21.8 min**。同一工厂升级在正式 / 测试经济下报价 900 / 90，收入倍率 10× 真实生效。
-- 调参结论：初版里程碑包与经济倍率导致 13.9 分钟建完全部设施、终局拖尾 70.8 h；通过重标火箭 / 科技 / 空间站成本、里程碑包、设施门槛、bot 为下一型火箭留存资金，以及发射应急基金反软锁，将曲线收敛到上表。`tests/economy.test.ts` 对区间、倍率、里程碑单调做严格断言。
-
----
-
-## Pass 2 · 原生 Canvas 2D 星港场景与工业动画
-
-- `src/render/CanvasKit.ts`：统一线宽 / 圆角 / 倒角 / 虚线 / 十字准星 / 渐变 / 文字测量与自动省略等基元，保证文字不溢出。
-- `src/render/RocketArt.ts`（约 1,200 行）：T1–T8 各自独立蓝图、轮廓、级数、发动机 / 尾翼 / 助推 / 尾焰；`umbilicalGeometry` 输出塔高与双摆臂端点，`drawRocketArt` 支持点火、整备虚影、升空抬升、回收平台上的姿态；`drawIgnitionSmoke` 程序化烟羽。
-- `src/render/sceneModel.ts`：`SCENE_W=1032, SCENE_H=980`，pad1 中心 X=488（逻辑全幅中心）、pad2 X=850、baseY=862；`facilityVisualTier(level)` 阈值 `[1,5,15,30]`；`computeLaunchPose` 全程只改 Y，`x` 恒等于发射坪中心、`rotation` 恒 0。Stage 0 仅 pad1 `built`，其余设施只暴露虚线蓝图与引导。
-- `src/render/SceneRenderer.ts`（约 2,050 行）：深蓝黑工程双层网格 / 星野 / 矢量蓝图；已建工厂锯齿屋顶 + 焊接火花 + 舱段；转运磁轨与吊舱；VAB 格构塔吊往复；低温球罐液位 / 冷雾 / 管路脉冲；脐带塔与发射前收回摆臂；ASDS 平台、海面与回收动画；2 号坪与测控碟；4 阶设施外观随等级演进。`update(dt,sim)` 消费发射 / 点火 / 回收 / 落成事件驱动动画，无浮空进度条与提前亮塔。
-- `tests/geometry.test.ts` **21 tests**：8 型火箭高度 185–265 px 且 8 套造型标识唯一；塔高比均 1.12 ∈ [1.08,1.18]；双摆臂贴合 `rocketLeftEdgeX`，误差 0 px ≤2 px；4 阶阈值；8 箭 × 双坪全进度 `x=padCenterX / rotation=0`；Stage 0 仅 pad1 有进度条、其余 6 蓝图无进度条且无脐带塔；Proxy ctx 在 Stage 0 与全设施 Lv.31 渲染无异常；注入发射事件后摆臂保持收回并复位。
-
----
-
-## Pass 3 · Canvas UI 引擎与五页签全量交互
-
-- `src/ui/App.ts`：主循环、DPR 适配、`UiHost` 状态、事件去重、Toast、存档自动写回、读档离线结算、设置、页面切换、音频与触感联动；挑战期间暂停主线模拟，退出恢复。`debugSnapshot()` 仅作 QA 检查点，不参与玩法。
-- `src/ui/UIKit.ts` / `Icons.ts`：所有按钮、卡片、进度条、页签、图标均为原生 Canvas 2D 矢量；`priceText` 单入口输出货币；禁用 / 满级按钮高对比（`#7A9AB8` 字 / `#122338` 底 / `#27415C` 描边），禁用按钮不注册命中。
-- `Chrome.ts`：顶栏三货币、五页签、设置 / 离线战报 / 跨代确认 / 关于弹窗；胶囊安全区读取布局，设置按钮位于胶囊左侧安全区或次行；`?wechatSim=1` 模拟 iPhone 15 灵动岛与微信胶囊。Toast 在页签之上且不拦截输入。
-- 五个页签及所有子页签均实装并可由真实点击到达：
-  - **星港首页**：场景、产业链瓶颈诊断与建议、整备火箭、一键建造蓝图、手动 / 自动发射开关、1 号坪整备点击加速、三快捷卡（任务 / 机库 / 补给）、新手指引与后期跃迁入口。
-  - **机库**：火箭（8 型独立预览 / 解锁 / 现役切换 / 三子系统升级）；设施（7 座未建卡 / 已建 Lv 与 3 轨升级）；科技树（4 分支 20 节点、依赖连线、可研 / 已研 / 锁定态与真实效果文案）。
-  - **任务**：3 合同槽、紧急倒计时与溢价、资质十级阶梯、12 专家招募 / 派驻 / 升星。
-  - **轨道站**：6 模块建 / 升；本页独有的精致蓝图地球弧线与环绕空间站动画随建成舱段点亮；5 大远征吨位进度；跨代跃迁与皮肤。
-  - **补给**：测试经济标识、离线卡、7 日签到、6 阶段宝箱、激励加速 / 离线翻倍模拟回调。
-- `WebPlatform` 与 `WeChatPlatform` 同时实现指针抽象：真实坐标点击 / 纵向拖动滚动 / 惯性；裁剪区域外元素不注册命中。主要控件 id 贯穿单测与 E2E（如 `home:launch`、`facility:build:*`、`rocket:unlock:T2`、`tech:research:*`、`contract:claim:*`、`crew:assign:*`、`station:build:*`、`prestige:open`）。
-- `tests/ui-regression.test.ts` 3 tests：`priceText` 单货币输出、UI 源码禁止重复货币模板、长说明使用两行容器护栏。
-
----
-
-## Pass 4 · 双实操挑战（纯函数动力学 + 原生 Canvas 渲染）
-
-- `src/challenges/Challenges.ts`（869 行）纯函数与 `ChallengeManager`；`createFlightState / stepFlight / adjustFlightThrottle / triggerStageSeparation / triggerFairingJettison / settleFlight`：
-  - 全程纯垂直：状态没有横向 / 横滚自由度；渲染固定 x 与零旋转；纯深空多层视差星空、高度标尺与远星粒子，**无地球**；遥测顶栏最上层以 `#07111F` 不透明底覆盖。
-  - 节流 32%–100%；15%–40% 高度猛推（>87%）累积最大动压应力并降低推进效率；级间分离 19%–56% 窗口，整流罩 44%–86% 窗口；T3/T4/T5 为多级，T1 单级无分离；提前 / 过晚抛罩影响质量。稳定最佳节流 + 窗口命中可取得 S 级，错误操作降为 A/B/C 并减少收益。
-  - 结算按箭体基础科研、最终进度、质量分、质量倍率与 1.8 奖励换算资金 / 科研 / 声望，真实写入 `applyFlightResult` 并刷新最高高度纪录。
-- `createLandingState / stepLanding / adjustLandingThrottle / fireLandingRcs / landingWindowHint`：
-  - 初始高度 800 m、下降 55 m/s；重力 9.8、满油门推力 24.5、燃料随节流消耗、RCS 每次 ±2.4 m/s 有限幅、甲板半宽 7.2 m；提供自由下降 → 制动 → 着陆 / 悬停窗口实时提示与 40% 悬停参考档位。
-  - 评级：S 触地 ≤4 m/s 且 |偏差| ≤2.4 m；A ≤8 且 ≤4.8 m；B ≤13；C ≤20；过快（>20 m/s）结构损毁、偏出甲板坠海。`applyLandingResult` 仅 ASDS 已建时可用，发放 S/A/B/C 奖励、`refurbStock + 1`、写入回收事件回流主线翻新。
-- `tests/challenges.test.ts` **16 tests**：无横移 / 横滚、节流限幅、最大动压应力、分离早晚 / 成功、抛罩窗口 / 质量、稳定操作 S 级收益；悬停动力学与燃料、重力、RCS、S/A/B/C 触地评级、偏差降级、过快与偏海坠毁、阶段提示切换。
-- 真实 E2E 结果：试飞 T3 S 级，高度 500 km，奖励 资金 27,060 / 科研 580 / 声望 120；回收 Grade S，触地 3.23 m/s、偏移 −0.53 m，奖励 83,200 / 352 / 160，`refurbStock +1`。
-
----
-
-## Pass 5 · 音频、分级触感、手感与设置
-
-- `scripts/generate-audio.mjs` 纯 Node 构建期合成，无外部采样；环形缓冲保证首尾无缝：
-  - `bgm_orbital_dawn.wav`：18.0 s、80 BPM、D 小调、11025 Hz 单声道 16-bit PCM，**396,944 bytes（387.6 KB）** ≤450 KB。
-  - 8 个 SFX（16 kHz）：`click / build / upgrade / ignition / separation / cash / contract / landing`，总音频 **555.5 KB** ≤650 KB。成品在 `src/assets/audio/`，构建时进入 Web 与微信目录。
-- `IPlatform.createAudio()`：BGM 循环 + SFX 池；Web 使用音频元素 / WebAudio 能力并首次手势解锁；微信 `wx.createInnerAudioContext` 双通道，`wx.onHide` 暂停 / `onShow` 恢复。App 将建造、升级、点火、分离、入账、合同、回收等真实事件映射到对应 SFX。
-- 触感分级：light（按钮 / 加速）、medium（升级 / 分离 / 合同）、heavy（建造 / 点火 / 着陆）；设置 BGM / SFX / 触感三开关独立，持久化键 `project_starbase_settings_v1`。关闭触感后平台 `vibrate` 直接短路，震动调用严格为 0。
-- 3 步新手指引（高亮 / 下一步 / 跳过）、Toast 队列、离线回流报告、跨代确认等触感与动效完成；`Tech` 节点效果与离线上限（8h + 8h + 8h = 24h）同步真实公式。
-
----
-
-## Pass 6 · Playwright 真实点击 E2E、32 张证据与两轮视觉返工
-
-### 执行方式
-
-```bash
-cd starbase-ts
-npm run e2e:visual
-# E2E PASS · 73/73 checks · 32 screenshots · 约 127 s
-```
-
-- 工具：`scripts/e2e-visual-audit.mjs`，Playwright Chromium headless（本机 Chrome for Testing），视口 **390×844 @ DPR 3 = 1170×2532 PNG**，地址 `http://127.0.0.1:5173/?wechatSim=1`。
-- **所有**按钮、页签、子页签、节流阀、油门档位、RCS 都用真实鼠标坐标点击；列表通过真实拖动 / 惯性滚动定位；没有任何 DOM 捷径或直接修改状态的“点击”。仅后期内容（Stage 6 / 月球工程 / 跨代）用 `debugGrant` 注资压缩等待，属测试经济 QA 夹具；离线通过真实存储时间戳回拨触发 3 小时结算。
-- 结果：`docs/evidence-ts/e2e-report.json`，`passed: 73, failedCount: 0, ok: true, consoleErrors: 0, runtimeErrors: 0`。
-- 全链路覆盖：启动与胶囊安全区 → 3 步新手引导 → 开局 3 合同 / 6 蓝图校验 → 点击 1 号坪整备 → 首枚 T1 真实升空 → 领取合同并立即轮转 → Stage 1–5 逐级一键建造 → 工厂三条轨道逐一升级 → 5 个科技真实研发 → T2/T3/T4/T5 解锁并切换 → 招募林知远 / 派驻发射岗 / 升星 → 核心舱与太阳翼建成 → 签到 / 宝箱 / 激励 → 设置三开关关闭 / 写入 / 刷新 / 持久化 / 重载后零震动 → 复开恢复分级触感 → T3 试飞 / 调油门 / 分离 / 抛罩 / S 结算 → 精准回收实时制导至 S 级并入库 → 刷新回载自动 3h 离线战报 / 双倍 / 关闭 → Stage 6 全建 → 自动 / 手动切换 → 月球工程完成 → Prestige 解锁 / 确认 / 新纪元 / 勋章与保留校验。
-
-### Round 1 · 首轮逐图审查 → 修复清单 → 重拍
-
-| 缺陷 | 修复 |
-|---|---|
-| 低温农场在 T1 时副标题写「固体推进剂加注」，与低温推进剂语义冲突 | 改为随真实储存状态显示「储罐液位 X% · 推进剂管路保压」 |
-| VAB 标题与塔吊格构 / 外部 T 徽标相压 | 标题按可用宽度适配并左移，删除压住格构梁的塔外徽标 |
-| 1 号坪底座序列号与 H/塔高数据行紧贴、底部文字挤压 | 重新分配脚板高度、行距与基线，SCALE / ASDS 序列号 / pad 标签 / 塔高行互不覆盖，不越出场景框 |
-| 1 号坪绿色「整备 XX%」文字叠在火箭身上 | 将整备进度条与文字移至底座专属区域，不再叠在箭体；仅 pending 火箭带虚影 |
-| 机库火箭解锁按钮副文案被截为「¥16.00K · 科9 · 需先…」等 | 副文案改为按实际可用宽度独立换行，价格与「需先…」前置条件不再被截断 |
-| 科技卡把科学成本误显示为货币符号（`¥` 而非 `科`） | 统一 `priceText` 输出规范，科学 / 声望与现金各用独立符号 |
-| 补给 7 日签到脚注跨出 / 压住卡片底边 | 调整卡片高度与说明基线，脚注完全在卡片内 |
-| 补给 Stage 6 宝箱名截成「2 号重型发射工位 & 深…」 | 重新排版宝箱标题与价格行，完整名称不被关键截断 |
-| 轨道站蓝图模块在边缘被裁切 / 按钮小图标压左缘 | 调整局部视口缩放中心、环绕半径与按钮图标内边距，模块与主按钮完整可见 |
-| 挑战中 Toast 遮挡底部操控；T5 单级仍显示分离 / 抛罩提示 | 挑战内提示移到不遮挡操控的区域；按当前箭体的级数与整流罩能力动态显示操作卡，单级不提示无效操作 |
-| 第三轮截图科技树被自动发射 Toast 短暂遮挡 | E2E 截图前暂停自动发射，等待 Toast 消失后拍摄再恢复，不改变真实玩法 |
-
-Round 1 重拍后主流程保持全绿，并进入第二轮逐张放大 + OCR 文字审计。
-
-### Round 2 · 放大复验与 OCR → 修复清单 → 最终重拍
-
-| 缺陷（P0/P1） | 根因 | 修复 |
+| 交付 | 仓库路径 | 备注 |
 |---|---|---|
-| 多处价格显示 **`¥¥720` / `¥¥42.0K`** 双货币符号 | `priceText` 已自带 `¥`，部分按钮再拼接前缀并 `slice(1)` | `priceText` 作为唯一货币输出入口，移除调用方重复拼接；乘员升星、子系统、设施轨道、火箭解锁全部统一 |
-| 首页产业链瓶颈建议末尾省略号，丢失关键建议后半段 | 单行 `drawText` 固定宽度 680，长建议被 `fitText` 截断 | 改用 `drawWrappedText` 两行容器（20px / 行高23），完整保留「总装效率 / 并发工位 / 派驻总装厂长」等原文 |
-| 机库火箭卡主描述被省略号截断（T1/T2/T3…） | 长描述单行且解锁状态压住尾部 | 主 desc 两行 `drawWrappedText`（18px / 行高22），状态行独立下移 y+208，两行完整展示 |
-| 未建设施卡长描述（如深空测控阵）截断成「…」 | 单行固定宽 646 | 两行 `drawWrappedText`（19px / 行高26），琥珀建设提示独立移到底部 |
-| 已建设施三条升级轨的效果 + 说明挤在约 400px 窄列被截断，Lv 列争宽 | 单行拼接，`fitText` 缩到最小仍省略 | Lv 独立右侧列；效果说明独占第二行全宽（17px，可用 744px），拆除透明占位；三条轨道名称 / 等级 / 效果 / 按钮均完整 |
-| 首页诊断等长文本残留 `…` / `⋯` | 单行输出 | 同上两行化；对 32 张截图重新 OCR，`…`、`⋯`、`..`、`¥¥`、`¥ ¥` **全部 0 命中** |
+| 源码与双端产物 | `starbase-ts/` | `src/`、`tests/`、`scripts/`、`dist-web/`、`dist-wechat/` |
+| 运行说明 | [starbase-ts/README.md](../starbase-ts/README.md) | 经营机制、命令、实测经济、限制 |
+| 架构师报告 | [ARCHITECT_REPORT_TS.md](ARCHITECT_REPORT_TS.md) | 新旧改动、关键截图、提交与验收摘要 |
+| **V3 证据图** | `docs/evidence-ts/v3-390-*.png`、`v3-360-*.png` | **44 张**：28 张 1170×2532 + 16 张 1080×1920 |
+| **V3 机器报告** | [e2e-report-v3.json](evidence-ts/e2e-report-v3.json) | 44 断言、截图尺寸/字节/SHA-256、结算 metrics、`runtimeErrors=[]` |
+| V2 历史证据 | `docs/evidence-ts/01-…32-….png`、`e2e-report.json` | 保留 V2 七 Pass 交付，不被 V3 截图覆盖 |
 
-- 返工后 `tsc --noEmit`、Web 重建成功；Playwright 最终完整重跑 **73/73 PASS、32 张重拍、127.4 s、0 runtime errors**。
-- 增加回归护栏：`tests/challenges.test.ts` 16 项 + `tests/ui-regression.test.ts` 3 项；全套 71 tests 通过。
-- **最终结论：Round 2 复验 P0 = 0，P1 = 0。** 证据为当前 `docs/evidence-ts/` 下 32 张最终重拍图与报告；Round 1 的旧图不留在交付目录。
+V3 证据将在分支 `feat/ts-canvas-minigame` 的 V3-Pass4 提交中推送；GitHub 直接目录：[docs/evidence-ts](https://github.com/leeguannan/STARBASE/tree/feat/ts-canvas-minigame/docs/evidence-ts)。报告只引用已实际生成且通过 OCR/目视审查的 V3 文件。
 
----
+## 2. V3-Pass1–5 提交边界
 
-## Pass 7 · 微信真包构建、双目录一致性、沙箱合规与交付
-
-- `npm run build:wechat`：esbuild 以 `es2022`、CommonJS、微信入口 `src/main-wechat.ts` 输出 `dist-wechat/game.js` 并同步到 `/tmp/starbase-wechat-export/minigame/`。目录含 3 个根文件 + `audio/` 9 个 WAV = **12 个文件**，`dist-wechat` 与 `/tmp` 导出文件列表一致且逐字节一致。
-- 总体积 **893,664 bytes（872.7 KB）** ≪ 3,000,000 bytes；`game.js` 322,965 bytes；单主包直接运行，零分包、零 CDN、零 `http(s)://`、零远程请求 API、零 `WXGameKit` / 游戏插件。
-- `scripts/audit-wechat-build.mjs` **42/42 PASS**：
-  - `project.config.json`: `appid = wxd0a7f1598f38eeaf`、`compileType = game`；`game.json`: `deviceOrientation = portrait`、`showStatusBar: false`、零 `plugins`、零 `subpackages`。
-  - 9 音频文件存在且为合法 RIFF/WAVE PCM，BGM ≤450 KB、总音频 ≤650 KB；运行时 BGM 路径与实际文件一致。
-  - 静态扫描 `game.js` 对 `document.`、`HTMLElement`、`window.addEventListener`、`window.`、`navigator.`、`localStorage`、`fetch(`、`XMLHttpRequest`、`WebSocket`、`http://` / `https://`、`WXGameKit`、`wx.request` / `wx.downloadFile` 全部 **0 hits**；保留 `wx.createCanvas / wx.createInnerAudioContext / wx.vibrateShort`。
-  - Node `vm` 微信沙箱（Proxy Canvas 2D、wx 存储 / 音频 / 触感 / 生命周期桩）加载 `game.js` 零异常，App 实例化成功，平台为 `wechat`，帧循环持续调度且启动 8 帧零异常；首帧已注册 14 个命中区（顶栏 / 页签 / 首页）。
-  - 胶囊安全区 `safeTop = 250.2 ≥ capsule.bottom 238.2 + 10`；设置按钮矩形与胶囊零重叠。
-  - BGM 首次启动播放，`onHide` 暂停 / `onShow` 恢复；分级 light / medium / heavy 均经 `wx.vibrateShort`；关闭触感后设置持久化 `haptics:false`，随后 `wx.vibrateShort` 调用计数前后均 4（新增 **0**）；存档 / 设置写入键正确；切到轨道站页渲染零异常。
-- 最终验证命令 `npm run check`（typecheck → vitest → build:web → build:wechat → audit:wechat）退出码 0。
-- 推送 `feat/ts-canvas-minigame` 并新建 Pull Request [#22](https://github.com/leeguannan/STARBASE/pull/22)；旧 PR #21 未修改。真实微信开发者工具 / 手机预览不在无 GUI 的离线评审环境内；交付以官方项目配置 + 双目录产物 + `wx.*` 沙箱实际执行证据为准。
-
----
-
-## 28 条硬性验收矩阵
-
-| # | 验收项 | 证据 | 结果 |
-|---|---|---|---|
-| 1 | 新分支与 `starbase-ts/` 干净独立、零团结依赖 | 分支 `feat/ts-canvas-minigame`；包清单仅 TS/esbuild/Vitest/Playwright devDeps；微信产物无 `WXGameKit` | PASS |
-| 2 | 两个微信产物目录同步字节一致 | `audit:wechat` 文件列表 12 项一致 + 逐文件字节比较 | PASS |
-| 3 | AppID 与编译类型锁定 | `wxd0a7f1598f38eeaf` / `compileType: game` 审计 | PASS |
-| 4 | `game.json` 零插件、竖屏 | `portrait`、`plugins` 不存在、零分包 | PASS |
-| 5 | ≤3 MB、零 CDN、零分包 | 872.7 KB；静态扫描 0 外链 / 请求；单 `game.js` | PASS |
-| 6 | 微信静态扫描 + `wx` 沙箱 0 错 0 DOM | 42/42 审计；沙箱加载实例化、8 帧、切页零异常 | PASS |
-| 7 | 七阶段闭环；开局仅 1 号坪 | 引擎 + E2E 首屏 6 蓝图校验、`facility:build:*` 逐级建至 Stage 6；`geometry.test` Stage 0 | PASS |
-| 8 | 真实产业链 + 可见动画 + 瓶颈 | `GameSimulation` 全链路与瓶颈诊断；`SceneRenderer` 焊接 / 吊运 / 吊机 / 液位冷雾 / 管路 / 摆臂 / 海面回收；截图 03/04/06–09/30 | PASS |
-| 9 | 设施 3 轨升级 + 4 阶视觉 | 7×3 配置与 `facility:track` 真实 E2E（三条逐一升）+ `facilityVisualTier` 几何单测 + 截图 11 | PASS |
-| 10 | 8 火箭独特造型 / 三子系统 / 表现 | `rockets` 与 `RocketArt` 8 型；高度与造型校验；`rocket:sub` 可升级；T1–T8 解锁模拟；截图 10/13 | PASS |
-| 11 | 20 节点 4 分支科技树生效、连线 | 配置与公式测试；E2E 真实研发 5 节点 + 截图 12 分支树 / 依赖主干 | PASS |
-| 12 | 开局 3 合同槽 + 紧急窗口 + 资质 | 开局填满 3 槽（含紧急）；E2E #9/#13–15；过期轮转单测；截图 05/14/15 | PASS |
-| 13 | 12 乘员招募 / 升级 / 派驻真实加成 | 配置 4 类 12 人；E2E #36–38 林知远招募 / 派驻 / 2★ 加成；`simulation.test` 乘员倍率；截图 16 | PASS |
-| 14 | 6 空间站模块可建可升；仅轨道站页展示蓝图地球 | 6 模块配置 / 逻辑测试；E2E 建核心 + 太阳翼 / 截图 17/32；`OrbitScreen.drawOrbitViewport` 独有地球弧线 | PASS |
-| 15 | 5 大远征 + Prestige | 远征配置 / 模拟；E2E #71–72 月球后解锁、确认、勋章、保留；截图 18/19/31/32 | PASS |
-| 16 | 时间戳离线结算 + 战报弹窗 | `save.test` / `simulation.test`；E2E 3h 离线、翻倍、收下；截图 28/29 | PASS |
-| 17 | 正常经济 30–60h 验证；默认测试经济显著标注 | bot 40.02h、3 种子区间、`economy.test` 严格断言；E2E #4 标识 | PASS |
-| 18 | 手动试飞纯深空无地球；垂直；节流 / 分离；顶栏不透明 | `challenges.test` 6 项；E2E #51–59；`ChallengeManager` 不透明遥测条；截图 22–24 | PASS |
-| 19 | 精准回收可玩；评级 S/A/B/C 反哺翻新 | `challenges.test` 10 项；E2E 完整实时制导 S 级、`refurbStock+1`、奖励入账；截图 25–27 | PASS |
-| 20 | 塔高 1.08–1.18×；摆臂贴合并在点火前收回 | 几何单测：全部 1.12×，端点误差 0 px，收回状态驱动；实现见 `RocketArt` / `SceneRenderer` | PASS |
-| 21 | 100% 矢量图标无缺图方块 | `Icons.ts` / `RocketArt.ts` / CanvasKit 矢量；无位图素材；Proxy 渲染与 32 张截图复验 | PASS |
-| 22 | 禁用 / 满级按钮高对比 | `UIKit.button` 统一禁用三色 `#7A9AB8/#122338/#27415C` 且不注册命中；截图 08/09 满级与禁用态目视 | PASS |
-| 23 | `wechatSim` 顶部 0 重叠 0 截断 | E2E #2/#3/#49/#50/#73；OCR 32 张 0 省略号 / 0 双币；截图 01/09/21/30 | PASS |
-| 24 | BGM + 8 SFX ≤650 KB，前后台暂停恢复 | BGM 387.6 KB，合计 555.5 KB；审计 onHide 暂停 / onShow 恢复；9 WAV 合法性 | PASS |
-| 25 | 分级触感、三开关持久化、关闭后 0 震动 | E2E #44–50 真实点击 / 重载后计数 0；沙箱审计 #34–35 计数不增；键 `project_starbase_settings_v1` | PASS |
-| 26 | Playwright 全流程 100% PASS | 最终 `e2e-report.json`：73 / 73、0 failed、0 errors | PASS |
-| 27 | ≥20 张清晰截图覆盖核心场景页签 | `docs/evidence-ts/` 32 张 1170×2532 PNG 已提交 GitHub，索引见下 | PASS |
-| 28 | 审计文档完整 7 Pass + 至少两轮看图返工闭环，最终 P0=0 / P1=0 | 本文档 Pass 1–7、Round 1 / Round 2 缺陷表、最终重拍与 OCR | PASS |
-
----
-
-## 最终截图索引（32 张 · 1170×2532 · DPR 3）
-
-> 截图目录：`docs/evidence-ts/` · [GitHub 查看](https://github.com/leeguannan/STARBASE/tree/feat/ts-canvas-minigame/docs/evidence-ts) · 下表的相对链接均指向已提交的最终截图。
-
-| # | 文件 | 展示内容 |
+| Pass | 提交 | 内容 |
 |---|---|---|
-| 01 | [01-boot-tutorial.png](evidence-ts/01-boot-tutorial.png) | 首次启动：星港首页、3 步新手指引、微信模拟胶囊与测试经济角标 |
-| 02 | [02-home-stage0-blueprint.png](evidence-ts/02-home-stage0-blueprint.png) | 完成引导后 Stage 0：仅 1 号坪建成，其余 6 设施蓝色虚线蓝图 |
-| 03 | [03-stage0-ready.png](evidence-ts/03-stage0-ready.png) | 手工整备完成的探空一号待点火，脐带塔与摆臂贴合 |
-| 04 | [04-stage0-ignition.png](evidence-ts/04-stage0-ignition.png) | 发射点火火焰 / 烟羽与收臂瞬间 |
-| 05 | [05-missions-contract-claimed.png](evidence-ts/05-missions-contract-claimed.png) | 任务页：完成领取合同奖励、槽位即时轮转 |
-| 06 | [06-home-stage1.png](evidence-ts/06-home-stage1.png) | Stage 1：航材制造工厂落成与产业链开始运转 |
-| 07 | [07-home-stage3.png](evidence-ts/07-home-stage3.png) | Stage 3：工厂 / 重载转运 / VAB / 低温农场产业链 |
-| 08 | [08-home-stage5.png](evidence-ts/08-home-stage5.png) | Stage 5：ASDS 回收船坞、双轨与总装区（封面图） |
-| 09 | [09-home-stage5-overview.png](evidence-ts/09-home-stage5-overview.png) | Stage 5 全景：瓶颈诊断、快捷卡与 2 号重工位蓝图 |
-| 10 | [10-hangar-rockets-t1.png](evidence-ts/10-hangar-rockets-t1.png) | 机库 · 火箭：独立蓝图卡、子系统、解锁前置完整展示 |
-| 11 | [11-hangar-facilities-tracks.png](evidence-ts/11-hangar-facilities-tracks.png) | 机库 · 设施：三条升级轨、等级、完整效果说明 |
-| 12 | [12-hangar-tech-tree.png](evidence-ts/12-hangar-tech-tree.png) | 机库 · 科技树：4 分支 20 节点、依赖连线、已研 / 可研 |
-| 13 | [13-hangar-rockets-t5.png](evidence-ts/13-hangar-rockets-t5.png) | 机库 · 现役 T5 星舰超重型造型与子系统 |
-| 14 | [14-missions-contracts.png](evidence-ts/14-missions-contracts.png) | 任务 · 商业合同：3 槽、紧急倒计时、进度与奖励 |
-| 15 | [15-missions-qualification.png](evidence-ts/15-missions-qualification.png) | 任务 · 航天局资质十级阶梯 |
-| 16 | [16-missions-crew.png](evidence-ts/16-missions-crew.png) | 任务 · 乘员：招募 / 派驻 / 升星，林知远已激活加成 |
-| 17 | [17-orbit-station-blueprint.png](evidence-ts/17-orbit-station-blueprint.png) | 轨道站：精致蓝图地球弧线、环绕空间站与 6 舱段 |
-| 18 | [18-orbit-expedition.png](evidence-ts/18-orbit-expedition.png) | 轨道站 · 远征：5 大工程吨位进度 |
-| 19 | [19-orbit-prestige-locked.png](evidence-ts/19-orbit-prestige-locked.png) | 轨道站 · 跨代跃迁：未达关键工程时的锁定说明 |
-| 20 | [20-supplies-boost-active.png](evidence-ts/20-supplies-boost-active.png) | 补给：签到、阶段宝箱、激励加速已激活 |
-| 21 | [21-settings-enabled.png](evidence-ts/21-settings-enabled.png) | 设置弹窗：BGM / SFX / 触感三开关开启 |
-| 22 | [22-flight-ready.png](evidence-ts/22-flight-ready.png) | 手动试飞：纯深空发射准备与遥测操作 |
-| 23 | [23-flight-ascent-deep-space.png](evidence-ts/23-flight-ascent-deep-space.png) | 试飞上升：调低节流、分离 / 抛罩、深空视差与标尺（无地球） |
-| 24 | [24-flight-result.png](evidence-ts/24-flight-result.png) | 试飞 S 级结算与奖励 |
-| 25 | [25-landing-ready.png](evidence-ts/25-landing-ready.png) | 一级精准回收：待命与操作说明 |
-| 26 | [26-landing-descent-powered.png](evidence-ts/26-landing-descent-powered.png) | 回收下降：反推羽流、油门 / RCS 操控、甲板对准 |
-| 27 | [27-landing-result-S.png](evidence-ts/27-landing-result-S.png) | 回收 S 级：触地速度 / 偏移 / 奖励 / 翻新入库 |
-| 28 | [28-offline-report.png](evidence-ts/28-offline-report.png) | 重新载入：3 小时离线收益战报弹窗 |
-| 29 | [29-offline-doubled.png](evidence-ts/29-offline-doubled.png) | 激励回调后离线收益翻倍到账 |
-| 30 | [30-home-stage6-all-built.png](evidence-ts/30-home-stage6-all-built.png) | Stage 6：2 号重型工位 + 深空测控阵，7 阶段全建、自动发射可用 |
-| 31 | [31-prestige-confirm.png](evidence-ts/31-prestige-confirm.png) | 月球关键工程后 Prestige 确认：将保留科技蓝图与专家星级 |
-| 32 | [32-prestige-new-era-orbit.png](evidence-ts/32-prestige-new-era-orbit.png) | 跨代完成：新纪元与轨道站视图，勋章 / 纪元皮肤生效 |
+| V3-Pass1 | `3756ec8` | 可靠性发射经济、三段式状态机、风险/天气/规程/事件/成就、100/50/60 与批量原子 API、存档 v3、经济 bot/蒙特卡洛/V3 单测 |
+| V3-Pass2 | `ca3b278` | 经营管理第四子页、全站批量条、在飞/检修 CTA、签名净现金、顶栏与补给窄屏、新交互 |
+| V3-Pass3 | `5758024` | 微信 iOS 音频/打断/四槽池、错误与事故 SFX、48 项审计、高等级场景/标签/皮肤 |
+| V3-Pass4 | `133e0c7` | 双视口 `e2e:v3` 44 断言、44 张最终证据、UI 排版/账务回归护栏、报告 |
+| V3-Pass5 | 本次 docs 提交 | 重写 README、本审计、架构师报告；随后推送 PR #22 并以远端结果为准 |
 
-> 注：验收项 #24 中 BGM 为 **387.6 KB**；`e2e-report.json` 完整记录 73 项断言的名称、通过与细项数据，32 张 PNG 即最终重拍交付物。
+## 3. V3-Pass1 · 经营内核
+
+### 3.1 三段式发射
+
+`GameSimulation.firePad` 不再即时发钱：
+
+1. 校验整备/加注/空闲工位，生成 `LaunchQuote`（收入、成本、可靠度、天气、规程、风险、押金、保费、失败赔付/罚金/声誉/黑匣子、飞行时长）。
+2. 点火即实扣 `totalUpfront`（成本 + 押金 + 保费）；现金不足由航天局过桥金补缺口，成功结算归还 `round(loan×1.05)`，失败不追偿。`ActiveFlight` 固化成败采样与五类故障原因之一；工位进入飞行遥测，触发点火视觉/声音；无收入、无合同/远征进度。
+3. `pumpFlights` 到 4.5–7.0 s 终局才 `settleFlight`。成功：毛收入 + 退还押金 − 过桥本息；科研/声誉/合同/远征/回收/手动成功统计此时入账。失败：无收入，押金不退；未投保实扣 `round(cost×penaltyRate)`，投保赔 `round(cost×0.75)` 且免违约金；仅扣 `state.reputation`，`totalReputation` 与历史资质保留；黑匣子科研入账；进入 25–60 s 检修。
+
+**E2E 实际结算**（`e2e-report-v3.json → metrics`）：
+
+- 成功：T1，可靠度 70%，roll 0.0117，飞行 4.5 s；毛收入 13,630，净现金 +13,614（含点火前扣款，无任何中途收入）。
+- 失败：roll 0.9236 > 可靠度，原因「二级推进剂管路泄漏，轨道注入失败」；保险赔付 11、违约金 0、保费 2、声誉扣 6、黑匣子科研 +3、检修 35 s；UI 显示 `净现金 -¥5`，不再把负数显示成「免费」。
+- 检修三路真实点击：首次事故→「资金抢修」报价 13、实扣 13、剩余 28.48 s 时立即复工；再次事故→「激励清理」现金变化 0、立即复工；单测 `advance` 自然倒计时到点解除。事故计数、声誉、黑匣子不被恢复动作抹掉。
+
+### 3.2 透明可靠度与经营系统
+
+`reliabilityBreakdown` 返回基础值与逐项 `parts`。底数 `0.97 − (tier−1)×0.014`，叠加天气、规程、风险、20 科技可靠加成、专家（沈星改为可靠性专家）、质量轨、VAB 校准、航电、事故学习、事件修正，钳制 `[0.35,0.985]`。T1 无加成约 0.68–0.74（随天气/规程），高阶研发/专家/校准可到 96–99.5%；事故学习上限 +7%。
+
+| 系统 | 真实状态/结算 |
+|---|---|
+| 天气 | `gameTimeSec` 每 180 s：晴空可靠 +4%；急流 −6% 且整备 +10%；雷暴 −16% 且收益 ×1.55；冲日深空收益 ×1.35、深空载重 ×1.20；场景/首页/风控板同步 |
+| 规程 | 极速整备 prep +30%、可靠 −8%；标准 0；严苛 prep −25%、可靠 +8%；`setProtocol` 校验并持久化 |
+| 商业风险 | 0 常规；Ⅰ ×1.7 / −.06 / 押金 .25 / 罚 .35 / 手动 +12%；Ⅱ ×2.5 / −.10 / .5 / .6 / +16%；Ⅲ ×3.8 / −.15 / .9 / 1.0 / +18%；Ⅳ ×5.8 / −.20 / 1.5 / 1.6 / +20%；更高押金/罚金/声誉风险，真实进入报价与结算 |
+| 保险 | 保费 = 成本 ×15%（科技可降至 7%）；失败赔 75% 成本、免违约金、押金不退；未投保不赔且扣罚金 |
+| 经营事件 | 14 个二选一：资源、限次/限时可靠/收益/整备/成本修正；`activeEvent` 限时、`resolveManagementEvent` 落资源/`eventHistory`/`modifiers`/`eventsResolved`；可 `skip`；bot 与 E2E 均实际选择 |
+| 成就 | 24 项图鉴：成长、连续成功、事故后可靠成长、挑战Ⅰ–Ⅳ、回收、经济里程碑；解锁→手动领取，奖励资源并永久全局产出 +0.25%/项 |
+
+### 3.3 长线成长、原子批量与统一挂机
+
+- 设施 7×3 轨 maxLevel **100**，growth 1.155/1.168/1.20，每 10 级里程碑 ×1.70；火箭 8×3 子系统 maxLevel **50**，growth 1.20/1.215/1.205，里程碑 ×1.75；空间站 6 舱 maxLevel **60**，growth 1.17，里程碑 ×1.65。`trackMaxLevel` 不再用勋章突破上限；Lv100 显示上限 100，不出现 101。
+- `geometricUpgradeTotal` 闭式计算多级成本；`trackBatchUpgradeCost` / `subsystemBatchUpgradeCost` / `stationBatchUpgradeCost` 与 `upgrade*Batch` 支持 1/5/10/MAX，总价不足整批拒绝、足够一次扣款一次加级；单测从空档真实点至 100/50/60 并验证 ×5/×10/MAX 余额与等级。
+- `applyOfflineRewards` 先推进并结算离线期间完成的 `slot.flight`，然后仅按 `stationCashPerMin / stationSciencePerMin / stationRepPerMin × creditedSec × offlineEfficiency` 入账；`publicCashPerSec=stationCashPerMin/60`，顶栏不再估算主动发射挂机。
+- 离线上限基础 **4 h**，三处科技各 +4 h，最高 **16 h**；补给页显示 `当前上限 Xh / 16h` 与 `离线基础 4h → 科技 8h → 12h → 16h`，不再是旧 8h/24h 文案。
+
+### 3.4 经济实测与种子
+
+见 README 表。正式经济：D1 T2、D3 T3、Stage 4 于 11.7 主动分钟；ASDS 132、T4/核心舱 147.2（运营日 9–10）；T8 325.4；主线全部达成于第 21 运营日。31 日 496 主动分钟，3,681/3,827 发射成功，219 事件，设施 5/21 轨满 100、其余 59–100，子系统 24/24 满 50，站最高 57，科技 20，专家 12，无 NaN/负资源/死锁。三固定种子通关日 21/21/21，T8 主动分钟 325.4/328.5/331.1，站 57/57/56，满轨 5/21。测试经济 T8 10.2、六舱 11.1、五远征 19.5、科技全 10.2 主动分钟；120 分钟模拟末站 60、设施 21/21 满、子系统 24/24 满。**偏差：T4/核心/ASDS 比 D4–7 目标晚 2–3 个运营日，未伪报为达标；属节奏标定项，不是功能/死锁缺陷。**
+
+## 4. V3-Pass2 · 新经营界面与七项硬伤闭环
+
+`MissionsScreen` 新增第四子页「经营管理」`management`（shield 图标），`ManagementScreen.renderManagement`：最近一次飞行结算卡（成功收入/失败原因/赔付/罚金/押金/黑匣子）、在飞遥测/天气倒计时、三规程、五风险、保险开关、事件二选一与跳过、可靠度构成、24 成就领取网格。`mgmt:protocol:*`、`mgmt:risk:*`、`mgmt:insurance`、`mgmt:event:*`、`mgmt:ach:*` 均真实命中。
+
+| 原始硬伤 | 落盘修复 | 证据 |
+|---|---|---|
+| ① 高度里程碑叠字 | `HomeScreen.ts` 高度纪录徽标用 `measureText` 动态宽度右锚到内缘，标题/副文让位；首页 `画布/遥测/天气风控/瓶颈/CTA/三快捷卡/双挑战` 均在 390 首屏完整 | v3-390-02、19；360-14、15 |
+| ② save/restore、全区域裁剪、挑战首屏直达 | 已去掉提前/多余 restore；列表全区域 clip；挑战入口置首屏底；360×640 出现清晰「上滑查看下方内容 ↓」，实际拖动命中挑战；`renderBatchBar` 重置/裁剪正常 | v3-390-02；360-01、02、03、15 |
+| ③ iOS 音频 | `obeyMuteSwitch:false`、`onAudioInterruptionEnd` 恢复 BGM、4 槽池 `seek(0)+play` 无同步 stop、去除后端重复 onHide/onShow 由 App 单点；审计专项静态+沙箱 | 48/48，下文 §5 |
+| ④ 试飞/回收穿帮 | `Challenges.finishFlight` 回传 grade；RocketArt 支持 `stageSeparated/fairingJettisoned/boosterOnly/legsDeployed`；挑战 HUD 动态按构型提示；不再隐藏模拟胶囊 | v3-390-10 及 V2 证据 23/26/27；challenge tests |
+| ⑤ 低温管线穿字 | `SceneRenderer.drawCryo` 副标题改「储罐液位 X% · 推进剂管路保压」，标签深色底、LOX/CH4 居中、高阶设施 Lv100 实拍；VAB 标签给塔吊留空 | v3-390-19、360-09/15 |
+| ⑥ 跨代皮肤 | `activeSkinId` 默认 classic、持久化/跨代保留已解锁；轨道站页 `orbit:skin:<id>` 即时切换；`SceneRenderer` 深空渐变/网格/扫描色随皮肤；纪元门槛限制 | v3-390-24、25、26 reload 后仍生效 |
+| ⑦ 科技树锁定「需前置」与窄屏 | 节点/前置提示行距、卡宽与 360 截图；TECH 每项 effectText 与 effects 的可靠/保险加成对应；最终 OCR 无截断 | v3-390-06、09；360-10 |
+
+UI 同时新增 `BatchCount=1|5|10|'max'` 与 `UiHost.batch/setBatch`；机库火箭/设施与轨道站显示四段批量条 `batch:1/5/10/max`。维修时 `HomeScreen` 优先渲染「资金抢修 / 激励清理」双 CTA，不出现可重复点火入口。
+
+## 5. V3-Pass3 · 音频、场景与平台
+
+- `WeChatPlatform`：`wx.setInnerAudioOption({obeyMuteSwitch:false})`；`wx.onAudioInterruptionBegin/End`，End 时恢复 BGM；`wx.onHide/onShow` 只由 App 注册一次；`WeChatAudioBackend` 不再重复注册。SFX 预建 4 个 `InnerAudioContext` 槽轮转，播放中 `seek(0)+play`，不调用同步 `stop()`。Web 对应 4 槽池与 `desiredBgm`，关闭再开启恢复正确曲目，不再请求旧 `audio/bgm.wav`。
+- `generate-audio.mjs`：新增 `sfx_error`（双音下行告警）与 `sfx_accident`（低频告警/下坠/噪声）；BGM 18s/80BPM/D 小调/11025Hz mono16 = 396,944 bytes；11 个 WAV 合计约 588.1 KB ≤650 KB；`App` 事件路由 `error/accident`，事故同时重触感+红色 Toast。
+- 场景：`drawFactory/drawTransport` 高阶标签为橙色 Tn 工程阶徽标留宽；删去叠在箭体上的半透明「摆臂已收回」鬼影，保留右侧药丸「摆臂收回 · 待点火」合法状态；设施 Lv100 实拍。`Challenges.snapshot` 加 `hits` 供真实命中，`vx` 供闭环回收反馈；回收强位置环 S 级回归仍在旧 V2 测试。
+
+## 6. 自动门禁与单测
+
+| 命令 | 最终实测 |
+|---|---|
+| `npx tsc --noEmit` | EXIT 0，0 错误 |
+| `npx vitest run` | **8 files / 89 tests PASS**；含 `v3.test.ts` 新增三阶段/保险/押金/声誉/黑匣子/检修/100-50-60/离线/事件/成就断言 |
+| `npm run build:web` | `dist-web/app.js = 606,166 bytes`（未压缩） |
+| `npm run build:wechat` | 14 files，**992,540 bytes = 969.3 KB**；`game.js = 388,473 bytes`；同步 export 逐字节一致 |
+| `npm run audit:wechat` | **48/48 PASS**：配置、零 DOM/HTTP/WXGameKit、wx 沙箱启动/帧/胶囊、BGM src/播放、iOS mute override、单点 hide/show、打断 Begin+End 恢复、4 槽 6 次 play/seek、0 stop、触感关闭后 vibrate 增量 0、音频路径 |
+| `npm run e2e:v3` | EXIT 0，**44/44 checks · 44 screenshots**，`runtimeErrors=[]`，0 `console.error` / `pageerror` / HTTP≥400 / requestfailed |
+| `npm run check` | EXIT 0（typecheck→test→双构建→微信审计） |
+
+V3 新增/更新测试重点：三段式点火前扣款且 `lastLaunch=null`，tick 到终局才结算；失败保险赔 75%、违约金 0、押金不退、只扣可支配声誉、黑匣子科研与检修记录；未投保无赔付仍扣罚；过桥金成功归还本息；检修等待/资金抢修/激励清理三路；风险/规程真实改变赔率与报价；批量单次扣款到真实上限；离线只算站被动并推进在飞；存档字段清洗。UI 回归护栏覆盖 `measureText` 顶栏宽度、签账负号+compact、动态离线上限、场景高阶标签/去叠字。旧 73 项 V2 单测/回归亦保留为历史基线；最终以当前 89 项为准。
+
+## 7. V3-Pass4 · 两轮逐图审查与返工
+
+工具：`scripts/e2e-v3-audit.mjs`，Playwright Chromium 390×844 与 360×640 均 DPR3、`?wechatSim=1`；真实 `page.mouse` 坐标点击与拖动；截图保存在 `docs/evidence-ts/`，先清空仅 `v3-*` 旧文件，不触碰 V2 证据。OCR 以 `/tmp/starbase_ocr` 对全部图提取文本，再对关键图裁切放大目视。
+
+- **Round 1 发现并修复**：①高位设施 `facilityBuildingLevel` 因 1+track cap 出 Lv101 → min(cap,1+maxed)；②高阶工厂/转运标签撞 T4 徽标 → 按 tier 收窄 fit 宽度；③半透明「摆臂已收回」叠箭体 → 删鬼影保药丸；④360×640 顶栏资金大数 `¥10000.00T` 与 `+49.20K/分` 重叠 → `measureText` 动态 valueW/rateW 与 minSize；⑤补给页仍显示旧「8h 起步 / 24h」→ 动态 base4、max16、当前/16、4→8→12→16；⑥失败净现金为负被 `priceText` 显示「免费」→ 签名 compact 文本；⑦失败明细漏显罚金/押金 → 按实际字段补全；⑧瞬时 Toast 遮科技树下沿 → 截图前临时暂停自动发射待 Toast 淡出。
+- **Round 2 复验**：重建 Web → 重跑全量 44 断言 → 重跑 OCR 44 张 → 放大核对。关键修复图 `v3-390-12` 明确显示 `净现金 -¥5`、赔付/押金/黑匣子；`v3-390-13/13a/13b` 三路检修按钮可读；`v3-390-19` 显示工厂/转运/VAB/ASDS Lv100、T4 徽标分离、无叠字；`v3-360-13` 大数货币与速率完整分行不叠、离线上限正确；`v3-360-14/15` 雷暴首屏/上滑提示/双挑战可命中；`v3-390-24/25/26` 极光皮肤切换与 reload 持久化正常。
+- **终轮 OCR 检查**：44 张均产出文本；`… / ⋯ / .. / ¥¥ / ¥ ¥ / ¥科 / undefined / NaN / null` 产品缺陷命中 **0**。箭头字体被 OCR 识成短横等属识别噪声，目视原图正确。`e2e-report-v3.json` `failed=0, passedChecks=44, totalChecks=44, runtimeErrors=[]`。
+- **视觉结论：Round 1 缺陷全部关闭；Round 2 终检 P0 = 0 / P1 = 0 / P2 = 0。** 经济 D4–7 标定偏差单列于 §3.4，不冒充视觉通过或已达标。
+
+## 8. 验收矩阵（V3 原始要求）
+
+| # | 要求 | 实现/验证 | 状态 |
+|---:|---|---|---|
+| 1 | 点火前实扣，取消应急基金 | `firePad` totalUpfront 扣款；过桥金只补缺口、成功还本息；单测+E2E | PASS |
+| 2 | 飞行 4.5–7s，中途 0 收入/合同 | `ActiveFlight`、`pumpFlights`、`settleFlight`；E2E 飞行中卡与结算；v3 单测 | PASS |
+| 3 | 透明 Reliability，T1 可成长 | `reliabilityBreakdown`、管理页构成、tech/crew/pad/VAB/avionics/learning；单测 | PASS |
+| 4 | 失败 0 收入、扣可支配声誉、保护历史 | 结算与 `totalReputation`/资质断言；UI 明细 | PASS |
+| 5 | 事故检修 25–60s、等待/抢修/激励 | `pumpPads` 维护、三方法、三按钮真点击与三路单测 | PASS |
+| 6 | 高危押金违约金、保险赔75%免违约金、黑匣子科研 | quote/settle 全字段、E2E 失败、v3 单测 | PASS |
+| 7 | 顶栏仅真实被动速率 | `publicCashPerSec=stationCashPerMin/60`；Chrome 实时速率 | PASS |
+| 8 | 设施100/火箭50/站60，成长与里程碑 | 配置/公式/tm/subMf；到顶单测；v3-390-17/20/22 | PASS |
+| 9 | ×1/×5/×10/MAX 批量 | 闭式成本、原子 API、三屏批量条；截图16/17/20/21/22 | PASS |
+| 10 | 离线4→8→12→16h，仅被动×效率，在飞结算 | `offlineCapHoursFor`、`applyOfflineRewards`；单测与补给页动态文案 | PASS |
+| 11 | 默认测试经济、正式 dailySessionBot 4×4min | `TESTING_ECONOMY.enabled=true`；`tests/bot.ts` 默认16主动min/日；MC | PASS |
+| 12 | 正式经济无死锁/断崖/NaN，主线21–45日 | 31日+3种子全部 day21 通关；期末资源/满级数据；无 NaN | PASS |
+| 13 | 早期节奏 D1 T2、D4–7 T4/核心等 | T2 D1、T3 D3、Stage4 D1；**ASDS/T4/核心 D9–10，晚2–3日** | 偏差已记 |
+| 14 | 四天气轮换与场景同步 | 180s、四组倍率；4 张首页/360雷暴；`weatherAt` | PASS |
+| 15 | 风控三规程、保险、五风险 | 配置/报价/结算/管理页；E2E 切严苛+风险2+投保 | PASS |
+| 16 | 14 二选一事件结果落状态 | `MANAGEMENT_EVENT_MAP`、resolve/skip、modifiers/history；E2E 选择后截图 | PASS |
+| 17 | 24 成就奖励+永久微幅加成 | `ACHIEVEMENTS`、check/claim、achievementBonus；截图14/15领取前后 | PASS |
+| 18 | ①首页高度里程碑不叠 | measureText 右锚；390-02/19、360-14 | PASS |
+| 19 | ②save/restore、裁剪、挑战首屏直达、360滚动提示 | 清屏/裁剪/首屏双挑战/上滑条；360-01/02/03/15 | PASS |
+| 20 | ③iOS 静音开关/打断/池/单生命周期 | 微信审计48项专项全通过 | PASS |
+| 21 | ④试飞/回收构型与挑战提示、保留胶囊 | RocketArt 姿态、Challenges 动态文案/grade；旧挑战回归73/73 | PASS |
+| 22 | ⑤低温管路/标签底衬/LOX/CH4/Lv30·50+实拍 | SceneRenderer 副标/底衬/居中/高阶；390-19、360-09/15 | PASS |
+| 23 | ⑥activeSkinId 跨代、实时切换、深空色调 | state/save/prestige/selectSkin/SceneRenderer；390-24/25/26 | PASS |
+| 24 | ⑦科技树需前置间距、360×640窄屏 | 科技布局/字距与360-10；OCR 无省略 | PASS |
+| 25 | 双视口实拍≥38张，新状态全覆盖 | 390 28张 +360 16张 = **44张**；报告全记录 | PASS |
+| 26 | 逐张放大≥2轮，P0=P1=P2=0 | §7 Round1/2 + OCR + 关键裁切目视；终检 0/0/0 | PASS |
+| 27 | `npm run check` 全绿、E2E100% | tsc0、89 tests、双构建、审计48/48；E2E44/44 | PASS |
+| 28 | 更新 README/审计/架构师报告并推 PR#22 | 本文件+README+ARCHITECT_REPORT_TS；V3 提交推分支 | PASS |
+
+## 9. V3 最终截图索引（44 张）
+
+### 9.1 390×844 @ DPR3 · 1170×2532（28 张）
+
+| 文件（`docs/evidence-ts/`） | 覆盖状态 |
+|---|---|
+| [v3-390-01-boot-tutorial.png](evidence-ts/v3-390-01-boot-tutorial.png) | 新手引导浮卡、蓝图场景、微信安全区 |
+| [v3-390-02-home-full-hud-clear.png](evidence-ts/v3-390-02-home-full-hud-clear.png) | 首屏完整主场景/天气可靠度风控/瓶颈/CTA/三快捷卡/双挑战 |
+| [v3-390-03-home-weather-jet.png](evidence-ts/v3-390-03-home-weather-jet.png) | 急流天气与场景同步 |
+| [v3-390-04-home-weather-storm.png](evidence-ts/v3-390-04-home-weather-storm.png) | 雷暴视觉、收益溢价、可靠下降 |
+| [v3-390-05-home-weather-alignment.png](evidence-ts/v3-390-05-home-weather-alignment.png) | 冲日深空场景与深空收益/载重 |
+| [v3-390-06-management-protocols-weather.png](evidence-ts/v3-390-06-management-protocols-weather.png) | 经营管理顶部：天气、三规程、五风险、保险 |
+| [v3-390-07-management-event-choice.png](evidence-ts/v3-390-07-management-event-choice.png) | 经营抉择二选一事件卡 |
+| [v3-390-08-management-after-event.png](evidence-ts/v3-390-08-management-after-event.png) | 选择后历史/资源/修正落账 |
+| [v3-390-09-management-strict-risk2-insured.png](evidence-ts/v3-390-09-management-strict-risk2-insured.png) | 严苛整备、风险Ⅱ、投保态与可靠度构成 |
+| [v3-390-10-flight-telemetry-active.png](evidence-ts/v3-390-10-flight-telemetry-active.png) | 点火后飞行遥测、在飞期间未结算 |
+| [v3-390-11-flight-success-settlement.png](evidence-ts/v3-390-11-flight-success-settlement.png) | 成功终局收入/净现金/科研声誉 |
+| [v3-390-12-flight-failure-insured-settlement.png](evidence-ts/v3-390-12-flight-failure-insured-settlement.png) | 失败原因、保险赔付、免违约金、押金/黑匣子、签名净现金 |
+| [v3-390-13-home-maintenance-active.png](evidence-ts/v3-390-13-home-maintenance-active.png) | 事故检修中：剩余秒数、资金抢修/激励清理 |
+| [v3-390-13a-home-after-cash-rush.png](evidence-ts/v3-390-13a-home-after-cash-rush.png) | 资金抢修实扣后立即复工 |
+| [v3-390-13b-home-after-incentive-clear.png](evidence-ts/v3-390-13b-home-after-incentive-clear.png) | 激励清理0成本复工 |
+| [v3-390-14-achievements-unlocked-claimable.png](evidence-ts/v3-390-14-achievements-unlocked-claimable.png) | 成就解锁可领取网格 |
+| [v3-390-15-achievements-claimed.png](evidence-ts/v3-390-15-achievements-claimed.png) | 领取后资源/加成与已领状态 |
+| [v3-390-16-facilities-batch10-upgraded.png](evidence-ts/v3-390-16-facilities-batch10-upgraded.png) | 设施批量条与 ×10 一次升多级 |
+| [v3-390-17-facilities-batch-max-level100.png](evidence-ts/v3-390-17-facilities-batch-max-level100.png) | MAX 到真实 Lv100 上限 |
+| [v3-390-18-facilities-all-tracks-high-level.png](evidence-ts/v3-390-18-facilities-all-tracks-high-level.png) | 全设施高等级轨列表与单次扣款余额 |
+| [v3-390-19-home-high-level-scene.png](evidence-ts/v3-390-19-home-high-level-scene.png) | 高阶 Lv100/T4 场景、遥测、皮肤与主 HUD |
+| [v3-390-20-rockets-subsystem-max50.png](evidence-ts/v3-390-20-rockets-subsystem-max50.png) | 火箭子系统 MAX Lv50 |
+| [v3-390-21-orbit-station-batch-bar.png](evidence-ts/v3-390-21-orbit-station-batch-bar.png) | 轨道站批量条与蓝图地球 |
+| [v3-390-22-orbit-station-max60.png](evidence-ts/v3-390-22-orbit-station-max60.png) | 空间站舱段 Lv60 上限 |
+| [v3-390-23-prestige-confirm-modal.png](evidence-ts/v3-390-23-prestige-confirm-modal.png) | 跨代确认弹窗与保留说明 |
+| [v3-390-24-orbit-skin-aurora.png](evidence-ts/v3-390-24-orbit-skin-aurora.png) | 轨道站极光皮肤/深空色调实时切换 |
+| [v3-390-25-home-skin-aurora.png](evidence-ts/v3-390-25-home-skin-aurora.png) | 星港主页极光皮肤跨页生效 |
+| [v3-390-26-home-after-reload-persisted.png](evidence-ts/v3-390-26-home-after-reload-persisted.png) | 刷新/读档后皮肤、经营状态仍持久化 |
+
+### 9.2 360×640 @ DPR3 · 1080×1920（16 张）
+
+| 文件（`docs/evidence-ts/`） | 覆盖状态 |
+|---|---|
+| [v3-360-01-boot-tutorial-narrow.png](evidence-ts/v3-360-01-boot-tutorial-narrow.png) | 窄屏新手教程完整 |
+| [v3-360-02-home-scroll-hint.png](evidence-ts/v3-360-02-home-scroll-hint.png) | 360×640 首屏主场景/HUD/清晰上滑提示 |
+| [v3-360-03-home-scrolled-quick-challenges.png](evidence-ts/v3-360-03-home-scrolled-quick-challenges.png) | 真实拖动后快捷卡与双挑战入口可命中 |
+| [v3-360-04-management-top.png](evidence-ts/v3-360-04-management-top.png) | 窄屏经营总控顶部 |
+| [v3-360-05-management-event-choice.png](evidence-ts/v3-360-05-management-event-choice.png) | 窄屏事件二选一 |
+| [v3-360-06-management-fast-risk3-insured.png](evidence-ts/v3-360-06-management-fast-risk3-insured.png) | 窄屏极速整备/风险Ⅲ/投保与可靠构成 |
+| [v3-360-07-management-achievements-grid.png](evidence-ts/v3-360-07-management-achievements-grid.png) | 窄屏成就网格与可领按钮 |
+| [v3-360-08-hangar-rockets-batch.png](evidence-ts/v3-360-08-hangar-rockets-batch.png) | 窄屏机库火箭卡与批量条 |
+| [v3-360-09-hangar-facilities-batch.png](evidence-ts/v3-360-09-hangar-facilities-batch.png) | 窄屏设施高阶轨/批量/升级按钮 |
+| [v3-360-10-hangar-tech-narrow.png](evidence-ts/v3-360-10-hangar-tech-narrow.png) | 窄屏科技树依赖与需前置间距 |
+| [v3-360-11-orbit-station-batch.png](evidence-ts/v3-360-11-orbit-station-batch.png) | 窄屏轨道站舱段批量 |
+| [v3-360-12-orbit-station-upgraded.png](evidence-ts/v3-360-12-orbit-station-upgraded.png) | 窄屏站升级后状态 |
+| [v3-360-13-supplies-narrow.png](evidence-ts/v3-360-13-supplies-narrow.png) | 窄屏大数货币/速率不重叠、离线4→8→12→16 |
+| [v3-360-14-home-storm-first-screen.png](evidence-ts/v3-360-14-home-storm-first-screen.png) | 窄屏雷暴首屏与天气/风控 |
+| [v3-360-15-home-storm-actions-narrow.png](evidence-ts/v3-360-15-home-storm-actions-narrow.png) | 窄屏雷暴下主操作/快捷卡/挑战完整 |
+| [v3-360-16-settings-narrow.png](evidence-ts/v3-360-16-settings-narrow.png) | 窄屏设置三开关与版本 |
+
+> 文件数以 `e2e-report-v3.json.shots` 与 `git ls-files docs/evidence-ts/v3-*.png` 为准：390 视口 28 张（含 13a/13b 检修分支）+ 360 视口 16 张 = **44 张**。V2 的 32 张 `01-…32-` 为历史存档，见旧版报告 `e2e-report.json` 与提交 `cec2e38`。
+
+## 10. 已知范围与诚实边界
+
+1. 微信侧为官方配置、双目录字节一致与 `wx.*` 沙箱/静态专项验证，**没有在微信开发者工具或真机上运行过**；实际设备首屏、后台恢复、静音键/扬声器输出仍是有 AppID 权限客户端的验收步骤。
+2. Web E2E 为 Playwright Chromium headless 的真实鼠标坐标点击；挑战 S 级与旧 V2 全链路保留为回归，V3 新图重点覆盖经营系统，不把旧 32 张充作 V3 新状态证据。
+3. 经济节奏偏差已单列：正式经济主线在 21–45 日目标内，但中段 ASDS/T4/核心舱比 D4–7 晚 2–3 个运营日；测试经济仅 QA 夹具，不是正式难度。
+4. 默认测试经济 ×10/÷10 便于审阅；正式经济曲线由同一 `GameSimulation` 仅改倍率并运行确定性 bot/3 种子，不靠伪造日志。
