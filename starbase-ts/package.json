@@ -13,12 +13,14 @@
     "build:wechat": "node scripts/build-wechat.mjs",
     "build": "npm run build:web && npm run build:wechat",
     "dev:web": "node scripts/build-web.mjs && node scripts/dev-web.mjs",
-    "audio": "node scripts/generate-audio.mjs",
+    "audio": "python3 scripts/generate-audio.py",
+    "audit:audio": "python3 scripts/audit-audio.py",
     "audit:wechat": "node scripts/audit-wechat-build.mjs",
     "e2e": "node scripts/e2e-visual-audit.mjs",
     "e2e:visual": "node scripts/e2e-visual-audit.mjs",
     "e2e:v3": "node scripts/e2e-v3-audit.mjs",
     "e2e:v31": "node scripts/e2e-v31-audit.mjs",
+    "e2e:v4": "node scripts/e2e-v4-evidence.mjs",
     "check": "npm run typecheck && npm run test && npm run build && npm run audit:wechat"
   },
   "devDependencies": {

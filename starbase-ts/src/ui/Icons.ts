@@ -7,7 +7,8 @@ export type IconName =
   | 'tech-propulsion' | 'tech-structure' | 'tech-automation' | 'tech-deepspace'
   | 'crew' | 'calendar' | 'chest' | 'boost' | 'clock' | 'offline' | 'lock' | 'check'
   | 'play' | 'close' | 'arrow-right' | 'medal' | 'warning' | 'radar' | 'shield' | 'flame'
-  | 'satellite' | 'core' | 'solar' | 'lab' | 'refuel' | 'obs' | 'ttcd' | 'flight' | 'landing' | 'prestige';
+  | 'satellite' | 'core' | 'solar' | 'lab' | 'refuel' | 'obs' | 'ttcd' | 'flight' | 'landing' | 'prestige'
+  | 'star' | 'gift';
 
 /**
  * 100% 程序化 Canvas 2D 矢量蓝图图标库。
@@ -390,6 +391,18 @@ function drawGlyph(ctx: Ctx, name: IconName, color: string): void {
       circ(ctx, 50, 60, 28);
       circ(ctx, 50, 60, 18);
       poly(ctx, [[50, 46], [54, 56], [65, 58], [57, 66], [59, 77], [50, 71], [41, 77], [43, 66], [35, 58], [46, 56]]);
+      break;
+    }
+    case 'star': {
+      poly(ctx, [[50, 10], [62, 38], [92, 41], [70, 61], [76, 90], [50, 76], [24, 90], [30, 61], [8, 41], [38, 38]]);
+      break;
+    }
+    case 'gift': {
+      poly(ctx, [[14, 42], [86, 42], [86, 60], [14, 60]]);
+      poly(ctx, [[22, 60], [22, 88], [78, 88], [78, 60]]);
+      line(ctx, 50, 42, 50, 88);
+      poly(ctx, [[50, 42], [32, 18], [22, 28], [38, 42]], false);
+      poly(ctx, [[50, 42], [68, 18], [78, 28], [62, 42]], false);
       break;
     }
     case 'warning': {

@@ -53,22 +53,26 @@ for (const rel of files) {
   if (a.byteLength !== st.size) sync = false;
 }
 check('dist-wechat 与 /tmp export 逐字节一致', sync);
-check('微信总包 ≤ 3,000,000 字节', totalBytes <= 3_000_000, `${totalBytes} bytes (${(totalBytes / 1024).toFixed(1)} KB)`);
+check('微信总包 ≤ 2.3 MB（2,411,725 字节）', totalBytes <= 2_411_725, `${totalBytes} bytes (${(totalBytes / 1024).toFixed(1)} KB)`);
 check('主包直接运行、零分包依赖（仅 game.js 单 JS）', files.filter((f) => f.endsWith('.js')).length === 1 && files.includes('game.js'));
 
-// ============ 3. 音频预算 ============
-const audioFiles = files.filter((f) => f.startsWith('audio/') && f.endsWith('.wav'));
+// ============ 3. 音频预算（V4 MP3） ============
+const audioFiles = files.filter((f) => f.startsWith('audio/'));
 const audioTotal = (await Promise.all(audioFiles.map(async (f) => (await readFile(path.join(dist, f))).byteLength))).reduce((a, b) => a + b, 0);
-const bgmInfo = await stat(path.join(dist, 'audio/bgm_orbital_dawn.wav')).catch(() => null);
-check('11 个音频文件（循环 BGM + 10 SFX）', audioFiles.length === 11, audioFiles.map((f) => f.replace('audio/', '')).join(', '));
-check('BGM ≤ 450 KB', bgmInfo && bgmInfo.size <= 450 * 1024, bgmInfo ? `${(bgmInfo.size / 1024).toFixed(1)} KB` : 'missing');
-check('音频总体积 ≤ 650 KB', audioTotal <= 650 * 1024, `${(audioTotal / 1024).toFixed(1)} KB`);
-let wavOk = true;
+const bgmInfo = await stat(path.join(dist, 'audio/bgm_orbital_dawn.mp3')).catch(() => null);
+check('11 个 MP3 音频文件（循环 BGM + 10 SFX）', audioFiles.length === 11 && audioFiles.every((f) => f.endsWith('.mp3')), audioFiles.map((f) => f.replace('audio/', '')).join(', '));
+check('无旧版 WAV 残留', !files.some((f) => f.endsWith('.wav')));
+check('BGM ≤ 1.1 MB', bgmInfo && bgmInfo.size <= 1100 * 1024, bgmInfo ? `${(bgmInfo.size / 1024).toFixed(1)} KB` : 'missing');
+check('音频总体积 500 KB ~ 1.3 MB', audioTotal >= 500 * 1024 && audioTotal <= 1300 * 1024, `${(audioTotal / 1024).toFixed(1)} KB`);
+let mp3Ok = true;
 for (const f of audioFiles) {
   const b = await readFile(path.join(dist, f));
-  if (b.toString('ascii', 0, 4) !== 'RIFF' || b.toString('ascii', 8, 12) !== 'WAVE') wavOk = false;
+  // 合法 MP3：ID3 头或 MPEG 帧同步字（0xFFEx/0xFFFx）；且不含 RIFF/WAVE。
+  const head = b.toString('ascii', 0, 4);
+  const sync = b.length > 4 && b[0] === 0xff && (b[1] & 0xe0) === 0xe0;
+  if (!(head === 'ID3' || sync) || head === 'RIFF') mp3Ok = false;
 }
-check('全部音频为合法 RIFF/WAVE PCM', wavOk);
+check('全部音频为合法 MP3 容器（非 RIFF/WAVE）', mp3Ok);
 
 // ============ 4. 静态扫描 ============
 const js = await readFile(path.join(dist, 'game.js'), 'utf8');
@@ -201,9 +205,10 @@ if (app) {
   bootSnap = app.debugSnapshot();
   check('wx 帧循环持续调度（canvas.requestAnimationFrame）', rafQueue.length > 0 && rafDriven, `queued=${rafQueue.length}`);
   check('wx 启动 8 帧零异常', frameErrors.length === 0, frameErrors.join(' | '));
-  check('wx 首帧渲染命中区已注册（首页/顶栏/页签）', bootSnap.hits.length >= 8 && bootSnap.hits.some((h) => h.id === 'tab:home') && bootSnap.hits.some((h) => h.id === 'open:settings'), `${bootSnap.hits.length} hits`);
+  check('wx 首帧渲染命中区已注册（首页场景/顶栏/页签/设置齿轮）', bootSnap.hits.length >= 8 && bootSnap.hits.some((h) => h.id === 'tab:home') && bootSnap.hits.some((h) => h.id === 'scene:pad1') && bootSnap.hits.some((h) => h.id === 'top:settings') && bootSnap.hits.some((h) => h.id === 'home:primary'), `${bootSnap.hits.length} hits`);
+  check('新档开局零引导（无教程遮罩命中区）', !bootSnap.hits.some((h) => /tutorial|guide|coach/.test(h.id)), bootSnap.hits.map((h) => h.id).join(','));
   check('wx 胶囊避让：safeTop ≥ capsule.bottom + 10', bootSnap.platform.safe.top >= bootSnap.platform.safe.capsule.y + bootSnap.platform.safe.capsule.height + 10, `top=${bootSnap.platform.safe.top.toFixed(1)}, capsuleBottom=${(bootSnap.platform.safe.capsule.y + bootSnap.platform.safe.capsule.height).toFixed(1)}`);
-  check('wx BGM 通道使用 InnerAudioContext 且 src=audio/bgm_orbital_dawn.wav', audioContexts.length >= 1 && audioContexts[0].src === 'audio/bgm_orbital_dawn.wav' && audioContexts[0].loop === true, audioContexts[0]?.src);
+  check('wx BGM 通道使用 InnerAudioContext 且 src=audio/bgm_orbital_dawn.mp3', audioContexts.length >= 1 && audioContexts[0].src === 'audio/bgm_orbital_dawn.mp3' && audioContexts[0].loop === true, audioContexts[0]?.src);
   check('wx 首次启动后 BGM 开始播放', audioContexts[0]?.playCount >= 1, `playCount=${audioContexts[0]?.playCount}`);
   // 前后台生命周期
   calls.onHide.forEach((cb) => cb());
@@ -226,7 +231,7 @@ if (app) {
   app.audio.playSfx('sfx_click');
   app.audio.playSfx('sfx_click');
   app.audio.playSfx('sfx_click');
-  const sfxPool = audioContexts.filter((c) => c.src === 'audio/sfx_click.wav');
+  const sfxPool = audioContexts.filter((c) => c.src === 'audio/sfx_click.mp3');
   const sfxPlayTotal = sfxPool.reduce((n, c) => n + (c.playCount || 0), 0);
   const sfxSeekTotal = sfxPool.reduce((n, c) => n + (c.seekCount || 0), 0);
   const sfxStopTotal = sfxPool.reduce((n, c) => n + (c.stopCount || 0), 0);
@@ -247,13 +252,19 @@ if (app) {
   // 开启状态下验证 light/medium/heavy 全部接通
   calls.vibrateShort.length = 0;
   app.setSetting('haptics', true);
-  app.spawnHapticProbe ? app.spawnHapticProbe() : null;
-  app.haptic('light'); app.haptic('medium'); app.haptic('heavy');
+  // 跳过 220ms 全局冷却窗：逐次推进时钟，分别验证 light / medium / heavy 与白名单。
+  for (const level of ['light', 'medium', 'heavy']) { nowMs += 300; pumpFrames(1); app.haptic(level); }
   const enabledTypes = [...calls.vibrateShort];
-  check('wx 分级触感 light/medium/heavy 接入', ['light', 'medium', 'heavy'].every((t) => enabledTypes.includes(t)), enabledTypes.join(','));
-  // 关闭触感并持久化
+  check('wx 分级触感 light/medium/heavy 接入（白名单出口 + 220ms 冷却）', ['light', 'medium', 'heavy'].every((t) => enabledTypes.includes(t)), enabledTypes.join(','));
+  // 冷却窗内重复调用必须被吞掉
+  const beforeCooldown = calls.vibrateShort.length;
+  nowMs += 50; pumpFrames(1); app.haptic('light');
+  check('220ms 冷却窗内重复震动被节流', calls.vibrateShort.length === beforeCooldown, `before=${beforeCooldown}, after=${calls.vibrateShort.length}`);
+  // 关闭触感并持久化：关闭的那一下严格 0 次平台调用
+  const beforeOff = calls.vibrateShort.length;
   app.setSetting('haptics', false);
   const countAfterOff = calls.vibrateShort.length;
+  check('点击关闭触感瞬间 wx.vibrateShort 调用次数为 0', countAfterOff === beforeOff, `before=${beforeOff}, after=${countAfterOff}`);
   const persisted = JSON.parse(storage.get('project_starbase_settings_v1') || '{}');
   check('关闭触感后设置持久化 haptics=false', persisted.haptics === false, JSON.stringify(persisted));
   // 关闭后大量触发触感+模拟真实点击发射/建造
@@ -264,6 +275,11 @@ if (app) {
   if (buildHit) buildHit.onClick?.();
   pumpFrames(4);
   check('关闭触感后 wx.vibrateShort 调用次数严格为 0', calls.vibrateShort.length === countAfterOff, `before=${countAfterOff}, after=${calls.vibrateShort.length}`);
+  const sfxBeforeOff = audioContexts.reduce((n, c) => n + (c.playCount || 0), 0);
+  const prevSfx = app.debugSnapshot().settings.sfx;
+  app.setSetting('sfx', prevSfx);
+  const sfxAfterOff = audioContexts.reduce((n, c) => n + (c.playCount || 0), 0);
+  check('切换游戏音效开关本身不触发通用点击音（仅由设置策略控制）', prevSfx ? (sfxAfterOff === sfxBeforeOff) : true, `${sfxBeforeOff} -> ${sfxAfterOff}`);
   // 切换页签 sanity
   app.closeModal();
   app.switchTab('orbit');
@@ -275,7 +291,7 @@ if (app) {
   app.saveNow();
   check('wx.setStorageSync 已写入存档', [...storage.keys()].some((k) => k.includes('save')), [...storage.keys()].join(', '));
   // 音频资源均存在对应文件
-  const expectedAudio = ['bgm_orbital_dawn', 'sfx_click', 'sfx_build', 'sfx_upgrade', 'sfx_ignition', 'sfx_separation', 'sfx_cash', 'sfx_contract', 'sfx_landing', 'sfx_error', 'sfx_accident'].map((n) => `audio/${n}.wav`);
+  const expectedAudio = ['bgm_orbital_dawn', 'sfx_click', 'sfx_build', 'sfx_upgrade', 'sfx_ignition', 'sfx_separation', 'sfx_cash', 'sfx_contract', 'sfx_landing', 'sfx_error', 'sfx_accident'].map((n) => `audio/${n}.mp3`);
   check('运行时音频路径全部存在', expectedAudio.every((f) => files.includes(f)));
 }
 

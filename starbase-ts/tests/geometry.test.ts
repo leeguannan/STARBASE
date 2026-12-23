@@ -129,7 +129,7 @@ describe('场景模型：Stage 0 蓝图纪律', () => {
     const scene = new SceneRenderer();
     const { ctx, calls } = fakeCtx();
     scene.update(0.016, sim);
-    expect(() => scene.draw(ctx, sim)).not.toThrow();
+    expect(() => scene.draw(ctx, sim, { W: 1080, H: 1920, safeTop: 0, safeBottom: 0, interactive: true })).not.toThrow();
     expect(calls.length).toBeGreaterThan(200);
     expect(calls).toContain('fillText');
     expect(calls).toContain('stroke');
@@ -144,7 +144,7 @@ describe('场景模型：Stage 0 蓝图纪律', () => {
     }
     const fake2 = fakeCtx();
     scene.update(0.016, sim);
-    expect(() => scene.draw(fake2.ctx, sim)).not.toThrow();
+    expect(() => scene.draw(fake2.ctx, sim, { W: 1080, H: 1920, safeTop: 0, safeBottom: 0, interactive: true })).not.toThrow();
     expect(fake2.calls.length).toBeGreaterThan(600);
   });
 

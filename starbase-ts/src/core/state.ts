@@ -180,7 +180,7 @@ export function createFreshState(now: number = Date.now(), seed?: number): GameS
       assembledKits,
       propellant: 8,
       pads: {
-        pad1: { rocketOnPad: false, rocketId: null, fuelLoaded: 0, prepProgress: 0, cooldown: 0, buildParts: 0, holdSec: 0, launchQueued: false, flight: null, maintenance: null },
+        pad1: { rocketOnPad: true, rocketId: 'T1', fuelLoaded: ROCKETS.T1.fuelNeeded, prepProgress: 1, cooldown: 0, buildParts: 0, holdSec: 0, launchQueued: false, flight: null, maintenance: null },
         pad2: { rocketOnPad: false, rocketId: null, fuelLoaded: 0, prepProgress: 0, cooldown: 0, buildParts: 0, holdSec: 0, launchQueued: false, flight: null, maintenance: null },
       },
       refurbQueue: [],
@@ -189,8 +189,8 @@ export function createFreshState(now: number = Date.now(), seed?: number): GameS
       contractProgressCarry: 0,
     },
     autoLaunch: true,
-    tutorialStep: 0,
-    tutorialDone: false,
+    tutorialStep: 3,
+    tutorialDone: true,
     daily: {
       lastCheckinDate: null,
       streak: 0,

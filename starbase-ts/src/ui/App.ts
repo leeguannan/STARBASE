@@ -1,8 +1,9 @@
 import { TESTING_ECONOMY } from '../config/economy';
+import { ROCKETS } from '../config/rockets';
 import { COLORS } from '../config/theme';
 import { GameSimulation } from '../core/GameSimulation';
 import { parseSave, serializeSave, SAVE_KEY } from '../core/save';
-import type { BannerEvent, GameState } from '../core/types';
+import type { BannerEvent, FacilityId, GameState , PadId } from '../core/types';
 import type { DerivedStats } from '../core/formulas';
 import type { IPlatform, HapticLevel, PointerInput } from '../platform/IPlatform';
 import { SceneRenderer } from '../render/SceneRenderer';
@@ -11,6 +12,7 @@ import { drawRoundRect, drawText } from '../render/CanvasKit';
 import { ChallengeManager, type ChallengeHost } from '../challenges/Challenges';
 import {
   renderTopBar, renderTabBar, renderToast, renderModal, drawWeChatSystemChrome,
+  TOP_H, TAB_H, ACTION_H,
 } from './Chrome';
 import { renderHome } from './HomeScreen';
 import { renderHangar } from './HangarScreen';
@@ -18,10 +20,12 @@ import { renderMissions } from './MissionsScreen';
 import { renderOrbit } from './OrbitScreen';
 import { renderSupplies } from './SuppliesScreen';
 import { Ui, type BatchCount, type HitRegion, type ModalKind, type TabId, type UiHost } from './UIKit';
+import { canFireHaptic, settingFeedback } from './feedback';
 
 const SETTINGS_KEY = 'project_starbase_settings_v1';
 export const BGM_TRACK = 'bgm_orbital_dawn';
 
+/** 逻辑音效名 → 现代质感 MP3 资产名。 */
 const SFX_FILES: Record<string, string> = {
   click: 'sfx_click',
   build: 'sfx_build',
@@ -36,6 +40,9 @@ const SFX_FILES: Record<string, string> = {
   accident: 'sfx_accident',
 };
 
+/** 物理高光震动白名单的全局冷却窗（毫秒）。 */
+export const HAPTIC_COOLDOWN_MS = 220;
+
 interface ToastState { text: string; color: string; at: number; }
 interface SettingsState { bgm: boolean; sfx: boolean; haptics: boolean; }
 
@@ -49,12 +56,17 @@ export interface DebugSnapshot {
   hits: Array<{ id: string; x: number; y: number; w: number; h: number; kind?: string }>;
   maxScroll: Record<string, number>; scroll: Record<string, number>;
   state: Record<string, unknown>; toast: string; settings: SettingsState; tutorialStep: number;
+  drawer: FacilityId | null; configOpen: boolean; eventOpen: boolean;
+  hapticCalls: number; challengeStarts: number;
   platform: { kind: string; safe: unknown; viewport: unknown };
 }
 
 /**
- * 应用总控：纯 Canvas 游戏循环、输入分发、页面编排、存档/离线/音频/触感联动。
- * 不直接引用 document / window / wx，双端差异全部经 IPlatform 抽象隔离。
+ * 应用总控（V4.0 Game-First）：
+ * - 主屏是满幅动态星港，交互直接发生在场景对象上；
+ * - 震动只走物理高光白名单（点火 / 新建或解锁 / 小游戏精准操作 / 失利爆炸），全局 220ms 冷却；
+ * - 设置开关自行掌控反馈，关闭瞬间严格零调用；
+ * - 没有任何新手引导遮罩或步骤条。
  */
 export class App implements UiHost, ChallengeHost {
   readonly platform: IPlatform;
@@ -75,8 +87,21 @@ export class App implements UiHost, ChallengeHost {
   safeTop: number;
   safeBottom: number;
   challenges: ChallengeManager = new ChallengeManager();
-  tutorialStep = 0;
+  /** 旧存档字段保留为常量，仅用于兼容旧档结构；不再驱动任何引导。 */
+  tutorialStep = 3;
   batch: BatchCount = 1;
+
+  /** 首页建筑升级抽屉 / 发射配置 / 事件浮层。 */
+  drawer: FacilityId | null = null;
+  drawerAt = 0;
+  configOpen = false;
+  configAt = 0;
+  eventOpen = false;
+  eventAt = 0;
+
+  /** 验收计数：真实下发的震动次数与小游戏进入次数。 */
+  hapticCalls = 0;
+  challengeStarts = 0;
 
   private subtabs: Record<TabId, string> = { home: '', hangar: 'rockets', missions: 'contracts', orbit: 'station', supplies: 'offline' };
   private scroll: Record<TabId, number> = { home: 0, hangar: 0, missions: 0, orbit: 0, supplies: 0 };
@@ -86,7 +111,6 @@ export class App implements UiHost, ChallengeHost {
   private saveTimer = 0;
   private pointer: ActivePointer | null = null;
   private modalHitStart = 0;
-  private challengeHitStart = 0;
   private lastEventKey = '';
   private running = false;
   private paused = false;
@@ -95,6 +119,11 @@ export class App implements UiHost, ChallengeHost {
   private ui!: Ui;
   private rafBound: (t: number) => void;
   private screenHeight = 1920;
+  private hapticLast = -1e9;
+  private altBucket = 0;
+  /** 新档第一次必须在发射坪/主按钮亲手点火；点火后恢复自动发射循环。 */
+  private firstLaunchPending = false;
+  private challengeButton: string | null = null;
 
   constructor(platform: IPlatform) {
     this.platform = platform;
@@ -104,6 +133,10 @@ export class App implements UiHost, ChallengeHost {
     this.loadSettings();
     const loaded = parseSave(platform.storageGet(SAVE_KEY), Date.now());
     this.sim = new GameSimulation(loaded.state, TESTING_ECONOMY);
+    if (loaded.status === 'empty') {
+      this.firstLaunchPending = true;
+      this.sim.state.autoLaunch = false;
+    }
     this.state = this.sim.state;
     this.stats = this.sim.stats();
     this.scene = new SceneRenderer();
@@ -111,8 +144,8 @@ export class App implements UiHost, ChallengeHost {
     this.audio.setBgmEnabled(this.settings.bgm);
     this.audio.setSfxEnabled(this.settings.sfx);
     platform.setHapticsEnabled(this.settings.haptics);
-    this.tutorialStep = this.state.tutorialStep || 0;
-    // 读档后按真实时间戳结算离线收益。
+    this.tutorialStep = 3;
+    // 读档后按真实时间戳结算离线收益（含离线期间的自动发射）。
     if (loaded.status === 'loaded' || loaded.status === 'migrated') {
       const report = this.sim.applyLoadOffline(Date.now());
       if (report) this.modal = 'offline';
@@ -120,6 +153,7 @@ export class App implements UiHost, ChallengeHost {
     }
     if (loaded.notice) this.toast(loaded.notice, COLORS.amber);
     this.lastEventKey = this.eventKeyOf(this.sim.events[this.sim.events.length - 1]);
+    this.altBucket = this.milestoneBucket(this.state.flags.bestFlightAltitudeKm || 0);
     this.rafBound = () => this.frame();
     platform.onPointer((ev) => this.onPointer(ev));
     platform.onShow(() => this.onShow());
@@ -127,7 +161,6 @@ export class App implements UiHost, ChallengeHost {
     this.resize();
     // 首次手势后由平台自动解锁音频并播放待播 BGM。
     this.audio.playBgm(BGM_TRACK);
-    void this.audio;
   }
 
   // ============================ 生命周期 ============================
@@ -192,22 +225,30 @@ export class App implements UiHost, ChallengeHost {
     try {
       this.platform.storageSet(SETTINGS_KEY, JSON.stringify(this.settings));
     } catch {
-      // ignore
+      // 忽略存储异常
     }
   }
 
   // ============================ UiHost ============================
   toast(text: string, color: string = COLORS.cyan): void {
-    this.toastState = { text, color, at: this.time };
+    // 去句子化：只保留事件的核心短语（冒号后的说明不再堆在画面底部）。
+    let short = text.split(/[：｜]/)[0].trim();
+    if (short.length > 16) short = short.slice(0, 15) + '…';
+    this.toastState = { text: short, color, at: this.time };
   }
 
   sfx(name: string): void {
+    if (!this.settings.sfx) return;
     const file = SFX_FILES[name] ?? name;
     this.audio.playSfx(file);
   }
 
+  // 提示条只保留关键短语，去掉冒号后的说明性从句。
+  /** 白名单震动唯一出口：设置开启 + 220ms 全局冷却。调用方只能是物理高光瞬间。 */
   haptic(level: HapticLevel): void {
-    if (!this.settings.haptics) return;
+    if (!canFireHaptic(this.settings.haptics, this.hapticLast, this.now, HAPTIC_COOLDOWN_MS)) return;
+    this.hapticLast = this.now;
+    this.hapticCalls += 1;
     this.platform.vibrate(level);
   }
 
@@ -233,6 +274,7 @@ export class App implements UiHost, ChallengeHost {
     }
     this.scroll[tab] = 0;
     this.modal = null;
+    this.closeDrawers();
   }
 
   setSubtab(tab: TabId, sub: string): void {
@@ -244,7 +286,7 @@ export class App implements UiHost, ChallengeHost {
   setBatch(batch: BatchCount): void {
     this.batch = batch;
     this.sfx('click');
-    this.haptic('light');
+    this.saveSoon();
   }
 
   subOf(tab: TabId): string {
@@ -254,32 +296,151 @@ export class App implements UiHost, ChallengeHost {
   openModal(kind: ModalKind): void {
     if (kind === 'offline' && !this.sim.state.pendingOfflineReport) return;
     this.modal = kind;
+    if (kind === 'settings') {
+      this.configOpen = false;
+      this.eventOpen = false;
+    }
   }
 
   closeModal(): void {
+    if (this.modal === 'offline') this.sim.dismissOfflineReport();
     this.modal = null;
+    this.saveSoon();
   }
 
+  /**
+   * 设置开关：只由本方法控制反馈。
+   * - 音效 关→开：轻播 1 次确认音；开→关：0 发声。
+   * - 震动 关→开：轻震 1 次确认；开→关：0 震动（先改状态再判断）。
+   * - 背景音乐只切换音乐通道，不产生任何点击音/震动。
+   */
   setSetting(key: keyof SettingsState, v: boolean): void {
+    const prev = this.settings[key];
     this.settings = { ...this.settings, [key]: v };
     this.persistSettings();
-    if (key === 'bgm') this.audio.setBgmEnabled(v);
-    else if (key === 'sfx') this.audio.setSfxEnabled(v);
-    else if (key === 'haptics') this.platform.setHapticsEnabled(v);
-    if (key === 'sfx' && v) this.audio.playSfx('sfx_click');
-    if (key === 'haptics' && v) this.platform.vibrate('light');
-    this.toast(`${key === 'bgm' ? '背景音乐' : key === 'sfx' ? '音效反馈' : '触感反馈'}已${v ? '开启' : '关闭'}`, v ? COLORS.green : COLORS.amber);
+    const fb = settingFeedback(key, prev, v);
+    if (key === 'bgm') {
+      this.audio.setBgmEnabled(v);
+      if (v) this.audio.playBgm(BGM_TRACK);
+    } else if (key === 'sfx') {
+      this.audio.setSfxEnabled(v);
+      if (fb.playSfx) this.audio.playSfx(SFX_FILES.click);
+    } else if (key === 'haptics') {
+      this.platform.setHapticsEnabled(v);
+      if (fb.vibrate) {
+        this.hapticLast = this.now;
+        this.hapticCalls += 1;
+        this.platform.vibrate('light');
+      }
+    }
+    this.saveSoon();
+  }
+
+  // ============================ 首页浮层 ============================
+  openBuildingDrawer(id: FacilityId): void {
+    this.drawer = id;
+    this.drawerAt = this.time;
+    this.configOpen = false;
+    this.eventOpen = false;
+    this.sfx('click');
+  }
+
+  closeDrawers(): void {
+    this.drawer = null;
+    this.configOpen = false;
+    this.eventOpen = false;
+  }
+
+  toggleConfig(): void {
+    this.configOpen = !this.configOpen;
+    this.configAt = this.time;
+    if (this.configOpen) {
+      this.drawer = null;
+      this.eventOpen = false;
+    }
+  }
+
+  toggleEventPanel(): void {
+    this.eventOpen = !this.eventOpen;
+    this.eventAt = this.time;
+    if (this.eventOpen) {
+      this.drawer = null;
+      this.configOpen = false;
+    }
+  }
+
+  /** 场景直点分发：已建设施 → 升级抽屉；未建蓝图 → 一键建造；发射台 → 整备加速/请求点火。 */
+  tapScene(id: string): void {
+    if (!id.startsWith('scene:')) return;
+    const fid = id.slice('scene:'.length) as FacilityId;
+    if (!this.sim.state.facilities[fid]) return;
+    if (fid === 'pad1' || fid === 'pad2_deep') {
+      this.tapPad(fid === 'pad2_deep' ? 'pad2' : 'pad1');
+      return;
+    }
+    const f = this.sim.state.facilities[fid];
+    if (!f.built) {
+      const res = this.sim.buildFacility(fid);
+      if (res.ok) {
+        this.sfx('build');
+        this.haptic('medium');
+        this.scene.update(0.0001, this.sim);
+        this.toast(res.message || '建成', COLORS.green);
+      } else {
+        this.sfx('error');
+        this.toast(res.reason || '资金不足', COLORS.amber);
+      }
+      return;
+    }
+    this.openBuildingDrawer(fid);
+  }
+
+  private tapPad(pad: PadId): void {
+    const slot = this.sim.state.pipeline.pads[pad];
+    if (slot.maintenance) {
+      const res = this.sim.rushRepairPad(pad);
+      if (res.ok) {
+        this.sfx('cash');
+        this.toast('抢修完成', COLORS.green);
+      } else {
+        this.sfx('error');
+        this.toast(res.reason || '资金不足', COLORS.amber);
+      }
+      return;
+    }
+    if (slot.launchQueued) {
+      this.sfx('click');
+      this.toast('点火倒计时…', COLORS.amber);
+      return;
+    }
+    const needFuel = slot.rocketId ? ROCKETS[slot.rocketId].fuelNeeded : 1;
+    if (slot.rocketOnPad && slot.prepProgress >= 1 && slot.fuelLoaded >= needFuel - 1e-6) {
+      const res = this.sim.requestLaunch(pad);
+      if (res.ok) {
+        this.sfx('click');
+      } else {
+        this.sfx('error');
+        this.toast(res.reason || '整备中', COLORS.amber);
+      }
+      return;
+    }
+    const res = this.sim.tapPad(pad);
+    this.sfx(res.ok ? 'upgrade' : 'click');
+    if (res.ok) this.toast(res.message || '整备加速', COLORS.cyan);
   }
 
   startChallenge(kind: 'flight' | 'landing'): void {
     if (kind === 'landing' && !this.sim.state.facilities.asds.built) {
-      this.sfx('click');
-      this.toast('需先建成 Stage 5 海上回收平台与翻新船坞，才能进行精准回收挑战', COLORS.amber);
+      this.sfx('error');
+      this.toast('回收平台未就绪', COLORS.amber);
       return;
     }
     this.modal = null;
     this.pointer = null;
     this.pressedId = null;
+    this.closeDrawers();
+    this.challengeButton = null;
+    this.challengeStarts += 1;
     this.challenges.start(kind, this);
     this.lastFrameMs = this.platform.now();
   }
@@ -287,6 +448,7 @@ export class App implements UiHost, ChallengeHost {
   exitChallenge(): void {
     this.challenges.stop();
     this.pressedId = null;
+    this.challengeButton = null;
     this.lastFrameMs = this.platform.now();
     this.saveSoon();
   }
@@ -308,21 +470,18 @@ export class App implements UiHost, ChallengeHost {
     this.platform.raf(this.rafBound);
   }
 
-  private update(dt: number): void {
+  update(dt: number): void {
     if (this.paused) return;
     this.time += dt;
+    this.now = Date.now();
     const inChallenge = this.challenges.mode !== null;
     if (inChallenge) {
       this.challenges.update(dt);
-      if (this.challenges.mode === null) {
-        // exit requested from within challenge button
-      }
     } else {
       this.sim.tick(dt);
       this.scene.update(dt, this.sim);
     }
     this.processEvents();
-    // 惯性滚动衰减
     const tab = this.activeTab;
     if (!inChallenge && !this.modal && Math.abs(this.scrollVel[tab]) > 1) {
       const vel = this.scrollVel[tab];
@@ -338,7 +497,6 @@ export class App implements UiHost, ChallengeHost {
     if (this.state.pendingOfflineReport && !this.modal && !this.challenges.mode) {
       this.modal = 'offline';
     }
-    this.now = Date.now();
   }
 
   private eventKeyOf(ev: BannerEvent | undefined): string {
@@ -360,31 +518,67 @@ export class App implements UiHost, ChallengeHost {
     this.lastEventKey = this.eventKeyOf(last);
   }
 
+  private milestoneBucket(km: number): number {
+    const steps = [100, 500, 1500, 5000, 15000, 50000];
+    let b = 0;
+    for (const s of steps) if (km >= s) b += 1;
+    return b;
+  }
+
+  /**
+   * 事件 → 音效 / 震动映射。震动白名单仅四类：
+   * ① launch 点火离架 light；② build / 新世代火箭解锁 / 重大高度里程碑 medium；
+   * ③ 小游戏精准抛级与安全着陆（由 ChallengeHost.haptic 触发）medium；
+   * ④ accident 发射失利或 RUG 爆炸 heavy。其余事件一律不震。
+   */
   private handleEvent(ev: BannerEvent): void {
     const t = ev.type;
     const color = ev.color ?? COLORS.cyan;
     if (t === 'launch') {
-      this.sfx('ignition'); this.haptic('heavy'); this.toast(ev.text, COLORS.green);
+      if (this.firstLaunchPending) {
+        this.firstLaunchPending = false;
+        this.sim.state.autoLaunch = true;
+      }
+      this.sfx('ignition'); this.haptic('light'); this.toast(ev.text, COLORS.green);
     } else if (t === 'build') {
-      this.sfx('build'); this.haptic('heavy'); this.toast(ev.text, COLORS.amber);
-    } else if (t === 'upgrade' || t === 'tech' || t === 'crew' || t === 'station') {
-      this.sfx('upgrade'); this.haptic('medium'); this.toast(ev.text, color);
-    } else if (t === 'contract') {
-      if (ev.text.startsWith('合同达成')) { this.sfx('contract'); this.haptic('medium'); }
-      else { this.sfx('cash'); this.haptic('light'); }
+      this.sfx('build'); this.haptic('medium'); this.toast(ev.text.replace(/^Stage\s*\d+\s*[·:：-]\s*/, '').split(/[！!。]/)[0].replace(/\s*建成投产$/, ' 建成'), COLORS.amber);
+    } else if (t === 'upgrade') {
+      this.sfx('upgrade');
+      if (ev.text.includes('解锁')) this.haptic('medium');
+      this.toast(shortToast(ev.text), color);
+    } else if (t === 'tech' || t === 'crew' || t === 'station') {
+      this.sfx(t === 'station' ? 'build' : 'upgrade'); this.toast(ev.text, color);
+    } else if (t === 'flight') {
+      if (ev.text.includes('成功')) {
+        this.sfx('cash');
+        const b = this.milestoneBucket(this.state.flags.bestFlightAltitudeKm || 0);
+        if (b > this.altBucket) { this.altBucket = b; this.haptic('medium'); }
+      }
       this.toast(ev.text, color);
-    } else if (t === 'recovery_queued' || t === 'recovery' || t === 'recovery_done') {
-      this.sfx(ev.text.includes('翻新完成') ? 'cash' : 'landing'); this.haptic('medium'); this.toast(ev.text, color);
-    } else if (t === 'expedition' || t === 'prestige') {
-      this.sfx('contract'); this.haptic('heavy'); this.toast(ev.text, color);
     } else if (t === 'accident') {
       this.sfx('accident'); this.haptic('heavy'); this.toast(ev.text, '#FF8B5C');
-    } else if (t === 'boost' || t === 'chest' || t === 'daily' || t === 'offline' || t === 'challenge') {
-      this.sfx('cash'); this.haptic('light'); this.toast(ev.text, color);
+    } else if (t === 'contract') {
+      this.sfx(ev.text.startsWith('合同达成') ? 'contract' : 'cash'); this.toast(ev.text, color);
+    } else if (t === 'achievement' || t === 'expedition' || t === 'prestige') {
+      this.sfx('contract'); this.toast(ev.text, color);
+    } else if (t === 'recovery_queued') {
+      this.sfx('landing'); this.toast(ev.text, color);
+    } else if (t === 'recovery_done') {
+      this.sfx('cash'); this.toast(ev.text, color);
+    } else if (t === 'recovery' || t === 'challenge') {
+      this.toast(ev.text, color);
+    } else if (t === 'event') {
+      this.sfx('contract'); this.toast(ev.text, color);
+    } else if (t === 'boost' || t === 'chest' || t === 'daily' || t === 'offline') {
+      this.sfx('cash'); this.toast(ev.text, color);
     } else if (t === 'info') {
       if (ev.text.includes('不足') || ev.text.includes('未') || ev.text.includes('需') || ev.text.includes('无法')) {
-        this.sfx('click'); this.toast(ev.text, COLORS.amber);
+        this.sfx('error'); this.toast(ev.text, COLORS.amber);
+      } else if (!ev.text.includes('待命') && !ev.text.includes('关闭')) {
+        this.toast(ev.text, color);
       }
+    } else if (t === 'weather') {
+      // 天气靠天空画面表达，不弹文字条。
     }
   }
 
@@ -392,8 +586,32 @@ export class App implements UiHost, ChallengeHost {
   private onPointer(ev: PointerInput): void {
     this.now = Date.now();
     if (this.challenges.mode) {
-      if (ev.type === 'down') this.challenges.pointerDown(ev.x, ev.y);
-      else if (ev.type === 'up' || ev.type === 'cancel') this.challenges.pointerUp();
+      if (ev.type === 'down') {
+        const snap = this.challenges.snapshot() as { hits?: Array<{ id: string; x: number; y: number; w: number; h: number }> };
+        const hs = Array.isArray(snap.hits) ? snap.hits : [];
+        let btn: string | null = null;
+        for (let i = hs.length - 1; i >= 0; i--) {
+          const h = hs[i];
+          if (ev.x >= h.x && ev.x <= h.x + h.w && ev.y >= h.y && ev.y <= h.y + h.h) { btn = h.id; break; }
+        }
+        this.challengeButton = btn;
+        if (btn) this.pressedId = btn;
+        else this.challenges.pointerDown(ev.x, ev.y);
+      } else if (ev.type === 'move') {
+        if (!this.challengeButton) this.challenges.pointerMove(ev.x, ev.y);
+      } else {
+        const btn = this.challengeButton;
+        this.challengeButton = null;
+        this.pressedId = null;
+        if (btn) {
+          if (ev.type === 'up') {
+            this.sfx('click');
+            this.challenges.invokeButton(btn);
+          }
+        } else {
+          this.challenges.pointerUp(ev.x, ev.y);
+        }
+      }
       return;
     }
     if (ev.type === 'down') {
@@ -432,7 +650,6 @@ export class App implements UiHost, ChallengeHost {
         return;
       }
       if (ev.type === 'cancel') return;
-      // 以最新渲染命中为准（同一次按压期间页面可能重排）
       const hit = this.hitAt(p.x0, p.y0) ?? p.hit;
       if (hit) this.invokeHit(hit);
     }
@@ -454,18 +671,28 @@ export class App implements UiHost, ChallengeHost {
     return null;
   }
 
+  /**
+   * 通用命中分发：绝不触发震动。设置行由 setSetting 自行控制反馈；
+   * 普通按钮仅播柔和点击音；关闭面板/点击遮罩完全静音。
+   */
   private invokeHit(hit: HitRegion): void {
-    if (hit.id === 'modal:mask') {
+    if (hit.kind === 'mask') {
       if (this.modal === 'settings' || this.modal === 'prestige') this.modal = null;
       return;
     }
-    if (hit.kind === 'tab') {
-      this.sfx('click'); this.haptic('light');
+    if (hit.kind === 'setting') {
       hit.onClick?.();
       return;
     }
+    if (hit.kind === 'scene') {
+      hit.onClick?.();
+      return;
+    }
+    if (hit.kind === 'overlay-mask') {
+      this.closeDrawers();
+      return;
+    }
     this.sfx('click');
-    this.haptic('light');
     hit.onClick?.();
   }
 
@@ -478,30 +705,31 @@ export class App implements UiHost, ChallengeHost {
     const scale = this.platform.viewport.pixelWidth / W;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.globalAlpha = 1;
-    // 每帧清屏，避免切换页签后低处内容透出上一页残留像素。
     ctx.fillStyle = COLORS.bg0;
     ctx.fillRect(0, 0, W, H + 4);
     this.hits = [];
-    this.pressedId = this.pointer ? this.pressedId : null;
+    this.pressedId = this.pointer || this.challengeButton ? this.pressedId : null;
     this.stats = this.sim.stats();
     this.state = this.sim.state;
 
     if (this.challenges.mode) {
       this.challenges.render(ctx, W, H, this.safeTop, this.safeBottom, this.time);
-      this.challengeHitStart = 0;
-      // 挑战模式的反馈浮条固定在遥测顶栏下方的留白带，绝不遮挡节流阀/分离等关键操控。
-      this.renderToastAndChrome(ctx, W, H, this.safeTop + 214 + 110);
+      // 小游戏进行中只保留微信系统胶囊层；重大事件提示仅在不遮挡能量环/结果卡/开局手势提示的底部安全区显示。
+      const ch = this.challenges;
+      const hintShowing =
+        (ch.mode === 'landing' && ch.landing !== null && !ch.landing.hasTouched && ch.landing.phase === 'descent') ||
+        (ch.mode === 'flight' && ch.flight !== null && !ch.flight.tapped && ch.flight.phase === 'ignite');
+      this.renderToastAndChrome(ctx, W, H, H - this.safeBottom - 60, !hintShowing);
       return;
     }
 
-    const tabY = H - this.safeBottom - 144;
-    const clipTop = this.safeTop + 196;
-    const clipBottom = tabY;
+    const tabY = H - this.safeBottom - TAB_H;
+    const clipTop = this.safeTop + TOP_H;
+    const clipBottom = this.activeTab === 'home' ? tabY - ACTION_H : tabY;
     this.ui = new Ui(ctx, this, W, H, this.time);
     this.ui.clipTop = clipTop;
     this.ui.clipBottom = clipBottom;
 
-    // 1) 各页签内容
     const scrollY = this.scroll[this.activeTab];
     let overflow = 0;
     if (this.activeTab === 'home') {
@@ -518,38 +746,48 @@ export class App implements UiHost, ChallengeHost {
     this.maxScroll[this.activeTab] = Math.max(0, overflow);
     if (this.scroll[this.activeTab] > this.maxScroll[this.activeTab] + 300) this.scroll[this.activeTab] = this.maxScroll[this.activeTab];
 
-    // 2) 顶栏 + 底部页签（命中后入栈，优先于内容）
     renderTopBar(ctx, W, this.safeTop, this, () => this.openModal('settings'));
     renderTabBar(ctx, W, H, this.safeBottom, this, this.activeTab, (t) => this.switchTab(t));
 
-    // 2.5) 紧凑视口（如 360×640）的内容超过一屏时，提供始终可见的上滑提示。
-    if (!this.modal && this.maxScroll[this.activeTab] > this.scroll[this.activeTab] + 24 && (this.activeTab !== 'home' || this.state.tutorialDone)) {
-      const hintY = tabY - 54;
-      drawRoundRect(ctx, 350, hintY, 380, 46, { radius: 23, fill: 'rgba(8,22,40,0.94)', stroke: 'rgba(71,209,255,0.62)', lw: 1.8, shadowColor: 'rgba(0,0,0,0.45)', shadowBlur: 12, shadowY: 3 });
-      drawText(ctx, '上滑查看下方内容  ↓', 540, hintY + 30, { size: 22, weight: 700, color: '#9DE7FF', align: 'center' });
+    // 紧凑视口：深度页内容超过一屏时，用极简箭头提示可上滑。
+    if (!this.modal && this.activeTab !== 'home' && this.maxScroll[this.activeTab] > this.scroll[this.activeTab] + 24) {
+      const hintY = tabY - 46;
+      drawRoundRect(ctx, W - 108, hintY, 76, 44, { radius: 22, fill: 'rgba(8,22,40,0.9)', stroke: 'rgba(71,209,255,0.5)', lw: 1.8 });
+      drawText(ctx, '↓', W - 70, hintY + 24, { size: 30, weight: 800, color: '#9DE7FF', align: 'center', baseline: 'middle' });
     }
 
-    // 3) 新手指引（仅首页 & 未完成）
-    if (this.activeTab === 'home' && !this.state.tutorialDone && !this.modal) {
-      this.renderTutorial(ctx, W, H, tabY);
-    }
-
-    // 4) 弹窗
+    // 弹窗（设置 / 离线收益 / 新纪元）
     this.modalHitStart = this.hits.length;
     if (this.modal) {
       renderModal(ctx, W, H, this, this.modal, {
         close: () => this.closeModal(),
-        requestPrestige: () => this.requestPrestige(),
+        offlineDouble: () => {
+          const res = this.sim.claimOfflineDouble();
+          if (res.ok) { this.sfx('cash'); this.toast(res.message || '双倍领取成功', COLORS.green); } else { this.sfx('error'); this.toast(res.reason || '已领取', COLORS.amber); }
+          this.saveSoon();
+        },
+        offlineClaim: () => {
+          this.sim.dismissOfflineReport();
+          this.sfx('cash');
+          this.modal = null;
+          this.saveSoon();
+        },
+        prestigeConfirm: () => {
+          const res = this.sim.prestige();
+          if (res.ok) { this.sfx('contract'); this.haptic('medium'); this.toast(res.message || '新纪元启航', COLORS.amber); this.modal = null; }
+          else { this.sfx('error'); this.toast(res.reason || '尚未满足条件', COLORS.amber); }
+          this.saveSoon();
+        },
       });
     }
 
-    // 5) Toast + 模拟微信系统胶囊（最顶层）
-    this.renderToastAndChrome(ctx, W, H, tabY);
-
+    // 首页提示条浮在操作条上方，绝不遮挡主行动按钮。
+    const drawerOpen = Boolean(this.drawer || this.configOpen || this.eventOpen);
+    this.renderToastAndChrome(ctx, W, H, this.activeTab === 'home' ? (drawerOpen ? this.safeTop + TOP_H + 64 : tabY - ACTION_H - 10) : tabY);
   }
 
-  private renderToastAndChrome(ctx: Ctx, W: number, H: number, baseY: number): void {
-    const t = this.toastState;
+  private renderToastAndChrome(ctx: Ctx, W: number, H: number, baseY: number, allowToast = true): void {
+    const t = allowToast ? this.toastState : null;
     if (t) {
       const age = this.time - t.at;
       const life = 2.6;
@@ -560,8 +798,6 @@ export class App implements UiHost, ChallengeHost {
         renderToast(ctx, W, baseY, t.text, t.color, alpha);
       }
     }
-    // 模拟器系统层在所有页签（含手动试飞、回收挑战）都处于最顶层且只绘制一次。
-    // 挑战布局必须为它留出安全区，不能靠隐藏系统胶囊来规避遮挡。
     if (this.platform.showWeChatChrome && this.platform.safe.capsule && this.platform.safe.dynamicIsland) {
       drawWeChatSystemChrome(ctx, W, H, {
         capsule: this.platform.safe.capsule,
@@ -571,80 +807,12 @@ export class App implements UiHost, ChallengeHost {
     }
   }
 
-  private renderTutorial(ctx: Ctx, W: number, H: number, tabY: number): void {
-    const step = Math.max(0, Math.min(2, this.tutorialStep));
-    const texts = [
-      '欢迎就任星港总指挥：点击 1 号发射坪或下方「整备加速」推进首枚探空火箭整备，再点「点火发射」。',
-      '星港采用真实产业链：先建航材工厂，再依次建造转运、总装与低温加注设施；机库内可升级每条产线三轨。',
-      '底部可切换机库、任务、轨道站与补给；随时体验手动试飞与精准回收挑战。开始经营你的星港吧！',
-    ];
-    const cardH = 174;
-    const y = tabY - cardH - 16;
-    ctx.save();
-    drawRoundRect(ctx, 22, y, W - 44, cardH, { radius: 28, fill: 'rgba(8,22,40,0.97)', stroke: 'rgba(242,184,75,0.72)', lw: 2.4, shadowColor: 'rgba(0,0,0,0.5)', shadowBlur: 20, shadowY: 6 });
-    drawRoundRect(ctx, 42, y + 20, 150, 34, { radius: 17, fill: 'rgba(242,184,75,0.18)', stroke: 'rgba(242,184,75,0.6)', lw: 1.6 });
-    drawText(ctx, `新手引导 ${step + 1}/3`, 117, y + 38, { size: 20, weight: 800, color: COLORS.amberBright, align: 'center' });
-    drawText(ctx, 'STARBASE · 就任简报', 210, y + 38, { size: 18, weight: 700, color: COLORS.cyan, mono: true, letterSpacing: 0.8 });
-    const wrapped = this.wrap(ctx, texts[step], W - 390, 24, 600, 3);
-    wrapped.forEach((ln, i) => drawText(ctx, ln, 42, y + 82 + i * 32, { size: 24, weight: 600, color: '#E1F0FF', maxWidth: W - 380, minSize: 19 }));
-    const bx = W - 44 - 22 - 218, by = y + 62;
-    const pressed = this.pressedId === 'tutorial:next';
-    drawRoundRect(ctx, bx, by + (pressed ? 2 : 0), 218, 78, { radius: 22, fill: '#F2B84B', stroke: '#FFE3A6', lw: 2.4, shadowColor: 'rgba(242,184,75,0.3)', shadowBlur: 14, shadowY: 4 });
-    drawText(ctx, step >= 2 ? '开始经营' : '下一步', bx + 109, by + 40 + (pressed ? 2 : 0), { size: 30, weight: 800, color: '#0A1626', align: 'center' });
-    this.hits.push({ id: 'tutorial:next', x: bx, y: by, w: 218, h: 78, kind: 'button', onClick: () => this.advanceTutorial() });
-    drawText(ctx, '跳过 ›', W - 66, y + 38, { size: 22, weight: 700, color: COLORS.textSoft, align: 'right' });
-    this.hits.push({ id: 'tutorial:skip', x: W - 168, y: y + 10, w: 130, h: 48, kind: 'button', onClick: () => this.skipTutorial() });
-    ctx.restore();
-  }
-
-  private skipTutorial(): void {
-    this.sim.completeTutorial();
-    this.state.tutorialDone = true;
-    this.tutorialStep = 3;
-    this.toast('已跳过新手引导，可随时查看产业链诊断', COLORS.cyan);
-    this.saveSoon();
-  }
-
-  private advanceTutorial(): void {
-    if (this.tutorialStep >= 2) {
-      this.sim.completeTutorial();
-      this.state.tutorialDone = true;
-      this.tutorialStep = 3;
-      this.sfx('upgrade');
-      this.haptic('medium');
-      this.toast('新手引导完成，星港全权交由你指挥', COLORS.green);
-      this.saveSoon();
-    } else {
-      this.tutorialStep += 1;
-      this.sim.setTutorialStep(this.tutorialStep);
-      this.saveSoon();
-    }
-  }
-
-  private wrap(ctx: Ctx, text: string, maxWidth: number, size: number, weight: number, maxLines: number): string[] {
-    ctx.save();
-    ctx.font = `${weight} ${size}px "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif`;
-    const out: string[] = [];
-    let cur = '';
-    for (const ch of text) {
-      const test = cur + ch;
-      if (ctx.measureText(test).width > maxWidth && cur) {
-        out.push(cur);
-        cur = ch;
-        if (out.length >= maxLines) break;
-      } else cur = test;
-    }
-    if (out.length < maxLines && cur) out.push(cur);
-    ctx.restore();
-    return out;
-  }
-
   // ============================ 验收调试快照 ============================
   debugSnapshot(): DebugSnapshot {
     const s = this.state;
     return {
       tab: this.activeTab,
-      sub: this.subtests(),
+      sub: this.subOf(this.activeTab),
       modal: this.modal,
       challenge: this.challenges.snapshot(),
       hits: this.hits.map((h) => ({ id: h.id, x: +h.x.toFixed(1), y: +h.y.toFixed(1), w: +h.w.toFixed(1), h: +h.h.toFixed(1), kind: h.kind })),
@@ -653,6 +821,11 @@ export class App implements UiHost, ChallengeHost {
       toast: this.toastState?.text ?? '',
       settings: { ...this.settings },
       tutorialStep: this.tutorialStep,
+      drawer: this.drawer,
+      configOpen: this.configOpen,
+      eventOpen: this.eventOpen,
+      hapticCalls: this.hapticCalls,
+      challengeStarts: this.challengeStarts,
       platform: { kind: this.platform.kind, safe: this.platform.safe, viewport: this.platform.viewport },
       state: {
         cash: Math.round(s.cash), science: Math.round(s.science), reputation: Math.round(s.reputation),
@@ -666,12 +839,10 @@ export class App implements UiHost, ChallengeHost {
       },
     };
   }
+}
 
-  private subtest(): string {
-    return this.subOf(this.activeTab);
-  }
-
-  private subtests(): string {
-    return this.subtest();
-  }
+/** 缩短事件提示：取分隔符前的核心短语，避免向玩家展示长句。 */
+function shortToast(text: string): string {
+  const t = text.split(/[：｜]/)[0].trim();
+  return t.length > 12 ? `${t.slice(0, 11)}…` : t;
 }

@@ -780,7 +780,7 @@ export class GameSimulation {
       }
       return;
     }
-    if (!state.tutorialDone || state.gameTimeSec < m.nextEventAtSec) return;
+    if (state.gameTimeSec < m.nextEventAtSec) return;
     const stage = FACILITY_ORDER.filter((id) => state.facilities[id].built).length - 1;
     const pool = MANAGEMENT_EVENTS.filter((e) => e.minStage <= stage && !m.eventHistory.some((h) => h.id === e.id && state.gameTimeSec - h.at < 900));
     if (pool.length === 0) return;

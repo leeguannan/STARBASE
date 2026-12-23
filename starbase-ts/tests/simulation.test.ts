@@ -63,6 +63,8 @@ describe('GameSimulation · core loop and manual launch', () => {
     expect(slot.rocketOnPad).toBe(true);
     expect(slot.rocketId).toBe('T1');
 
+    // V4 新档 1 号坪直接预装到位；这里模拟整备中途仍可手动加速。
+    slot.prepProgress = 0.4;
     const before = slot.prepProgress;
     expect(sim.tapPad('pad1').ok).toBe(true);
     expect(slot.prepProgress).toBeGreaterThan(before);

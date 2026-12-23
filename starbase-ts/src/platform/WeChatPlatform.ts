@@ -69,7 +69,7 @@ class WeChatAudioBackend implements AudioBackend {
     if (typeof wx === 'undefined' || typeof wx.createInnerAudioContext !== 'function') return null;
     try {
       const ctx = wx.createInnerAudioContext();
-      ctx.src = `audio/${track}.wav`;
+      ctx.src = `audio/${track}.mp3`;
       ctx.loop = true;
       ctx.volume = BASE_BGM_VOLUME;
       ctx.autoplay = false;
@@ -137,7 +137,7 @@ class WeChatAudioBackend implements AudioBackend {
         pool = [];
         for (let i = 0; i < SFX_POOL_SIZE; i++) {
           const ctx = wx.createInnerAudioContext();
-          ctx.src = `audio/${name}.wav`;
+          ctx.src = `audio/${name}.mp3`;
           ctx.loop = false;
           ctx.volume = BASE_SFX_VOLUME;
           ctx.autoplay = false;

@@ -36,7 +36,7 @@ try {
   const info = await stat(audioSrc);
   if (info.isDirectory()) await cp(audioSrc, path.join(outDir, 'audio'), { recursive: true });
 } catch {
-  // 音频由 generate-audio.mjs 生成；缺失时不阻塞首次构建。
+  // 音频由 generate-audio.py（numpy/scipy + ffmpeg）生成；缺失时不阻塞首次构建。
 }
 
 // 覆盖同步到微信开发者工具导出目录，逐字节一致。

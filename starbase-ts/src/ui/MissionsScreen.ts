@@ -1,352 +1,17 @@
-import {
-  CONTRACT_GRADE_META, MISSION_TAG_LABEL, QUALIFICATION_THRESHOLDS, QUALIFICATION_TITLES,
-} from '../config/contracts';
+import { ACHIEVEMENTS, RISK_TIERS, RISK_TIER_ORDER } from '../config/v3';
+import { CONTRACT_GRADE_META, MISSION_TAG_LABEL, QUALIFICATION_THRESHOLDS, QUALIFICATION_TITLES } from '../config/contracts';
 import { CREW, CREW_CLASS_META, CREW_ORDER } from '../config/crew';
 import { COLORS } from '../config/theme';
-import { drawText, drawRoundRect, drawLine, hexA, fitText, drawWrappedText, formatCompact } from '../render/CanvasKit';
 import { crewBonusFor, crewBonusLabel, isSlotUnlocked, slotLabel } from '../core/formulas';
 import type { CrewClass } from '../core/types';
-import { drawIcon } from './Icons';
-import { drawIconBadge, drawPanel, priceText, compact, type Ui, type UiHost } from './UIKit';
-import { renderSubtabs } from './HangarScreen';
-import { renderManagement } from './ManagementScreen';
+import { drawText, drawRoundRect, hexA, formatCompact, type Ctx } from '../render/CanvasKit';
+import { drawIcon, type IconName } from './Icons';
+import type { Ui, UiHost } from './UIKit';
+import { drawChip, drawMiniTabs, cardBg, iconTile, sectionTitle, chipFlow, money, textW } from './Widgets';
 
-function fmtClock(sec: number): string {
-  const s = Math.max(0, Math.ceil(sec));
-  const m = Math.floor(s / 60);
-  const ss = s % 60;
-  return `${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
-}
+const GRADE_ROMAN = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ'];
 
-export function renderMissions(ui: Ui, host: UiHost, clipTop: number, clipBottom: number, scrollY: number): number {
-  const ctx = ui.ctx;
-  const W = 1080;
-  const sim = host.sim;
-  const state = host.state;
-  const sub = host.subOf('missions');
-  renderSubtabs(
-    ui, 20, clipTop + 8, 1040,
-    [
-      { id: 'contracts', label: '商业合同', icon: 'contract' },
-      { id: 'crew', label: '乘员专家', icon: 'crew' },
-      { id: 'qualification', label: '航天资质', icon: 'medal' },
-      { id: 'management', label: '经营管理', icon: 'shield' },
-    ],
-    sub,
-    (id) => host.setSubtab('missions', id),
-  );
-  const listTop = clipTop + 94;
-  if (sub === 'management') return renderManagement(ui, host, listTop, clipBottom, scrollY);
-  const listH = clipBottom - listTop;
-  ui.clipTop = listTop;
-  ui.clipBottom = clipBottom;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, listTop, W, listH);
-  ctx.clip();
-  let y = listTop + 8 - scrollY;
-  const x = 20;
-  const w = 1040;
-
-  if (sub === 'contracts') {
-    // ---------------- 头部：常驻三槽 / 资质 / 紧急窗口 ----------------
-    const active = state.contracts.filter((c) => c.status === 'active' || c.status === 'completed');
-    const claimable = state.contracts.filter((c) => c.status === 'completed').length;
-    const urgent = state.contracts.find((c) => c.urgent && c.status === 'active' && c.expiresAt !== null);
-    drawPanel(ctx, x, y, w, 174, { radius: 26, accent: COLORS.amber, stroke: hexA(COLORS.amber, 0.34) });
-    drawIconBadge(ctx, x + 66, y + 58, 34, 'contract', COLORS.amber, { glow: true });
-    drawText(ctx, '商业合同调度台', x + 114, y + 48, { size: 33, weight: 800, color: COLORS.white });
-    drawText(ctx, `常驻 ${active.length} / 3 槽 · 完成合同立即轮转 · 可领取 ${claimable} 份`, x + 114, y + 86, { size: 22, weight: 600, color: COLORS.textSoft, maxWidth: 680, minSize: 18 });
-    drawRoundRect(ctx, x + w - 316, y + 26, 290, 62, { radius: 18, fill: 'rgba(242,184,75,0.1)', stroke: hexA(COLORS.amber, 0.45), lw: 1.8 });
-    drawIcon(ctx, 'medal', x + w - 282, y + 57, 34, COLORS.amber, 2.8);
-    drawText(ctx, `航天资质 Lv.${state.qualificationLevel}`, x + w - 160, y + 59, { size: 25, weight: 800, color: COLORS.amberBright, align: 'center', maxWidth: 210, minSize: 20 });
-    const urgentText = urgent
-      ? `紧急窗口进行中：${urgent.title} · 剩余 ${fmtClock((urgent.expiresAt ?? 0) - state.gameTimeSec)} · 溢价 ×2.2`
-      : '紧急发射窗口：限时高倍溢价订单将随机刷新，完成后立刻轮转新合同';
-    drawRoundRect(ctx, x + 22, y + 112, w - 44, 44, { radius: 14, fill: urgent ? 'rgba(255,107,107,0.12)' : 'rgba(9,23,42,0.6)', stroke: urgent ? hexA(COLORS.red, 0.55) : '#223D59', lw: 1.4 });
-    drawIcon(ctx, urgent ? 'clock' : 'radar', x + 52, y + 134, 24, urgent ? COLORS.red : COLORS.cyan, 2.6);
-    drawText(ctx, urgentText, x + 74, y + 135, { size: 20, weight: 700, color: urgent ? '#FFB8B8' : COLORS.textSoft, maxWidth: w - 118, minSize: 16 });
-    y += 186;
-
-    // ---------------- 3 个常驻合同槽 ----------------
-    state.contracts.forEach((c, idx) => {
-      const meta = CONTRACT_GRADE_META[c.grade];
-      const h = 348;
-      const done = c.status === 'completed';
-      const expired = c.status === 'expired';
-      const urgentNow = c.urgent && c.status === 'active';
-      const accent = done ? COLORS.green : urgentNow ? COLORS.red : meta.color;
-      drawPanel(ctx, x, y, w, h, { radius: 26, accent, stroke: hexA(accent, done ? 0.62 : 0.3), glow: done });
-      // 等级徽章
-      drawRoundRect(ctx, x + 24, y + 24, 72, 72, { radius: 20, fill: meta.fill, stroke: meta.color, lw: 2.4 });
-      drawText(ctx, c.grade, x + 60, y + 62, { size: 42, weight: 800, color: meta.color, align: 'center', mono: true });
-      // 标题与客户
-      drawText(ctx, c.title, x + 114, y + 48, { size: 33, weight: 800, color: COLORS.white, maxWidth: 590, minSize: 25 });
-      drawText(ctx, `${c.client} · 槽位 #${idx + 1} · ${meta.label}`, x + 114, y + 86, { size: 21, weight: 600, color: COLORS.textSoft, maxWidth: 600, minSize: 17 });
-      // 右上角状态标
-      if (done) {
-        drawRoundRect(ctx, x + w - 214, y + 26, 188, 54, { radius: 18, fill: 'rgba(60,227,154,0.14)', stroke: hexA(COLORS.green, 0.72), lw: 2 });
-        drawIcon(ctx, 'check', x + w - 180, y + 53, 28, COLORS.green, 3.2);
-        drawText(ctx, '可领取奖励', x + w - 100, y + 55, { size: 24, weight: 800, color: COLORS.green, align: 'center' });
-      } else if (expired) {
-        drawRoundRect(ctx, x + w - 184, y + 26, 158, 52, { radius: 18, fill: '#122338', stroke: '#27415C', lw: 1.8 });
-        drawText(ctx, '已过期', x + w - 105, y + 54, { size: 23, weight: 700, color: '#7A9AB8', align: 'center' });
-      } else if (urgentNow) {
-        const remain = (c.expiresAt ?? 0) - state.gameTimeSec;
-        drawRoundRect(ctx, x + w - 224, y + 24, 198, 56, { radius: 18, fill: 'rgba(255,107,107,0.16)', stroke: hexA(COLORS.red, 0.8), lw: 2 });
-        drawIcon(ctx, 'clock', x + w - 190, y + 52, 28, '#FFB8B8', 2.8);
-        drawText(ctx, `紧急 ${fmtClock(remain)}`, x + w - 100, y + 54, { size: 23, weight: 800, color: '#FFD0D0', align: 'center', mono: false });
-      }
-      // 标签 chips
-      const chips: Array<{ text: string; color: string; fill: string; stroke: string }> = [
-        { text: MISSION_TAG_LABEL[c.tag], color: COLORS.cyan, fill: 'rgba(71,209,255,0.1)', stroke: hexA(COLORS.cyan, 0.4) },
-        { text: `需 T${c.minTier}+ 火箭`, color: '#C6DCF0', fill: 'rgba(18,43,68,0.85)', stroke: '#27415C' },
-      ];
-      if (c.minPayloadTons > 0) chips.push({ text: `载荷 ≥${c.minPayloadTons}t`, color: '#C6DCF0', fill: 'rgba(18,43,68,0.85)', stroke: '#27415C' });
-      if (c.urgent) chips.push({ text: '紧急窗口 ×2.2 溢价', color: COLORS.amberBright, fill: 'rgba(242,184,75,0.12)', stroke: hexA(COLORS.amber, 0.5) });
-      let chipX = x + 24;
-      for (const chip of chips) {
-        const tw = fitText(ctx, chip.text, 260, 19, 700).width + 24;
-        if (chipX + tw > x + w - 24) break;
-        drawRoundRect(ctx, chipX, y + 106, tw, 36, { radius: 11, fill: chip.fill, stroke: chip.stroke, lw: 1.4 });
-        drawText(ctx, chip.text, chipX + tw / 2, y + 125, { size: 19, weight: 700, color: chip.color, align: 'center' });
-        chipX += tw + 8;
-      }
-      // 描述
-      drawWrappedText(ctx, c.desc, x + 24, y + 168, w - 48, { size: 21, weight: 500, color: '#B7CDE4', maxLines: 1, lineHeight: 26 });
-      // 进度
-      const pct = Math.max(0, Math.min(1, c.progress / Math.max(1, c.count)));
-      drawText(ctx, '任务进度', x + 24, y + 212, { size: 20, weight: 700, color: COLORS.textSoft });
-      drawText(ctx, `${c.progress} / ${c.count}`, x + 716, y + 212, { size: 22, weight: 800, color: done ? COLORS.green : COLORS.cyan, align: 'right', mono: true });
-      drawRoundRect(ctx, x + 24, y + 224, 692, 14, { radius: 7, fill: '#0A192B', stroke: '#223D59', lw: 1.2 });
-      if (pct > 0) drawRoundRect(ctx, x + 24, y + 224, Math.max(14, 692 * pct), 14, { radius: 7, fill: done ? COLORS.green : urgentNow ? '#FF8C7A' : COLORS.cyan });
-      // 奖励 chips
-      const rewardY = y + 258;
-      const rewards: Array<{ icon: 'cash' | 'science' | 'rep'; label: string; value: string; color: string }> = [
-        { icon: 'cash', label: '资金', value: `+¥${compact(c.rewardCash)}`, color: COLORS.amber },
-        { icon: 'science', label: '科研', value: `+${compact(c.rewardScience)}`, color: COLORS.cyan },
-        { icon: 'rep', label: '声誉', value: `+${compact(c.rewardRep)}`, color: COLORS.green },
-      ];
-      let rx = x + 24;
-      for (const rw of rewards) {
-        const rwW = 198;
-        drawRoundRect(ctx, rx, rewardY, rwW, 60, { radius: 16, fill: 'rgba(8,20,36,0.72)', stroke: hexA(rw.color, 0.26), lw: 1.5 });
-        drawIcon(ctx, rw.icon, rx + 30, rewardY + 30, 28, rw.color, 2.6);
-        drawText(ctx, rw.label, rx + 54, rewardY + 24, { size: 16, weight: 600, color: COLORS.textSoft });
-        drawText(ctx, rw.value, rx + 54, rewardY + 47, { size: 23, weight: 800, color: rw.color, maxWidth: rwW - 64, minSize: 17 });
-        rx += rwW + 10;
-      }
-      // 领取按钮
-      const bw = 272;
-      const bx = x + w - bw - 24;
-      const by = y + h - 90;
-      if (done) {
-        ui.button({
-          id: `contract:claim:${c.id}`,
-          x: bx, y: by, w: bw, h: 68,
-          label: '领取奖励', icon: 'check', variant: 'primary', pulse: 0.8,
-          labelSize: 31,
-          onClick: () => {
-            const r = sim.claimContract(c.id);
-            if (r.ok) {
-              host.sfx('contract');
-              host.haptic('medium');
-              host.toast(r.message ?? '合同奖励已入账，新合同已轮转', COLORS.green);
-              host.saveSoon();
-            } else if (r.reason) host.toast(r.reason, COLORS.amber);
-          },
-        });
-      } else {
-        const label = expired ? '窗口已关闭' : '等待对应发射';
-        drawRoundRect(ctx, bx, by, bw, 68, { radius: 20, fill: '#122338', stroke: '#27415C', lw: 2 });
-        drawIcon(ctx, expired ? 'lock' : 'rocket', bx + 42, by + 34, 30, '#7A9AB8', 2.8);
-        drawText(ctx, label, bx + bw / 2 + 16, by + 36, { size: 25, weight: 800, color: '#7A9AB8', align: 'center', maxWidth: bw - 86, minSize: 20 });
-      }
-      y += h + 14;
-    });
-    drawText(ctx, '提示：使用满足「轨道标签 / 最低级别 / 有效载荷」的现役火箭发射，即可推进合同；紧急订单倒计时结束后自动轮转。', x + 10, y + 22, { size: 19, weight: 500, color: COLORS.textMuted, maxWidth: w - 20, minSize: 16 });
-    y += 56;
-  } else if (sub === 'crew') {
-    const recruited = CREW_ORDER.filter((id) => state.crew[id]?.recruited).length;
-    const onDuty = CREW_ORDER.filter((id) => state.crew[id]?.recruited && state.crew[id]?.assignedSlot).length;
-    drawPanel(ctx, x, y, w, 150, { radius: 26, accent: COLORS.cyan, stroke: hexA(COLORS.cyan, 0.32) });
-    drawIconBadge(ctx, x + 66, y + 54, 34, 'crew', COLORS.cyan);
-    drawText(ctx, '星港乘员中心', x + 114, y + 48, { size: 33, weight: 800, color: COLORS.white });
-    drawText(ctx, `已招募 ${recruited} / ${CREW_ORDER.length} 位专家 · 在岗 ${onDuty} 位 · 派驻至擅长岗位后加成即时生效`, x + 114, y + 88, { size: 21, weight: 600, color: COLORS.textSoft, maxWidth: w - 140, minSize: 17 });
-    drawRoundRect(ctx, x + 24, y + 110, w - 48, 24, { radius: 12, fill: '#0A192B', stroke: '#223D59', lw: 1.2 });
-    if (recruited > 0) drawRoundRect(ctx, x + 24, y + 110, Math.max(24, (w - 48) * (recruited / CREW_ORDER.length)), 24, { radius: 12, fill: COLORS.cyan });
-    y += 162;
-
-    for (const id of CREW_ORDER) {
-      const def = CREW[id];
-      const cs = state.crew[id];
-      const recruitedNow = Boolean(cs?.recruited);
-      const cls = CREW_CLASS_META[def.crewClass as CrewClass];
-      const rec = sim.crewRecruitStatus(id);
-      const up = sim.crewUpgradeStatus(id);
-      const assigned = cs?.assignedSlot ?? null;
-      const preferred = def.preferredSlot;
-      const slotOk = isSlotUnlocked(state, preferred);
-      const activeBonus = recruitedNow ? crewBonusForSafe(state, id) : 0;
-      const fullBonus = def.baseBonus * Math.max(1, cs?.level ?? 1);
-      const h = 344;
-      drawPanel(ctx, x, y, w, h, {
-        radius: 26,
-        accent: assigned ? COLORS.green : cls.color,
-        stroke: hexA(assigned ? COLORS.green : cls.color, assigned ? 0.5 : recruitedNow ? 0.32 : 0.2),
-      });
-      // 头像徽章
-      const avX = x + 76;
-      const avY = y + 76;
-      drawRoundRect(ctx, avX - 50, avY - 50, 100, 100, { radius: 30, fill: hexA(cls.color, 0.12), stroke: hexA(cls.color, recruitedNow ? 0.8 : 0.4), lw: 2.4 });
-      drawIcon(ctx, crewIconForClass(def.crewClass), avX, avY, 52, recruitedNow ? cls.color : '#7A9AB8', 2.8);
-      // 姓名、头衔
-      drawText(ctx, def.name, x + 144, y + 52, { size: 34, weight: 800, color: recruitedNow ? COLORS.white : '#C3D6E9', maxWidth: 300 });
-      // 星级
-      const stars = '★'.repeat(Math.max(0, cs?.level ?? 0)) + '☆'.repeat(Math.max(0, def.maxLevel - (cs?.level ?? 0)));
-      drawText(ctx, stars, x + 302, y + 48, { size: 23, weight: 700, color: COLORS.amber, mono: false, maxWidth: 360, minSize: 14 });
-      drawText(ctx, def.title, x + 144, y + 88, { size: 21, weight: 600, color: COLORS.textSoft, maxWidth: 620, minSize: 18 });
-      // 职业 chip
-      drawRoundRect(ctx, x + w - 202, y + 26, 180, 46, { radius: 15, fill: hexA(cls.color, 0.12), stroke: hexA(cls.color, 0.5), lw: 1.6 });
-      drawText(ctx, cls.name, x + w - 112, y + 50, { size: 23, weight: 800, color: cls.color, align: 'center' });
-      drawText(ctx, `稀有度 ${'✦'.repeat(def.rarity)}`, x + w - 28, y + 92, { size: 17, weight: 700, color: COLORS.textMuted, align: 'right', mono: false });
-      // 简介
-      drawWrappedText(ctx, def.desc, x + 26, y + 148, w - 52, { size: 20, weight: 500, color: '#B7CDE4', maxLines: 2, lineHeight: 25 });
-      // 加成行
-      drawRoundRect(ctx, x + 24, y + 196, w - 48, 52, { radius: 16, fill: assigned ? 'rgba(60,227,154,0.1)' : 'rgba(9,23,42,0.66)', stroke: assigned ? hexA(COLORS.green, 0.42) : '#223D59', lw: 1.5 });
-      const effText = `派驻 ${slotLabel(preferred)}：${crewBonusLabel(id, Math.max(1, cs?.level ?? 1))}`;
-      drawIcon(ctx, assigned ? 'check' : 'shield', x + 52, y + 222, 26, assigned ? COLORS.green : slotOk ? COLORS.cyan : COLORS.amber, 2.6);
-      drawText(ctx, effText, x + 74, y + 224, { size: 22, weight: 700, color: assigned ? COLORS.green : '#CFE4F7', maxWidth: 560, minSize: 18 });
-      if (!slotOk) {
-        drawText(ctx, `需先解锁「${slotLabel(preferred)}」`, x + w - 26, y + 224, { size: 19, weight: 600, color: COLORS.amber, align: 'right' });
-      } else if (assigned === preferred) {
-        drawText(ctx, `已生效 +${Math.round(activeBonus * 100)}%`, x + w - 26, y + 224, { size: 21, weight: 800, color: COLORS.green, align: 'right' });
-      } else if (recruitedNow) {
-        drawText(ctx, `待命 · 可派驻`, x + w - 26, y + 224, { size: 20, weight: 600, color: COLORS.textMuted, align: 'right' });
-      }
-      // 底部操作行
-      const btnY = y + 264;
-      if (!recruitedNow) {
-        ui.button({
-          id: `crew:recruit:${id}`,
-          x: x + w - 370, y: btnY, w: 346, h: 64,
-          label: `招募 ${def.name}`,
-          sub: rec.canRecruit ? priceText(rec.cost) + ' · 点击签约' : priceText(rec.cost) + (rec.reason ? ` · ${rec.reason}` : ''),
-          variant: 'primary',
-          disabled: !rec.canRecruit,
-          icon: 'crew',
-          labelSize: 25, subSize: 17,
-          onClick: () => {
-            const r = sim.recruitCrew(id);
-            if (r.ok) {
-              host.sfx('upgrade');
-              host.haptic('medium');
-              host.toast(`${def.name} 已加入星港乘员中心`, COLORS.green);
-              host.saveSoon();
-            } else if (r.reason) host.toast(r.reason, COLORS.amber);
-          },
-        });
-        drawText(ctx, `招募成本 ${priceText(rec.cost)} · 最高 ${def.maxLevel}★`, x + 30, btnY + 38, { size: 21, weight: 600, color: COLORS.textMuted, maxWidth: 560, minSize: 17 });
-      } else {
-        const assignLabel = assigned ? '撤下待命' : `派驻 ${slotLabel(preferred)}`;
-        ui.button({
-          id: `crew:assign:${id}`,
-          x: x + 24, y: btnY, w: 286, h: 64,
-          label: assignLabel, icon: assigned ? 'close' : 'check',
-          variant: assigned ? 'ghost' : 'secondary',
-          disabled: !assigned && !slotOk,
-          onClick: () => {
-            const r = sim.assignCrew(id);
-            if (r.ok) {
-              host.sfx('click');
-              host.haptic('light');
-              host.toast(r.message ?? `${def.name} 岗位已更新`, COLORS.green);
-              host.saveSoon();
-            } else if (r.reason) host.toast(r.reason, COLORS.amber);
-          },
-          labelSize: 26,
-        });
-        ui.button({
-          id: `crew:upgrade:${id}`,
-          x: x + 322, y: btnY, w: 286, h: 64,
-          label: up.level >= up.maxLevel ? '已满星' : '升星特训',
-          sub: up.level >= up.maxLevel ? undefined : `${priceText({ cash: up.cost })} · Lv.${up.level}→${up.level + 1}`,
-          variant: 'secondary',
-          disabled: !up.canUpgrade,
-          onClick: () => {
-            const r = sim.upgradeCrew(id);
-            if (r.ok) {
-              host.sfx('upgrade');
-              host.haptic('medium');
-              host.toast(`${def.name} 升至 ${state.crew[id].level}★，派驻加成提升`, COLORS.green);
-              host.saveSoon();
-            } else if (r.reason) host.toast(r.reason, COLORS.amber);
-          },
-          labelSize: up.level >= up.maxLevel ? 25 : 24, subSize: 18,
-        });
-        drawRoundRect(ctx, x + 620, btnY, w - 620 - 24, 64, { radius: 18, fill: assigned ? 'rgba(60,227,154,0.12)' : 'rgba(9,23,42,0.64)', stroke: assigned ? hexA(COLORS.green, 0.48) : '#223D59', lw: 1.6 });
-        drawIcon(ctx, assigned ? 'shield' : 'clock', x + 660, btnY + 32, 28, assigned ? COLORS.green : COLORS.textMuted, 2.6);
-        drawText(ctx, assigned ? `派驻中 · 实际加成 +${Math.round(activeBonus * 100)}%` : `待命中 · 满星可达 +${Math.round(fullBonus * 100)}%`, x + 686, btnY + 34, { size: 21, weight: 700, color: assigned ? COLORS.green : COLORS.textSoft, maxWidth: w - 686 - 36, minSize: 16 });
-      }
-      y += h + 12;
-    }
-    y += 10;
-  } else {
-    // ================= 航天局资质 =================
-    const lv = state.qualificationLevel;
-    const idx = Math.max(0, Math.min(9, lv - 1));
-    const curThreshold = QUALIFICATION_THRESHOLDS[idx];
-    const nextThreshold = idx < 9 ? QUALIFICATION_THRESHOLDS[idx + 1] : curThreshold;
-    const rep = state.totalReputation;
-    const pct = idx >= 9 ? 1 : Math.max(0, Math.min(1, (rep - curThreshold) / Math.max(1, nextThreshold - curThreshold)));
-    drawPanel(ctx, x, y, w, 356, { radius: 28, accent: COLORS.amber, glow: true, stroke: hexA(COLORS.amber, 0.48) });
-    drawRoundRect(ctx, x + 30, y + 34, 136, 136, { radius: 38, fill: 'rgba(242,184,75,0.12)', stroke: hexA(COLORS.amber, 0.78), lw: 3 });
-    drawIcon(ctx, 'medal', x + 98, y + 100, 76, COLORS.amber, 2.8);
-    drawText(ctx, `Lv.${lv}`, x + 98, y + 206, { size: 36, weight: 800, color: COLORS.amberBright, align: 'center', mono: true });
-    drawText(ctx, '航天局资质等级', x + 194, y + 54, { size: 23, weight: 700, color: COLORS.cyan, letterSpacing: 1 });
-    drawText(ctx, QUALIFICATION_TITLES[idx], x + 194, y + 106, { size: 42, weight: 800, color: COLORS.white, maxWidth: 590, minSize: 30 });
-    drawText(ctx, `累计声誉 ${formatCompact(rep)}${idx < 9 ? ` / ${formatCompact(nextThreshold)}（距 Lv.${lv + 1} 还差 ${formatCompact(Math.max(0, nextThreshold - rep))}）` : ' · 已达最高资质'}`, x + 194, y + 148, { size: 23, weight: 600, color: COLORS.textSoft, maxWidth: w - 224, minSize: 18 });
-    // 资质进度条
-    drawRoundRect(ctx, x + 194, y + 174, w - 224, 22, { radius: 11, fill: '#0A192B', stroke: '#223D59', lw: 1.4 });
-    if (pct > 0) drawRoundRect(ctx, x + 194, y + 174, Math.max(22, (w - 224) * pct), 22, { radius: 11, fill: COLORS.amber });
-    drawText(ctx, `当前资质加成：合同奖励 ×${(1 + 0.06 * (lv - 1)).toFixed(2)} · 解锁更高溢价商业客户与特殊合同池`, x + 194, y + 232, { size: 22, weight: 700, color: COLORS.green, maxWidth: w - 224, minSize: 17 });
-    drawRoundRect(ctx, x + 30, y + 262, w - 60, 64, { radius: 18, fill: 'rgba(9,23,42,0.66)', stroke: '#223D59', lw: 1.4 });
-    drawIcon(ctx, 'rep', x + 66, y + 294, 30, COLORS.green, 2.6);
-    drawText(ctx, '资质随累计声誉（非当前可用声誉）自动提升；完成合同、发射与星际远征均可积累声誉。', x + 94, y + 296, { size: 21, weight: 600, color: COLORS.textSoft, maxWidth: w - 144, minSize: 17 });
-    y += 370;
-
-    drawText(ctx, '十级资质晋升路线', x + 10, y + 26, { size: 29, weight: 800, color: COLORS.white });
-    drawText(ctx, 'QUALIFICATION LADDER · Lv.1 → Lv.10', x + w - 10, y + 26, { size: 17, weight: 700, color: COLORS.cyan, align: 'right', mono: true, letterSpacing: 1.2 });
-    y += 48;
-    for (let i = 0; i < 10; i++) {
-      const achieved = lv > i;
-      const current = lv === i + 1;
-      const rowH = 104;
-      drawPanel(ctx, x, y, w, rowH, { radius: 22, accent: current ? COLORS.amber : achieved ? COLORS.green : undefined, stroke: current ? hexA(COLORS.amber, 0.6) : achieved ? hexA(COLORS.green, 0.3) : '#223D59', glow: current });
-      drawRoundRect(ctx, x + 20, y + 22, 86, 60, { radius: 18, fill: current ? hexA(COLORS.amber, 0.18) : achieved ? hexA(COLORS.green, 0.12) : '#102338', stroke: current ? COLORS.amber : achieved ? hexA(COLORS.green, 0.6) : '#36536F', lw: 2 });
-      drawText(ctx, `Lv.${i + 1}`, x + 63, y + 61, { size: 27, weight: 800, color: current ? COLORS.amberBright : achieved ? COLORS.green : '#8FAAC4', align: 'center', mono: true });
-      drawText(ctx, QUALIFICATION_TITLES[i], x + 132, y + 48, { size: 30, weight: 800, color: current || achieved ? COLORS.white : '#9CB6D1', maxWidth: 560, minSize: 24 });
-      drawText(ctx, i === 0 ? '初始资质 · 累计声誉门槛 0' : `累计声誉门槛 ${compact(QUALIFICATION_THRESHOLDS[i])} · 合同溢价 +${i * 6}%`, x + 132, y + 82, { size: 21, weight: 600, color: COLORS.textSoft, maxWidth: 620, minSize: 17 });
-      if (current) {
-        drawRoundRect(ctx, x + w - 186, y + 28, 162, 48, { radius: 16, fill: 'rgba(242,184,75,0.16)', stroke: hexA(COLORS.amber, 0.7), lw: 1.8 });
-        drawText(ctx, '当前资质', x + w - 105, y + 52, { size: 23, weight: 800, color: COLORS.amberBright, align: 'center' });
-      } else if (achieved) {
-        drawIcon(ctx, 'check', x + w - 104, y + 52, 34, COLORS.green, 3.2);
-        drawText(ctx, '已获得', x + w - 78, y + 53, { size: 21, weight: 700, color: COLORS.green, maxWidth: 68 });
-      } else {
-        drawIcon(ctx, 'lock', x + w - 104, y + 52, 32, '#7A9AB8', 2.8);
-        drawText(ctx, '未解锁', x + w - 78, y + 53, { size: 21, weight: 700, color: '#7A9AB8', maxWidth: 68 });
-      }
-      y += rowH + 10;
-    }
-    y += 12;
-  }
-  ctx.restore();
-  // y 已减去 scrollY：可滚动的总溢出量必须与当前滚动位置无关。
-  return Math.max(0, y + scrollY + 12 - clipBottom);
-}
-
-function crewIconForClass(cls: string): Parameters<typeof drawIcon>[1] {
+function crewIcon(cls: string): IconName {
   switch (cls) {
     case 'designer': return 'tech-structure';
     case 'propulsion': return 'tech-propulsion';
@@ -355,6 +20,419 @@ function crewIconForClass(cls: string): Parameters<typeof drawIcon>[1] {
   }
 }
 
-function crewBonusForSafe(state: UiHost['state'], id: string): number {
-  return crewBonusFor(state, id);
+function fmtClock(sec: number): string {
+  const s = Math.max(0, Math.ceil(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+interface ActOpts {
+  id: string; x: number; y: number; w: number; h: number; label: string; sub?: string;
+  color?: string; enabled?: boolean; solid?: boolean; icon?: IconName; onTap: () => void;
+}
+
+/** 统一大操作按钮：实心主色（可点）/ 描边（次操作）/ 暗态（不可用不注册命中）。 */
+function actionBtn(ctx: Ctx, ui: Ui, o: ActOpts): void {
+  const pressed = ui.host.pressedId === o.id;
+  const oy = pressed ? 2 : 0;
+  const col = o.color ?? COLORS.amberBright;
+  const solid = o.solid ?? true;
+  const enabled = o.enabled ?? true;
+  if (!enabled) {
+    drawRoundRect(ctx, o.x, o.y, o.w, o.h, { radius: 22, fill: 'rgba(16,34,54,0.9)', stroke: 'rgba(90,125,160,0.35)', lw: 2 });
+    drawText(ctx, o.label, o.x + o.w / 2, o.y + o.h / 2 + 1, { size: 30, weight: 800, color: '#7E9AB6', align: 'center', baseline: 'middle', maxWidth: o.w - 24, minSize: 22 });
+    return;
+  }
+  if (solid) {
+    drawRoundRect(ctx, o.x, o.y + oy, o.w, o.h, {
+      radius: 22, fill: col, stroke: hexA('#FFFFFF', 0.55), lw: 2.2,
+      shadowColor: hexA(col, 0.32), shadowBlur: 16, shadowY: 4,
+    });
+  } else {
+    drawRoundRect(ctx, o.x, o.y + oy, o.w, o.h, {
+      radius: 22, fill: pressed ? hexA(col, 0.26) : hexA(col, 0.1), stroke: hexA(col, 0.66), lw: 2.2,
+    });
+  }
+  const ink = solid ? '#0A1626' : '#EAF7FF';
+  const hasSub = Boolean(o.sub);
+  if (hasSub) {
+    drawText(ctx, o.label, o.x + o.w / 2, o.y + oy + o.h * 0.34, { size: 30, weight: 900, color: ink, align: 'center', baseline: 'middle', maxWidth: o.w - 22, minSize: 23 });
+    drawText(ctx, o.sub as string, o.x + o.w / 2, o.y + oy + o.h * 0.72, { size: 22, weight: 800, color: solid ? '#3A2A08' : '#BFE6FF', align: 'center', baseline: 'middle', maxWidth: o.w - 22, minSize: 17 });
+  } else {
+    if (o.icon) {
+      const tw = textW(o.label, 30);
+      const total = 34 + 8 + tw;
+      const sx = o.x + (o.w - total) / 2;
+      drawIcon(ctx, o.icon, sx + 15, o.y + oy + o.h / 2, 32, solid ? '#0A1626' : col, 2.8);
+      drawText(ctx, o.label, sx + 42, o.y + oy + o.h / 2 + 1, { size: 30, weight: 900, color: ink, baseline: 'middle', maxWidth: o.w - 52, minSize: 22 });
+    } else {
+      drawText(ctx, o.label, o.x + o.w / 2, o.y + oy + o.h / 2 + 1, { size: 31, weight: 900, color: ink, align: 'center', baseline: 'middle', maxWidth: o.w - 22, minSize: 23 });
+    }
+  }
+  ui.hit(o.id, o.x, o.y, o.w, o.h, o.onTap, 'button');
+}
+
+/** 任务：合同 / 乘员 / 挑战 / 成就。 */
+export function renderMissions(ui: Ui, host: UiHost, clipTop: number, clipBottom: number, scrollY: number): number {
+  const ctx = ui.ctx;
+  const W = ui.w;
+  const state = host.state;
+  const stats = host.stats;
+  const sim = host.sim;
+  const top = clipTop + 14;
+
+  const crewLocked = !state.facilities.vab.built && state.launchesTotal < 2;
+  const qualLocked = state.launchesTotal < 1;
+  let sub = host.subOf('missions');
+  if (sub === 'crew' && crewLocked) sub = 'contracts';
+  if (sub === 'qualification' && qualLocked) sub = 'contracts';
+  if (!['contracts', 'crew', 'qualification', 'management'].includes(sub)) sub = 'contracts';
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(71,209,255,0.045)';
+  ctx.lineWidth = 1;
+  for (let gx = 24; gx < W; gx += 54) { ctx.beginPath(); ctx.moveTo(gx, clipTop); ctx.lineTo(gx, clipBottom); ctx.stroke(); }
+  for (let gy = clipTop + ((scrollY % 54) + 54) % 54; gy < clipBottom; gy += 54) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+  ctx.restore();
+
+  iconTile(ctx, 60, top + 36, 36, 'missions', COLORS.amberBright);
+  drawText(ctx, '任务', 112, top + 38, { size: 42, weight: 900, color: '#F2FAFF', baseline: 'middle' });
+  const claimable = state.contracts.filter((c) => c.status === 'completed').length;
+  if (claimable > 0) {
+    const pulse = 0.6 + 0.4 * Math.sin(ui.time * 5);
+    drawRoundRect(ctx, 230, top + 18, 54, 40, { radius: 20, fill: COLORS.amberBright, shadowColor: hexA(COLORS.amberBright, pulse * 0.6), shadowBlur: 14, shadowY: 0 });
+    drawText(ctx, String(claimable), 257, top + 39, { size: 26, weight: 900, color: '#0A1626', align: 'center', baseline: 'middle' });
+  }
+  const subY = top + 86;
+  drawMiniTabs(ctx, ui, 20, subY, 1040, [
+    { id: 'contracts', label: '合同', icon: 'contract' },
+    { id: 'crew', label: '乘员', icon: 'crew', locked: crewLocked },
+    { id: 'qualification', label: '挑战', icon: 'medal', locked: qualLocked },
+    { id: 'management', label: '成就', icon: 'star' },
+  ], sub, (id) => host.setSubtab('missions', id), (id) => {
+    host.sfx('error');
+    host.toast(id === 'crew' ? '总装楼解锁' : '首次发射解锁', '#8FB4D4');
+  });
+
+  const listTop = subY + 86;
+  ui.clipTop = listTop - 4;
+  ui.clipBottom = clipBottom;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, listTop - 4, W, clipBottom - listTop + 4);
+  ctx.clip();
+  let y = listTop + 6 - scrollY;
+
+  if (sub === 'contracts') {
+    const x = 24;
+    const cw = W - 48;
+    if (state.contracts.length === 0) {
+      drawText(ctx, '暂无合同', W / 2, listTop + 120, { size: 30, weight: 700, color: '#7E9AB6', align: 'center', baseline: 'middle' });
+      y += 200;
+    }
+    for (const c of state.contracts) {
+      const meta = CONTRACT_GRADE_META[c.grade];
+      const h = 174;
+      if (y + h > listTop - 30 && y < clipBottom + 30) {
+        const done = c.status === 'completed';
+        const expired = c.status === 'expired';
+        const urgentNow = c.urgent && c.status === 'active';
+        const accent = done ? COLORS.green : urgentNow ? '#FF7A6B' : meta.color;
+        cardBg(ctx, x, y, cw, h, { color: accent, active: done || urgentNow, dim: expired });
+        // 等级徽章
+        drawRoundRect(ctx, x + 22, y + 26, 84, 84, { radius: 24, fill: hexA(accent, 0.14), stroke: hexA(accent, done || urgentNow ? 0.9 : 0.55), lw: 2.6 });
+        drawText(ctx, c.grade, x + 64, y + 70, { size: 48, weight: 900, color: accent, align: 'center', baseline: 'middle' });
+        const ix = x + 126;
+        const bx = x + cw - 248;
+        const infoW = bx - ix - 16;
+        drawText(ctx, c.title, ix, y + 48, { size: 34, weight: 900, color: done ? '#F2FAFF' : expired ? '#8FA8C0' : '#EAF7FF', baseline: 'middle', maxWidth: infoW, minSize: 26 });
+        const chips: Array<{ text: string; color?: string }> = [
+          { text: MISSION_TAG_LABEL[c.tag] ?? '任意', color: '#9FE0FF' },
+          { text: `T${c.minTier}+`, color: '#C6DCF0' },
+        ];
+        if (c.minPayloadTons > 0) chips.push({ text: `≥${c.minPayloadTons}t`, color: '#C6DCF0' });
+        if (urgentNow) chips.push({ text: `紧急 ×2.2`, color: '#FFB0A6' });
+        chips.push({ text: `¥${formatCompact(c.rewardCash)}`, color: '#FFD98A' });
+        chips.push({ text: `科${formatCompact(c.rewardScience)}`, color: '#9FE0FF' });
+        chips.push({ text: `誉${formatCompact(c.rewardRep)}`, color: '#FFB3C4' });
+        chipFlow(ctx, chips, ix, y + 74, infoW, { h: 38, size: 22, gapX: 7, gapY: 5 });
+        // 进度条
+        const pct = Math.max(0, Math.min(1, c.progress / Math.max(1, c.count)));
+        const barW = infoW;
+        drawRoundRect(ctx, ix, y + 140, barW, 12, { radius: 6, fill: '#0A192B', stroke: '#223D59', lw: 1.2 });
+        if (pct > 0) drawRoundRect(ctx, ix, y + 140, Math.max(12, barW * pct), 12, { radius: 6, fill: done ? COLORS.green : urgentNow ? '#FF8A7A' : COLORS.cyan });
+        drawText(ctx, `${c.progress}/${c.count}`, ix + barW, y + 126, { size: 21, weight: 800, color: done ? '#8CFFD2' : '#9FD8FF', align: 'right', baseline: 'middle' });
+        if (urgentNow) drawText(ctx, fmtClock((c.expiresAt ?? 0) - state.gameTimeSec), ix + barW - 76, y + 126, { size: 21, weight: 800, color: '#FFB0A6', align: 'right', baseline: 'middle' });
+        if (done) {
+          actionBtn(ctx, ui, {
+            id: `contract:claim:${c.id}`, x: bx, y: y + (h - 82) / 2, w: 224, h: 82, label: '领取', icon: 'gift', color: '#FFD36E',
+            onTap: () => {
+              const r = sim.claimContract(c.id);
+              if (r.ok) { host.sfx('contract'); host.toast('奖励已入账', COLORS.green); host.saveSoon(); }
+              else { host.sfx('error'); host.toast(r.reason || '', COLORS.amber); }
+            },
+          });
+        } else {
+          drawRoundRect(ctx, bx, y + (h - 70) / 2, 224, 70, { radius: 22, fill: 'rgba(12,28,46,0.85)', stroke: hexA(accent, 0.3), lw: 2 });
+          drawIcon(ctx, expired ? 'lock' : 'rocket', bx + 52, y + h / 2, 32, expired ? '#6D89A6' : hexA(accent, 0.9), 2.7);
+          drawText(ctx, expired ? '已过期' : '发射推进', bx + 128, y + h / 2 + 1, { size: 27, weight: 800, color: expired ? '#6D89A6' : hexA(accent, 0.95), align: 'center', baseline: 'middle', maxWidth: 156, minSize: 22 });
+        }
+      }
+      y += h + 14;
+    }
+    y += 10;
+  } else if (sub === 'crew') {
+    const x = 24;
+    const cw = W - 48;
+    const recruited = CREW_ORDER.filter((id) => state.crew[id]?.recruited).length;
+    drawChip(ctx, `已招募 ${recruited}/${CREW_ORDER.length}`, 28, y, { h: 46, size: 24, icon: 'crew', color: '#9FE0FF' });
+    y += 60;
+    for (const id of CREW_ORDER) {
+      const def = CREW[id];
+      const cs = state.crew[id];
+      const isRec = Boolean(cs?.recruited);
+      const cls = CREW_CLASS_META[def.crewClass as CrewClass];
+      const rec = sim.crewRecruitStatus(id);
+      const up = sim.crewUpgradeStatus(id);
+      const assigned = cs?.assignedSlot ?? null;
+      const preferred = def.preferredSlot;
+      const slotOk = isSlotUnlocked(state, preferred);
+      const level = Math.max(1, cs?.level ?? 1);
+      const h = 188;
+      if (y + h > listTop - 30 && y < clipBottom + 30) {
+        cardBg(ctx, x, y, cw, h, { color: assigned ? COLORS.green : cls.color, active: Boolean(assigned), dim: !isRec && !rec.canRecruit });
+        iconTile(ctx, x + 64, y + 66, 40, crewIcon(def.crewClass), cls.color, !isRec);
+        const ix = x + 124;
+        drawText(ctx, def.name, ix, y + 46, { size: 35, weight: 900, color: isRec ? '#F2FAFF' : '#C3D6E9', baseline: 'middle' });
+        // 星级点
+        const starX = ix + textW(def.name, 35) + 22;
+        for (let s = 0; s < def.rarity; s++) {
+          ctx.save();
+          ctx.fillStyle = isRec ? COLORS.amberBright : '#8B6A32';
+          ctx.beginPath();
+          ctx.arc(starX + s * 20, y + 47, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        // 职业标签紧随姓名星级之后，避免与右侧操作按钮重叠。
+        const tagX = starX + def.rarity * 20 + 10;
+        drawChip(ctx, cls.name, tagX, y + 24, { h: 38, size: 22, color: cls.color, fill: hexA(cls.color, 0.12), stroke: hexA(cls.color, 0.45) });
+
+        let infoW: number;
+        if (!isRec) {
+          const bx = x + cw - 28 - 270;
+          infoW = bx - ix - 14;
+          const chips: Array<{ text: string; color?: string }> = [
+            { text: `Lv.1/${def.maxLevel}`, color: '#9FD8FF' },
+            { text: crewBonusLabel(id, 1), color: '#8CFFD2' },
+            { text: `派驻 ${slotLabel(preferred)}`, color: '#C6DCF0' },
+          ];
+          chipFlow(ctx, chips, ix, y + 76, infoW, { h: 40, size: 23, gapX: 8, gapY: 6 });
+          actionBtn(ctx, ui, {
+            id: `crew:recruit:${id}`, x: bx, y: y + (h - 90) / 2, w: 270, h: 90, label: '招募', sub: priceTextShort(rec.cost), color: rec.canRecruit ? '#FFD36E' : '#6E8CA8', solid: rec.canRecruit, enabled: rec.canRecruit,
+            onTap: () => {
+              const r = sim.recruitCrew(id);
+              if (r.ok) { host.sfx('build'); host.toast('已招募', COLORS.green); host.saveSoon(); }
+              else { host.sfx('error'); host.toast(r.reason || '', COLORS.amber); }
+            },
+          });
+        } else {
+          const bw = 212;
+          const gap = 10;
+          const bx1 = x + cw - 24 - bw * 2 - gap;
+          infoW = bx1 - ix - 14;
+          const chips: Array<{ text: string; color?: string }> = [
+            { text: `Lv.${level}/${def.maxLevel}`, color: '#9FD8FF' },
+            { text: `加成 +${Math.round(crewBonusFor(state, id) * 100)}%`, color: assigned ? '#8CFFD2' : '#FFD98A' },
+            { text: `派驻 ${slotLabel(preferred)}`, color: assigned ? '#8CFFD2' : '#C6DCF0' },
+          ];
+          if (assigned) chips.push({ text: '在岗', color: '#8CFFD2' });
+          chipFlow(ctx, chips, ix, y + 76, infoW, { h: 40, size: 23, gapX: 8, gapY: 6 });
+          const maxed = up.level >= up.maxLevel;
+          actionBtn(ctx, ui, {
+            id: `crew:assign:${id}`, x: bx1, y: y + (h - 82) / 2, w: bw, h: 82, label: assigned ? '待命' : '派驻', icon: assigned ? 'close' : 'check', color: assigned ? '#8FB4D4' : COLORS.cyan,
+            solid: false, enabled: Boolean(assigned) || slotOk,
+            onTap: () => {
+              const r = sim.assignCrew(id);
+              if (r.ok) { host.sfx('click'); host.saveSoon(); }
+              else { host.sfx('error'); host.toast(r.reason || '', COLORS.amber); }
+            },
+          });
+          actionBtn(ctx, ui, {
+            id: `crew:upgrade:${id}`, x: bx1 + bw + gap, y: y + (h - 82) / 2, w: bw, h: 82,
+            label: maxed ? '已满级' : '升级', sub: maxed ? undefined : money(up.cost), color: maxed ? '#8FA8C0' : up.canUpgrade ? '#FFD36E' : '#6E8CA8',
+            solid: !maxed && up.canUpgrade, enabled: !maxed && up.canUpgrade,
+            onTap: () => {
+              const r = sim.upgradeCrew(id);
+              if (r.ok) { host.sfx('upgrade'); host.saveSoon(); }
+              else { host.sfx('error'); host.toast(r.reason || '', COLORS.amber); }
+            },
+          });
+        }
+      }
+      y += h + 14;
+    }
+    y += 10;
+  } else if (sub === 'qualification') {
+    const x = 24;
+    const cw = W - 48;
+    // 资质概览
+    const lv = Math.max(1, state.qualificationLevel);
+    const idx = Math.min(9, lv - 1);
+    const curThreshold = QUALIFICATION_THRESHOLDS[idx];
+    const nextThreshold = idx < 9 ? QUALIFICATION_THRESHOLDS[idx + 1] : curThreshold;
+    const rep = state.totalReputation;
+    const pct = idx >= 9 ? 1 : Math.max(0, Math.min(1, (rep - curThreshold) / Math.max(1, nextThreshold - curThreshold)));
+    cardBg(ctx, x, y, cw, 112, { color: COLORS.amber, active: true });
+    iconTile(ctx, x + 64, y + 56, 38, 'medal', COLORS.amberBright);
+    drawText(ctx, `Lv.${lv} ${QUALIFICATION_TITLES[idx]}`, x + 122, y + 38, { size: 34, weight: 900, color: '#FFE9B0', baseline: 'middle', maxWidth: 420, minSize: 26 });
+    drawRoundRect(ctx, x + 122, y + 70, 420, 14, { radius: 7, fill: '#0A192B', stroke: '#223D59', lw: 1.2 });
+    if (pct > 0) drawRoundRect(ctx, x + 122, y + 70, Math.max(14, 420 * pct), 14, { radius: 7, fill: COLORS.amberBright });
+    drawChip(ctx, idx >= 9 ? `声誉 ${formatCompact(rep)}` : `声誉 ${formatCompact(rep)}/${formatCompact(nextThreshold)}`, x + cw - 28 - Math.ceil(textW(idx >= 9 ? `声誉 ${formatCompact(rep)}` : `声誉 ${formatCompact(rep)}/${formatCompact(nextThreshold)}`, 23) + 24), y + 34, { h: 42, size: 23, color: '#FFE2A6', icon: 'rep', stroke: 'rgba(242,184,75,0.42)' });
+    y += 128;
+
+    // 高风险挑战
+    y = sectionTitle(ctx, '高风险任务', x + 4, y, '#FFB36B') + 2;
+    for (const tier of RISK_TIER_ORDER) {
+      if (tier === 0) continue;
+      const def = RISK_TIERS[tier];
+      const on = state.riskTier === tier;
+      const h = 128;
+      if (y + h > listTop - 30 && y < clipBottom + 30) {
+        cardBg(ctx, x, y, cw, h, { color: def.color, active: on });
+        const bx = x + cw - 24 - 210;
+        const ix = x + 26;
+        drawRoundRect(ctx, ix, y + 28, 72, 72, { radius: 22, fill: hexA(def.color, 0.16), stroke: hexA(def.color, on ? 0.95 : 0.5), lw: 2.4 });
+        drawText(ctx, GRADE_ROMAN[tier - 1], ix + 36, y + 65, { size: 36, weight: 900, color: def.color, align: 'center', baseline: 'middle' });
+        drawText(ctx, `高危 ${GRADE_ROMAN[tier - 1]}`, ix + 88, y + 46, { size: 33, weight: 900, color: '#F2FAFF', baseline: 'middle' });
+        const chips: Array<{ text: string; color?: string }> = [
+          { text: `收益 ×${def.revenueMult}`, color: '#FFD98A' },
+          { text: `成功 ${Math.round(def.successMod * 100)}%`, color: '#FFB0A6' },
+          { text: `押金 ${Math.round(def.depositRate * 100)}%`, color: '#C6DCF0' },
+          { text: `失败 -${def.repLoss}誉`, color: '#C6DCF0' },
+        ];
+        chipFlow(ctx, chips, ix + 88, y + 70, bx - ix - 88 - 14, { h: 38, size: 22, gapX: 8, gapY: 5 });
+        actionBtn(ctx, ui, {
+          id: `risk:set:${tier}`, x: bx, y: y + (h - 76) / 2, w: 210, h: 76, label: on ? '已启用' : '启用', icon: on ? 'check' : undefined, color: on ? '#3CE39A' : def.color, solid: !on,
+          onTap: () => {
+            const r = sim.setRiskTier(tier);
+            if (r.ok) { host.toast(`高危 ${GRADE_ROMAN[tier - 1]} 已启用`, def.color); host.saveSoon(); }
+            else { host.sfx('error'); host.toast(r.reason || '', COLORS.amber); }
+          },
+        });
+      }
+      y += h + 12;
+    }
+    y += 10;
+
+    // 一指小游戏入口
+    y = sectionTitle(ctx, '试飞挑战', x + 4, y, '#7FE3FF') + 2;
+    const minis: Array<{ id: string; label: string; icon: IconName; color: string; chips: string[]; locked: boolean; action: () => void }> = [
+      { id: 'challenge:flight', label: '模拟发射', icon: 'flight', color: COLORS.cyan, chips: ['轻点抛级', '保底科研'], locked: false, action: () => host.startChallenge('flight') },
+      { id: 'challenge:landing', label: '模拟回收', icon: 'landing', color: COLORS.green, chips: ['按住反推', '左右对准'], locked: !state.facilities.asds.built, action: () => host.startChallenge('landing') },
+    ];
+    for (const m of minis) {
+      const h = 124;
+      if (y + h > listTop - 30 && y < clipBottom + 30) {
+        cardBg(ctx, x, y, cw, h, { color: m.color, active: !m.locked, dim: m.locked });
+        iconTile(ctx, x + 66, y + 62, 40, m.icon, m.color, m.locked);
+        const ix = x + 126;
+        drawText(ctx, m.label, ix, y + 44, { size: 33, weight: 900, color: m.locked ? '#8FA8C0' : '#F2FAFF', baseline: 'middle' });
+        chipFlow(ctx, m.chips.map((t) => ({ text: t, color: m.locked ? '#6F8CA8' : '#C6E8FF' })), ix, y + 68, 520, { h: 38, size: 22, gapX: 8 });
+        if (m.locked) {
+          actionBtn(ctx, ui, { id: m.id, x: x + cw - 24 - 210, y: y + 24, w: 210, h: 76, label: '未解锁', icon: 'lock', enabled: false, onTap: () => {} });
+        } else {
+          actionBtn(ctx, ui, {
+            id: m.id, x: x + cw - 24 - 210, y: y + 24, w: 210, h: 76, label: '开始', icon: 'rocket', color: m.color, solid: true,
+            onTap: m.action,
+          });
+        }
+      }
+      y += h + 12;
+    }
+    y += 10;
+
+    // 资质晋升（紧凑阶梯）
+    y = sectionTitle(ctx, '资质阶梯', x + 4, y, '#8FB4D4') + 2;
+    for (let i = 0; i < 10; i++) {
+      const achieved = lv > i;
+      const current = lv === i + 1;
+      const rh = 72;
+      if (y + rh > listTop - 30 && y < clipBottom + 30) {
+        drawRoundRect(ctx, x, y, cw, rh, {
+          radius: 20, fill: current ? 'rgba(242,184,75,0.14)' : achieved ? 'rgba(60,227,154,0.07)' : 'rgba(10,24,42,0.8)',
+          stroke: current ? hexA(COLORS.amberBright, 0.7) : achieved ? hexA(COLORS.green, 0.3) : 'rgba(80,110,140,0.3)', lw: current ? 2.4 : 1.8,
+        });
+        drawRoundRect(ctx, x + 16, y + 14, 86, 44, { radius: 14, fill: current ? hexA(COLORS.amberBright, 0.2) : achieved ? hexA(COLORS.green, 0.12) : '#102338' });
+        drawText(ctx, `Lv.${i + 1}`, x + 59, y + 37, { size: 25, weight: 800, color: current ? COLORS.amberBright : achieved ? COLORS.green : '#8FAAC4', align: 'center', baseline: 'middle' });
+        drawText(ctx, QUALIFICATION_TITLES[i], x + 122, y + 37, { size: 28, weight: 800, color: current || achieved ? '#F2FAFF' : '#9CB6D1', baseline: 'middle', maxWidth: 520, minSize: 22 });
+        const rightTxt = i === 0 ? '誉 0' : `誉 ${formatCompact(QUALIFICATION_THRESHOLDS[i])}`;
+        drawText(ctx, rightTxt, x + cw - 100, y + 37, { size: 24, weight: 800, color: current ? COLORS.amberBright : achieved ? '#8CFFD2' : '#8FAAC4', align: 'right', baseline: 'middle' });
+        if (achieved) drawIcon(ctx, 'check', x + cw - 52, y + 36, 30, COLORS.green, 3.2);
+        else if (!current) drawIcon(ctx, 'lock', x + cw - 52, y + 36, 28, '#6D89A6', 2.6);
+      }
+      y += rh + 8;
+    }
+    y += 10;
+  } else {
+    // 成就图鉴（2 列）
+    const x = 24;
+    const gap = 12;
+    const aw = (W - 48 - gap) / 2;
+    const ah = 158;
+    const unlocked = Object.values(state.achievements).filter((a) => a.unlocked).length;
+    const claimed = Object.values(state.achievements).filter((a) => a.claimed).length;
+    drawChip(ctx, `已领 ${claimed}/${ACHIEVEMENTS.length}`, x + 4, y, { h: 46, size: 24, icon: 'star', color: '#FFE2A6' });
+    drawChip(ctx, `全局 +${((stats.achievementBonus - 1) * 100).toFixed(1)}%`, x + 224, y, { h: 46, size: 24, icon: 'boost', color: '#8CFFD2' });
+    y += 60;
+    const rows = Math.ceil(ACHIEVEMENTS.length / 2);
+    for (let i = 0; i < ACHIEVEMENTS.length; i++) {
+      const a = ACHIEVEMENTS[i];
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const bx = x + col * (aw + gap);
+      const by = y + row * (ah + 12);
+      if (by + ah < listTop - 30 || by > clipBottom + 30) continue;
+      const cur = state.achievements[a.id];
+      const on = Boolean(cur?.unlocked);
+      const done = Boolean(cur?.claimed);
+      drawRoundRect(ctx, bx, by, aw, ah, {
+        radius: 24, fill: on ? hexA(a.color, done ? 0.07 : 0.13) : 'rgba(10,23,42,0.8)',
+        stroke: on ? hexA(a.color, done ? 0.3 : 0.72) : 'rgba(70,100,130,0.3)', lw: on && !done ? 2.4 : 1.8,
+      });
+      iconTile(ctx, bx + 48, by + 48, 30, on ? 'star' : 'lock', a.color, !on);
+      drawText(ctx, a.title, bx + 92, by + 47, { size: 30, weight: 900, color: on ? '#F2FAFF' : '#6E8CA8', baseline: 'middle', maxWidth: aw - 110, minSize: 23 });
+      // 奖励胶囊
+      const chips: Array<{ text: string; color?: string }> = [];
+      if (a.reward.cash) chips.push({ text: `¥${formatCompact(a.reward.cash)}`, color: on ? '#FFD98A' : '#6E8CA8' });
+      if (a.reward.science) chips.push({ text: `科${formatCompact(a.reward.science)}`, color: on ? '#9FE0FF' : '#6E8CA8' });
+      if (a.reward.rep) chips.push({ text: `誉${formatCompact(a.reward.rep)}`, color: on ? '#FFB3C4' : '#6E8CA8' });
+      chipFlow(ctx, chips, bx + 24, by + 94, aw - 48, { h: 36, size: 21, gapX: 6, gapY: 4 });
+      if (done) {
+        drawIcon(ctx, 'check', bx + aw - 46, by + 46, 30, COLORS.green, 3.2);
+      } else if (on) {
+        actionBtn(ctx, ui, {
+          id: `achievement:claim:${a.id}`, x: bx + aw - 144, y: by + ah - 58, w: 124, h: 44, label: '领取', color: '#FFD36E',
+          onTap: () => {
+            const r = sim.claimAchievement(a.id);
+            if (r.ok) { host.sfx('contract'); host.toast('奖励已入账', COLORS.green); host.saveSoon(); }
+            else { host.sfx('error'); host.toast(r.reason || '', COLORS.amber); }
+          },
+        });
+      }
+    }
+    y += rows * (ah + 12) + 16;
+  }
+
+  ctx.restore();
+  ui.clipTop = clipTop;
+  ui.clipBottom = clipBottom;
+  return Math.max(0, y + scrollY - listTop + 22);
+}
+
+function priceTextShort(cost: { cash?: number; science?: number; rep?: number }): string {
+  const parts: string[] = [];
+  if (cost.cash && cost.cash > 0) parts.push(money(cost.cash));
+  if (cost.science && cost.science > 0) parts.push(`科${formatCompact(Math.ceil(cost.science))}`);
+  if (cost.rep && cost.rep > 0) parts.push(`誉${formatCompact(Math.ceil(cost.rep))}`);
+  return parts.join(' ') || '免费';
 }

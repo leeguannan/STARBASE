@@ -1,209 +1,465 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { GameSimulation } from '../src/core/GameSimulation';
 import {
-  createFlightState, stepFlight, adjustFlightThrottle, triggerStageSeparation,
-  triggerFairingJettison, settleFlight, createLandingState, stepLanding,
-  adjustLandingThrottle, fireLandingRcs, landingWindowHint,
+  ChallengeManager,
+  judgeFlightTap,
+  predictedLandingOffset,
+  stepLanding,
+  landingGrade,
+  LANDING,
+  FLIGHT_WINDOWS,
+  type ChallengeHost,
 } from '../src/challenges/Challenges';
 
-describe('手动点火试飞 · 纯垂直弹道与窗口判定', () => {
-  it('多级箭全程只推进高度，不下发任何横滚或横向位移', () => {
-    const s = createFlightState('T3');
-    s.phase = 'ascent';
-    expect('x' in s).toBe(false);
-    expect('roll' in s).toBe(false);
-    expect('vx' in s).toBe(false);
-    expect(() => stepFlight(s, 0.1)).not.toThrow();
-    expect(s.p).toBeGreaterThan(0);
+const DT = 1 / 60;
+
+function makeHost(rocketId: 'T1' | 'T3' | 'T6' = 'T3', withAsds = true) {
+  const sim = GameSimulation.fresh(1700000000000, undefined, 7);
+  sim.state.activeRocket = rocketId;
+  if (withAsds) sim.state.facilities.asds.built = true;
+  const sfx: string[] = [];
+  const haptics: string[] = [];
+  const toasts: string[] = [];
+  let saves = 0;
+  let exits = 0;
+  const host: ChallengeHost = {
+    sim,
+    sfx: (name) => { sfx.push(name); },
+    haptic: (level) => { haptics.push(level); },
+    toast: (text) => { toasts.push(text); },
+    saveSoon: () => { saves += 1; },
+    exitChallenge: () => { exits += 1; },
+  };
+  return { host, sim, sfx, haptics, toasts, saves: () => saves, exits: () => exits };
+}
+
+function tick(mgr: ChallengeManager, frames: number, dt = DT): void {
+  for (let i = 0; i < frames; i++) mgr.update(dt);
+}
+
+/** 推进到 burn 阶段（0.6s 点火倒计时之后）。 */
+function igniteAndBurn(mgr: ChallengeManager): void {
+  let guard = 0;
+  while (mgr.flight && mgr.flight.phase === 'ignite' && guard++ < 200) mgr.update(DT);
+  expect(mgr.flight?.phase).toBe('burn');
+}
+
+/** 推进到燃料环进入目标区间（默认 PERFECT 区中段）。 */
+function waitRing(mgr: ChallengeManager, test: (ring: number) => boolean, dt = DT): void {
+  let guard = 0;
+  while (mgr.flight && mgr.flight.phase === 'burn' && !test(mgr.flight.ring) && guard++ < 600) mgr.update(dt);
+  expect(guard).toBeLessThan(600);
+}
+
+describe('V4 模拟发射 · 一指抛级', () => {
+  it('① start 后 0.6s 内处于 ignite，随后进入 burn 并只点火一次', () => {
+    const h = makeHost('T3');
+    const mgr = new ChallengeManager();
+    mgr.start('flight', h.host);
+    expect(mgr.mode).toBe('flight');
+    expect(mgr.flight?.phase).toBe('ignite');
+    expect(mgr.flight?.stages).toBe(3);
+    tick(mgr, 35); // 0.583s
+    expect(mgr.flight?.phase).toBe('ignite');
+    expect(h.sfx).not.toContain('ignition');
+    mgr.update(DT); // 0.6s
+    expect(mgr.flight?.phase).toBe('burn');
+    expect(mgr.flight?.ring).toBeCloseTo(1, 5);
+    tick(mgr, 30);
+    expect(h.sfx.filter((s) => s === 'ignition')).toHaveLength(1);
+    expect(h.haptics).toEqual(['light']);
+    const snap = mgr.snapshot() as { flight: Record<string, unknown> };
+    expect(snap.flight.phase).toBe('burn');
+    expect(snap.flight.stages).toBe(3);
   });
 
-  it('节流阀可调且被限制在 32%–100%', () => {
-    const s = createFlightState('T3');
-    s.phase = 'ascent';
-    adjustFlightThrottle(s, -0.14);
-    expect(s.throttle).toBeCloseTo(0.62, 5);
-    for (let i = 0; i < 20; i++) adjustFlightThrottle(s, -0.1);
-    expect(s.throttle).toBe(0.32);
-    for (let i = 0; i < 20; i++) adjustFlightThrottle(s, 0.1);
-    expect(s.throttle).toBe(1);
+  it('② PERFECT / GREAT 命中推进 stageIndex、累乘 combo 与 mult，并触发顿帧与激波', () => {
+    const h = makeHost('T3');
+    const mgr = new ChallengeManager();
+    mgr.start('flight', h.host);
+    igniteAndBurn(mgr);
+
+    waitRing(mgr, (r) => r <= 0.5 && r >= FLIGHT_WINDOWS.PERFECT_MIN);
+    const s = mgr.flight!;
+    expect(judgeFlightTap(s)).toBe('perfect');
+    mgr.pointerDown(540, 1000);
+    expect(s.stageIndex).toBe(1);
+    expect(s.combo).toBe(1);
+    expect(s.mult).toBe(2);
+    expect(s.hitStop).toBeGreaterThan(0);
+    expect(s.popup?.text).toBe('PERFECT ×2.0!');
+    expect(s.shock.some((x) => x.kind === 'perfect')).toBe(true);
+    expect(s.debris.length).toBe(1);
+    expect(s.phase).toBe('burn');
+    expect(h.sfx).toContain('separation');
+    expect(h.haptics).toEqual(['light', 'medium']);
+    const ringFrozen = s.ring;
+    mgr.update(DT);
+    expect(s.ring).toBe(ringFrozen); // 顿帧期间燃料环冻结
+
+    tick(mgr, 5);
+    // 下一级环从 1 收缩；落在绿区外肩 [0.54, 0.62] → GREAT
+    waitRing(mgr, (r) => r <= 0.60 && r > FLIGHT_WINDOWS.PERFECT_MAX);
+    expect(judgeFlightTap(s)).toBe('great');
+    mgr.pointerDown(540, 1000);
+    expect(s.stageIndex).toBe(2);
+    expect(s.combo).toBe(2);
+    expect(s.mult).toBeCloseTo(3, 6);
+    expect(s.popup?.text).toBe('GREAT ×1.5!');
+    expect(s.phase).toBe('burn');
+    // GREAT 不触发平台震动
+    expect(h.haptics).toEqual(['light', 'medium']);
   });
 
-  it('最大动压区猛推节流会累积应力并拖慢进度', () => {
-    const gentle = createFlightState('T3');
-    const hard = createFlightState('T3');
-    gentle.phase = 'ascent';
-    hard.phase = 'ascent';
-    hard.p = 0.25;
-    hard.throttle = 1;
-    for (let i = 0; i < 40; i++) stepFlight(hard, 0.05);
-    expect(hard.stress).toBeGreaterThan(0.1);
-    // 同一时刻柔和节流处于几乎相同高度但无应力
-    const mild = createFlightState('T3');
-    mild.phase = 'ascent';
-    mild.p = 0.25;
-    mild.throttle = 0.7;
-    for (let i = 0; i < 40; i++) stepFlight(mild, 0.05);
-    expect(mild.stress).toBe(0);
-    expect(mild.p).toBeGreaterThan(0.25);
+  it('③ 太早点按 → 立即 RUD，保底科研 8–15，奖励与 accident/heavy 都只触发一次', () => {
+    const h = makeHost('T3');
+    const spy = vi.spyOn(h.sim, 'applyFlightResult');
+    const mgr = new ChallengeManager();
+    mgr.start('flight', h.host);
+    igniteAndBurn(mgr);
+    mgr.pointerDown(540, 1000); // ring≈1 青白区，太早
+    const s = mgr.flight!;
+    expect(s.phase).toBe('result');
+    expect(s.result?.success).toBe(false);
+    expect(s.result?.grade).toBe('F');
+    expect(s.result!.science).toBeGreaterThanOrEqual(8);
+    expect(spy).toHaveBeenCalledTimes(1);
+    const arg = spy.mock.calls[0][0];
+    expect(arg.grade).toBeUndefined(); // 失败不污染挑战评级集合
+    expect(arg.science).toBeGreaterThanOrEqual(8);
+    expect(arg.science).toBeLessThanOrEqual(15);
+    expect(h.sfx.filter((n) => n === 'accident')).toHaveLength(1);
+    expect(h.haptics.filter((n) => n === 'heavy')).toHaveLength(1);
+    expect(h.saves()).toBe(1);
+
+    tick(mgr, 180);
+    mgr.pointerDown(540, 1000);
+    mgr.pointerDown(100, 100);
+    mgr.invokeButton('challenge:retry');
+    expect(mgr.flight?.phase).toBe('ignite');
+    expect(mgr.flight?.stageIndex).toBe(0);
+    expect(mgr.flight?.mult).toBe(1);
+    tick(mgr, 10);
+    mgr.pointerDown(540, 1000); // ignite 阶段点击被忽略
+    expect(spy).toHaveBeenCalledTimes(1);
+    tick(mgr, 30); // 进入 burn，新的一局
+    expect(mgr.flight?.phase).toBe('burn');
+    mgr.pointerDown(540, 1000); // 新一局又太早 → 第二局 RUD
+    expect(spy).toHaveBeenCalledTimes(2);
   });
 
-  it('级间分离：早于 19% 失败，19%–56% 成功并推进构型', () => {
-    const early = createFlightState('T3');
-    early.phase = 'ascent';
-    early.p = 0.12;
-    expect(triggerStageSeparation(early)).toBe('early');
-    expect(early.stageIndex).toBe(0);
-    const ok = createFlightState('T3');
-    ok.phase = 'ascent';
-    ok.p = 0.3;
-    expect(triggerStageSeparation(ok)).toBe('ok');
-    expect(ok.stageIndex).toBe(1);
-    expect(triggerStageSeparation(ok)).toBe('already');
+  it('③b 超时未点按（ring 收缩到 0）→ RUD 且只发一次保底奖励', () => {
+    const h = makeHost('T3');
+    const spy = vi.spyOn(h.sim, 'applyFlightResult');
+    const mgr = new ChallengeManager();
+    mgr.start('flight', h.host);
+    igniteAndBurn(mgr);
+    const s = mgr.flight!;
+    let frames = 0;
+    while (s.phase === 'burn' && frames++ < 400) mgr.update(DT);
+    expect(s.phase).toBe('result');
+    expect(s.ring).toBe(0);
+    expect(s.result?.success).toBe(false);
+    expect(s.result?.grade).toBe('F');
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(h.sfx.filter((n) => n === 'accident')).toHaveLength(1);
+    expect(h.haptics.filter((n) => n === 'heavy')).toHaveLength(1);
+    expect(h.saves()).toBe(1);
+    tick(mgr, 300);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(h.saves()).toBe(1);
   });
 
-  it('整流罩抛离：44%–86% 成功，过早/过晚均留下质量惩罚', () => {
-    const early = createFlightState('T4');
-    early.phase = 'ascent';
-    early.p = 0.3;
-    expect(triggerFairingJettison(early)).toBe('early');
-    const late = createFlightState('T4');
-    late.phase = 'ascent';
-    late.p = 0.9;
-    expect(triggerFairingJettison(late)).toBe('late');
-    const ok = createFlightState('T4');
-    ok.phase = 'ascent';
-    ok.p = 0.52;
-    expect(triggerFairingJettison(ok)).toBe('ok');
-    expect(ok.fairingAnim).toBeGreaterThan(0);
-    // 单级无罩探空箭不需要抛罩
-    expect(triggerFairingJettison(createFlightState('T1'))).toBe('not-needed');
-  });
-
-  it('柔和节流 + 准确分离 + 准确抛罩 → S 级入轨与正收益', () => {
-    const s = createFlightState('T3');
-    s.phase = 'ascent';
-    s.throttle = 0.76;
-    let sepDone = false;
-    let fairDone = false;
-    for (let i = 0; i < 2000 && s.p < 1; i++) {
-      if (!sepDone && s.p >= 0.2) { expect(triggerStageSeparation(s)).toBe('ok'); sepDone = true; }
-      if (!fairDone && s.p >= 0.47) { expect(triggerFairingJettison(s)).toBe('ok'); fairDone = true; }
-      stepFlight(s, 0.05);
+  it('④ 完整抛完所有级 → S 级成功结算，奖励/音效/保存各只发生一次', () => {
+    const h = makeHost('T3'); // 3 级抛级
+    const spy = vi.spyOn(h.sim, 'applyFlightResult');
+    const mgr = new ChallengeManager();
+    mgr.start('flight', h.host);
+    igniteAndBurn(mgr);
+    const s = mgr.flight!;
+    expect(s.stages).toBe(3);
+    for (let stage = 0; stage < 3; stage++) {
+      waitRing(mgr, (r) => r <= 0.5 && r >= FLIGHT_WINDOWS.PERFECT_MIN);
+      expect(s.stageIndex).toBe(stage);
+      mgr.pointerDown(500, 900);
+      if (stage < 2) {
+        expect(s.phase).toBe('burn');
+        expect(s.stageIndex).toBe(stage + 1);
+        tick(mgr, 3);
+      }
     }
-    expect(s.p).toBe(1);
-    expect(s.stress).toBe(0);
-    const result = settleFlight(s);
-    expect(result.grade).toBe('S');
-    expect(result.progress).toBe(1);
-    expect(result.altitudeKm).toBe(500);
-    expect(result.cash).toBeGreaterThan(0);
-    expect(result.science).toBeGreaterThan(0);
-    expect(result.rep).toBeGreaterThan(0);
+    expect(s.phase).toBe('result');
+    expect(s.stageIndex).toBe(3);
+    expect(s.combo).toBe(3);
+    expect(s.mult).toBe(8);
+    expect(s.result?.success).toBe(true);
+    expect(s.result?.grade).toBe('S');
+    expect(s.result!.altitudeKm).toBeCloseTo(s.maxAltKm, 0);
+    expect(s.result!.science).toBeGreaterThan(0);
+    expect(s.result!.cash).toBeGreaterThan(0);
+    expect(s.result!.rep).toBeGreaterThan(0);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0][0].grade).toBe('S');
+    expect(h.sfx.filter((n) => n === 'separation')).toHaveLength(3);
+    expect(h.sfx.filter((n) => n === 'contract')).toHaveLength(1);
+    expect(h.haptics).toEqual(['light', 'medium', 'medium', 'medium']);
+    expect(h.saves()).toBe(1);
+
+    tick(mgr, 300);
+    mgr.pointerDown(540, 1000);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(h.saves()).toBe(1);
+  });
+
+  it('④b 全部只命中 GREAT → 仍成功但评级 B，无额外震动', () => {
+    const h = makeHost('T1'); // 2 级
+    const spy = vi.spyOn(h.sim, 'applyFlightResult');
+    const mgr = new ChallengeManager();
+    mgr.start('flight', h.host);
+    igniteAndBurn(mgr);
+    const s = mgr.flight!;
+    expect(s.stages).toBe(2);
+    for (let stage = 0; stage < 2; stage++) {
+      waitRing(mgr, (r) => r <= 0.60 && r > FLIGHT_WINDOWS.PERFECT_MAX);
+      mgr.pointerDown(540, 900);
+      if (stage === 0) tick(mgr, 3);
+    }
+    expect(s.phase).toBe('result');
+    expect(s.result?.success).toBe(true);
+    expect(s.result?.grade).toBe('B');
+    expect(s.mult).toBeCloseTo(2.25, 6);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(h.haptics).toEqual(['light']);
+    expect(h.sfx).toContain('cash');
   });
 });
 
-describe('一级精准回收 · 制导动力学与 S/A/B/C 评级', () => {
-  it('40% 节流提供接近悬停的净加速度，燃料随节流消耗', () => {
-    const s = createLandingState();
-    s.phase = 'descent';
-    s.throttle = 0.4;
-    s.alt = 800;
-    const initialFuel = s.fuel;
-    stepLanding(s, 1);
-    // (24.5 * 0.4 - 9.8) ≈ 0 → 下降率略降，不直接坠地
-    // 24.5 × 0.4 = 9.8，恰好抵消重力：垂直速度几乎不变。
-    expect(s.downSpeed).toBeCloseTo(55, 6);
-    expect(s.fuel).toBeCloseTo(initialFuel - 0.4 * 2.15, 6);
-    expect(s.alt).toBeGreaterThan(700);
+describe('V4 模拟回收 · 一指反推着陆', () => {
+  it('⑤ 按住反推减速并耗油，松开后重力重新加速', () => {
+    const h = makeHost('T3');
+    const mgr = new ChallengeManager();
+    mgr.start('landing', h.host);
+    const s = mgr.landing!;
+    expect(s.phase).toBe('descent');
+    expect(s.altitude).toBe(2400);
+    expect(s.vy).toBe(-95);
+    expect(s.propellant).toBe(1);
+    expect(s.throttleOn).toBe(false);
+
+    mgr.pointerDown(400, 1000);
+    expect(s.throttleOn).toBe(true);
+    expect(s.hasTouched).toBe(true);
+    const vy0 = s.vy;
+    const p0 = s.propellant;
+    mgr.update(0.5);
+    expect(s.throttleOn).toBe(true);
+    expect(s.vy - vy0).toBeCloseTo((LANDING.GRAVITY + LANDING.THRUST) * 0.5, 5);
+    expect(s.vy).toBeGreaterThan(vy0);
+    expect(s.propellant).toBeCloseTo(p0 - LANDING.FUEL_RATE * 0.5, 6);
+    expect(s.altitude).toBeLessThan(2400);
+
+    mgr.pointerUp(400, 1000);
+    expect(s.throttleOn).toBe(false);
+    const vy1 = s.vy;
+    const p1 = s.propellant;
+    mgr.update(0.5);
+    expect(s.vy - vy1).toBeCloseTo(LANDING.GRAVITY * 0.5, 5);
+    expect(s.vy).toBeLessThan(vy1);
+    expect(s.propellant).toBeCloseTo(p1, 6);
   });
 
-  it('无油门时重力加速，且节流按钮只能取值 0–1', () => {
-    const s = createLandingState();
-    s.phase = 'descent';
-    stepLanding(s, 1);
-    expect(s.downSpeed).toBeCloseTo(55 + 9.8, 5);
-    adjustLandingThrottle(s, 2);
-    expect(s.throttle).toBe(1);
-    adjustLandingThrottle(s, -9);
-    expect(s.throttle).toBe(0);
+  it('⑥ 按住时左右滑动改变 vx 与预测落点；松开保留惯性，侧风持续轻推', () => {
+    const h = makeHost('T3');
+    const mgr = new ChallengeManager();
+    mgr.start('landing', h.host);
+    const s = mgr.landing!;
+    const pred0 = predictedLandingOffset(s);
+
+    // 未按住时滑动不生效
+    mgr.pointerMove(200, 900);
+    expect(s.vx).toBe(0);
+
+    mgr.pointerDown(400, 900);
+    mgr.pointerMove(560, 900); // 右滑 160px
+    expect(s.vx).toBeCloseTo(160 * LANDING.STEER_GAIN, 6);
+    const predRight = predictedLandingOffset(s);
+    expect(predRight).toBeGreaterThan(pred0 + 5);
+    mgr.pointerUp(560, 900);
+    expect(s.throttleOn).toBe(false);
+    const vxAfterRelease = s.vx;
+    // 松开后惯性保持（只叠加侧风）
+    mgr.update(0.5);
+    expect(s.vx).toBeGreaterThan(vxAfterRelease);
+    expect(s.vx).toBeCloseTo(vxAfterRelease + LANDING.WIND * 0.5, 5);
+    // 松开时滑动不改变 vx
+    mgr.pointerMove(100, 900);
+    expect(s.vx).toBeCloseTo(vxAfterRelease + LANDING.WIND * 0.5, 5);
+
+    // 再次按住左滑 → vx 反向
+    mgr.pointerDown(600, 900);
+    mgr.pointerMove(300, 900); // 左滑 300px → -15 m/s
+    expect(s.vx).toBeLessThan(vxAfterRelease);
+    expect(s.vx).toBeCloseTo(vxAfterRelease + LANDING.WIND * 0.5 - 300 * LANDING.STEER_GAIN, 5);
+    mgr.pointerUp();
   });
 
-  it('RCS 左右脉冲各改变约 2.4 m/s 并限幅', () => {
-    const s = createLandingState();
-    s.phase = 'descent';
-    fireLandingRcs(s, 1);
-    expect(s.vx).toBeCloseTo(2.4, 6);
-    expect(s.rcsAnim).toBeGreaterThan(0);
-    fireLandingRcs(s, -1);
-    expect(s.vx).toBeCloseTo(0, 6);
-    for (let i = 0; i < 10; i++) fireLandingRcs(s, 1);
-    expect(s.vx).toBe(10);
+  it('⑥b 无输入时轻微侧风会带来恒定横向漂移', () => {
+    const mgr = new ChallengeManager();
+    const h = makeHost('T3');
+    mgr.start('landing', h.host);
+    const s = mgr.landing!;
+    for (let i = 0; i < 60; i++) stepLanding(s, DT);
+    expect(s.vx).toBeCloseTo(LANDING.WIND * 1, 4);
+    // 离散积分：offset = WIND·dt²·n(n+1)/2，1s（60 帧）时为 WIND·61/120 ≈ 0.0915m
+    expect(s.offset).toBeCloseTo((LANDING.WIND * 61) / 120, 6);
   });
 
-  it.each([
-    { speed: 3, grade: 'S' },
-    { speed: 6, grade: 'A' },
-    { speed: 10, grade: 'B' },
-    { speed: 15, grade: 'C' },
-  ] as const)('触地速度 $speed m/s、甲板中心命中 → $grade 级', ({ speed, grade }) => {
-    const s = createLandingState();
-    s.phase = 'descent';
-    s.alt = 0.01;
-    s.downSpeed = speed;
-    s.x = 540;
-    s.throttle = 0;
-    stepLanding(s, 0.01);
-    expect(s.phase).toBe('landed');
-    expect(s.grade).toBe(grade);
+  it('⑦ 安全触地速度 + 对准靶心 → S 级回收，慢动作/金币/landing/medium 仅一次', () => {
+    const h = makeHost('T3');
+    const spyL = vi.spyOn(h.sim, 'applyLandingResult');
+    const spyF = vi.spyOn(h.sim, 'applyFlightResult');
+    const mgr = new ChallengeManager();
+    mgr.start('landing', h.host);
+    const s = mgr.landing!;
+    s.altitude = 0.2;
+    s.vy = -4;
+    s.offset = 0;
+    s.vx = 0;
+    s.propellant = 1;
+    mgr.update(0.1);
+    expect(s.phase).toBe('result');
+    expect(s.altitude).toBe(0);
+    expect(s.touchdownSpeed).toBeLessThanOrEqual(LANDING.PERFECT_SPEED);
+    expect(s.grade).toBe('S');
+    expect(s.result?.success).toBe(true);
+    expect(s.result?.grade).toBe('S');
+    expect(s.result?.touchdownSpeed).toBeCloseTo(s.touchdownSpeed, 2);
+    expect(s.result!.science).toBeGreaterThan(0);
+    expect(s.result!.cash).toBeGreaterThan(0);
+    expect(s.slowMoT).toBeGreaterThan(0);
+    expect(spyL).toHaveBeenCalledTimes(1);
+    expect(spyL.mock.calls[0][0].grade).toBe('S');
+    expect(spyL.mock.calls[0][0].touchdownSpeed).toBeCloseTo(s.touchdownSpeed, 5);
+    expect(spyF).not.toHaveBeenCalled();
+    expect(h.sfx.filter((n) => n === 'landing')).toHaveLength(1);
+    expect(h.sfx).not.toContain('accident');
+    expect(h.haptics).toEqual(['medium']);
+    expect(h.saves()).toBe(1);
+    // 金币粒子
+    expect(s.particles.filter((p) => p.kind === 'gold').length).toBeGreaterThan(40);
+
+    tick(mgr, 240);
+    expect(spyL).toHaveBeenCalledTimes(1);
+    expect(h.saves()).toBe(1);
+    expect(h.haptics).toEqual(['medium']);
   });
 
-  it('S 级还要求横向偏差不超过 2.4m；A 级要求不超过 4.8m', () => {
-    const s = createLandingState();
-    s.phase = 'descent';
-    s.alt = 0.01;
-    s.downSpeed = 3;
-    s.x = 540 + 3 * 22;
-    s.throttle = 0;
-    stepLanding(s, 0.01);
-    expect(s.phase).toBe('landed');
-    expect(s.offsetM).toBeCloseTo(3, 4);
-    expect(s.grade).toBe('A');
+  it('⑦b 安全但落点偏差大 → A/B 级仍成功、奖励较低；低速落偏甲板外 → F', () => {
+    const gradeA = landingPure(-8, 30);
+    expect(gradeA.grade).toBe('A');
+    expect(gradeA.success).toBe(true);
+    const gradeB = landingPure(-10, 5);
+    expect(gradeB.grade).toBe('B');
+    expect(gradeB.success).toBe(true);
+    const offDeck = landingPure(-5, 70);
+    expect(offDeck.grade).toBe('F');
+    expect(offDeck.success).toBe(false);
   });
 
-  it('触地超 20 m/s 或偏离甲板超过 7.2m 均判定坠毁', () => {
-    const fast = createLandingState();
-    fast.phase = 'descent';
-    fast.alt = 0.01;
-    fast.downSpeed = 21;
-    fast.throttle = 0;
-    stepLanding(fast, 0.01);
-    expect(fast.phase).toBe('crashed');
-    expect(fast.crashReason).toContain('超出结构极限');
+  it('⑧ 过快触地 → RUD 失败，走最低档保底科研并只发一次事故反馈', () => {
+    const h = makeHost('T3');
+    const spyL = vi.spyOn(h.sim, 'applyLandingResult');
+    const mgr = new ChallengeManager();
+    mgr.start('landing', h.host);
+    const s = mgr.landing!;
+    s.altitude = 1;
+    s.vy = -60;
+    s.offset = 0;
+    s.vx = 0;
+    mgr.update(0.1);
+    expect(s.phase).toBe('result');
+    expect(s.touchdownSpeed).toBeGreaterThan(LANDING.SAFE_SPEED);
+    expect(s.grade).toBe('F');
+    expect(s.result?.success).toBe(false);
+    expect(s.result?.grade).toBe('F');
+    expect(s.result!.science).toBeGreaterThan(0); // 最低档 C 的保底科研（黑匣子）
+    expect(spyL).toHaveBeenCalledTimes(1);
+    expect(spyL.mock.calls[0][0].grade).toBe('C');
+    expect(spyL.mock.calls[0][0].touchdownSpeed).toBeCloseTo(s.touchdownSpeed, 5);
+    expect(h.sfx.filter((n) => n === 'accident')).toHaveLength(1);
+    expect(h.sfx).not.toContain('landing');
+    expect(h.haptics).toEqual(['heavy']);
+    expect(h.saves()).toBe(1);
+    expect(s.particles.some((p) => p.kind === 'fire')).toBe(true);
+    expect(s.particles.some((p) => p.kind === 'smoke')).toBe(true);
 
-    const miss = createLandingState();
-    miss.phase = 'descent';
-    miss.alt = 0.01;
-    miss.downSpeed = 3;
-    miss.x = 540 + 7.3 * 22;
-    miss.throttle = 0;
-    stepLanding(miss, 0.01);
-    expect(miss.phase).toBe('crashed');
-    expect(miss.crashReason).toContain('坠海');
+    tick(mgr, 300);
+    expect(spyL).toHaveBeenCalledTimes(1);
+    expect(h.saves()).toBe(1);
+    expect(h.haptics).toEqual(['heavy']);
   });
 
-  it('阶段提示随高度/速度从自由下降到着陆窗口切换', () => {
-    const s = createLandingState();
-    expect(landingWindowHint(s)).toBe('等待开始下降');
-    s.phase = 'descent';
-    expect(landingWindowHint(s)).toBe('自由下降 · 寻找制动点');
-    s.alt = 130; // 制动距离约 103m，进入 130 ≤ 103 + 35 的制动提示窗口
-    expect(landingWindowHint(s)).toBe('制动窗口 · 提高节流阀');
-    s.alt = 18;
-    s.downSpeed = 12;
-    expect(landingWindowHint(s)).toBe('着陆窗口 · 立即反推');
-    s.downSpeed = 9;
-    expect(landingWindowHint(s)).toBe('着陆窗口 · 保持垂直姿态');
-    s.downSpeed = 1.2;
-    s.alt = 20;
-    expect(landingWindowHint(s)).toBe('悬停窗口 · 轻收油门触地');
+  it('⑨ 震动只发生在白名单瞬间：点火 light、精准抛级/安全着陆 medium、RUD heavy', () => {
+    // 落地过程持续按住 2 秒：无任何震动
+    const h = makeHost('T3');
+    const mgr = new ChallengeManager();
+    mgr.start('landing', h.host);
+    mgr.pointerDown(400, 1000);
+    mgr.pointerMove(420, 1000);
+    tick(mgr, 120);
+    mgr.pointerMove(440, 1000);
+    tick(mgr, 60);
+    expect(h.haptics).toHaveLength(0);
+    mgr.pointerUp();
+
+    // GREAT 全程无 medium
+    const hf = makeHost('T1');
+    const mf = new ChallengeManager();
+    mf.start('flight', hf.host);
+    igniteAndBurn(mf);
+    for (let stage = 0; stage < 2; stage++) {
+      waitRing(mf, (r) => r <= 0.60 && r > FLIGHT_WINDOWS.PERFECT_MAX);
+      mf.pointerDown(540, 900);
+      if (stage === 0) tick(mf, 3);
+    }
+    expect(mf.flight?.phase).toBe('result');
+    expect(hf.haptics).toEqual(['light']);
+
+    // 完整开局只震一次 light（ignite 倒计时期间绝不震动）
+    const hi = makeHost('T6');
+    const mi = new ChallengeManager();
+    mi.start('flight', hi.host);
+    expect(hi.haptics).toHaveLength(0);
+    tick(mi, 36);
+    expect(hi.haptics).toEqual(['light']);
+    tick(mi, 60);
+    expect(hi.haptics).toEqual(['light']);
+  });
+});
+
+function landingPure(vy: number, offset: number): { grade: string; success: boolean } {
+  const mgr = new ChallengeManager();
+  const h = makeHost('T3');
+  mgr.start('landing', h.host);
+  const s = mgr.landing!;
+  s.altitude = 0.2;
+  s.vy = vy;
+  s.offset = offset;
+  s.vx = 0;
+  mgr.update(0.1);
+  return { grade: s.result?.grade ?? '', success: s.result?.success === true };
+}
+
+// 保证纯函数评级表与管理器结果一致
+describe('V4 评级阈值一致性', () => {
+  it('landingGrade 边界：S ≤6m/s 且 ≤22m；A ≤10m/s 且 ≤40m；B 其余安全；F 超 14m/s 或 >60m', () => {
+    expect(landingGrade(6, 22)).toBe('S');
+    expect(landingGrade(6.01, 0)).toBe('A');
+    expect(landingGrade(5, 22.01)).toBe('A');
+    expect(landingGrade(10, 40)).toBe('A');
+    expect(landingGrade(10.01, 0)).toBe('B');
+    expect(landingGrade(14, 60)).toBe('B');
+    expect(landingGrade(14.01, 0)).toBe('F');
+    expect(landingGrade(3, 60.01)).toBe('F');
   });
 });

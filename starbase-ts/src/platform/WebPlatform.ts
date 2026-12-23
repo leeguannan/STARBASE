@@ -66,7 +66,7 @@ class WebAudioBackend implements AudioBackend {
         return this.state.bgm;
       }
     }
-    const audio = new Audio(`audio/${track}.wav`);
+    const audio = new Audio(`audio/${track}.mp3`);
     audio.loop = true;
     audio.preload = 'auto';
     audio.volume = BASE_BGM_VOLUME;
@@ -131,14 +131,21 @@ class WebAudioBackend implements AudioBackend {
     }
   }
 
+  /** 验收探针：真实下发的音效文件名序列（不受音频解锁状态影响，仅记录已送达后端且通道开启的调用）。 */
+  plays: string[] = [];
+  sfxAttempts = 0;
+
   playSfx(name: string): void {
-    if (!this.state.sfxEnabled || !this.state.unlocked) return;
+    this.sfxAttempts += 1;
+    if (!this.state.sfxEnabled) return;
+    this.plays.push(name);
+    if (!this.state.unlocked) return;
     try {
       let pool = this.state.pools.get(name);
       if (!pool) {
         pool = [];
         for (let i = 0; i < 4; i++) {
-          const a = new Audio(`audio/${name}.wav`);
+          const a = new Audio(`audio/${name}.mp3`);
           a.preload = 'auto';
           a.volume = BASE_SFX_VOLUME;
           pool.push(a);
@@ -319,8 +326,14 @@ export class WebPlatform implements IPlatform {
     }
   }
 
+  /** 验收探针：真实下发的平台震动序列。 */
+  vibrates: string[] = [];
+  vibrateAttempts = 0;
+
   vibrate(level: HapticLevel): void {
+    this.vibrateAttempts += 1;
     if (!this.hapticsEnabled) return;
+    this.vibrates.push(level);
     try {
       const nav = window.navigator as Navigator & { vibrate?: (pattern: number | number[]) => boolean };
       if (typeof nav.vibrate === 'function') {

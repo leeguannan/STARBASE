@@ -1,0 +1,20 @@
+// 快速取证：node scripts/shot-v4.mjs <name> [tab] [sub] [w] [h]
+import { chromium } from 'playwright-core';
+import path from 'node:path'; import os from 'node:os'; import fs from 'node:fs';
+const [,, name='home', tab='', sub='', w='390', h='844', wait='1200'] = process.argv;
+const EXE = process.env.CHROME_PATH || path.join(os.homedir(), 'Library/Caches/ms-playwright/chromium-1255/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
+const OUT = path.resolve('..', 'docs/evidence-ts-v4/wip');
+const browser = await chromium.launch({ executablePath: EXE, headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
+const ctx = await browser.newContext({ viewport: { width: +w, height: +h }, deviceScaleFactor: 2, locale: 'zh-CN', timezoneId: 'Asia/Shanghai' });
+const page = await ctx.newPage();
+const errs = [];
+page.on('pageerror', e => errs.push('pageerror: ' + e.message));
+page.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+await page.goto('http://127.0.0.1:5173/?wechatSim=1', { waitUntil: 'load' });
+await page.waitForTimeout(600);
+if (tab) await page.evaluate(([t, s]) => { const a = window.__STARBASE_DEBUG__.app; a.switchTab(t, s || undefined); }, [tab, sub]);
+await page.waitForTimeout(+wait);
+await page.screenshot({ path: path.join(OUT, name + '.png') });
+const snap = await page.evaluate(() => { const d = window.__STARBASE_DEBUG__.app.debugSnapshot(); return { tab: d.tab, sub: d.sub, maxScroll: d.maxScroll, hits: d.hits.length, toast: d.toast }; });
+console.log(JSON.stringify(snap), errs.join('\n'));
+await browser.close();
