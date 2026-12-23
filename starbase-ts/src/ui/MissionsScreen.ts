@@ -9,6 +9,7 @@ import type { CrewClass } from '../core/types';
 import { drawIcon } from './Icons';
 import { drawIconBadge, drawPanel, priceText, compact, type Ui, type UiHost } from './UIKit';
 import { renderSubtabs } from './HangarScreen';
+import { renderManagement } from './ManagementScreen';
 
 function fmtClock(sec: number): string {
   const s = Math.max(0, Math.ceil(sec));
@@ -29,11 +30,13 @@ export function renderMissions(ui: Ui, host: UiHost, clipTop: number, clipBottom
       { id: 'contracts', label: '商业合同', icon: 'contract' },
       { id: 'crew', label: '乘员专家', icon: 'crew' },
       { id: 'qualification', label: '航天资质', icon: 'medal' },
+      { id: 'management', label: '经营管理', icon: 'shield' },
     ],
     sub,
     (id) => host.setSubtab('missions', id),
   );
   const listTop = clipTop + 94;
+  if (sub === 'management') return renderManagement(ui, host, listTop, clipBottom, scrollY);
   const listH = clipBottom - listTop;
   ui.clipTop = listTop;
   ui.clipBottom = clipBottom;

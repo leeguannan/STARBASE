@@ -1,7 +1,7 @@
 import { COLORS } from '../config/theme';
 import { TESTING_ECONOMY, testingEconomyBadge } from '../config/economy';
 import {
-  drawText, drawRoundRect, drawLine, hexA, fitText, formatCompact, type Ctx,
+  drawText, drawRoundRect, drawLine, hexA, fitText, formatCompact, measureText, type Ctx,
 } from '../render/CanvasKit';
 import { drawIcon, type IconName } from './Icons';
 import { drawBar, drawIconBadge, drawPanel, type HitRegion, type ModalKind, type TabId, type UiHost, compact } from './UIKit';
@@ -118,8 +118,11 @@ export function renderTopBar(
     drawRoundRect(ctx, x, rowY, cw, 80, { radius: 20, fill: g, stroke: hexA(chip.color, 0.28), lw: 1.8 });
     drawIconBadge(ctx, x + 42, rowY + 40, 27, chip.icon, chip.color, { iconScale: 1.08 });
     drawText(ctx, chip.label, x + 78, rowY + 23, { size: 17, weight: 700, color: hexA(chip.color, 0.92), letterSpacing: 0.5, maxWidth: cw - 94 });
-    drawText(ctx, chip.value, x + 78, rowY + 53, { size: 31, weight: 800, color: COLORS.white, mono: true, maxWidth: cw - 146, minSize: 21 });
-    drawText(ctx, chip.rate, x + cw - 16, rowY + 56, { size: 16, weight: 700, color: COLORS.green, align: 'right', mono: true, maxWidth: 104, minSize: 13 });
+    // 数值与被动速率共用一条底行：先实测速率宽度，再把剩余宽度全部分给主数值，杜绝大额现金叠字。
+    const rateW = measureText(ctx, chip.rate, 16, 700, true);
+    const valueW = Math.max(64, cw - 78 - 16 - rateW - 10);
+    drawText(ctx, chip.value, x + 78, rowY + 53, { size: 31, weight: 800, color: COLORS.white, mono: true, maxWidth: valueW, minSize: 18 });
+    drawText(ctx, chip.rate, x + cw - 16, rowY + 56, { size: 16, weight: 700, color: COLORS.green, align: 'right', mono: true, maxWidth: Math.max(64, rateW + 2), minSize: 13 });
   });
 }
 
@@ -349,7 +352,7 @@ export function renderModal(
     drawRoundRect(ctx, mx + 42, btnY - 38, mw - 84, 2, { radius: 1, fill: 'rgba(71,209,255,0.16)' });
     drawRoundRect(ctx, mx + 42, btnY, mw - 84, 94, { radius: 24, fill: 'rgba(242,184,75,0.1)', stroke: hexA(COLORS.amber, 0.25), lw: 1.6 });
     drawText(ctx, 'STARBASE · TS CANVAS REBUILD', mx + 68, btnY + 48, { size: 21, weight: 700, color: COLORS.textSoft, mono: true });
-    drawText(ctx, 'v2.0 · 双端原生 Canvas 2D', mx + mw - 68, btnY + 48, { size: 21, weight: 600, color: COLORS.textSoft, align: 'right' });
+    drawText(ctx, 'v3.0 · 双端原生 Canvas 2D', mx + mw - 68, btnY + 48, { size: 21, weight: 600, color: COLORS.textSoft, align: 'right' });
     return;
   }
 

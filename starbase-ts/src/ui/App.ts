@@ -17,7 +17,7 @@ import { renderHangar } from './HangarScreen';
 import { renderMissions } from './MissionsScreen';
 import { renderOrbit } from './OrbitScreen';
 import { renderSupplies } from './SuppliesScreen';
-import { Ui, type HitRegion, type ModalKind, type TabId, type UiHost } from './UIKit';
+import { Ui, type BatchCount, type HitRegion, type ModalKind, type TabId, type UiHost } from './UIKit';
 
 const SETTINGS_KEY = 'project_starbase_settings_v1';
 export const BGM_TRACK = 'bgm_orbital_dawn';
@@ -32,6 +32,8 @@ const SFX_FILES: Record<string, string> = {
   cash: 'sfx_cash',
   contract: 'sfx_contract',
   landing: 'sfx_landing',
+  error: 'sfx_error',
+  accident: 'sfx_accident',
 };
 
 interface ToastState { text: string; color: string; at: number; }
@@ -74,6 +76,7 @@ export class App implements UiHost, ChallengeHost {
   safeBottom: number;
   challenges: ChallengeManager = new ChallengeManager();
   tutorialStep = 0;
+  batch: BatchCount = 1;
 
   private subtabs: Record<TabId, string> = { home: '', hangar: 'rockets', missions: 'contracts', orbit: 'station', supplies: 'offline' };
   private scroll: Record<TabId, number> = { home: 0, hangar: 0, missions: 0, orbit: 0, supplies: 0 };
@@ -238,6 +241,12 @@ export class App implements UiHost, ChallengeHost {
     this.scrollVel[tab] = 0;
   }
 
+  setBatch(batch: BatchCount): void {
+    this.batch = batch;
+    this.sfx('click');
+    this.haptic('light');
+  }
+
   subOf(tab: TabId): string {
     return this.subtabs[tab];
   }
@@ -368,6 +377,8 @@ export class App implements UiHost, ChallengeHost {
       this.sfx(ev.text.includes('翻新完成') ? 'cash' : 'landing'); this.haptic('medium'); this.toast(ev.text, color);
     } else if (t === 'expedition' || t === 'prestige') {
       this.sfx('contract'); this.haptic('heavy'); this.toast(ev.text, color);
+    } else if (t === 'accident') {
+      this.sfx('accident'); this.haptic('heavy'); this.toast(ev.text, '#FF8B5C');
     } else if (t === 'boost' || t === 'chest' || t === 'daily' || t === 'offline' || t === 'challenge') {
       this.sfx('cash'); this.haptic('light'); this.toast(ev.text, color);
     } else if (t === 'info') {
@@ -510,6 +521,13 @@ export class App implements UiHost, ChallengeHost {
     // 2) 顶栏 + 底部页签（命中后入栈，优先于内容）
     renderTopBar(ctx, W, this.safeTop, this, () => this.openModal('settings'));
     renderTabBar(ctx, W, H, this.safeBottom, this, this.activeTab, (t) => this.switchTab(t));
+
+    // 2.5) 紧凑视口（如 360×640）的内容超过一屏时，提供始终可见的上滑提示。
+    if (!this.modal && this.maxScroll[this.activeTab] > this.scroll[this.activeTab] + 24 && (this.activeTab !== 'home' || this.state.tutorialDone)) {
+      const hintY = tabY - 54;
+      drawRoundRect(ctx, 350, hintY, 380, 46, { radius: 23, fill: 'rgba(8,22,40,0.94)', stroke: 'rgba(71,209,255,0.62)', lw: 1.8, shadowColor: 'rgba(0,0,0,0.45)', shadowBlur: 12, shadowY: 3 });
+      drawText(ctx, '上滑查看下方内容  ↓', 540, hintY + 30, { size: 22, weight: 700, color: '#9DE7FF', align: 'center' });
+    }
 
     // 3) 新手指引（仅首页 & 未完成）
     if (this.activeTab === 'home' && !this.state.tutorialDone && !this.modal) {

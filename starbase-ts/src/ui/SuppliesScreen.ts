@@ -1,4 +1,4 @@
-import { DAILY_CHECKIN_REWARDS, ECONOMY_NOTES, STAGE_MILESTONE_CHESTS, TESTING_ECONOMY } from '../config/economy';
+import { DAILY_CHECKIN_REWARDS, ECONOMY_NOTES, INDUSTRY, STAGE_MILESTONE_CHESTS, TESTING_ECONOMY } from '../config/economy';
 import { FACILITIES, FACILITY_ORDER } from '../config/facilities';
 import { COLORS } from '../config/theme';
 import { drawText, drawRoundRect, drawLine, hexA, formatCompact } from '../render/CanvasKit';
@@ -45,7 +45,7 @@ export function renderSupplies(ui: Ui, host: UiHost, clipTop: number, clipBottom
   const offCards: Array<{ label: string; value: string; sub: string; color: string }> = [
     { label: '离线结算效率', value: `${Math.round(ECONOMY_NOTES.offlineEfficiency * 100)}%`, sub: '按实际每分钟产值折算', color: COLORS.amber },
     { label: '估算离线资金', value: `+¥${compact(stats.publicCashPerSec * 3600 * ECONOMY_NOTES.offlineEfficiency)}`, sub: '每小时（含空间站被动）', color: COLORS.green },
-    { label: '结算上限成长', value: `${stats.offlineCapHours}h / 24h`, sub: '科技与远征可扩展', color: COLORS.cyan },
+    { label: '结算上限成长', value: `${stats.offlineCapHours}h / ${INDUSTRY.maxOfflineHours}h`, sub: '科技研发可逐步扩展', color: COLORS.cyan },
   ];
   const ocw = (w - 60 - 24) / 3;
   offCards.forEach((oc, i) => {
@@ -56,7 +56,7 @@ export function renderSupplies(ui: Ui, host: UiHost, clipTop: number, clipBottom
     drawText(ctx, oc.sub, cx + 18, y + 202, { size: 15, weight: 500, color: COLORS.textMuted, maxWidth: ocw - 36, minSize: 13 });
   });
   drawLine(ctx, x + 30, y + 232, x + w - 30, y + 232, '#223D59', 1.4);
-  drawIcon(ctx, 'clock', x + 52, y + 260, 26, COLORS.amber, 2.6);  drawText(ctx, '离线上限 8h 起步，可经科技扩至 24h · 收益覆盖资金 / 科研 / 声誉', x + 74, y + 262, { size: 19, weight: 600, color: COLORS.textSoft, maxWidth: w - 270, minSize: 15 });
+  drawIcon(ctx, 'clock', x + 52, y + 260, 26, COLORS.amber, 2.6);  drawText(ctx, `离线基础 ${ECONOMY_NOTES.baseOfflineCapHours}h → 科技 ${ECONOMY_NOTES.baseOfflineCapHours + 4}h → ${ECONOMY_NOTES.baseOfflineCapHours + 8}h → ${INDUSTRY.maxOfflineHours}h · 收益覆盖资金 / 科研 / 声誉`, x + 74, y + 262, { size: 19, weight: 600, color: COLORS.textSoft, maxWidth: w - 270, minSize: 15 });
   ui.button({
     id: 'supplies:offline-tech', x: x + w - 158, y: y + 238, w: 132, h: 46,
     label: '去研发', variant: 'secondary', labelSize: 22,

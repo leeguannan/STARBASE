@@ -19,8 +19,12 @@ export interface HitRegion {
   kind?: string;
 }
 
+export type BatchCount = 1 | 5 | 10 | 'max';
+
 export interface UiHost {
   sim: GameSimulation;
+  batch: BatchCount;
+  setBatch(batch: BatchCount): void;
   state: GameState;
   stats: DerivedStats;
   time: number;

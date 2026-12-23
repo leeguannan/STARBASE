@@ -47,6 +47,25 @@ export function renderSubtabs(
   });
 }
 
+/** 1 / 5 / 10 / MAX 批量步长选择器：所有升级仍由模拟层原子校验与一次扣款。 */
+export function renderBatchBar(ui: Ui, host: UiHost, x: number, y: number, w: number, title: string): number {
+  const ctx = ui.ctx;
+  drawRoundRect(ctx, x, y, w, 62, { radius: 18, fill: 'rgba(8,20,36,0.9)', stroke: '#223D59', lw: 1.8 });
+  drawText(ctx, title, x + 20, y + 38, { size: 22, weight: 700, color: '#A9C0D9', maxWidth: 360, minSize: 17 });
+  const opts: Array<{ v: import('./UIKit').BatchCount; label: string }> = [{ v: 1, label: '×1' }, { v: 5, label: '×5' }, { v: 10, label: '×10' }, { v: 'max', label: 'MAX' }];
+  const bw = 128;
+  const gap = 8;
+  const startX = x + w - 16 - (bw * 4 + gap * 3);
+  opts.forEach((o, i) => {
+    const bx = startX + i * (bw + gap);
+    const on = host.batch === o.v;
+    drawRoundRect(ctx, bx, y + 8, bw, 46, { radius: 14, fill: on ? COLORS.amber : '#12263D', stroke: on ? '#FFE3A1' : '#2A4A6A', lw: 1.8 });
+    drawText(ctx, o.label, bx + bw / 2, y + 38, { size: 22, weight: 800, color: on ? '#0A1626' : '#A9C0D9', align: 'center', mono: true });
+    ui.hit(`batch:${o.v}`, bx, y + 8, bw, 46, () => host.setBatch(o.v), 'segment');
+  });
+  return y + 74;
+}
+
 export function renderHangar(ui: Ui, host: UiHost, clipTop: number, clipBottom: number, scrollY: number): number {
   const ctx = ui.ctx;
   const W = 1080;
@@ -75,6 +94,7 @@ export function renderHangar(ui: Ui, host: UiHost, clipTop: number, clipBottom: 
   const state = host.state;
 
   if (sub === 'rockets') {
+    y = renderBatchBar(ui, host, 20, y, 1040, '子系统批量升级步长');
     for (const id of ROCKET_ORDER) {
       const def = ROCKETS[id];
       const rs = state.rockets[id];
@@ -184,19 +204,22 @@ export function renderHangar(ui: Ui, host: UiHost, clipTop: number, clipBottom: 
         for (let si = 0; si < 3; si++) {
           const defSub = def.subsystems[si];
           const sst = sim.subsystemStatus(id, si);
+          const sbatch = sim.subsystemBatchUpgradeStatus(id, si, host.batch);
           const bxx = infoX + si * (sbw + sgap);
           const byy = y + 222;
           const pressed = host.pressedId === `rocket:sub:${id}:${si}`;
-          const enabled = sst.canUpgrade;
+          const enabled = sbatch.affordable;
+          const rocketState = host.state.rockets[id];
+          const unlocked = rocketState.unlocked;
           const fill = !enabled ? '#122338' : pressed ? '#18405F' : '#153A5A';
           const stroke = !enabled ? '#27415C' : hexA(COLORS.cyan, 0.62);
           drawRoundRect(ctx, bxx, byy + (pressed ? 2 : 0), sbw, 52, { radius: 15, fill, stroke, lw: 1.8 });
-          drawText(ctx, `${subNames[si]} Lv.${sst.level}`, bxx + 12, byy + 27 + (pressed ? 2 : 0), { size: 19, weight: 800, color: enabled ? '#E8F6FF' : '#9FBAD4', maxWidth: sbw - 100, minSize: 15 });
-          drawText(ctx, sst.level >= sst.maxLevel ? '已满级' : priceText({ cash: sst.cost }), bxx + sbw - 10, byy + 27 + (pressed ? 2 : 0), { size: 17, weight: 700, color: enabled ? COLORS.cyan : '#7A9AB8', align: 'right', mono: true, maxWidth: 86, minSize: 13 });
+          drawText(ctx, `${subNames[si]} Lv.${sst.level}`, bxx + 12, byy + 27 + (pressed ? 2 : 0), { size: 19, weight: 800, color: enabled ? '#E8F6FF' : '#9FBAD4', maxWidth: sbw - 138, minSize: 15 });
+          drawText(ctx, sbatch.levels <= 0 ? '已满级' : unlocked ? `+${sbatch.levels} ${priceText({ cash: sbatch.total })}` : '待解锁', bxx + sbw - 10, byy + 27 + (pressed ? 2 : 0), { size: 17, weight: 700, color: enabled ? COLORS.cyan : '#7A9AB8', align: 'right', mono: true, maxWidth: 122, minSize: 13 });
           if (enabled) {
             ui.hit(`rocket:sub:${id}:${si}`, bxx, byy, sbw, 52, () => {
-              const r = sim.upgradeRocketSubsystem(id, si);
-              if (r.ok) host.saveSoon();
+              const r = sim.upgradeRocketSubsystemBatch(id, si, host.batch);
+              if (r.ok) { host.sfx('upgrade'); host.saveSoon(); }
               else if (r.reason) host.toast(r.reason, COLORS.amber);
             }, 'button');
           }
@@ -205,6 +228,7 @@ export function renderHangar(ui: Ui, host: UiHost, clipTop: number, clipBottom: 
       y += h + 12;
     }
   } else if (sub === 'facilities') {
+    y = renderBatchBar(ui, host, 20, y, 1040, '设施三轨批量升级步长');
     for (const id of FACILITY_ORDER) {
       const def = FACILITIES[id];
       const fs = state.facilities[id];
@@ -227,6 +251,7 @@ export function renderHangar(ui: Ui, host: UiHost, clipTop: number, clipBottom: 
         for (let ti = 0; ti < 3; ti++) {
           const td = def.tracks[ti];
           const ts = sim.facilityTrackStatus(id, ti);
+          const tb = sim.facilityTrackBatchStatus(id, ti, host.batch);
           const ry = y + 104 + ti * 78;
           drawRoundRect(ctx, x + 20, ry, 1000, 68, { radius: 18, fill: 'rgba(8,20,36,0.72)', stroke: ti === 0 ? hexA(COLORS.cyan, 0.24) : '#1D364F', lw: 1.5 });
           const roleColor = ti === 0 ? COLORS.cyan : ti === 1 ? COLORS.amber : COLORS.green;
@@ -241,18 +266,18 @@ export function renderHangar(ui: Ui, host: UiHost, clipTop: number, clipBottom: 
           const bw = 210;
           const bh = 54;
           const pressed = host.pressedId === `facility:track:${id}:${ti}`;
-          const can = ts.canUpgrade;
+          const can = tb.affordable;
           drawRoundRect(ctx, bxx, byy + (pressed ? 2 : 0), bw, bh, {
             radius: 16,
             fill: !can ? '#122338' : pressed ? '#D99E34' : '#F2B84B',
             stroke: !can ? '#27415C' : '#FFE3A1',
             lw: 2,
           });
-          drawText(ctx, ts.level >= ts.maxLevel ? '已满级' : can ? `升级 ${priceText({ cash: ts.cost })}` : priceText({ cash: ts.cost }), bxx + bw / 2, byy + 28 + (pressed ? 2 : 0), { size: 23, weight: 800, color: !can ? '#7A9AB8' : '#0A1626', align: 'center', maxWidth: bw - 20, minSize: 17 });
+          drawText(ctx, tb.levels <= 0 ? '已满级' : `+${tb.levels} ${priceText({ cash: tb.total })}`, bxx + bw / 2, byy + 28 + (pressed ? 2 : 0), { size: 23, weight: 800, color: !can ? '#7A9AB8' : '#0A1626', align: 'center', maxWidth: bw - 20, minSize: 16 });
           if (can) {
             ui.hit(`facility:track:${id}:${ti}`, bxx, byy, bw, bh, () => {
-              const r = sim.upgradeFacilityTrack(id, ti);
-              if (r.ok) host.saveSoon();
+              const r = sim.upgradeFacilityTrackBatch(id, ti, host.batch);
+              if (r.ok) { host.sfx('upgrade'); host.saveSoon(); }
               else if (r.reason) host.toast(r.reason, COLORS.amber);
             }, 'button');
           }

@@ -9,7 +9,7 @@ import { prestigeEligible, prestigeGain } from '../core/formulas';
 import type { ExpeditionId, StationModuleId } from '../core/types';
 import { drawIcon, stationIcon } from './Icons';
 import { drawIconBadge, drawPanel, priceText, compact, type Ui, type UiHost } from './UIKit';
-import { renderSubtabs } from './HangarScreen';
+import { renderBatchBar, renderSubtabs } from './HangarScreen';
 
 const EXP_COLOR: Record<ExpeditionId, string> = {
   leo_constellation: '#47D1FF',
@@ -425,6 +425,7 @@ export function renderOrbit(ui: Ui, host: UiHost, clipTop: number, clipBottom: n
     y += 142;
 
     // ============ 6 大模块化舱段 ============
+    y = renderBatchBar(ui, host, x, y, w, '舱段批量升级步长');
     STATION_MODULE_ORDER.forEach((id, mi) => {
       const def = STATION_MODULES[id];
       const st = sim.stationStatus(id);
@@ -471,18 +472,19 @@ export function renderOrbit(ui: Ui, host: UiHost, clipTop: number, clipBottom: n
         drawText(ctx, outStr, x + 72, y + 189, { size: 20, weight: 700, color: COLORS.green, maxWidth: 560, minSize: 16 });
         drawText(ctx, `Lv.${level} 实际倍率 ×${lvlScale.toFixed(2)}`, x + w - 26, y + 189, { size: 19, weight: 700, color: COLORS.cyan, align: 'right', maxWidth: 360, minSize: 16 });
         // 升级按钮
-        const maxed = level >= def.maxLevel;
+        const sbatch = sim.stationBatchUpgradeStatus(id, host.batch);
+        const maxed = sbatch.levels <= 0;
         ui.button({
           id: `station:upgrade:${id}`,
           x: x + w - 360, y: y + h - 82, w: 336, h: 64,
-          label: maxed ? '舱段已满级' : '升级舱段',
-          sub: maxed ? undefined : `${priceText(st.upgradeCost)}${st.canUpgrade ? '' : st.reason ? ` · ${st.reason}` : ''}`,
+          label: maxed ? '舱段已满级' : `批量升级 +${sbatch.levels} 级`,
+          sub: maxed ? undefined : `${priceText({ cash: sbatch.cash, science: sbatch.science })}${sbatch.affordable ? '' : ' · 资源不足'}`,
           variant: 'primary',
-          disabled: !st.canUpgrade,
+          disabled: !sbatch.affordable,
           icon: maxed ? 'check' : 'boost',
           labelSize: maxed ? 27 : 25, subSize: 18,
           onClick: () => {
-            const r = sim.upgradeStationModule(id);
+            const r = sim.upgradeStationModuleBatch(id, host.batch);
             if (r.ok) { host.sfx('upgrade'); host.haptic('medium'); host.saveSoon(); }
             else if (r.reason) host.toast(r.reason, COLORS.amber);
           },
@@ -697,10 +699,15 @@ export function renderOrbit(ui: Ui, host: UiHost, clipTop: number, clipBottom: n
       const sw = 224;
       const cx2 = x + 28 + i * (sw + 10);
       const unlocked = state.era >= sk.minEra;
-      drawRoundRect(ctx, cx2, y + 104, sw, 78, { radius: 18, fill: unlocked ? 'rgba(12,36,58,0.86)' : '#0A1B2E', stroke: unlocked ? hexA(sk.accent, 0.62) : '#2A465F', lw: 1.8 });
+      const equipped = unlocked && state.activeSkinId === sk.id;
+      drawRoundRect(ctx, cx2, y + 104, sw, 78, { radius: 18, fill: equipped ? hexA(sk.accent, 0.16) : unlocked ? 'rgba(12,36,58,0.86)' : '#0A1B2E', stroke: equipped ? sk.accent : unlocked ? hexA(sk.accent, 0.62) : '#2A465F', lw: equipped ? 2.8 : 1.8 });
       drawCircle(ctx, cx2 + 34, y + 143, 16, hexA(sk.accent, unlocked ? 0.32 : 0.08), unlocked ? sk.accent : '#56728E', 2.2);
       drawText(ctx, sk.name, cx2 + 60, y + 136, { size: 20, weight: 800, color: unlocked ? sk.accent : '#7A9AB8', maxWidth: sw - 70, minSize: 16 });
-      drawText(ctx, unlocked ? '已解锁' : `第 ${sk.minEra} 纪元解锁`, cx2 + 60, y + 164, { size: 17, weight: 600, color: unlocked ? COLORS.green : '#7A9AB8' });
+      drawText(ctx, equipped ? '● 已装备' : unlocked ? '点击切换涂装' : `第 ${sk.minEra} 纪元解锁`, cx2 + 60, y + 164, { size: 17, weight: 600, color: equipped ? COLORS.green : unlocked ? COLORS.amber : '#7A9AB8' });
+      if (unlocked) ui.hit(`orbit:skin:${sk.id}`, cx2, y + 104, sw, 78, () => {
+        const r = sim.selectSkin(sk.id);
+        host.sfx(r.ok ? 'click' : 'error'); host.haptic('light'); host.toast(r.message ?? r.reason ?? '', r.ok ? sk.accent : COLORS.amber); if (r.ok) host.saveSoon();
+      }, 'skin');
     });
     y += 220;
 
