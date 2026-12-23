@@ -144,6 +144,14 @@ interface ArtOpts {
   lift?: number;
   /** 发射瞬间高频抖动（只作用于尾焰/烟尘，不改变箭体 x/rotation）。 */
   time?: number;
+  /** 试飞级间分离：只绘制仍在工作的上面级与真空发动机，一级由挑战层单独绘制坠落。 */
+  stageSeparated?: boolean;
+  /** 试飞抛罩：整流罩已分离，露出折叠/展开的蓝色太阳能帆板与载荷；此时同样只绘上面级。 */
+  fairingJettisoned?: boolean;
+  /** 回收构型：从待命、下落到触地始终仅绘制可复用一级，不出现二级、整流罩或载荷。 */
+  boosterOnly?: boolean;
+  /** 回收着陆腿已展开：由挑战层按高度/触地状态传入，待命高空保持收拢。 */
+  legsDeployed?: boolean;
 }
 
 function poly(ctx: Ctx, pts: Array<[number, number]>, fill?: string | CanvasGradient, stroke?: string, lw = 2): void {
@@ -304,6 +312,417 @@ function boilerStripe(ctx: Ctx, w: number, y: number, h: number, color: string):
   ctx.stroke();
 }
 
+/** 栅格舵：深色钛合金外框、青色高光与真实网格，不随背景线稿消失。 */
+function drawGridFin(ctx: Ctx, sx: number, x: number, y: number, w: number, h: number, hot = true): void {
+  ctx.save();
+  ctx.translate(x + sx * w / 2, y);
+  ctx.rotate(sx * 0.12);
+  rect(ctx, -w / 2, -h / 2, w, h, '#122A3E', hot ? '#9AE8FF' : '#6388A5', 1.8);
+  ctx.strokeStyle = hot ? 'rgba(154,232,255,0.85)' : 'rgba(143,180,212,0.55)';
+  ctx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(-w / 2 + w * i / 4, -h / 2);
+    ctx.lineTo(-w / 2 + w * i / 4, h / 2);
+    ctx.stroke();
+  }
+  for (let i = 1; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(-w / 2, -h / 2 + h * i / 4);
+    ctx.lineTo(w / 2, -h / 2 + h * i / 4);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** 上面级真空发动机：大面积冷色喷钟与冷却管，分离后与海平面发动机簇明显不同。 */
+function drawVacuumEngine(ctx: Ctx, bw: number, palette: FlamePalette, t: number, flameLevel: number, seed: number): void {
+  // 万向节与涡轮泵
+  rect(ctx, -bw * 0.42, -6, bw * 0.84, 12, '#243B51', '#9ABAD6', 1.5);
+  rect(ctx, -bw * 0.68, 2, bw * 1.36, 4, '#7E9AB5', '#D7ECFF', 1.2);
+  // 铌合金延伸喷管，宽口钟形
+  const g = ctx.createLinearGradient(-bw * 1.22, 0, bw * 1.22, 0);
+  g.addColorStop(0, '#263442');
+  g.addColorStop(0.24, '#8E9CAB');
+  g.addColorStop(0.48, '#E8F1F8');
+  g.addColorStop(0.69, '#67798D');
+  g.addColorStop(1, '#192633');
+  ctx.beginPath();
+  ctx.moveTo(-bw * 0.39, 5);
+  ctx.bezierCurveTo(-bw * 0.58, 17, -bw * 0.94, 29, -bw * 1.32, 35);
+  ctx.quadraticCurveTo(0, 42, bw * 1.32, 35);
+  ctx.bezierCurveTo(bw * 0.94, 29, bw * 0.58, 17, bw * 0.39, 5);
+  ctx.closePath();
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.strokeStyle = '#B9D6EA';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  // 再生冷却环
+  for (const k of [0.45, 0.72]) {
+    ctx.beginPath();
+    ctx.ellipse(0, 7 + 28 * k, bw * (0.5 + k * 0.58), 2.6 + k * 1.6, 0, 0, Math.PI);
+    ctx.strokeStyle = `rgba(71,209,255,${0.35 + k * 0.35})`;
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+  }
+  if (flameLevel > 0.01) {
+    // 真空羽流：宽阔、半透明、带马赫环；不继承一级的火焰。
+    const vacuum: FlamePalette = { outer: '#398DFF', mid: '#78D9FF', core: '#F2FDFF', glow: palette.glow };
+    drawFlamePlume(ctx, 0, 36, bw * 1.72, 132 * flameLevel, vacuum, t, seed, true);
+    drawFlamePlume(ctx, 0, 36, bw * 0.72, 92 * flameLevel, { outer: '#A5E5FF', mid: '#E8F9FF', core: '#FFFFFF', glow: palette.glow }, t, seed + 1.7, false);
+  }
+}
+
+/** 抛罩后真正可见的载荷：蓝色太阳能帆板、金色隔热层、银色总线与通信天线。 */
+function drawExposedPayload(ctx: Ctx, bw: number, h: number, t: number): void {
+  const y = -h * 0.395;
+  // 展开桁架与帆板（左右各两联，带玻璃高光和电池栅格）
+  ctx.save();
+  ctx.translate(0, y);
+  for (const sx of [-1, 1]) {
+    ctx.strokeStyle = '#A6C9E8';
+    ctx.lineWidth = 2.3;
+    ctx.beginPath();
+    ctx.moveTo(sx * bw * 0.48, 0);
+    ctx.lineTo(sx * bw * 2.52, 0);
+    ctx.stroke();
+    for (let k = 0; k < 2; k++) {
+      const x0 = sx * bw * (0.66 + k * 0.95);
+      const ww = bw * 0.88;
+      const xl = Math.min(x0, x0 + sx * ww);
+      const pg = ctx.createLinearGradient(xl, -18, xl + ww, 18);
+      pg.addColorStop(0, '#1C69F2');
+      pg.addColorStop(0.48, '#42B7FF');
+      pg.addColorStop(1, '#1252C9');
+      ctx.shadowColor = 'rgba(71,209,255,0.7)';
+      ctx.shadowBlur = 10;
+      rect(ctx, xl, -20, ww, 40, pg, '#A7E6FF', 1.6);
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(6,30,89,0.62)';
+      ctx.lineWidth = 0.9;
+      for (let i = 1; i < 5; i++) {
+        ctx.beginPath();
+        ctx.moveTo(xl + ww * i / 5, -20);
+        ctx.lineTo(xl + ww * i / 5, 20);
+        ctx.stroke();
+      }
+      for (let i = 1; i < 4; i++) {
+        ctx.beginPath();
+        ctx.moveTo(xl, -20 + 40 * i / 4);
+        ctx.lineTo(xl + ww, -20 + 40 * i / 4);
+        ctx.stroke();
+      }
+    }
+    // 面板根部铰链与冷色高光
+    circle(ctx, sx * bw * 0.52, 0, 3.4, '#DFF6FF', '#47D1FF', 1.3);
+  }
+  // 载荷适配器、金箔与仪器总线
+  poly(ctx, [[-bw * 0.66, -14], [bw * 0.66, -14], [bw * 0.48, 16], [-bw * 0.48, 16]], accentGradient(ctx, bw, '#DFA94C'), '#FFE1A0', 1.5);
+  rect(ctx, -bw * 0.48, -32, bw * 0.96, 38, '#11263B', '#D9F3FF', 1.8);
+  rect(ctx, -bw * 0.37, -25, bw * 0.74, 12, '#233F5A', '#7FE7FF', 1);
+  for (let i = 0; i < 3; i++) circle(ctx, -bw * 0.24 + i * bw * 0.24, -10, 2.7, i === 0 ? '#3CE39A' : i === 1 ? '#FFCC66' : '#FF7088');
+  // 通信天线与地球指向镜
+  ctx.strokeStyle = '#D8F6FF';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, -32);
+  ctx.lineTo(0, -45);
+  ctx.stroke();
+  ctx.fillStyle = '#D8F6FF';
+  ctx.beginPath();
+  ctx.ellipse(0, -46, bw * 0.52, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#47D1FF';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.ellipse(0, -46, bw * 0.52, 6, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  // 星点反光，避免帆板与深空背景糊成一块。
+  const gl = ctx.createLinearGradient(-bw * 2, -20, bw * 0.4, 20);
+  gl.addColorStop(0, 'rgba(255,255,255,0)');
+  gl.addColorStop(0.45, `rgba(255,255,255,${0.18 + 0.08 * Math.sin(t * 2.2)})`);
+  gl.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gl;
+  ctx.fillRect(-bw * 2.52, -20, bw * 5.04, 40);
+  ctx.restore();
+}
+
+/**
+ * 分离后的上面级/抛罩载荷。只在这里使用飞行挑战的 stageSeparated/fairingJettisoned，
+ * 主场景、机库蓝图与图鉴仍走原 drawRocketArt 分支，像素不受影响。
+ */
+function drawUpperStageOnly(
+  ctx: Ctx,
+  id: RocketId,
+  h: number,
+  bw: number,
+  def: (typeof ROCKETS)[RocketId],
+  palette: FlamePalette,
+  t: number,
+  flameLevel: number,
+  jettisoned: boolean,
+): void {
+  // 将独立的上面级放回整箭上半部的视觉位置；local y=0 是真空喷口安装面。
+  const baseline = jettisoned ? -h * 0.535 : -h * 0.55;
+  ctx.save();
+  ctx.translate(0, baseline);
+  const uH = h * 0.245;
+  drawVacuumEngine(ctx, bw, palette, t, flameLevel, 5.2 + def.tier * 0.37);
+  // 低温贮箱：上下收弧、金属焊缝、纵向管线。
+  const w2 = bw * 0.82;
+  const tank = ctx.createLinearGradient(-w2, 0, w2, 0);
+  tank.addColorStop(0, '#617C99');
+  tank.addColorStop(0.18, '#C8D9E9');
+  tank.addColorStop(0.45, '#FFFFFF');
+  tank.addColorStop(0.72, '#D1E0EB');
+  tank.addColorStop(1, '#506C87');
+  ctx.beginPath();
+  ctx.moveTo(-w2, -uH + 12);
+  ctx.quadraticCurveTo(-w2, -uH, -w2 * 0.78, -uH);
+  ctx.lineTo(w2 * 0.78, -uH);
+  ctx.quadraticCurveTo(w2, -uH, w2, -uH + 12);
+  ctx.lineTo(w2 * 0.87, -10);
+  ctx.quadraticCurveTo(w2 * 0.72, 2, w2 * 0.42, 4);
+  ctx.lineTo(-w2 * 0.42, 4);
+  ctx.quadraticCurveTo(-w2 * 0.72, 2, -w2 * 0.87, -10);
+  ctx.closePath();
+  ctx.fillStyle = tank;
+  ctx.fill();
+  ctx.strokeStyle = '#E8F5FF';
+  ctx.lineWidth = 2.1;
+  ctx.stroke();
+  // 低温推进剂标识、纵向液管与金属环。
+  rect(ctx, -w2 * 0.87, -uH * 0.51, w2 * 1.74, h * 0.022, accentGradient(ctx, w2, def.accent));
+  rect(ctx, -w2 * 0.87, -uH * 0.43, w2 * 1.74, 2.2, 'rgba(9,24,42,0.68)');
+  rect(ctx, w2 - 4.5, -uH * 0.86, 4.5, uH * 0.77, '#426786', '#A9D8F4', 1.1);
+  rect(ctx, -w2 + 1.5, -uH * 0.82, 3.2, uH * 0.68, '#6387A5');
+  for (let k = 0; k < 2; k++) {
+    ctx.strokeStyle = 'rgba(37,67,94,0.46)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-w2 * 0.9, -uH * (0.4 + k * 0.3));
+    ctx.quadraticCurveTo(0, -uH * (0.4 + k * 0.3) + 4, w2 * 0.9, -uH * (0.4 + k * 0.3));
+    ctx.stroke();
+  }
+  rivets(ctx, -w2 * 0.62, -uH * 0.91, -uH * 0.56, 9.5, 'rgba(22,52,80,0.48)');
+  for (let i = 0; i < 3; i++) circle(ctx, w2 * 0.45, -uH * (0.2 + i * 0.07), 2.2, '#47D1FF', '#0C2033', 0.8);
+  // 级间分离后可见的冷气姿控喷口与低温排气。
+  for (const sx of [-1, 1]) {
+    rect(ctx, sx * bw * 0.81, -uH * 0.18, bw * 0.17, 7, '#263D52', '#8FD8FF', 1.2);
+    rect(ctx, sx * bw * 0.72, -uH * 0.8, 5, uH * 0.22, '#5C7A97', '#C8E8FF', 1);
+  }
+  if (def.fairing) {
+    if (jettisoned) {
+      // 整流罩已完全离开：适配器环上方是真正暴露的载荷与蓝色帆板。
+      rect(ctx, -w2 * 0.68, -uH - 7, w2 * 1.36, 9, '#243D54', '#A4DAFF', 1.4);
+      drawExposedPayload(ctx, bw, h, t);
+      // 两片整流罩远去的冷色轮廓残影（远离载荷，不遮盖帆板）。
+      ctx.save();
+      ctx.globalAlpha = 0.38 + 0.1 * Math.sin(t * 3.1);
+      ctx.strokeStyle = '#8FC8E8';
+      ctx.lineWidth = 1.8;
+      for (const sx of [-1, 1]) {
+        ctx.save();
+        ctx.translate(sx * (bw * 2.0 + 9), -h * 0.285);
+        ctx.rotate(sx * 0.32);
+        ctx.beginPath();
+        ctx.moveTo(0, 10);
+        ctx.quadraticCurveTo(sx * bw * 1.12, -4, sx * bw * 1.2, -22);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    } else {
+      // 级间分离但尚未到抛罩窗：载荷仍被整流罩保护，外形与整箭上面部一致。
+      const fair = ctx.createLinearGradient(-w2, 0, w2, 0);
+      fair.addColorStop(0, '#7D9BB8');
+      fair.addColorStop(0.25, def.color);
+      fair.addColorStop(0.5, '#FFFFFF');
+      fair.addColorStop(0.78, def.color);
+      fair.addColorStop(1, '#6686A5');
+      ctx.beginPath();
+      ctx.moveTo(-w2, -uH + 2);
+      ctx.bezierCurveTo(-w2 * 1.02, -h * 0.37, -w2 * 0.85, -h * 0.43, 0, -h * 0.465);
+      ctx.bezierCurveTo(w2 * 0.85, -h * 0.43, w2 * 1.02, -h * 0.37, w2, -uH + 2);
+      ctx.closePath();
+      ctx.fillStyle = fair;
+      ctx.fill();
+      ctx.strokeStyle = '#EEF9FF';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      // 整流罩分缝、纵向锁定销与识别线。
+      ctx.strokeStyle = 'rgba(30,66,98,0.55)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -h * 0.463);
+      ctx.quadraticCurveTo(bw * 0.16, -h * 0.37, 0, -uH);
+      ctx.stroke();
+      rect(ctx, -w2, -uH - 9, w2 * 2, h * 0.018, accentGradient(ctx, w2, def.accent));
+      for (const sx of [-1, 1]) circle(ctx, sx * w2 * 0.58, -uH - 14, 2.1, '#D8F6FF', '#527694', 1);
+      ctx.save();
+      ctx.translate(0, -uH - h * 0.025);
+      circle(ctx, 0, 0, 3, '#47D1FF', '#E4F8FF', 1.2);
+      ctx.restore();
+    }
+  } else {
+    // 一体化上面级/空天船：无独立整流罩，保留原箭型的钝头船体与气动舵。
+    const nose = ctx.createLinearGradient(-w2, 0, w2, 0);
+    nose.addColorStop(0, '#6B88A5');
+    nose.addColorStop(0.2, def.color);
+    nose.addColorStop(0.48, '#FFFFFF');
+    nose.addColorStop(0.8, def.color);
+    nose.addColorStop(1, '#597692');
+    ctx.beginPath();
+    ctx.moveTo(-w2, -uH + 3);
+    ctx.bezierCurveTo(-w2 * 1.05, -uH - 24, -w2 * 0.58, -h * 0.435, 0, -h * 0.44);
+    ctx.bezierCurveTo(w2 * 0.58, -h * 0.435, w2 * 1.05, -uH - 24, w2, -uH + 3);
+    ctx.closePath();
+    ctx.fillStyle = nose;
+    ctx.fill();
+    ctx.strokeStyle = '#E8F6FF';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    rect(ctx, -w2, -uH - 9, w2 * 2, h * 0.02, accentGradient(ctx, w2, def.accent));
+    // 侧舷姿态翼与蓝光舷窗。
+    for (const sx of [-1, 1]) {
+      poly(ctx, [[sx * w2 * 0.86, -uH - 5], [sx * w2 * 1.67, -uH + 2], [sx * w2 * 1.35, -uH + 14], [sx * w2 * 0.88, -uH + 11]], accentGradient(ctx, w2, def.accent), '#DDF7FF', 1.6);
+    }
+    for (let i = 0; i < 3; i++) circle(ctx, -w2 * 0.4 + i * w2 * 0.4, -uH * 0.62, 2.7, '#55D8FF', '#E3F8FF', 1);
+    circle(ctx, 0, -h * 0.383, 3, '#C9F1FF', '#47D1FF', 1);
+  }
+  ctx.restore();
+}
+
+/**
+ * 回收专用一级：平顶级间段、深色栅格舵、三台海平面发动机，绝无上面级/整流罩。
+ * legsDeployed 由挑战层控制：ready 在 800m 高空收拢，低空与 landed 展开。
+ */
+function drawRecoveryBooster(ctx: Ctx, id: RocketId, h: number, bw: number, def: (typeof ROCKETS)[RocketId], palette: FlamePalette, t: number, flameLevel: number, legsDeployed: boolean): void {
+  const top = -h * 0.685;
+  const bodyTop = -h * 0.635;
+  const stroke = '#E6F4FF';
+  const body = bodyGradient(ctx, bw, def.color);
+  // 发动机簇：海平面喷钟（与上面的真空钟明显不同）。
+  if (flameLevel > 0.01) {
+    drawFlamePlume(ctx, 0, 6, bw * 1.32, 128 * flameLevel, palette, t, 3.2 + def.tier, true);
+    drawFlamePlume(ctx, -bw * 0.62, 4, bw * 0.62, 104 * flameLevel, palette, t, 4.1 + def.tier, false);
+    drawFlamePlume(ctx, bw * 0.62, 4, bw * 0.62, 104 * flameLevel, palette, t, 4.7 + def.tier, false);
+  }
+  nozzle(ctx, 0, -12, 8, bw * 0.59, bw * 1.04);
+  nozzle(ctx, -bw * 0.63, -11, 4, bw * 0.45, bw * 0.74);
+  nozzle(ctx, bw * 0.63, -11, 4, bw * 0.45, bw * 0.74);
+  // 热防护裙、主贮箱与四道纵向加强梁
+  rect(ctx, -bw * 0.94, bodyTop, bw * 1.88, h * 0.635 - 10, body, stroke, 2.3);
+  for (const sx of [-1, 1]) {
+    const g = ctx.createLinearGradient(sx * bw * 0.5, 0, sx * bw, 0);
+    g.addColorStop(0, 'rgba(20,42,64,0)');
+    g.addColorStop(1, 'rgba(16,38,61,0.65)');
+    rect(ctx, sx > 0 ? bw * 0.52 : -bw, bodyTop + 3, bw * 0.48, h * 0.635 - 16, g);
+  }
+  rect(ctx, -bw * 0.94, -h * 0.145, bw * 1.88, h * 0.078, accentGradient(ctx, bw, '#102235'));
+  rect(ctx, -bw * 0.94, -h * 0.235, bw * 1.88, h * 0.026, accentGradient(ctx, bw, def.accent));
+  rect(ctx, -bw * 0.94, -h * 0.278, bw * 1.88, 2.4, 'rgba(9,24,42,0.58)');
+  rect(ctx, bw * 0.68, bodyTop + h * 0.07, 4, h * 0.39, '#35536F', '#A7D5F2', 1);
+  rivets(ctx, -bw * 0.68, bodyTop + 9, -h * 0.29, 12, 'rgba(24,55,83,0.46)');
+  rivets(ctx, bw * 0.79, bodyTop + 9, -h * 0.29, 12, 'rgba(24,55,83,0.46)');
+  // 发动机防护瓦与冷气姿控喷口
+  for (const sx of [-1, 1]) rect(ctx, sx * bw * 0.74, -h * 0.198, bw * 0.18, 8, '#1A3147', '#8BD5F4', 1.1);
+  // 平顶级间段：深色承力框、锁定环与连接器；没有任何上面级继续向上。
+  rect(ctx, -bw * 1.02, top, bw * 2.04, h * 0.074, '#142B3E', '#8AB6D1', 2);
+  rect(ctx, -bw * 0.91, top + 3, bw * 1.82, h * 0.021, 'rgba(111,170,207,0.28)');
+  ctx.beginPath();
+  ctx.moveTo(-bw * 0.92, bodyTop + 2);
+  ctx.quadraticCurveTo(0, bodyTop + 8, bw * 0.92, bodyTop + 2);
+  ctx.strokeStyle = accentGradient(ctx, bw, def.accent);
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+  for (let i = -2; i <= 2; i++) rect(ctx, i * bw * 0.32 - 3, top + 4, 6, 5, '#5F89A8', '#B7DDF2', 0.8);
+  // 四片栅格舵：左右各一近一远，全部展开在顶部迎风面。
+  for (const sx of [-1, 1]) {
+    drawGridFin(ctx, sx, sx * bw * 1.19, top + h * 0.012, bw * 0.62, h * 0.094, true);
+    drawGridFin(ctx, sx, sx * bw * 1.12, top + h * 0.087, bw * 0.46, h * 0.052, false);
+  }
+  // 收拢/展开两级着陆腿。展开时每侧可见主承力腿、液压作动筒和宽脚垫。
+  for (const sx of [-1, 1]) {
+    if (legsDeployed) {
+      const hip: [number, number] = [sx * bw * 0.82, -h * 0.27];
+      const knee: [number, number] = [sx * bw * 1.36, -h * 0.16];
+      const foot: [number, number] = [sx * bw * 2.48, -4];
+      ctx.strokeStyle = '#9EBBD3';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(hip[0], hip[1]);
+      ctx.lineTo(knee[0], knee[1]);
+      ctx.lineTo(foot[0], foot[1]);
+      ctx.stroke();
+      ctx.strokeStyle = '#EAF7FF';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(hip[0] - sx * 2, hip[1]);
+      ctx.lineTo(knee[0], knee[1]);
+      ctx.lineTo(foot[0] - sx * 3, foot[1] - 1);
+      ctx.stroke();
+      // 液压活塞：深色缸体、高光活塞杆、暖色警示环
+      ctx.strokeStyle = '#2C4B64';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(sx * bw * 0.94, -h * 0.115);
+      ctx.lineTo(sx * bw * 1.75, -h * 0.042);
+      ctx.stroke();
+      ctx.strokeStyle = def.accent;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sx * bw * 0.94, -h * 0.115);
+      ctx.lineTo(sx * bw * 1.75, -h * 0.042);
+      ctx.stroke();
+      circle(ctx, hip[0], hip[1], 4.5, '#244158', '#D8EFFF', 1.7);
+      circle(ctx, knee[0], knee[1], 3.4, '#E3F5FF', '#416987', 1.3);
+      ctx.fillStyle = '#B6CEE2';
+      ctx.strokeStyle = '#F2FBFF';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(foot[0], foot[1], bw * 0.56, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(9,24,42,0.7)';
+      ctx.lineWidth = 1;
+      for (let k = -1; k <= 1; k++) {
+        ctx.beginPath();
+        ctx.moveTo(foot[0] + k * bw * 0.22, foot[1] - 2.4);
+        ctx.lineTo(foot[0] + k * bw * 0.22 - sx * 2, foot[1] + 3.2);
+        ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
+    } else {
+      // 收拢状态：沿一级外壁的矢状收拢腿与锁扣，保持干净平顶轮廓。
+      ctx.strokeStyle = '#9FBAD0';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(sx * bw * 0.82, -h * 0.275);
+      ctx.lineTo(sx * (bw * 1.03 + 3), -h * 0.09);
+      ctx.lineTo(sx * (bw + 4), -4);
+      ctx.stroke();
+      ctx.strokeStyle = '#D6E8F6';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(sx * bw * 0.82, -h * 0.275);
+      ctx.lineTo(sx * (bw * 1.03 + 3), -h * 0.09);
+      ctx.stroke();
+      rect(ctx, sx > 0 ? bw - 1 : -bw - 5, -h * 0.355, 6, 9, def.accent, '#F5FCFF', 1);
+      circle(ctx, sx * (bw + 4), -4, 3.1, '#1C334A', '#C9E5F9', 1.4);
+    }
+  }
+  // 底部热反射与防热瓦纹理
+  ctx.strokeStyle = 'rgba(8,20,34,0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-bw * 0.88, -h * 0.06);
+  ctx.quadraticCurveTo(0, -h * 0.042, bw * 0.88, -h * 0.06);
+  ctx.stroke();
+}
+
 export function drawRocketArt(
   ctx: Ctx,
   id: RocketId,
@@ -330,6 +749,26 @@ export function drawRocketArt(
   // 使用原始设计高度坐标系，保证所有级间细节一致。
   const h = def.heightPx;
   const bw = def.bodyHalfWidth;
+
+  // 飞行挑战专属构型。抛罩早于级间分离时仍是完整两级堆叠：一级托着
+  // 已露载荷的上面级，绝不能因为整流罩消失就把一级也一并隐藏。
+  const recovery = opts.boosterOnly === true;
+  const fairingGone = opts.fairingJettisoned === true;
+  const upperOnly = opts.stageSeparated === true;
+  if (recovery || upperOnly) {
+    ctx.globalAlpha *= 1 - ghost * 0.58;
+    if (recovery) drawRecoveryBooster(ctx, id, h, bw, def, palette, t, flameLevel, opts.legsDeployed === true);
+    else drawUpperStageOnly(ctx, id, h, bw, def, palette, t, flameLevel, fairingGone);
+    ctx.restore();
+    return;
+  }
+  if (fairingGone) {
+    ctx.globalAlpha *= 1 - ghost * 0.58;
+    drawRecoveryBooster(ctx, id, h, bw, def, palette, t, flameLevel, false);
+    drawUpperStageOnly(ctx, id, h, bw, def, palette, t, 0, true);
+    ctx.restore();
+    return;
+  }
 
   // 尾焰（在箭体下方，先绘制）
   if (flameLevel > 0.01) {

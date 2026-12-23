@@ -361,7 +361,7 @@ export function renderModal(
     if (!r) return;
     const mw = 900;
     const mx = (W - mw) / 2;
-    const mh = 1010;
+    const mh = 1088;
     const my = Math.max(host.safeTop + 40, (H - mh) / 2 - 20);
     drawPanel(ctx, mx, my, mw, mh, { radius: 36, accent: COLORS.amber, glow: true, stroke: hexA(COLORS.amber, 0.4) });
     drawIconBadge(ctx, mx + 92, my + 94, 46, 'clock', COLORS.amber, { glow: true });
@@ -390,14 +390,28 @@ export function renderModal(
       drawText(ctx, rw.value, rx + cw / 2, ry + 130, { size: 38, weight: 800, color: COLORS.white, align: 'center', mono: true, maxWidth: cw - 24, minSize: 25 });
       drawText(ctx, rw.label, rx + cw / 2, ry + 174, { size: 24, weight: 600, color: rw.color, align: 'center' });
     });
-    // 每分钟产出明细
-    drawRoundRect(ctx, mx + 40, my + 554, mw - 80, 94, { radius: 22, fill: 'rgba(8,20,36,0.7)', stroke: '#27415C', lw: 1.6 });
-    drawText(ctx, '星港实际每分钟产值', mx + 68, my + 601, { size: 23, weight: 600, color: COLORS.textSoft });
-    drawText(ctx, `¥${compact(r.cashPerMin)} / 分   ·   科研 ${formatOne(r.sciencePerMin)} / 分   ·   声誉 ${formatOne(r.repPerMin)} / 分`, mx + mw - 68, my + 601, { size: 23, weight: 700, color: COLORS.white, align: 'right', mono: true, maxWidth: mw - 380, minSize: 17 });
-    drawText(ctx, '离线期间星港产线与轨道站持续运转，收益已自动入账。', mx + 48, my + 692, { size: 23, weight: 500, color: COLORS.textSoft, maxWidth: mw - 96 });
+    // V3.1 透明对账：在线期望（含风险成本）→ 离线折算实际到账。
+    drawRoundRect(ctx, mx + 40, my + 546, mw - 80, 232, { radius: 24, fill: 'rgba(8,20,36,0.78)', stroke: '#27415C', lw: 1.6 });
+    drawText(ctx, '在线预期', mx + 68, my + 584, { size: 21, weight: 700, color: COLORS.cyan });
+    drawText(ctx, `¥${compact(r.expectedOnlineCashPerMin)}/分 净现金流 · 科研 ${formatOne(r.expectedOnlineSciencePerMin)}/分 · 声誉 ${formatOne(r.expectedOnlineRepPerMin)}/分`, mx + mw - 68, my + 584, { size: 21, weight: 700, color: '#D7E8F8', align: 'right', mono: true, maxWidth: mw - 238, minSize: 15 });
+    drawText(ctx, `实际到账 ¥${compact(r.cashPerMin)}/分 · 已乘离线效率 ${Math.round(host.stats.offlineEfficiency * 100)}%`, mx + 68, my + 620, { size: 21, weight: 700, color: COLORS.green, maxWidth: mw - 136, minSize: 16 });
+    drawLine(ctx, mx + 68, my + 640, mx + mw - 68, my + 640, 'rgba(71,209,255,0.16)', 1.4);
+    const signedCash = (n: number): string => `${n >= 0 ? '+' : '-'}${compact(Math.abs(n))}`;
+    drawText(ctx, r.offlineLaunchesTotal > 0
+      ? `离线自动发射：完成 ${r.offlineLaunchesTotal} 次（成功 ${formatOne(r.offlineLaunchesSucceeded)} · 失利 ${formatOne(r.offlineLaunchesFailed)}）· 净收益 ${signedCash(r.autoCash)}`
+      : '离线自动发射：本轮有效窗口不足一个周期 · 净收益 +¥0', mx + 68, my + 670, { size: 22, weight: 800, color: COLORS.amberBright, maxWidth: mw - 136, minSize: 16 });
+    drawText(ctx, r.stationCash > 0
+      ? `轨道站被动产出：${signedCash(r.stationCash)}`
+      : '轨道站未建成 · 建成后叠加被动收益', mx + 68, my + 702, { size: 22, weight: 800, color: COLORS.green, maxWidth: mw - 136, minSize: 17 });
+    if (r.autoLaunchEnabled && r.autoLaunches > 0) {
+      drawText(ctx, `常规自动 ${r.autoRocketId ?? host.state.activeRocket} · 单次可靠 ${(r.autoReliability * 100).toFixed(1)}% · 复合成功 ${(r.autoCompoundSuccessRate * 100).toFixed(1)}%`, mx + 68, my + 730, { size: 20, weight: 600, color: COLORS.white, maxWidth: mw - 136, minSize: 15 });
+      drawText(ctx, `逐次净期望 ¥${compact(r.autoExpectedNetCash)}（已计失败成本与黑匣子）· 统一乘以离线效率 ${Math.round(host.stats.offlineEfficiency * 100)}%`, mx + 68, my + 758, { size: 18, weight: 500, color: COLORS.textSoft, maxWidth: mw - 136, minSize: 14 });
+    } else {
+      drawText(ctx, '下线沿用常规自动发射：需建成航材厂，或开启自动发射并具备 1 号坪产能。', mx + 68, my + 748, { size: 19, weight: 600, color: COLORS.textSoft, maxWidth: mw - 136, minSize: 15 });
+    }
     // 双倍领取按钮
     const doubleLabel = r.doubled ? '双倍奖励已领取' : '双倍领取 · 激励视频';
-    const dy = my + 744;
+    const dy = my + 796;
     drawRoundRect(ctx, mx + 40, dy, mw - 80, 112, {
       radius: 26,
       fill: r.doubled ? '#122338' : '#F2B84B',
@@ -431,7 +445,7 @@ export function renderModal(
     // 收下收益
     const cy2 = dy + 132;
     drawRoundRect(ctx, mx + 40, cy2, mw - 80, 94, { radius: 24, fill: '#1A4769', stroke: hexA(COLORS.cyan, 0.72), lw: 2.2 });
-    drawText(ctx, r.doubled ? '收下双倍收益，返回星港' : '收下收益，返回星港', mx + mw / 2, cy2 + 48, { size: 31, weight: 800, color: '#E9F8FF', align: 'center' });
+    drawText(ctx, r.doubled ? '已双倍领取 · 返回星港' : '直接领取 · 返回星港', mx + mw / 2, cy2 + 48, { size: 31, weight: 800, color: '#E9F8FF', align: 'center' });
     host.hits.push({
       id: 'offline:claim',
       x: mx + 40,

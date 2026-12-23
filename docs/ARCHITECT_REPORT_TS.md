@@ -1,77 +1,74 @@
-# 致架构师：路线 A · STARBASE V3.0 深度经营重构交付报告
+# 致架构师：STARBASE V3.1 精准收口交付报告
 
-> 交付日期：2026-12-23
-> 分支：`feat/ts-canvas-minigame` · Pull Request：[STARBASE #22](https://github.com/leeguannan/STARBASE/pull/22)（未动旧 PR #21）
-> 工程：[`starbase-ts/`](../starbase-ts/) · 旧 V2 的七 Pass 与 32 张证据保留为历史，本报告描述当前 V3.0
+> 日期：2026-12-23 · 分支 `feat/ts-canvas-minigame` · PR [#22](https://github.com/leeguannan/STARBASE/pull/22)（旧 Unity / PR #21 未动）
+> 工程：[`starbase-ts/`](../starbase-ts/) · 当前口径：[README](../starbase-ts/README.md) · 完整验收：[TS_REBUILD_AUDIT.md](TS_REBUILD_AUDIT.md) §0
+> V3.0 的 44 项基线保留并已在最终构建上全部重跑；V3.1 追加 9 张实证，合计 **53 张 `v3-*.png`**
 
-## 1. 截图与报告在哪里
+## 1. 这次只收口三项
 
-**V3 的 44 张最终截图与机器报告已随 `feat/ts-canvas-minigame` 的 V3-Pass4 提交 `133e0c7` 入库，并推送 PR #22。**
+| 优先级 | 原始缺口 | V3.1 交付 |
+|---|---|---|
+| P0 | 离线只有轨道站被动；常规自动发射没有终局统计，早期离线收入失真 | 真实净期望/完整周期/失败成本/押金/保险/赔付/规程/风险进入 `applyOfflineRewards`；报告整数次数与两行明细；补给估算同源；双倍只补一次且派生速率同步 |
+| P1 | 挑战火箭仍是整箭/占位矩形，ready 时已贴甲板，胶囊被隐藏 | `RocketArt` 增加分体 opts 与独立矢量模块；试飞分离只让上面级真空点火，一级独立侧下坠；抛罩露蓝帆卫星；回收全程纯一级、ready 800m 高空、低空自动展腿、S 稳落；胶囊恢复 |
+| P2 | 旧挂机文案、高等级工厂 T4/警示灯、LOX/CH₄ 压线、科技「需前置」贴边 | 文案改 21–45 天；三处布局修复并以放大裁切确认；语音/触感/离线/排版回归通过 |
 
-| 项目 | 路径 / 地址 |
+## 2. 先看哪些实拍
+
+全部位于 [docs/evidence-ts](https://github.com/leeguannan/STARBASE/tree/feat/ts-canvas-minigame/docs/evidence-ts)，原始机器记录为 [e2e-report-v31.json](evidence-ts/e2e-report-v31.json) 与 [e2e-report-v3.json](evidence-ts/e2e-report-v3.json)。
+
+| 关注点 | 图片 | 关键事实 |
+|---|---|---|
+| 早期 4h 战报（双倍前） | [v3-390-27a](evidence-ts/v3-390-27a-early-offline-launch-report-before-double.png) | 仅 Stage 1 工厂，无站/转运/总装。默认 QA 测试经济下完成 **430 次 = 273 成功 + 157 失利**；单次可靠 63.5%、净期望 ¥3,311.55、到账 ¥783,182、科研 1,674、声誉 1,415；站分项 0 并显示未建站提示 |
+| 广告 ×2 后对账 | [v3-390-27](evidence-ts/v3-390-27-early-offline-launch-report.png) | 现金 ¥1.57M、科研 3,348、声誉 2,830、速率 ¥6,526.517/分，自动分项与总账一致；只加一次，直接领取幂等 |
+| T2 分离+抛罩 | [v3-390-28](evidence-ts/v3-390-28-flight-capsule-separated.png) | p≈55.7%，两级进入上面级段；冷蓝宽真空羽流，两瓣白罩翻飞，蓝帆板/金箔/总线/天线清楚；一级纯平顶+栅格舵独立在左下坠落并淡出 |
+| 回收 800m 待命 | [v3-390-29](evidence-ts/v3-390-29-landing-ready-800m-booster.png) | 胶囊可见且不遮标题/遥测；800m、55m/s、节流 0、空甲板；纯一级收腿，无二级/罩/真空钟 |
+| S 级稳落甲板 | [v3-390-30](evidence-ts/v3-390-30-landing-s-grade-legs.png) | 真实 40% 节流自然触地，2.2m/s、偏差 0.23m、S；腿展开脚垫落甲板，奖励 83,200/352/160 入账 |
+| 满级场景微调 | [v3-390-31](evidence-ts/v3-390-31-home-highlevel-scene.png) | 工厂 Lv.100、T4 徽标避开屋顶警示灯；LOX/CH₄ 球心铭牌不压线 |
+| 科技锁定间距 | [v3-390-32](evidence-ts/v3-390-32-tech-locked-spacing.png) | 「需前置」上移后与按钮上边留白 |
+| 360 窄屏补给 | [v3-360-31](evidence-ts/v3-360-31-supplies-offline-estimate.png)、[32](evidence-ts/v3-360-32-supplies-offline-estimate-scrolled.png) | 21–45 天新文案、真实每小时净估算/次数/效率/上限，无旧 30–60h/60h+、无遗留 toast；继续滚动可看签到/宝箱/激励 |
+
+## 3. P0 离线模型：为何可信
+
+`src/core/formulas.ts` 的 `autoLaunchForecast(state, stats, activeRocket)` 是唯一预测源，离线结算和补给页共用：
+
+1. **资格**：`facilities.factory.built && state.autoLaunch`。未建 Stage 1 工厂不把单次试射当产线；建厂但关闭自动也不偷跑。
+2. **每相报价**：四天气等权，调用真实 `quoteLaunch` 得成本、保费、押金、赔付、违约金与可靠度。成功净收益=`revenue+deposit−cost−insurancePremium`；失败净收益=`−cost−insurancePremium−deposit+payout−penalty`。保险已投保免违约，押金仍不退；失败没有收入，黑匣子科研计入期望科研而非现金。
+3. **周期**：`estimateCycle` 按实际平均可靠度、整备/加注产能、飞行时长与事故检修加权。有效离线秒内只取完整周期 `floor(creditedSec/cycleSec)`。
+4. **整数终局**：`offlineLaunchesTotal=floor(...)`；`offlineLaunchesSucceeded=round(total×p)`；`offlineLaunchesFailed=total−succeeded`。不是抽样日志，也不是把 273.05 当人数。
+5. **到账**：现金=`round(单次净期望×total×0.55)`；科研/声誉取对应期望×0.55；站被动独立向下取整。`r.cash=stationCash+autoCash`，`r.cashPerMin=r.cash/creditedSec×60`。在飞任务先按真实终局了结，剩余有效窗口才预测，不重复估值。
+6. **广告翻倍**：只补一次基础到账差额，并同步翻倍现金/科研/声誉、`stationCash/autoCash/cashPerMin/sciencePerMin/repPerMin`；不改变单次理论期望或次数。再次领取幂等。
+7. **旧档**：`normalizeOffline` 对新字段做数值/布尔/白名单箭型清洗；旧档缺字段时退回站口径，不让坏数据进入余额。
+
+正式经济 T1 的校准：基础成本 160→**90**，正式收入乘数 **0.4**；四相 p=**0.635**、周期 **33.463s**、净期望 **+¥42.77/次**。默认 QA 测试经济同 p/周期、净期望 **+¥3,311.55/次**。不靠抬高可靠度或把失败算成功来转正。
+
+## 4. P1 挑战火箭：代码与状态
+
+- `src/render/RocketArt.ts`：`ArtOpts` 新四开关；`drawRecoveryBooster` 平顶承力框/双栅格舵/三喷钟/可展开主腿与液压杆/脚垫；`drawUpperStageOnly` 真空钟、冷蓝宽羽流、贮箱、闭合罩或已抛罩载荷；`drawExposedPayload` 蓝色四联帆板、金箔、总线、灯、天线。完整堆叠若提前抛罩仍保留一级供推，不会提前点上面级。
+- `src/challenges/Challenges.ts`：真实状态决定 `stageSeparated/fairingJettisoned`；分离后手绘橙色海平面羽流停止，上面级真空羽流接管；一级用独立 `boosterOnly` 从轴线侧下方远离并淡出；两瓣罩真实路径翻滚。回收 `ready` 按 800m 映射在高空，`legsDeployed=landed || (descent && alt<120)`；纯一级 `boosterOnly` 全段，不手绘额外尾焰/旧腿。
+- `src/ui/App.ts`：挑战页同样调用单次顶层模拟胶囊，保留灵动岛；标题/遥测在胶囊安全区之下。
+
+## 5. P2 视觉与音频
+
+- `SceneRenderer`：工厂标签按阶收窄、T4 徽标避让警示灯；LOX/CH₄ 用球心暗底描边铭牌覆盖经纬/液位线。
+- `HangarScreen`：「需前置」y 上移，未解锁按钮边框外留白。
+- `SuppliesScreen`：旧长线口径清除，显示真实每小时、约完成次数、站被动与效率、4→8→12→16 当前/上限。
+- `WeChatPlatform`/`WebPlatform`/审计：BGM 1 + SFX 10；iOS `obeyMuteSwitch:false`、音频打断恢复、平台单点 hide/show、四槽 `seek(0)+play` 不 stop、错误/事故音与分级触感；48/48 PASS。仍是 `wx.*` 沙箱，**未在微信开发者工具或真机预览**。
+
+## 6. 最终门禁与经营实测
+
+| 门禁 | 最终结果 |
 |---|---|
-| V3 证据目录（仓库相对） | `docs/evidence-ts/` |
-| GitHub 目录 | [docs/evidence-ts](https://github.com/leeguannan/STARBASE/tree/feat/ts-canvas-minigame/docs/evidence-ts) |
-| 原始 URL 前缀 | `https://raw.githubusercontent.com/leeguannan/STARBASE/feat/ts-canvas-minigame/docs/evidence-ts/` |
-| **V3 截图** | `v3-390-01-boot-tutorial.png` … `v3-390-26-home-after-reload-persisted.png`（含 13a/13b），共 **28 张 1170×2532**；`v3-360-01-boot-tutorial-narrow.png` … `v3-360-16-settings-narrow.png`，共 **16 张 1080×1920** |
-| **V3 机器报告** | [`docs/evidence-ts/e2e-report-v3.json`](evidence-ts/e2e-report-v3.json)：44 项断言、44 张尺寸/字节/SHA-256、结算 metrics、0 runtime errors |
-| V2 历史证据 | `01-boot-tutorial.png` … `32-prestige-new-era-orbit.png` + `e2e-report.json`，首次入库 `cec2e38`；不被 V3 覆盖 |
-| 逐图索引与验收矩阵 | [TS_REBUILD_AUDIT.md](TS_REBUILD_AUDIT.md) §8–9 |
+| `npm run check` | EXIT 0：`tsc` 0；Vitest **9 文件 / 97 tests**；双端构建；微信审计 **48/48** |
+| Web / 微信构建 | `dist-web/app.js` **630,275 bytes**；`dist-wechat/game.js` **403,022 bytes**；14 文件 **1,007,089 bytes（983.5 KB）** ≤3 MB；同步 `/tmp/starbase-wechat-export/minigame` 逐字节一致 |
+| `npm run e2e:v31` | **17/17 checks · 9 screenshots · runtimeErrors 0** |
+| `npm run e2e:v3` | **44/44 checks · 44 screenshots · runtimeErrors 0**（最终构建重拍） |
+| OCR/目视 | 53 张最终 `v3-*.png` 全量 OCR 无省略/双货币/undefined/NaN/null/旧挂文案；新关键图与放大裁切目视无重叠、穿帮或占位图形 |
 
-## 2. 与 V2 相比改了什么
+**正式经济（V3.1 实际离线结算进入核心）**：31 个运营日共 496 主动分钟（每日 4×4min）；Stage1/2/3/4=0/2.7/4/8；ASDS=48、双工位=64；T2..T8=4/56/56/92/100.1/120/**344.4**；站核心=44、六舱全建=84；科技全=344；五远征=59.9/94.2/102.2/120.6/345.2；主线 **第22运营日**。期末现金 1.545 万亿、科研789.6万、累计声誉238.2万、4965/5103成功、219事件、设施19/21满100其余≥88、子系统24/24满50、站60、16成就。三 seed **22/22/23日**通关，T8 344.4/340.1/352.1，全在21–45日窗口。测试经济 T8 16.4、科技18、远征19.4、六舱9；240分钟后全设施满/子系统满/站60。
 
-| 维度 | V2（历史） | V3.0（当前） |
-|---|---|---|
-| 发射 | 点火即时成功/发钱 | 点火前实扣、4.5–7s 在飞遥测 0 收入/进度、终局按透明 Reliability 成败结算 |
-| 失败后果 | 基本无风险 | 0 收入、押金不退、违约金/保险赔75%免违约、可支配声誉、黑匣子科研、25–60s 检修三路恢复 |
-| 经营策略 | 无 | 四天气、三规程、五档风险、保险、14 二选一事件、24 成就永久微幅加成 |
-| 顶栏挂机 | 估算主动发射 | 只显示真实轨道站被动速率；离线只算站被动×效率，并结算在飞任务 |
-| 成长 | 设施/子系统/站较低上限，逐级升级 | 设施 **100**、火箭子系统 **50**、站 **60**；每 10 级里程碑强反馈；三屏 ×1/×5/×10/MAX 原子批量 |
-| 离线 | 基础 8h、宣传至 24h | 基础 4h → 科技 8h → 12h → 16h，动态显示当前/上限 |
-| 经济验证 | 连续主动 bot 40.02h 全内容 | 正式 dailySessionBot 每日 4 次 ×4 分钟、每次间隔 6h；主线第 21 运营日；3 种子+测试经济+严格断言 |
-| 界面 | 机库/任务三子页/轨道/补给 | 新增「经营管理」第四子页；首页在飞/检修 CTA；重做窄屏顶栏、离线、负净现金账务 |
-| 音频 | 3 槽，旧式 stop/play，重复生命周期 | iOS 静音键覆写、打断恢复、单点 hide/show、4 槽 seek(0)+play；新增事故/错误 SFX |
-| 证据 | 390×844 32 张、73 断言 | 390×844 + 360×640 **44 张、44 断言**；两轮 OCR/目视/修复/重拍 |
+## 7. 诚实边界
 
-完整机制、公式与代码位置见 [审计 §3–§5](TS_REBUILD_AUDIT.md)。V3 五个提交边界：Pass1 `3756ec8` 经济内核；Pass2 `ca3b278` 界面；Pass3 `5758024` 音频/场景；Pass4 `133e0c7` 双视口 E2E/证据；Pass5 本次文档提交并推送 PR。
-
-## 3. 推荐先看的 V3 截图
-
-| 关注点 | 文件（位于 `docs/evidence-ts/`） | 看点 |
-|---|---|---|
-| 首页完整 HUD | [v3-390-02-home-full-hud-clear.png](evidence-ts/v3-390-02-home-full-hud-clear.png) | 主场景、天气/可靠度/风控、瓶颈、主 CTA、三快捷卡、双挑战均首屏可读 |
-| 经营管理 | [v3-390-07-management-event-choice.png](evidence-ts/v3-390-07-management-event-choice.png)、[v3-390-09-management-strict-risk2-insured.png](evidence-ts/v3-390-09-management-strict-risk2-insured.png) | 二选一事件、严苛整备+风险Ⅱ+投保、可靠度构成 |
-| 成功三段式结算 | [v3-390-10-flight-telemetry-active.png](evidence-ts/v3-390-10-flight-telemetry-active.png)、[v3-390-11-flight-success-settlement.png](evidence-ts/v3-390-11-flight-success-settlement.png) | 在飞未发钱；终局才收入/声誉/科研 |
-| 失败与保险 | [v3-390-12-flight-failure-insured-settlement.png](evidence-ts/v3-390-12-flight-failure-insured-settlement.png) | 失败原因、赔11/免违约金/押金没收/黑匣子、`净现金 -¥5` |
-| 检修三路 | [v3-390-13-home-maintenance-active.png](evidence-ts/v3-390-13-home-maintenance-active.png)、[13a](evidence-ts/v3-390-13a-home-after-cash-rush.png)、[13b](evidence-ts/v3-390-13b-home-after-incentive-clear.png) | 剩余秒数、资金抢修实扣13即复工、激励0成本清理 |
-| 100/50/60 与批量 | [v3-390-17-facilities-batch-max-level100.png](evidence-ts/v3-390-17-facilities-batch-max-level100.png)、[v3-390-20-rockets-subsystem-max50.png](evidence-ts/v3-390-20-rockets-subsystem-max50.png)、[v3-390-22-orbit-station-max60.png](evidence-ts/v3-390-22-orbit-station-max60.png) | MAX 到真实上限与单次扣款 |
-| 高阶场景 | [v3-390-19-home-high-level-scene.png](evidence-ts/v3-390-19-home-high-level-scene.png) | 工厂/转运/VAB/ASDS Lv100、T4 徽标分隔、无叠字 |
-| 跨代皮肤持久化 | [v3-390-24-orbit-skin-aurora.png](evidence-ts/v3-390-24-orbit-skin-aurora.png)、[v3-390-25-home-skin-aurora.png](evidence-ts/v3-390-25-home-skin-aurora.png)、[v3-390-26-home-after-reload-persisted.png](evidence-ts/v3-390-26-home-after-reload-persisted.png) | 轨道站切极光、主页生效、reload 后仍在 |
-| 360×640 窄屏 | [v3-360-02-home-scroll-hint.png](evidence-ts/v3-360-02-home-scroll-hint.png)、[v3-360-13-supplies-narrow.png](evidence-ts/v3-360-13-supplies-narrow.png)、[v3-360-14-home-storm-first-screen.png](evidence-ts/v3-360-14-home-storm-first-screen.png) | 上滑提示与滚动命中、大数货币速率不叠、离线上限动态、雷暴 |
-
-## 4. 验证结论
-
-- **单测/构建**：`npm run check` EXIT 0。`tsc --noEmit` 0 错误；Vitest **8 文件 / 89 tests PASS**；Web `app.js` 606,166 bytes；微信 `game.js` 388,473 bytes、14 文件总计 **992,540 bytes（969.3 KB）**；微信审计 **48/48 PASS**。
-- **E2E**：`npm run e2e:v3` → `PASS · 44/44 checks · 44 screenshots`，0 `pageerror`/`console.error`/HTTP≥400/requestfailed。所有交互真实坐标点击；失败赔率用 seed 夹具只控制采样，不跳过点火/飞行/结算/扣款；批量与皮肤用 QA 资源夹具加速到后期，关键按钮均真实命中。
-- **结算实测**：成功 T1 毛收入 13,630、净 +13,614；失败 T1 保险赔 11、违约金 0、押金没收、黑匣子 +3、检修35s；抢修扣13；激励清理现金变化0。报告 `metrics` 可审计。
-- **经济**：正式经济主线全部完成于**第21运营日**（21–45日窗口）；31日496主动分钟，T8在325.4主动分钟，3,681/3,827成功，219事件，期末设施5/21轨满100其余59–100、子系统24/24满50、站最高57、科技20、专家12；3固定种子均第21日通关。测试经济 T8 10.2分钟、全科技10.2、五远征19.5；120分钟模拟末设施21/21满、子系统24/24满、站60。
-- **视觉**：V3 Round1/2 逐图 OCR + 关键裁切放大；终轮无 `¥¥`、无省略、无 `undefined/NaN/null`；修复 Lv101、T4标签相撞、叠字、360顶栏重叠、旧离线上限文案、负净现金显示「免费」等。最终视觉 **P0=P1=P2=0**。
-
-## 5. 请留意的偏差与边界
-
-1. **节奏标定偏差**：正式经济 D1 T2、D3 T3、Stage4 于 D1 已达成；但 ASDS/T4/核心舱实测在运营日9–10，比原始 D4–7 目标晚2–3日。主线仍在21–45日窗口，无死锁/断崖/NaN；已在 README、审计 §3.4 与验收 #13 如实标注，不伪称精确达标。
-2. **微信真机**：验证为官方配置、双目录字节一致、静态扫描、`wx.*` 沙箱（启动/帧/BGM/打断/四槽池/单生命周期/分级触感关闭增量0）。未在微信开发者工具或真机预览；需在有 AppID 权限的客户端导入 `starbase-ts/dist-wechat/` 验证实际设备首屏、后台恢复与音频输出。
-3. **默认测试经济**：`TESTING_ECONOMY.enabled=true` ×10/÷10 便于评审后期；正式经济为 `false` 或 `NORMAL_ECONOMY`，同一核心与 bot，仅倍率不同。测试经济末的万亿现金是 QA 夹具，不是正式平衡。
-4. **旧证据**：V2 32 张与旧报告仍保留以追溯七 Pass；当前验收以 V3 44 张、`e2e-report-v3.json`、89 单测、48 微信审计为准。
-
-## 6. 交付物路径总表
-
-| 交付物 | 仓库相对路径 | GitHub |
-|---|---|---|
-| 源码/测试/构建 | `starbase-ts/` | [目录](https://github.com/leeguannan/STARBASE/tree/feat/ts-canvas-minigame/starbase-ts) |
-| 运行与经济说明 | [`starbase-ts/README.md`](../starbase-ts/README.md) | [查看](https://github.com/leeguannan/STARBASE/blob/feat/ts-canvas-minigame/starbase-ts/README.md) |
-| V3 审计/验收/44图索引 | [`docs/TS_REBUILD_AUDIT.md`](TS_REBUILD_AUDIT.md) | [查看](https://github.com/leeguannan/STARBASE/blob/feat/ts-canvas-minigame/docs/TS_REBUILD_AUDIT.md) |
-| 本报告 | [`docs/ARCHITECT_REPORT_TS.md`](ARCHITECT_REPORT_TS.md) | [查看](https://github.com/leeguannan/STARBASE/blob/feat/ts-canvas-minigame/docs/ARCHITECT_REPORT_TS.md) |
-| V3 44 张证据 | `docs/evidence-ts/v3-*.png` | [目录](https://github.com/leeguannan/STARBASE/tree/feat/ts-canvas-minigame/docs/evidence-ts) |
-| V3 E2E 报告 | [`docs/evidence-ts/e2e-report-v3.json`](evidence-ts/e2e-report-v3.json) | [查看](https://github.com/leeguannan/STARBASE/blob/feat/ts-canvas-minigame/docs/evidence-ts/e2e-report-v3.json) |
-| 微信小游戏包 | `starbase-ts/dist-wechat/` | [目录](https://github.com/leeguannan/STARBASE/tree/feat/ts-canvas-minigame/starbase-ts/dist-wechat) |
+1. 微信仅沙箱/静态/双目录一致性验证，未真机或开发者工具预览；实际设备首屏、后台恢复、扬声器/静音与触感仍待有 AppID 权限客户端确认。
+2. V3.1 离线截图采用默认显式标注的 QA 测试经济，以便覆盖早期只建厂状态；正式经济正期望与 21–45 日由同核心 Vitest/经营 bot/三 seed 独立验证。测试经济倍率只加速，不更改净期望公式。
+3. 挑战分离图在动作成功后短暂冻结画面取证，分离/抛罩/回落计时均由真实触控和状态机产生；回收 S 级用低空 QA 入口加真实 40% 节流自然触地，不是直接写 `landed` 或 `S`。
+4. V3.0 的历史提交与旧实测保存在 git 历史及本文先前版本；当前结果以 V3.1 的 97 测试、17+44 E2E、53 图和最终构建数字为准。

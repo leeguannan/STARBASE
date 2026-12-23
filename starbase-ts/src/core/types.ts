@@ -519,6 +519,22 @@ export interface OfflineReport {
   repPerMin: number;
   doubled: boolean;
   at: number;
+  /** V3.1：下线期间常规自动发射的期望结算明细。 */
+  stationCash: number;
+  autoCash: number;
+  autoLaunches: number;
+  /** V3.1：离线有效时长内完成的完整周期数；成功/失利为确定性取整的期望次数，恒有 成功 + 失利 = 总数。 */
+  offlineLaunchesTotal: number;
+  offlineLaunchesSucceeded: number;
+  offlineLaunchesFailed: number;
+  autoRocketId: RocketId | null;
+  autoReliability: number;
+  autoCompoundSuccessRate: number;
+  autoExpectedNetCash: number;
+  autoLaunchEnabled: boolean;
+  expectedOnlineCashPerMin: number;
+  expectedOnlineSciencePerMin: number;
+  expectedOnlineRepPerMin: number;
 }
 
 export interface DailyState {

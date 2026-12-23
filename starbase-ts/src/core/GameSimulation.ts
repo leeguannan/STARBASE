@@ -22,6 +22,8 @@ import {
 } from '../config/v3';
 import {
   clamp,
+  autoLaunchForecast,
+  offlineAutoLaunchActive,
   completedExpeditions,
   crewBonus,
   deriveStats,
@@ -1565,15 +1567,27 @@ export class GameSimulation {
     const capHours = s.offlineCapHours;
     const creditedSec = Math.min(elapsedSec, capHours * 3600);
     if (creditedSec < 15) return null;
-    const cashPerMin = s.stationCashPerMin;
-    const sciencePerMin = s.stationSciencePerMin;
-    const repPerMin = s.stationRepPerMin;
-    const cash = Math.floor((cashPerMin / 60) * creditedSec * s.offlineEfficiency);
-    const science = Math.floor((sciencePerMin / 60) * creditedSec * s.offlineEfficiency);
-    const rep = Math.floor((repPerMin / 60) * creditedSec * s.offlineEfficiency);
-    state.cash += cash;
+    const efficiency = s.offlineEfficiency;
+    const stationCash = Math.floor((s.stationCashPerMin / 60) * creditedSec * efficiency);
+    const stationScience = Math.floor((s.stationSciencePerMin / 60) * creditedSec * efficiency);
+    const stationRep = Math.floor((s.stationRepPerMin / 60) * creditedSec * efficiency);
+    // V3.1：下线沿用常规自动发射。采用逐次发射的期望净产值（成功到账与失败保费/赔付/
+    // 押金/违约金同时计入），而非把在线毛收入直接乘时长。天气四相等权，结果可复现。
+    const autoLaunchEnabled = offlineAutoLaunchActive(state);
+    const forecast = autoLaunchForecast(state, s);
+    const autoLaunches = autoLaunchEnabled ? forecast.launchesForSec(creditedSec) : 0;
+    const autoOutcomes = forecast.outcomesFor(autoLaunches);
+    const autoCash = autoLaunches > 0 ? Math.round(forecast.expectedNetCash * autoLaunches * efficiency) : 0;
+    const autoScience = autoLaunches > 0 ? Math.max(0, Math.round(forecast.expectedScience * autoLaunches * efficiency)) : 0;
+    const autoRepRaw = autoLaunches > 0 ? Math.round(forecast.expectedRep * autoLaunches * efficiency) : 0;
+    const cash = stationCash + autoCash;
+    const science = stationScience + autoScience;
+    const rep = stationRep + autoRepRaw;
+    state.cash = Math.max(0, state.cash + cash);
     state.science += science;
+    // 声誉期望可能为负：只扣当前可支配声誉，绝不倒退历史 totalReputation。
     if (rep > 0) this.addReputation(rep, false);
+    else if (rep < 0) state.reputation = Math.max(0, state.reputation + rep);
     this.updateQualification();
     const report: OfflineReport = {
       elapsedSec,
@@ -1583,11 +1597,25 @@ export class GameSimulation {
       cash,
       science,
       rep,
-      cashPerMin,
-      sciencePerMin,
-      repPerMin,
+      cashPerMin: cash / creditedSec * 60,
+      sciencePerMin: science / creditedSec * 60,
+      repPerMin: rep / creditedSec * 60,
       doubled: false,
       at: Date.now(),
+      stationCash,
+      autoCash,
+      autoLaunches,
+      offlineLaunchesTotal: autoLaunches,
+      offlineLaunchesSucceeded: autoOutcomes.succeeded,
+      offlineLaunchesFailed: autoOutcomes.failed,
+      autoRocketId: autoLaunchEnabled ? forecast.rocketId : null,
+      autoReliability: forecast.reliability,
+      autoCompoundSuccessRate: forecast.compoundSuccessRate(autoLaunches),
+      autoExpectedNetCash: forecast.expectedNetCash,
+      autoLaunchEnabled,
+      expectedOnlineCashPerMin: s.stationCashPerMin + forecast.expectedNetCashPerMin,
+      expectedOnlineSciencePerMin: s.stationSciencePerMin + forecast.expectedSciencePerMin,
+      expectedOnlineRepPerMin: s.stationRepPerMin + forecast.expectedRepPerMin,
     };
     state.pendingOfflineReport = report;
     this.emit('offline', `离线收益已结算：+${fmtNum(cash)} 资金 · +${fmtNum(science)} 科研`, '#F2B84B');
@@ -1611,13 +1639,18 @@ export class GameSimulation {
     const r = state.pendingOfflineReport;
     if (!r) return { ok: false, reason: '没有待领取的离线战报' };
     if (r.doubled) return { ok: false, reason: '离线双倍已领取' };
-    const bonus = { cash: r.cash, science: r.science, rep: r.rep };
+    const bonus = { cash: Math.max(0, r.cash), science: Math.max(0, r.science), rep: Math.max(0, r.rep) };
     state.cash += bonus.cash;
     state.science += bonus.science;
     if (bonus.rep > 0) this.addReputation(bonus.rep, false);
     r.cash *= 2;
     r.science *= 2;
     r.rep *= 2;
+    r.cashPerMin *= 2;
+    r.sciencePerMin *= 2;
+    r.repPerMin *= 2;
+    r.stationCash *= 2;
+    r.autoCash *= 2;
     r.doubled = true;
     state.daily.offlineDoubleArmed = false;
     this.emit('boost', `离线战报双倍领取成功：+${fmtNum(bonus.cash)} 资金奖励到账`, '#3CE39A');

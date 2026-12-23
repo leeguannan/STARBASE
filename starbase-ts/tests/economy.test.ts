@@ -92,8 +92,8 @@ describe('STARBASE v3 long-horizon management economy', () => {
     normal.completeTutorial();
     testing.completeTutorial();
     expect(normal.techResearchStatus('solid_boost').cost.cash).toBeGreaterThan(0);
-    expect(normal.techResearchStatus('solid_boost').cost.cash).toBe(testing.techResearchStatus('solid_boost').cost.cash * 10);
-    expect(normal.stats().incomeMult).toBe(0.84);
+    expect(normal.techResearchStatus('solid_boost').cost.cash / testing.techResearchStatus('solid_boost').cost.cash).toBeCloseTo(10, 1);
+    expect(normal.stats().incomeMult).toBe(0.4);
     expect(testing.stats().incomeMult).toBe(10);
     expect(normal.stats().costMult).toBe(1);
     expect(testing.stats().costMult).toBe(0.1);

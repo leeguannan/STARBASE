@@ -1,0 +1,293 @@
+{
+  "at": "2026-12-23T06:52:12.406Z",
+  "version": "V3.1",
+  "checks": [
+    {
+      "name": "默认 QA 视图开局：教程可跳过，仅基础 1 号坪存在，工厂/轨道站均未建",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "P0 早期 QA 视图：仅 Stage 1 工厂，无轨道站、无运输/总装（正式经济正期望由 Vitest 同公式覆盖）",
+      "ok": true,
+      "detail": "{\"factory\":true,\"transport\":false}"
+    },
+    {
+      "name": "P0 四小时离线：常规自动发射有真实终局统计且为整数",
+      "ok": true,
+      "detail": "{\"total\":430,\"succeeded\":273,\"failed\":157,\"reliability\":0.6350000000000001,\"compound\":1}"
+    },
+    {
+      "name": "P0 早期离线净收益为正：按实际可靠度、成本、失败损失与 55% 效率",
+      "ok": true,
+      "detail": "{\"expectedPerLaunch\":3311.55,\"autoCash\":783182,\"stationCash\":0,\"totalCash\":783182,\"science\":1674,\"rep\":1415,\"cashPerMin\":3263.258333333333}"
+    },
+    {
+      "name": "P0 离线弹窗提供直接领取与广告 ×2 两个独立命中",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "P0 广告 ×2：基础到账只入账一次，弹窗金额、自动/被动明细与分钟速率一致翻倍",
+      "ok": true,
+      "detail": "{\"before\":8784692,\"after\":9567874,\"doubledCash\":1566364,\"perMin\":6526.516666666666}"
+    },
+    {
+      "name": "P0 直接领取：弹窗关闭且不会再次发放",
+      "ok": true,
+      "detail": "{\"modal\":null,\"cash\":9567874}"
+    },
+    {
+      "name": "P1 首页可滚动命中试飞挑战",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "P1 两级带罩火箭：分离与抛罩均真实成功，仍处上升段且一级已回落计时",
+      "ok": true,
+      "detail": "{\"p\":0.5572,\"stageIndex\":1,\"stages\":2,\"sepState\":\"ok\",\"fairingState\":\"ok\",\"rocket\":\"T2\",\"modeHits\":[\"flight:thr:-\",\"flight:thr:+\",\"flight:sep\",\"flight:fair\",\"flight:end\"]}"
+    },
+    {
+      "name": "P1 挑战页恢复模拟微信胶囊：真实平台安全区存在",
+      "ok": true,
+      "detail": "{\"top\":252.15384615384616,\"bottom\":94.15384615384615,\"left\":0,\"right\":0,\"capsule\":{\"x\":778.1538461538462,\"y\":149.53846153846155,\"width\":240.9230769230769,\"height\":88.61538461538461},\"wechatSim\":true,\"dynamicIsland\":{\"x\":355.8461538461538,\"y\":30.46153846153846,\"width\":368.3076923076923,\"height\":101.07692307692308},\"logicalHeight\":2337.230769230769,\"logicalWidth\":1080}"
+    },
+    {
+      "name": "P1 首页可命中回收挑战",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "P1 回收 ready：800m 高空待命、速度与节流阀复位",
+      "ok": true,
+      "detail": "{\"phase\":\"ready\",\"alt\":800,\"downSpeed\":55,\"throttle\":0,\"fuel\":100,\"x\":540,\"vx\":0,\"offsetM\":0,\"touchdownSpeed\":0,\"rewarded\":false}"
+    },
+    {
+      "name": "P1 纯一级回收：真实节流与近地下降自然触地，稳定落甲板 S 自动展腿",
+      "ok": true,
+      "detail": "{\"phase\":\"landed\",\"alt\":0,\"downSpeed\":2.2,\"throttle\":0.4,\"fuel\":99.21,\"x\":545.17,\"vx\":0.58,\"offsetM\":0.23,\"grade\":\"S\",\"touchdownSpeed\":2.2,\"rewarded\":true,\"rewards\":{\"cash\":83200,\"science\":352,\"rep\":160}}"
+    },
+    {
+      "name": "P2 高等级场景夹具：航材工厂各轨到满级且实际建筑等级封顶",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "P2 科技树存在需前置锁定节点且可继续滚动",
+      "ok": true,
+      "detail": "{\"scroll\":0,\"max\":255.07692307692332,\"hits\":[\"tech:research:solid_boost\",\"tech:research:alloy_airframe\",\"tech:research:heavy_transport\"]}"
+    },
+    {
+      "name": "360×640 真实模拟微信安全区与紧凑首屏",
+      "ok": true,
+      "detail": "{\"top\":272,\"logicalHeight\":1920}"
+    },
+    {
+      "name": "P2 补给页新估算可命中且可由窄屏滚动查看",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "shots": [
+    {
+      "name": "v3-390-27a-early-offline-launch-report-before-double",
+      "file": "docs/evidence-ts/v3-390-27a-early-offline-launch-report-before-double.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 630834,
+      "sha256": "dacc8d81c25fc784a025186a7e1c5d8ad3cdac9042eac403c577a65fa474a151"
+    },
+    {
+      "name": "v3-390-27-early-offline-launch-report",
+      "file": "docs/evidence-ts/v3-390-27-early-offline-launch-report.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 623623,
+      "sha256": "96a5bb61c20916771a7a068ca016d867c62b6e0c06f9aa731fc9681e312aece4"
+    },
+    {
+      "name": "v3-390-28-flight-capsule-separated",
+      "file": "docs/evidence-ts/v3-390-28-flight-capsule-separated.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 338368,
+      "sha256": "aae3ff42e1aa349717207b54ba2c627a583cbc98f362882bf149396d4dee4081"
+    },
+    {
+      "name": "v3-390-29-landing-ready-800m-booster",
+      "file": "docs/evidence-ts/v3-390-29-landing-ready-800m-booster.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 205095,
+      "sha256": "da6c1ad62ff8f9f4e4d27c5f41c5b343851a3623d249d87dcde75e4cb52fd2b9"
+    },
+    {
+      "name": "v3-390-30-landing-s-grade-legs",
+      "file": "docs/evidence-ts/v3-390-30-landing-s-grade-legs.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 210409,
+      "sha256": "a259e5fce6a41e88ad418ce7e54d2f5f46492c41cf65c96742d8473ac672bd7d"
+    },
+    {
+      "name": "v3-390-31-home-highlevel-scene",
+      "file": "docs/evidence-ts/v3-390-31-home-highlevel-scene.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 925594,
+      "sha256": "44407bc871bf43f01b40fd05b402afe8c8aad953041092165444a49fd5d9b750"
+    },
+    {
+      "name": "v3-390-32-tech-locked-spacing",
+      "file": "docs/evidence-ts/v3-390-32-tech-locked-spacing.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 728207,
+      "sha256": "770ae8a5ffc0c59a7978e5f6b0086144fe4102ce0e64f90396b51dcf469092ec"
+    },
+    {
+      "name": "v3-360-31-supplies-offline-estimate",
+      "file": "docs/evidence-ts/v3-360-31-supplies-offline-estimate.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 470840,
+      "sha256": "5e959f26ee4fbafe7647f5bd63af8508de8682a0cdfe532fa238e0a8a403956e"
+    },
+    {
+      "name": "v3-360-32-supplies-offline-estimate-scrolled",
+      "file": "docs/evidence-ts/v3-360-32-supplies-offline-estimate-scrolled.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 411431,
+      "sha256": "fd721f2811b273aff4abbad1c3ad5ddfeaa81b2d2acbaa5b52e4e0be6123a8ba"
+    }
+  ],
+  "metrics": {
+    "earlyOfflineBeforeDouble": {
+      "elapsedSec": 14400,
+      "creditedSec": 14400,
+      "capped": false,
+      "capHours": 4,
+      "cash": 783182,
+      "science": 1674,
+      "rep": 1415,
+      "cashPerMin": 3263.258333333333,
+      "sciencePerMin": 6.9750000000000005,
+      "repPerMin": 5.895833333333333,
+      "doubled": false,
+      "at": 1798008735126,
+      "stationCash": 0,
+      "autoCash": 783182,
+      "autoLaunches": 430,
+      "offlineLaunchesTotal": 430,
+      "offlineLaunchesSucceeded": 273,
+      "offlineLaunchesFailed": 157,
+      "autoRocketId": "T1",
+      "autoReliability": 0.6350000000000001,
+      "autoCompoundSuccessRate": 1,
+      "autoExpectedNetCash": 3311.55,
+      "autoLaunchEnabled": true,
+      "expectedOnlineCashPerMin": 5937.646088182368,
+      "expectedOnlineSciencePerMin": 12.69451897278651,
+      "expectedOnlineRepPerMin": 10.731171758775037
+    },
+    "earlyOfflineAfterDouble": {
+      "elapsedSec": 14400,
+      "creditedSec": 14400,
+      "capped": false,
+      "capHours": 4,
+      "cash": 1566364,
+      "science": 3348,
+      "rep": 2830,
+      "cashPerMin": 6526.516666666666,
+      "sciencePerMin": 13.950000000000001,
+      "repPerMin": 11.791666666666666,
+      "doubled": true,
+      "at": 1798008735126,
+      "stationCash": 0,
+      "autoCash": 1566364,
+      "autoLaunches": 430,
+      "offlineLaunchesTotal": 430,
+      "offlineLaunchesSucceeded": 273,
+      "offlineLaunchesFailed": 157,
+      "autoRocketId": "T1",
+      "autoReliability": 0.6350000000000001,
+      "autoCompoundSuccessRate": 1,
+      "autoExpectedNetCash": 3311.55,
+      "autoLaunchEnabled": true,
+      "expectedOnlineCashPerMin": 5937.646088182368,
+      "expectedOnlineSciencePerMin": 12.69451897278651,
+      "expectedOnlineRepPerMin": 10.731171758775037
+    },
+    "flight": {
+      "p": 0.5572,
+      "stageIndex": 1,
+      "stages": 2,
+      "sepState": "ok",
+      "fairingState": "ok",
+      "rocket": "T2",
+      "modeHits": [
+        "flight:thr:-",
+        "flight:thr:+",
+        "flight:sep",
+        "flight:fair",
+        "flight:end"
+      ]
+    },
+    "landingApproach": {
+      "phase": "descent",
+      "alt": 2,
+      "downSpeed": 2.2,
+      "throttle": 0.4,
+      "fuel": 100,
+      "x": 540,
+      "vx": 0,
+      "offsetM": 0,
+      "touchdownSpeed": 0,
+      "rewarded": false
+    },
+    "landingResult": {
+      "phase": "landed",
+      "alt": 0,
+      "downSpeed": 2.2,
+      "throttle": 0.4,
+      "fuel": 99.21,
+      "x": 545.17,
+      "vx": 0.58,
+      "offsetM": 0.23,
+      "grade": "S",
+      "touchdownSpeed": 2.2,
+      "rewarded": true,
+      "rewards": {
+        "cash": 83200,
+        "science": 352,
+        "rep": 160
+      }
+    },
+    "highLevel": {
+      "factoryTrackLevels": [
+        100,
+        100,
+        100
+      ],
+      "era": 1
+    },
+    "narrowSupplies": {
+      "hits": [
+        "supplies:offline-tech",
+        "supplies:checkin",
+        "open:settings",
+        "tab:home",
+        "tab:hangar",
+        "tab:missions",
+        "tab:orbit",
+        "tab:supplies"
+      ],
+      "scroll": 0,
+      "max": 694
+    }
+  },
+  "runtimeErrors": [],
+  "passedChecks": 17,
+  "failedChecks": 0
+}

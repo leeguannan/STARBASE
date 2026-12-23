@@ -26,6 +26,8 @@ import {
   STATION_MILESTONE_MULT,
   SUBSYSTEM_MILESTONE_MULT,
   TRACK_MILESTONE_MULT,
+  WEATHERS,
+  WEATHER_CYCLE,
   WEATHER_PERIOD_SEC,
   flightDurationForTier,
   milestoneFactor,
@@ -690,7 +692,7 @@ export function quoteLaunch(state: GameState, rocketId: RocketId, stats?: Derive
   };
 }
 
-function estimateCycle(state: GameState, s: DerivedStats, rocketId: RocketId): number {
+function estimateCycle(state: GameState, s: DerivedStats, rocketId: RocketId, reliabilityOverride?: number): number {
   const def = ROCKETS[rocketId];
   const partsPerSec = s.vabPartsPerSec > 0
     ? Math.min(s.factoryRate, s.transportThroughput, s.vabPartsPerSec)
@@ -700,7 +702,8 @@ function estimateCycle(state: GameState, s: DerivedStats, rocketId: RocketId): n
   const fp = Math.max(0.001, fuelPerSec);
   const pads = state.tech.includes('dual_pad_ops') && state.facilities.pad2_deep.built ? 2 : 1;
   const prep = 1 / Math.max(0.001, s.padPrepRate.pad1) + def.fuelNeeded / Math.max(0.001, s.padFuelRate);
-  const reliability = Math.max(0.35, rocketLaunchReliability(state, rocketId, s, { ignoreRisk: true }));
+  // V3.1：周期必须反映实际风控规程/天气/风险下的可靠性；失败才触发事故检修。
+  const reliability = clamp(reliabilityOverride ?? rocketLaunchReliability(state, rocketId, s), 0.35, 0.985);
   const flight = flightDurationForTier(def.tier);
   const expectedMaintenance = (1 - reliability) * (MAINTENANCE_MIN_SEC + (MAINTENANCE_MAX_SEC - MAINTENANCE_MIN_SEC) * 0.4);
   return Math.max(def.partsNeeded / p / pads, def.fuelNeeded / fp / pads, prep + s.padCooldown.pad1 * 0.5 + flight + expectedMaintenance);
@@ -724,6 +727,79 @@ export function estimateLaunchOutputsPerMin(state: GameState, s: DerivedStats, r
     launchesPerMin,
     tonsPerMin: rocketPayloadTons(state, rocketId, s) * launchesPerMin * p,
   };
+}
+
+export interface AutoLaunchForecast {
+  rocketId: RocketId;
+  reliability: number;
+  cycleSec: number;
+  expectedNetCash: number;
+  expectedScience: number;
+  expectedRep: number;
+  expectedNetCashPerMin: number;
+  expectedSciencePerMin: number;
+  expectedRepPerMin: number;
+  /** 从下线时起，按有效离线秒数可完成的完整常规发射周期；不足一个周期不结算。 */
+  launchesForSec: (seconds: number) => number;
+  /** 确定性期望的成/败次数：四舍五入到整次，两者之和恒为总次数（并非随机抽样）。 */
+  outcomesFor: (launches: number) => { succeeded: number; failed: number };
+  compoundSuccessRate: (launches: number) => number;
+}
+
+/**
+ * V3.1 常规自动发射的长期期望。天气按四相周期等权平均；每次尝试分别计入
+ * 成功到账、失败没收的押金、保费、赔付与违约金，避免把毛收入当作净产值。
+ */
+export function autoLaunchForecast(state: GameState, s: DerivedStats, rocketId: RocketId = state.activeRocket): AutoLaunchForecast {
+  let reliability = 0;
+  let expectedNetCash = 0;
+  let expectedScience = 0;
+  let expectedRep = 0;
+  for (let i = 0; i < WEATHER_CYCLE.length; i++) {
+    const weather = { ...WEATHERS[WEATHER_CYCLE[i]], index: i, remainingSec: WEATHER_PERIOD_SEC };
+    const si = { ...s, weather };
+    const q = quoteLaunch(state, rocketId, si);
+    const p = clamp(q.reliability, 0, 1);
+    const successGain = q.revenue + q.deposit - q.cost - q.insurancePremium;
+    const failureGain = -q.cost - q.insurancePremium - q.deposit + q.insurancePayout - q.penalty;
+    reliability += p;
+    expectedNetCash += p * successGain + (1 - p) * failureGain;
+    expectedScience += p * q.science + (1 - p) * q.blackBoxScience;
+    expectedRep += p * q.rep - (1 - p) * q.repLossOnFailure;
+  }
+  const n = WEATHER_CYCLE.length;
+  reliability /= n;
+  expectedNetCash /= n;
+  expectedScience /= n;
+  expectedRep /= n;
+  // 检修均值是失败概率×该构型/风险档的真实检修时长，周期内已包含飞行与失败检修。
+  const cycleSec = Math.max(1.5, estimateCycle(state, s, rocketId, reliability));
+  return {
+    rocketId,
+    reliability,
+    cycleSec,
+    expectedNetCash,
+    expectedScience,
+    expectedRep,
+    expectedNetCashPerMin: (expectedNetCash / cycleSec) * 60,
+    expectedSciencePerMin: (expectedScience / cycleSec) * 60,
+    expectedRepPerMin: (expectedRep / cycleSec) * 60,
+    launchesForSec: (seconds: number) => Math.max(0, Math.floor(seconds / cycleSec)),
+    outcomesFor: (launches: number) => {
+      const total = Math.max(0, launches);
+      const succeeded = Math.min(total, Math.round(total * reliability));
+      return { succeeded, failed: total - succeeded };
+    },
+    compoundSuccessRate: (launches: number) => launches <= 0 || reliability <= 0 ? 0 : 1 - Math.pow(1 - reliability, launches),
+  };
+}
+
+/**
+ * 下线是否延续常规自动发射：必须有 Stage 1 工厂提供常规产能，且玩家没有
+ * 关闭自动发射。只有发射坪但尚未建厂时，不把试射估算成挂机产线。
+ */
+export function offlineAutoLaunchActive(state: GameState): boolean {
+  return state.facilities.factory.built && state.autoLaunch;
 }
 
 export function diagnoseBottleneck(state: GameState, s: DerivedStats): BottleneckInfo {

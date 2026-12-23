@@ -220,19 +220,40 @@ function normalizeContracts(raw: unknown, state: GameState): ContractState[] {
 
 function normalizeOffline(raw: unknown): OfflineReport | null {
   if (!isRecord(raw)) return null;
+  const legacyCashPerMin = num(raw.cashPerMin, 0, 0, 1e15);
+  const legacySciencePerMin = num(raw.sciencePerMin, 0, 0, 1e15);
+  const legacyRepPerMin = num(raw.repPerMin, 0, 0, 1e15);
+  const autoRocket = typeof raw.autoRocketId === 'string' && ROCKET_IDS.includes(raw.autoRocketId) ? (raw.autoRocketId as RocketId) : null;
+  const cash = num(raw.cash, 0, 0, 1e15);
+  const science = num(raw.science, 0, 0, 1e15);
+  const rep = num(raw.rep, 0, 0, 1e15);
   return {
     elapsedSec: num(raw.elapsedSec, 0, 0, 1e12),
     creditedSec: num(raw.creditedSec, 0, 0, 1e12),
     capped: bool(raw.capped, false),
     capHours: num(raw.capHours, 8, 0.1, 48),
-    cash: num(raw.cash, 0, 0, 1e15),
-    science: num(raw.science, 0, 0, 1e15),
-    rep: num(raw.rep, 0, 0, 1e15),
-    cashPerMin: num(raw.cashPerMin, 0, 0, 1e15),
-    sciencePerMin: num(raw.sciencePerMin, 0, 0, 1e15),
-    repPerMin: num(raw.repPerMin, 0, 0, 1e15),
+    cash,
+    science,
+    rep,
+    cashPerMin: num(raw.cashPerMin, legacyCashPerMin, 0, 1e15),
+    sciencePerMin: num(raw.sciencePerMin, legacySciencePerMin, 0, 1e15),
+    repPerMin: num(raw.repPerMin, legacyRepPerMin, 0, 1e15),
     doubled: bool(raw.doubled, false),
     at: num(raw.at, Date.now(), 0),
+    stationCash: num(raw.stationCash, cash, 0, 1e15),
+    autoCash: num(raw.autoCash, 0, -1e15, 1e15),
+    autoLaunches: int(raw.autoLaunches, 0, 0, 1_000_000_000),
+    offlineLaunchesTotal: int(raw.offlineLaunchesTotal, int(raw.autoLaunches, 0, 0, 1_000_000_000), 0, 1_000_000_000),
+    offlineLaunchesSucceeded: int(raw.offlineLaunchesSucceeded, 0, 0, 1_000_000_000),
+    offlineLaunchesFailed: int(raw.offlineLaunchesFailed, 0, 0, 1_000_000_000),
+    autoRocketId: autoRocket,
+    autoReliability: num(raw.autoReliability, 0, 0, 1),
+    autoCompoundSuccessRate: num(raw.autoCompoundSuccessRate, 0, 0, 1),
+    autoExpectedNetCash: num(raw.autoExpectedNetCash, 0, -1e15, 1e15),
+    autoLaunchEnabled: bool(raw.autoLaunchEnabled, false),
+    expectedOnlineCashPerMin: num(raw.expectedOnlineCashPerMin, legacyCashPerMin, -1e15, 1e15),
+    expectedOnlineSciencePerMin: num(raw.expectedOnlineSciencePerMin, legacySciencePerMin, -1e15, 1e15),
+    expectedOnlineRepPerMin: num(raw.expectedOnlineRepPerMin, legacyRepPerMin, -1e15, 1e15),
   };
 }
 

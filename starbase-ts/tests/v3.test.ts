@@ -422,7 +422,10 @@ describe('V3 · 100/50/60 progression, atomic batches and offline', () => {
     expect(r.creditedSec).toBe(4 * 3600);
     expect(r.capped).toBe(true);
     expect(r.cash).toBe(Math.floor((s.stationCashPerMin / 60) * 4 * 3600 * s.offlineEfficiency));
-    expect(r.cashPerMin).toBe(s.stationCashPerMin);
+    expect(r.stationCash).toBe(r.cash);
+    expect(r.autoCash).toBe(0);
+    expect(r.cashPerMin).toBeCloseTo(r.cash / r.creditedSec * 60, 6);
+    expect(r.cashPerMin).toBeLessThan(s.stationCashPerMin); // 实际到账口径已乘离线效率
     const afterBase = sim.state.pendingOfflineReport!;
     expect(afterBase.doubled).toBe(false);
     const baseCash = r.cash;

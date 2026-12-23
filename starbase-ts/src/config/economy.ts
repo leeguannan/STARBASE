@@ -25,8 +25,8 @@ export function getCostMultiplier(cfg: TestingEconomyConfig = TESTING_ECONOMY): 
 /** 用于长线平衡模拟的正式经济参数（与默认开关解耦）。 */
 export const NORMAL_ECONOMY: TestingEconomyConfig = {
   enabled: false,
-  // 正式经济收入校准为基准的 84%：每日 4 次×4 分钟主动操作 + 四次离线结算，完整主线约 21 天。
-  incomeMultiplier: 0.84,
+  // 正式经济收入倍率 0.4：每次上线 4 分钟、每日 4 次；T1 探空火箭单次基础发射成本 ¥90，使开局四相位风险调整后的期望为正，避免上线反而亏钱。
+  incomeMultiplier: 0.4,
   costMultiplier: 1,
 };
 

@@ -397,7 +397,7 @@ export function renderHangar(ui: Ui, host: UiHost, clipTop: number, clipBottom: 
         if (!owned) {
           const afford = state.cash >= st.cost.cash && state.science >= st.cost.science;
           drawText(ctx, cleanCost, bxx + bw / 2, ny + 38, { size: 17, weight: 700, color: afford ? COLORS.amber : '#7A9AB8', align: 'center', mono: true, maxWidth: bw + 26, minSize: 13 });
-          if (!prevOwned) drawText(ctx, '需前置', bxx + bw / 2, ny + 62, { size: 15, weight: 600, color: '#7A9AB8', align: 'center' });
+          if (!prevOwned) drawText(ctx, '需前置', bxx + bw / 2, ny + 56, { size: 15, weight: 600, color: '#7A9AB8', align: 'center' });
         } else {
           drawText(ctx, `T${node.tier} · 已生效`, bxx + bw / 2, ny + 38, { size: 17, weight: 700, color: COLORS.green, align: 'center' });
         }

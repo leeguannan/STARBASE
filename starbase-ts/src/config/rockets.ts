@@ -51,7 +51,7 @@ export const ROCKETS: Record<RocketId, RocketDef> = {
     fuelNeeded: 4,
     prepTimeSec: 5,
     baseRevenue: 470,
-    baseLaunchCost: 160,
+    baseLaunchCost: 90,
     baseScience: 1,
     baseRep: 1,
     tags: ['suborbital'],

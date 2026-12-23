@@ -546,14 +546,6 @@ export class App implements UiHost, ChallengeHost {
     // 5) Toast + 模拟微信系统胶囊（最顶层）
     this.renderToastAndChrome(ctx, W, H, tabY);
 
-    // 6) Web 模拟微信胶囊/灵动岛置于一切 UI 之上（视觉压测）
-    if (this.platform.showWeChatChrome && this.platform.safe.capsule && this.platform.safe.dynamicIsland) {
-      drawWeChatSystemChrome(ctx, W, H, {
-        capsule: this.platform.safe.capsule,
-        dynamicIsland: this.platform.safe.dynamicIsland,
-        bottom: this.platform.safe.bottom,
-      });
-    }
   }
 
   private renderToastAndChrome(ctx: Ctx, W: number, H: number, baseY: number): void {
@@ -568,7 +560,9 @@ export class App implements UiHost, ChallengeHost {
         renderToast(ctx, W, baseY, t.text, t.color, alpha);
       }
     }
-    if (this.platform.showWeChatChrome && !this.challenges.mode && this.platform.safe.capsule && this.platform.safe.dynamicIsland) {
+    // 模拟器系统层在所有页签（含手动试飞、回收挑战）都处于最顶层且只绘制一次。
+    // 挑战布局必须为它留出安全区，不能靠隐藏系统胶囊来规避遮挡。
+    if (this.platform.showWeChatChrome && this.platform.safe.capsule && this.platform.safe.dynamicIsland) {
       drawWeChatSystemChrome(ctx, W, H, {
         capsule: this.platform.safe.capsule,
         dynamicIsland: this.platform.safe.dynamicIsland,

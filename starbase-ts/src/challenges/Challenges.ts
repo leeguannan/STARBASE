@@ -488,41 +488,71 @@ export class ChallengeManager {
       // 尾焰与烟流
       const flameLevel = 0.55 + s.throttle * 0.6;
       const plumeLen = 170 + s.throttle * 240;
-      const fg = ctx.createLinearGradient(0, baseY, 0, baseY + plumeLen);
-      fg.addColorStop(0, 'rgba(255,246,210,0.95)');
-      fg.addColorStop(0.24, hexA('#F2B84B', 0.88));
-      fg.addColorStop(0.6, hexA('#FF7A3D', 0.5));
-      fg.addColorStop(1, 'rgba(255,110,60,0)');
-      ctx.save();
-      ctx.fillStyle = fg;
-      const flick = 1 + Math.sin(time * 39) * 0.07;
-      ctx.beginPath();
-      ctx.moveTo(axisX - 24, baseY - 2);
-      ctx.quadraticCurveTo(axisX - 46, baseY + plumeLen * 0.52, axisX, baseY + plumeLen * flick);
-      ctx.quadraticCurveTo(axisX + 46, baseY + plumeLen * 0.52, axisX + 24, baseY - 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-      drawRocketArt(ctx, s.rocketId, axisX, baseY, rocketH, time, { flame: 0 });
-      // 分离后的助推级向下坠落（不改变主体 x 与 rotation）
+      const upperOnly = s.stages > 1 && s.sepState === 'ok';
+      const fairingGone = s.fairing && s.fairingState === 'ok';
+      // 一级工作时才有海平面橙色长尾焰；分离后由上面级自己的真空喷口接管，
+      // 完整堆叠先抛罩时也仍由一级发动机供推，上面级真空钟不提前点火。
+      if (!upperOnly && !fairingGone) {
+        const fg = ctx.createLinearGradient(0, baseY, 0, baseY + plumeLen);
+        fg.addColorStop(0, 'rgba(255,246,210,0.95)');
+        fg.addColorStop(0.24, hexA('#F2B84B', 0.88));
+        fg.addColorStop(0.6, hexA('#FF7A3D', 0.5));
+        fg.addColorStop(1, 'rgba(255,110,60,0)');
+        ctx.save();
+        ctx.fillStyle = fg;
+        const flick = 1 + Math.sin(time * 39) * 0.07;
+        ctx.beginPath();
+        ctx.moveTo(axisX - 24, baseY - 2);
+        ctx.quadraticCurveTo(axisX - 46, baseY + plumeLen * 0.52, axisX, baseY + plumeLen * flick);
+        ctx.quadraticCurveTo(axisX + 46, baseY + plumeLen * 0.52, axisX + 24, baseY - 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      // 分离后一级真正向下坠落并逐渐淡出；这段时间里上面级留在原弹道轴上继续点火。
       if (s.sepAnim > 0) {
         const fall = (1.1 - s.sepAnim);
         ctx.save();
-        ctx.globalAlpha = Math.min(1, s.sepAnim * 1.5);
-        drawRoundRect(ctx, axisX - 54 - fall * 20, baseY - 44 + fall * fall * 260, 108, 72, { radius: 14, fill: '#1E3C56', stroke: COLORS.cyan, lw: 3 });
+        ctx.globalAlpha = Math.min(1, s.sepAnim * 2.2);
+        // 分离后的气动漂移让一级向侧下方脱离尾焰，保持独立轮廓，而不是被蓝色真空羽流盖住。
+        drawRocketArt(ctx, s.rocketId, axisX - fall * 250, baseY + fall * fall * 160, rocketH, time, { boosterOnly: true, flame: 0 });
         ctx.restore();
       }
+      const separatedArt = upperOnly || fairingGone;
+      drawRocketArt(ctx, s.rocketId, axisX, baseY, rocketH, time, separatedArt
+        ? { flame: flameLevel, stageSeparated: upperOnly, fairingJettisoned: fairingGone }
+        : { flame: 0 });
+      // 抛罩：两瓣真实弧形罩体沿两侧翻滚远去；载荷与蓝色帆板已在上面级绘制中露出。
       if (s.fairingAnim > 0) {
         const fly = (1.0 - s.fairingAnim);
         ctx.save();
         ctx.globalAlpha = Math.min(1, s.fairingAnim * 1.4);
         for (const dir of [-1, 1]) {
+          ctx.save();
+          ctx.translate(axisX + dir * (12 + fly * 185), topY + 30 + fly * 155);
+          ctx.rotate(dir * (0.12 + fly * 0.62));
+          const shell = ctx.createLinearGradient(-34, -42, 34, 32);
+          shell.addColorStop(0, '#F7FCFF');
+          shell.addColorStop(0.44, dir < 0 ? '#89B9D8' : '#FFFFFF');
+          shell.addColorStop(1, dir < 0 ? '#244D6C' : '#9BBBD3');
           ctx.beginPath();
-          ctx.moveTo(axisX + dir * (26 + fly * 120), topY + 46 * fly);
-          ctx.lineTo(axisX + dir * (44 + fly * 190), topY - 30 + fly * 80);
-          ctx.strokeStyle = COLORS.amberBright;
-          ctx.lineWidth = 6;
+          ctx.moveTo(dir * 1.5, 22);
+          ctx.bezierCurveTo(dir * 15, 7, dir * 24, -16, dir * 31, -51);
+          ctx.lineTo(dir * 36, -3);
+          ctx.quadraticCurveTo(dir * 32, 22, dir * 7, 33);
+          ctx.closePath();
+          ctx.fillStyle = shell;
+          ctx.fill();
+          ctx.strokeStyle = '#D8F4FF';
+          ctx.lineWidth = 2.4;
           ctx.stroke();
+          ctx.strokeStyle = hexA(COLORS.amberBright, 0.8);
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(dir * 8, 18);
+          ctx.quadraticCurveTo(dir * 20, -7, dir * 27, -36);
+          ctx.stroke();
+          ctx.restore();
         }
         ctx.restore();
       }
@@ -540,7 +570,7 @@ export class ChallengeManager {
       drawRocketArt(ctx, s.rocketId, W / 2, panelTop - 70, 460, time, { flame: s.phase === 'ended' ? 0.1 : 0.55 });
       if (s.phase === 'ready') {
         drawRoundRect(ctx, 80, teleBottom + 24, W - 160, 178, { radius: 26, fill: 'rgba(8,22,40,0.9)', stroke: hexA(COLORS.cyan, 0.4), lw: 2 });
-        drawText(ctx, `${r.tier} · ${r.name} 手动试飞`, 120, teleBottom + 70, { size: 36, weight: 800, color: COLORS.amberBright, maxWidth: W - 240, minSize: 28 });
+        drawText(ctx, `T${r.tier} · ${r.name} 手动试飞`, 120, teleBottom + 70, { size: 36, weight: 800, color: COLORS.amberBright, maxWidth: W - 240, minSize: 28 });
         const goalText = s.stages > 1
           ? s.fairing
             ? '深空垂直弹道 · 无地球背景 · 通过节流阀避开最大动压，抓住窗口完成级间分离与抛罩。'
@@ -617,7 +647,7 @@ export class ChallengeManager {
     drawLine(ctx, 0, teleBottom, W, teleBottom, hexA(COLORS.cyan, 0.55), 2);
     drawLine(ctx, 0, safeTop - 4, W, safeTop - 4, 'rgba(71,209,255,0.14)', 1);
     drawText(ctx, '手动点火试飞', 40, safeTop + 38, { size: 38, weight: 900, color: COLORS.amberBright });
-    drawText(ctx, `MANUAL IGNITION · ${r.tier} ${r.name}`, 40, safeTop + 78, { size: 20, weight: 700, color: COLORS.cyan, mono: true, letterSpacing: 0.8, maxWidth: W - 80, minSize: 15 });
+    drawText(ctx, `MANUAL IGNITION · T${r.tier} ${r.name}`, 40, safeTop + 78, { size: 20, weight: 700, color: COLORS.cyan, mono: true, letterSpacing: 0.8, maxWidth: W - 80, minSize: 15 });
     const metrics: Array<{ label: string; value: string; unit: string; color: string }> = [
       { label: '高度 ALT', value: s.maxAltKm * s.p >= 1000 ? formatCompact(Math.round(s.maxAltKm * s.p)) : (s.maxAltKm * s.p).toFixed(1), unit: 'km', color: COLORS.amberBright },
       { label: '速度 VEL', value: s.speedKmS.toFixed(2), unit: 'km/s', color: COLORS.cyan },
@@ -701,9 +731,13 @@ export class ChallengeManager {
     ctx.restore();
 
     const rocketH = 330;
-    const baseY = dy - 8 - (s.phase === 'descent' ? Math.min(1, Math.max(0, s.alt / 800)) * 0 : 0);
+    // ready 的 800m 是真实高空待命位置，不是甲板上的装饰站位；下降时沿同一高度映射落到甲板。
     const visualAlt = s.phase === 'ready' ? 1 : clamp(s.alt / 800, 0, 1);
-    const rocketBaseY = s.phase === 'descent' ? dy - 8 - visualAlt * (panelTop - teleBottom - 430) : dy - 8;
+    const rocketBaseY = s.phase === 'descent' || s.phase === 'ready'
+      ? dy - 8 - visualAlt * (panelTop - teleBottom - 430)
+      : dy - 8;
+    // 着陆腿只在下降末段/触地自动展开；800m 待命与高空下降保持收拢。
+    const legsDown = s.phase === 'landed' || (s.phase === 'descent' && s.alt < 120);
     if (s.phase !== 'crashed') {
       const tilt = s.phase === 'descent' ? clamp(s.vx * 0.6, -5, 5) : 0;
       ctx.save();
@@ -722,47 +756,21 @@ export class ChallengeManager {
         }
         ctx.restore();
       }
-      if (s.phase === 'descent' && s.throttle > 0.01) {
-        const plume = 70 + s.throttle * 175;
-        const fg = ctx.createLinearGradient(0, 0, 0, plume);
-        fg.addColorStop(0, 'rgba(255,248,220,0.95)');
-        fg.addColorStop(0.26, hexA('#F2B84B', 0.86));
-        fg.addColorStop(0.64, hexA('#FF7D40', 0.48));
-        fg.addColorStop(1, 'rgba(255,100,50,0)');
-        ctx.fillStyle = fg;
-        const flick = 1 + Math.sin(time * 47) * 0.08;
-        ctx.beginPath();
-        ctx.moveTo(-25, 0);
-        ctx.quadraticCurveTo(-54, plume * 0.56, 0, plume * flick);
-        ctx.quadraticCurveTo(54, plume * 0.56, 25, 0);
-        ctx.closePath();
-        ctx.fill();
-      }
-      // 以回收构型绘制 T3 一级；旋转仅用于轻微姿态，不改变物理垂直轴。
+      // 整个回收过程只画纯一级：平顶级间段、栅格舵、海平面发动机簇；
+      // 羽流、反推与着陆腿均由同一个一级矢量构型负责，旋转只表现轻微姿态修正。
       ctx.save();
       ctx.translate(-s.x, -rocketBaseY);
-      const phaseFlame = s.phase === 'descent' && s.throttle > 0.01 ? 0 : 0;
-      drawRocketArt(ctx, 'T3', s.x, rocketBaseY, rocketH, time, { flame: phaseFlame });
+      const phaseFlame = s.phase === 'descent' && s.throttle > 0.01 ? 0.55 + s.throttle * 0.6 : 0;
+      drawRocketArt(ctx, 'T3', s.x, rocketBaseY, rocketH, time, { flame: phaseFlame, boosterOnly: true, legsDeployed: legsDown });
       ctx.restore();
-      // 着陆腿（下降末段展开）
-      if (s.phase === 'landed' || s.alt < 120 || s.phase === 'ready') {
-        ctx.strokeStyle = '#C8E6FF';
-        ctx.lineWidth = 6;
-        ctx.lineCap = 'round';
-        for (const dir of [-1, 1]) {
-          ctx.beginPath();
-          ctx.moveTo(dir * 30, -62);
-          ctx.lineTo(dir * 58, 2);
-          ctx.stroke();
-        }
-      }
       // 冷气姿控喷流
       if (s.rcsAnim > 0) {
+        const rcsY = -rocketH * 0.54;
         ctx.fillStyle = hexA(COLORS.cyan, Math.min(0.85, s.rcsAnim * 2.4));
         ctx.beginPath();
-        ctx.moveTo(0, -246);
-        ctx.lineTo(-36 - s.rcsAnim * 60, -236);
-        ctx.lineTo(-12, -224);
+        ctx.moveTo(0, rcsY);
+        ctx.lineTo(-36 - s.rcsAnim * 60, rcsY + 10);
+        ctx.lineTo(-12, rcsY + 22);
         ctx.closePath();
         ctx.fill();
       }

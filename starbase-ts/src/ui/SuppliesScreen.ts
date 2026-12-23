@@ -3,6 +3,7 @@ import { FACILITIES, FACILITY_ORDER } from '../config/facilities';
 import { COLORS } from '../config/theme';
 import { drawText, drawRoundRect, drawLine, hexA, formatCompact } from '../render/CanvasKit';
 import { localDateKey } from '../core/GameSimulation';
+import { autoLaunchForecast, offlineAutoLaunchActive } from '../core/formulas';
 import { drawIcon } from './Icons';
 import { drawIconBadge, drawPanel, compact, type Ui, type UiHost } from './UIKit';
 
@@ -24,14 +25,18 @@ export function renderSupplies(ui: Ui, host: UiHost, clipTop: number, clipBottom
   ctx.clip();
   let y = listTop - scrollY;
   const mult = stats.incomeMult * stats.medalBonus;
+  const autoForecast = autoLaunchForecast(state, stats);
+  const offlineAutoOn = offlineAutoLaunchActive(state);
+  const offlineHourly = (stats.stationCashPerMin / 60 + autoForecast.expectedNetCashPerMin * (offlineAutoOn ? 1 : 0)) * 3600 * stats.offlineEfficiency;
+  const autoPerHour = offlineAutoOn ? Math.max(0, Math.floor(3600 / autoForecast.cycleSec)) : 0;
 
   // ============ 测试经济状态横幅 ============
   drawPanel(ctx, x, y, w, 148, { radius: 26, accent: COLORS.amber, stroke: hexA(COLORS.amber, 0.42) });
   drawIconBadge(ctx, x + 64, y + 54, 34, 'boost', COLORS.amber);
   drawText(ctx, TESTING_ECONOMY.enabled ? `测试经济模式 · ×${TESTING_ECONOMY.incomeMultiplier} / ÷${Math.round(1 / TESTING_ECONOMY.costMultiplier)}` : '正式经济 · 长线平衡', x + 110, y + 48, { size: 32, weight: 800, color: COLORS.amberBright, maxWidth: 700, minSize: 25 });
-  drawText(ctx, `收入倍率 ×${TESTING_ECONOMY.enabled ? TESTING_ECONOMY.incomeMultiplier : 1} · 成本倍率 ${TESTING_ECONOMY.enabled ? `÷${Math.round(1 / TESTING_ECONOMY.costMultiplier)}` : '×1'} · 正式提审前仅改 economy.ts 一个开关即可切回 30–60h 长线`, x + 110, y + 86, { size: 20, weight: 600, color: COLORS.textSoft, maxWidth: w - 140, minSize: 15 });
+  drawText(ctx, `收入倍率 ×${TESTING_ECONOMY.enabled ? TESTING_ECONOMY.incomeMultiplier : 1} · 成本倍率 ${TESTING_ECONOMY.enabled ? `÷${Math.round(1 / TESTING_ECONOMY.costMultiplier)}` : '×1'} · 正式经济已校准为 21–45 天日常挂机长线 · 每日上线收菜 + 广告翻倍`, x + 110, y + 86, { size: 20, weight: 600, color: COLORS.textSoft, maxWidth: w - 140, minSize: 15 });
   drawRoundRect(ctx, x + 26, y + 108, w - 52, 24, { radius: 12, fill: 'rgba(9,23,42,0.72)', stroke: '#223D59', lw: 1.2 });
-  drawIcon(ctx, 'check', x + 48, y + 120, 20, COLORS.green, 3);  drawText(ctx, '当前为 QA 加速验收经济；长线正常曲线已由 Vitest 60h+ 蒙特卡洛模拟独立验证', x + 68, y + 121, { size: 18, weight: 600, color: COLORS.green, maxWidth: w - 112, minSize: 15 });
+  drawIcon(ctx, 'check', x + 48, y + 120, 20, COLORS.green, 3);  drawText(ctx, '当前为 QA 加速验收经济；正式经济 21–45 天日常挂机长线已由多 seed 蒙特卡洛验证', x + 68, y + 121, { size: 18, weight: 600, color: COLORS.green, maxWidth: w - 112, minSize: 15 });
   y += 162;
 
   // ============ 离线收益 ============
@@ -44,7 +49,7 @@ export function renderSupplies(ui: Ui, host: UiHost, clipTop: number, clipBottom
   // 离线数据卡
   const offCards: Array<{ label: string; value: string; sub: string; color: string }> = [
     { label: '离线结算效率', value: `${Math.round(ECONOMY_NOTES.offlineEfficiency * 100)}%`, sub: '按实际每分钟产值折算', color: COLORS.amber },
-    { label: '估算离线资金', value: `+¥${compact(stats.publicCashPerSec * 3600 * ECONOMY_NOTES.offlineEfficiency)}`, sub: '每小时（含空间站被动）', color: COLORS.green },
+    { label: '预计每小时离线收益', value: `+¥${compact(Math.max(0, offlineHourly))}`, sub: autoPerHour > 0 ? `自动发射约 ${autoPerHour} 次 + 轨道站被动` : '自动发射暂停 · 仅轨道站被动', color: COLORS.green },
     { label: '结算上限成长', value: `${stats.offlineCapHours}h / ${INDUSTRY.maxOfflineHours}h`, sub: '科技研发可逐步扩展', color: COLORS.cyan },
   ];
   const ocw = (w - 60 - 24) / 3;
@@ -56,7 +61,7 @@ export function renderSupplies(ui: Ui, host: UiHost, clipTop: number, clipBottom
     drawText(ctx, oc.sub, cx + 18, y + 202, { size: 15, weight: 500, color: COLORS.textMuted, maxWidth: ocw - 36, minSize: 13 });
   });
   drawLine(ctx, x + 30, y + 232, x + w - 30, y + 232, '#223D59', 1.4);
-  drawIcon(ctx, 'clock', x + 52, y + 260, 26, COLORS.amber, 2.6);  drawText(ctx, `离线基础 ${ECONOMY_NOTES.baseOfflineCapHours}h → 科技 ${ECONOMY_NOTES.baseOfflineCapHours + 4}h → ${ECONOMY_NOTES.baseOfflineCapHours + 8}h → ${INDUSTRY.maxOfflineHours}h · 收益覆盖资金 / 科研 / 声誉`, x + 74, y + 262, { size: 19, weight: 600, color: COLORS.textSoft, maxWidth: w - 270, minSize: 15 });
+  drawIcon(ctx, 'clock', x + 52, y + 260, 26, COLORS.amber, 2.6);  drawText(ctx, `离线基础 ${ECONOMY_NOTES.baseOfflineCapHours}h → 科技 ${ECONOMY_NOTES.baseOfflineCapHours + 4}h → ${ECONOMY_NOTES.baseOfflineCapHours + 8}h → ${INDUSTRY.maxOfflineHours}h · 按常规自动发射净期望 + 轨道站被动 × 离线效率`, x + 74, y + 262, { size: 19, weight: 600, color: COLORS.textSoft, maxWidth: w - 270, minSize: 15 });
   ui.button({
     id: 'supplies:offline-tech', x: x + w - 158, y: y + 238, w: 132, h: 46,
     label: '去研发', variant: 'secondary', labelSize: 22,

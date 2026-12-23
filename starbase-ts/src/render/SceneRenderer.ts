@@ -718,7 +718,8 @@ export class SceneRenderer {
       // 灯塔级：屋顶信标 + 斜撑 + 流光
       ctx.strokeStyle = hexA(COLORS.amber, 0.75);
       ctx.lineWidth = 2.2;
-      const bx = right - 8;
+      // 信标向左收进屋顶：右上方留给 T4 徽标，光晕不侵入数字。
+      const bx = right - 30;
       ctx.beginPath();
       ctx.moveTo(bx, bodyTop);
       ctx.lineTo(bx, roofY - 58);
@@ -765,10 +766,11 @@ export class SceneRenderer {
 
     // 标签
     // 右侧预留给工程阶徽标，避免高等级三位数字与 T4 叠写。
-    const label = fitText(ctx, `航材制造工厂 · Lv.${view.level}`, tier >= 1 ? 230 : 270, 25, 700, false, 18);
+    // Lv.100 的三位等级更长；T4 同时点亮屋顶信标，标签、光晕和徽标三者各留净空。
+    const label = fitText(ctx, `航材制造工厂 · Lv.${view.level}`, tier >= 3 ? 205 : tier >= 1 ? 230 : 270, 25, 700, false, 18);
     drawText(ctx, label.text, x + 4, y - 10, { size: label.size, weight: 700, color: '#D5ECFF' });
     if (tier >= 1) {
-      drawText(ctx, `T${tier + 1}`, x + 278, y - 10, { size: 19, weight: 700, mono: true, color: COLORS.amber, align: 'right' });
+      drawText(ctx, `T${tier + 1}`, x + 282, y - 10, { size: 19, weight: 700, mono: true, color: COLORS.amber, align: 'right' });
     }
     ctx.restore();
   }
@@ -1278,9 +1280,16 @@ export class SceneRenderer {
       // 轮廓与高光
       drawCircle(ctx, d.x, d.y, d.r, null, '#A6EEFF', 2.4);
       drawArc(ctx, d.x, d.y, d.r - 6, Math.PI * 1.12, Math.PI * 1.46, 'rgba(235,252,255,0.62)', 3);
-      // 标识
+      // 主罐介质名居中放在耐低温铭牌内：铭牌遮住球罐经纬/液位线，
+      // 不再把字写在球体下缘的管线和基座上。CH₄ 直径 64，48px 铭牌两侧仍留 8px。
       if (i < 2) {
-        drawText(ctx, d.label, d.x, d.y + d.r + 14, { size: 16, weight: 700, mono: true, color: hexA(d.color, 0.9), align: 'center' });
+        drawRoundRect(ctx, d.x - 24, d.y - 12, 48, 24, {
+          radius: 11,
+          fill: 'rgba(4,18,31,0.88)',
+          stroke: hexA(d.color, 0.56),
+          lw: 1.3,
+        });
+        drawText(ctx, d.label, d.x, d.y + 6, { size: 16, weight: 800, mono: true, color: hexA(d.color, 0.98), align: 'center' });
       }
     }
 
