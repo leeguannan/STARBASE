@@ -251,7 +251,7 @@ export const TECHS: TechDef[] = [
     branch: 'deepspace',
     tier: 5,
     desc: '兆瓦级空间核电源与深空激光通信阵列，放大空间站产出、科研与星海勋章收益，并将离线结算上限扩展至 16 小时。',
-    effectText: '站收+25% · 科研+15% · 深空+20% · 离线上限+4h · 勋章+20% · 可靠 +1.5% · 保险 -4%',
+    effectText: '空间站收益 +25% · 科研+15% · 深空+20% · 离线上限+4h · 勋章+20% · 可靠 +1.5% · 保险 -4%',
     costCash: 789750000,
     costScience: 568620,
     requires: ['mars_supply_line'],

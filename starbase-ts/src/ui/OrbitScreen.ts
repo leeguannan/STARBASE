@@ -13,7 +13,7 @@ const MODULE_ICON: Record<StationModuleId, IconName> = {
 };
 
 const PASSIVE_SHORT: Record<string, string> = {
-  allRevenue: '全港收益', scienceGain: '科研产出', repGain: '声誉获取', stationIncome: '站收', offlineCapHours: '离线上限',
+  allRevenue: '全港收益', scienceGain: '科研产出', repGain: '声誉获取', stationIncome: '空间站收益', offlineCapHours: '离线上限',
 };
 
 function passiveLabel(bonus: { key: string; value: number }): string {
@@ -464,10 +464,10 @@ export function renderOrbit(ui: Ui, host: UiHost, clipTop: number, clipBottom: n
     const stMap = new Map<StationModuleId, ReturnType<typeof sim.stationStatus>>();
     STATION_MODULE_ORDER.forEach((id) => stMap.set(id, sim.stationStatus(id)));
     const narrow = cw < 470;
-    // 站收总览胶囊
+    // 空间站收益总览胶囊
     const ovChips: ValueChip[] = [
-      { text: `站收 +¥${formatCompact(stats.stationCashPerMin)}/分`, color: '#8CFFD2', icon: 'cash' },
-      { text: `+科${formatCompact(stats.stationSciencePerMin)}/分`, color: '#9FE0FF', icon: 'science' },
+      { text: `空间站收益 +¥${formatCompact(stats.stationCashPerMin)}/分`, color: '#8CFFD2', icon: 'cash' },
+      { text: `+科研 ${formatCompact(stats.stationSciencePerMin)}/分`, color: '#9FE0FF', icon: 'science' },
     ];
     if (narrow) {
       // 窄屏两个胶囊各自独占一行，避免缩字与溢出
@@ -509,17 +509,17 @@ export function renderOrbit(ui: Ui, host: UiHost, clipTop: number, clipBottom: n
         if (maxed) infoChips.push({ text: '已满级', color: '#8CFFD2' });
         else if (host.batch === 1) infoChips.push({ text: money(st.upgradeCost.cash), color: up.affordable ? '#FFD98A' : '#8FA8C0' });
         else infoChips.push({ text: `+${up.levels}级 ¥${formatCompact(up.cash)}`, color: up.affordable ? '#FFD98A' : '#8FA8C0' });
-        if (!maxed && up.science > 0) infoChips.push({ text: `科${formatCompact(Math.ceil(up.science))}`, color: st.upgradeCost.science <= state.science ? '#9FE0FF' : '#8FA8C0' });
+        if (!maxed && up.science > 0) infoChips.push({ text: `科研 ${formatCompact(Math.ceil(up.science))}`, color: st.upgradeCost.science <= state.science ? '#9FE0FF' : '#8FA8C0' });
       } else {
         infoChips.push({ text: `¥${formatCompact(def.buildCash)}`, color: st.canBuild ? '#FFD98A' : '#8FA8C0' });
-        infoChips.push({ text: `科${formatCompact(def.buildScience)}`, color: state.science >= def.buildScience ? '#9FE0FF' : '#8FA8C0' });
-        infoChips.push({ text: `誉${formatCompact(def.buildRep)}`, color: state.reputation >= def.buildRep ? '#FFB3C4' : '#8FA8C0' });
+        infoChips.push({ text: `科研 ${formatCompact(def.buildScience)}`, color: state.science >= def.buildScience ? '#9FE0FF' : '#8FA8C0' });
+        infoChips.push({ text: `声誉 ${formatCompact(def.buildRep)}`, color: state.reputation >= def.buildRep ? '#FFB3C4' : '#8FA8C0' });
       }
       const valueChips: ValueChip[] = built
         ? [
           { text: `+¥${formatCompact(def.cashPerMin * st.level)}/分`, color: '#8CFFD2' },
-          { text: `+科${(def.sciencePerMin * st.level).toFixed(1)}/分`, color: '#9FE0FF' },
-          { text: `+誉${(def.repPerMin * st.level).toFixed(2)}/分`, color: '#FFB3C4' },
+          { text: `+科研 ${(def.sciencePerMin * st.level).toFixed(1)}/分`, color: '#9FE0FF' },
+          { text: `+声誉 ${(def.repPerMin * st.level).toFixed(2)}/分`, color: '#FFB3C4' },
         ]
         : [{ text: `+¥${formatCompact(def.cashPerMin)}/分`, color: '#8CFFD2' }];
       const infoX = narrow ? x + 24 : x + 106;
@@ -589,7 +589,7 @@ export function renderOrbit(ui: Ui, host: UiHost, clipTop: number, clipBottom: n
           if (st.unlocked) {
             chips.push({ text: `段 ${segs}/3`, color: st.completed ? '#8CFFD2' : '#9FE0FF' });
             chips.push({ text: `¥${formatCompact(def.rewardCash)}`, color: '#FFD98A' });
-            chips.push({ text: `科${formatCompact(def.rewardScience)}`, color: '#9FE0FF' });
+            chips.push({ text: `科研 ${formatCompact(def.rewardScience)}`, color: '#9FE0FF' });
             chips.push({ text: passiveLabel(def.permanentBonus), color: '#8CFFD2' });
           } else {
             chips.push({ text: st.reason || '未解锁', color: '#8FA8C0' });

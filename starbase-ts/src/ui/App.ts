@@ -14,13 +14,15 @@ import {
   renderTopBar, renderTabBar, renderToast, renderModal, drawWeChatSystemChrome,
   TOP_H, TAB_H, ACTION_H,
 } from './Chrome';
-import { renderHome } from './HomeScreen';
+import { renderHome, HOME_DOCK_H } from './HomeScreen';
 import { renderHangar } from './HangarScreen';
 import { renderMissions } from './MissionsScreen';
 import { renderOrbit } from './OrbitScreen';
 import { renderSupplies } from './SuppliesScreen';
 import { Ui, type BatchCount, type HitRegion, type ModalKind, type TabId, type UiHost } from './UIKit';
 import { canFireHaptic, settingFeedback } from './feedback';
+import { SFX_EVENT_GAIN, UPGRADE_PITCH_STEPS, upgradePitchFile, sfxGainFor } from '../config/audio';
+import { homeTabFacilities, homeTabOfFacility, type HomeTabId } from '../config/facilityTabs';
 
 const SETTINGS_KEY = 'project_starbase_settings_v1';
 export const BGM_TRACK = 'bgm_orbital_dawn';
@@ -42,6 +44,10 @@ const SFX_FILES: Record<string, string> = {
 
 /** 物理高光震动白名单的全局冷却窗（毫秒）。 */
 export const HAPTIC_COOLDOWN_MS = 220;
+/** 升级连点音阶的重置窗：超过该间隔视为新一轮连点。 */
+const UPGRADE_COMBO_WINDOW_MS = 900;
+/** 后台自动发射的节流间隔。 */
+const AUTO_LAUNCH_SFX_MIN_MS = 110;
 
 interface ToastState { text: string; color: string; at: number; }
 interface SettingsState { bgm: boolean; sfx: boolean; haptics: boolean; }
@@ -56,7 +62,7 @@ export interface DebugSnapshot {
   hits: Array<{ id: string; x: number; y: number; w: number; h: number; kind?: string }>;
   maxScroll: Record<string, number>; scroll: Record<string, number>;
   state: Record<string, unknown>; toast: string; settings: SettingsState; tutorialStep: number;
-  drawer: FacilityId | null; configOpen: boolean; eventOpen: boolean;
+  drawer: FacilityId | null; homeTab: HomeTabId; homeFacility: FacilityId | null; configOpen: boolean; eventOpen: boolean;
   hapticCalls: number; challengeStarts: number;
   platform: { kind: string; safe: unknown; viewport: unknown };
 }
@@ -98,6 +104,9 @@ export class App implements UiHost, ChallengeHost {
   configAt = 0;
   eventOpen = false;
   eventAt = 0;
+  /** R1 升级坞：当前设施页签与「更多设施」折叠槽展开项。 */
+  homeTab: HomeTabId = 'factory';
+  homeFacility: FacilityId | null = null;
 
   /** 验收计数：真实下发的震动次数与小游戏进入次数。 */
   hapticCalls = 0;
@@ -128,6 +137,9 @@ export class App implements UiHost, ChallengeHost {
   /** 新档第一次必须在发射坪/主按钮亲手点火；点火后恢复自动发射循环。 */
   private firstLaunchPending = false;
   private challengeButton: string | null = null;
+  private upgradeCombo = 0;
+  private upgradeComboAt = -1e9;
+  private lastAutoLaunchSfxAt = -1e9;
 
   constructor(platform: IPlatform) {
     this.platform = platform;
@@ -243,8 +255,19 @@ export class App implements UiHost, ChallengeHost {
 
   sfx(name: string): void {
     if (!this.settings.sfx) return;
+    if (name === 'upgrade' || name === 'boost') {
+      // 升级连点：900ms 内连续点击逐级升半音（五档轮播），由平台层 70ms 节流兜底。
+      const nowMs = this.now;
+      if (nowMs - this.upgradeComboAt > UPGRADE_COMBO_WINDOW_MS) this.upgradeCombo = 0;
+      this.upgradeComboAt = nowMs;
+      const step = this.upgradeCombo % UPGRADE_PITCH_STEPS;
+      this.upgradeCombo += 1;
+      this.audio.playSfx('sfx_upgrade', { file: upgradePitchFile(step), gain: SFX_EVENT_GAIN.upgrade });
+      return;
+    }
     const file = SFX_FILES[name] ?? name;
-    this.audio.playSfx(file);
+    const gain = sfxGainFor(file) ?? sfxGainFor(name);
+    this.audio.playSfx(file, gain === undefined ? undefined : { gain });
   }
 
   // 提示条只保留关键短语，去掉冒号后的说明性从句。
@@ -355,11 +378,34 @@ export class App implements UiHost, ChallengeHost {
 
   // ============================ 首页浮层 ============================
   openBuildingDrawer(id: FacilityId): void {
-    this.drawer = id;
+    // R1：点建筑不再弹半屏抽屉，而是把下半屏常驻升级坞切到该设施（零弹窗直达升级）。
+    const tab = homeTabOfFacility(id);
+    this.homeTab = tab;
+    this.homeFacility = tab === 'more' ? id : null;
+    this.drawer = null;
     this.drawerAt = this.time;
     this.configOpen = false;
     this.eventOpen = false;
     this.sfx('click');
+  }
+
+  /** 切换升级坞设施页签（4 常驻 + 「更多设施」折叠槽）。 */
+  setHomeTab(tab: HomeTabId): void {
+    this.homeTab = tab;
+    if (tab === 'more') {
+      if (!this.homeFacility) {
+        const more = homeTabFacilities('more');
+        this.homeFacility = more.find((f) => this.sim.state.facilities[f].built) ?? more[0];
+      }
+    } else {
+      this.homeFacility = null;
+    }
+  }
+
+  /** 展开「更多设施」里的具体设施。 */
+  setHomeFacility(id: FacilityId): void {
+    this.homeTab = 'more';
+    this.homeFacility = id;
   }
 
   closeDrawers(): void {
@@ -389,7 +435,21 @@ export class App implements UiHost, ChallengeHost {
   /** 场景直点分发：已建设施 → 升级抽屉；未建蓝图 → 一键建造；发射台 → 整备加速/请求点火。 */
   tapScene(id: string): void {
     if (!id.startsWith('scene:')) return;
-    const fid = id.slice('scene:'.length) as FacilityId;
+    const raw = id.slice('scene:'.length);
+    if (raw === 'dropoff') {
+      // 海上委托空投：点击即领取（时效窗由 sim 校验）。
+      const res = this.sim.claimDropoff();
+      if (res.ok) {
+        this.sfx('cash');
+        this.toast(res.message || '海上委托空投已接收', COLORS.green);
+        this.saveSoon();
+      } else {
+        this.sfx('error');
+        this.toast(res.reason || '空投尚未抵达', COLORS.amber);
+      }
+      return;
+    }
+    const fid = raw as FacilityId;
     if (!this.sim.state.facilities[fid]) return;
     if (fid === 'pad1' || fid === 'pad2_deep') {
       this.tapPad(fid === 'pad2_deep' ? 'pad2' : 'pad1');
@@ -564,7 +624,18 @@ export class App implements UiHost, ChallengeHost {
         this.firstLaunchPending = false;
         this.sim.state.autoLaunch = true;
       }
-      this.sfx('ignition'); this.haptic('light'); this.toast(ev.text, COLORS.green);
+      // 手动点火温和厚重；后台自动发射衰减至 0.50 增益（约 0.14 音量）并加冷却节流。
+      const lf = this.sim.fx.launch;
+      const auto = lf ? !lf.manual : this.state.autoLaunch;
+      if (auto) {
+        if (this.settings.sfx && this.now - this.lastAutoLaunchSfxAt >= AUTO_LAUNCH_SFX_MIN_MS) {
+          this.lastAutoLaunchSfxAt = this.now;
+          this.audio.playSfx('sfx_ignition', { gain: SFX_EVENT_GAIN.launchAuto });
+        }
+      } else {
+        this.sfx('ignition');
+      }
+      this.haptic('light'); this.toast(ev.text, COLORS.green);
     } else if (t === 'build') {
       this.sfx('build'); this.haptic('medium'); this.toast(ev.text.replace(/^Stage\s*\d+\s*[·:：-]\s*/, '').split(/[！!。]/)[0].replace(/\s*建成投产$/, ' 建成'), COLORS.amber);
     } else if (t === 'upgrade') {
@@ -827,7 +898,7 @@ export class App implements UiHost, ChallengeHost {
     // 首页提示条浮在操作条上方，绝不遮挡主行动按钮。
     const drawerOpen = Boolean(this.drawer || this.configOpen || this.eventOpen);
     // 抽屉/浮层打开时，Toast 居中浮在抽屉顶边正上方（约 0.54H 处）的上层天空带，既不碰左上天气微章，也不遮挡抽屉内容。
-    this.renderToastAndChrome(ctx, W, H, this.activeTab === 'home' ? (drawerOpen ? Math.round(H * 0.54) - 18 : tabY - ACTION_H - 10) : tabY);
+    this.renderToastAndChrome(ctx, W, H, this.activeTab === 'home' ? (drawerOpen ? Math.round(H * 0.54) - 18 : tabY - ACTION_H - HOME_DOCK_H - 14) : tabY);
   }
 
   private renderToastAndChrome(ctx: Ctx, W: number, H: number, baseY: number, allowToast = true): void {
@@ -866,6 +937,8 @@ export class App implements UiHost, ChallengeHost {
       settings: { ...this.settings },
       tutorialStep: this.tutorialStep,
       drawer: this.drawer,
+      homeTab: this.homeTab,
+      homeFacility: this.homeFacility,
       configOpen: this.configOpen,
       eventOpen: this.eventOpen,
       hapticCalls: this.hapticCalls,

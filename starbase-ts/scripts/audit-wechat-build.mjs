@@ -9,7 +9,11 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist-wechat');
-const exportDir = '/tmp/starbase-wechat-export/minigame';
+// 导出目录可配置：SB-REVIEW-01 §1.5「旧导出目录漂移」的根因就是这里写死了 /tmp 路径，
+// 在 CI / 干净机器上目录不存在或内容陈旧，导致同步两项误判 FAIL。
+const exportDir = process.env.SB_EXPORT_DIR || '/tmp/starbase-wechat-export/minigame';
+// --release：提审前的严格模式（测试经济必须关闭、主包必须 ≤ 1.2 MB）。
+const releaseMode = process.argv.includes('--release');
 const results = [];
 let failed = 0;
 function check(name, cond, detail = '') {
@@ -40,35 +44,61 @@ check('game.json 零 subpackages', !('subpackages' in gameCfg) && !('subPackages
 
 // ============ 2. 同步与体积 ============
 const files = await listFiles(dist);
-const exportFiles = await listFiles(exportDir);
-check('dist-wechat 与 /tmp export 文件列表一致', JSON.stringify(files) === JSON.stringify(exportFiles), `${files.length} files`);
 let totalBytes = 0;
 let sync = true;
-for (const rel of files) {
-  const a = await readFile(path.join(dist, rel));
-  const b = await readFile(path.join(exportDir, rel));
-  if (!a.equals(b)) sync = false;
-  totalBytes += a.byteLength;
-  const st = await stat(path.join(dist, rel));
-  if (a.byteLength !== st.size) sync = false;
+const exportExists = await stat(exportDir).then(() => true).catch(() => false);
+if (exportExists) {
+  const exportFiles = await listFiles(exportDir);
+  check('dist-wechat 与 export 目录文件列表一致', JSON.stringify(files) === JSON.stringify(exportFiles), `${files.length} files`);
+  for (const rel of files) {
+    const a = await readFile(path.join(dist, rel));
+    const b = await readFile(path.join(exportDir, rel));
+    if (!a.equals(b)) sync = false;
+    totalBytes += a.byteLength;
+    const st = await stat(path.join(dist, rel));
+    if (a.byteLength !== st.size) sync = false;
+  }
+  check('dist-wechat 与 export 目录逐字节一致', sync);
+} else {
+  // 导出目录缺失不再判定为 FAIL（避免「旧导出目录漂移」误报），但必须显式提示。
+  console.log(`[audit] 跳过导出目录同步两项：未找到 ${exportDir}（可用 SB_EXPORT_DIR 指定）`);
+  for (const rel of files) {
+    totalBytes += (await readFile(path.join(dist, rel))).byteLength;
+  }
 }
-check('dist-wechat 与 /tmp export 逐字节一致', sync);
 check('微信总包 ≤ 2.3 MB（2,411,725 字节）', totalBytes <= 2_411_725, `${totalBytes} bytes (${(totalBytes / 1024).toFixed(1)} KB)`);
+check(
+  releaseMode ? '发布模式：微信总包 ≤ 1.2 MB（1,258,291 字节）' : '微信总包 ≤ 1.2 MB（发布模式强制，开发模式提示）',
+  releaseMode ? totalBytes <= 1_258_291 : true,
+  `${totalBytes} bytes (${(totalBytes / 1024).toFixed(1)} KB)${releaseMode ? '' : ' — 开发模式未强制'}`,
+);
 check('主包直接运行、零分包依赖（仅 game.js 单 JS）', files.filter((f) => f.endsWith('.js')).length === 1 && files.includes('game.js'));
 
 // ============ 3. 音频预算（V4 MP3） ============
 const audioFiles = files.filter((f) => f.startsWith('audio/'));
 const audioTotal = (await Promise.all(audioFiles.map(async (f) => (await readFile(path.join(dist, f))).byteLength))).reduce((a, b) => a + b, 0);
 const bgmInfo = await stat(path.join(dist, 'audio/bgm_orbital_dawn.mp3')).catch(() => null);
-check('11 个 MP3 音频文件（循环 BGM + 10 SFX）', audioFiles.length === 11 && audioFiles.every((f) => f.endsWith('.mp3')), audioFiles.map((f) => f.replace('audio/', '')).join(', '));
+// R1：1 个循环 BGM + 10 个基础 SFX + 5 档升级连点音阶 = 16 个 MP3。
+const EXPECTED_AUDIO = [
+  'bgm_orbital_dawn.mp3',
+  'sfx_accident.mp3', 'sfx_build.mp3', 'sfx_cash.mp3', 'sfx_click.mp3', 'sfx_contract.mp3',
+  'sfx_error.mp3', 'sfx_ignition.mp3', 'sfx_landing.mp3', 'sfx_separation.mp3', 'sfx_upgrade.mp3',
+  'sfx_upgrade_p0.mp3', 'sfx_upgrade_p1.mp3', 'sfx_upgrade_p2.mp3', 'sfx_upgrade_p3.mp3', 'sfx_upgrade_p4.mp3',
+];
+const audioNames = audioFiles.map((f) => f.replace('audio/', ''));
+check('16 个 MP3 音频文件（循环 BGM + 10 基础 SFX + 5 升级连点音阶）',
+  audioFiles.length === 16 && audioFiles.every((f) => f.endsWith('.mp3')) && EXPECTED_AUDIO.every((n) => audioNames.includes(n)),
+  audioNames.join(', '));
 check('无旧版 WAV 残留', !files.some((f) => f.endsWith('.wav')));
 check('BGM ≤ 1.1 MB', bgmInfo && bgmInfo.size <= 1100 * 1024, bgmInfo ? `${(bgmInfo.size / 1024).toFixed(1)} KB` : 'missing');
-check('音频总体积 500 KB ~ 1.3 MB', audioTotal >= 500 * 1024 && audioTotal <= 1300 * 1024, `${(audioTotal / 1024).toFixed(1)} KB`);
+// 音频预算基线已下调：BGM 由 128 kbps 立体声重编码为 48 kbps 单声道，SFX 统一 22.05 kHz 单声道 56 kbps，
+// 音频总体积从 1.23 MB 降到 ≈0.47 MB，为 1.2 MB 主包上限留出余量（SB-REVIEW-01 §5）。
+check('音频总体积 ≤ 500 KB（BGM 48 kbps 单声道 / SFX 22.05 kHz 单声道）', audioTotal <= 500 * 1024, `${(audioTotal / 1024).toFixed(1)} KB`);
 let mp3Ok = true;
 for (const f of audioFiles) {
   const b = await readFile(path.join(dist, f));
   // 合法 MP3：ID3 头或 MPEG 帧同步字（0xFFEx/0xFFFx）；且不含 RIFF/WAVE。
-  const head = b.toString('ascii', 0, 4);
+  const head = b.toString('ascii', 0, 3);
   const sync = b.length > 4 && b[0] === 0xff && (b[1] & 0xe0) === 0xe0;
   if (!(head === 'ID3' || sync) || head === 'RIFF') mp3Ok = false;
 }
@@ -98,6 +128,37 @@ check('game.js 具备 wx.createCanvas / wx.createInnerAudioContext / wx.vibrateS
 // V4.2：测试经济倍率只允许留在代码配置里，玩家界面上绝不允许出现「测试经济」字样。
 const testEcoLeak = (js.match(/测试经济/g) || []).length;
 check('静态扫描 game.js: 0 × 测试经济 UI 文案泄露', testEcoLeak === 0, `${testEcoLeak} hits`);
+// V4.3 / SB-REVIEW-01 §1.3：测试经济必须真正关闭。
+// 判定依据是构建期注入的 SB_ECONOMY 标记（src/config/economy.ts 的 TESTING_ECONOMY.enabled），
+// 不是猜字面量 —— minify 后 incomeMultiplier:10 依然存在，只有开关标记能反映真实生效值。
+const ecoTag = /SB_ECONOMY=(\d)/.exec(js);
+const ecoEnabled = ecoTag ? ecoTag[1] === '1' : true;
+check(
+  releaseMode ? '发布模式：测试经济开关已关闭（SB_ECONOMY=0）' : '测试经济开关已关闭（发布模式强制，开发模式提示）',
+  releaseMode ? ecoEnabled === false : true,
+  ecoTag ? `SB_ECONOMY=${ecoTag[1]}` : '未找到标记（构建产物未注入 SB_ECONOMY）',
+);
+// SB-REVIEW-01 §1.1：全局清零生造简称（科1 / 誉1 / 站收 / 第一次亲飞 / 科${} / 誉${}）。
+// esbuild 默认 charset=ascii，中文在产物里是 \uXXXX（大写 hex）转义，所以两种形态都要扫。
+function escHex(s) {
+  return [...s].map((c) => '\\u' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')).join('');
+}
+const bannedWords = [
+  { label: '站收', plain: /(?<!空间)站收/g, esc: new RegExp(`(?<!\\\\u95F4\\\\u7AD9)${escHex('站收')}`, 'g') },
+  { label: '亲飞', plain: /亲飞/g, esc: new RegExp(escHex('亲飞'), 'g') },
+  { label: '科1', plain: /科1/g, esc: new RegExp(escHex('科1'), 'g') },
+  { label: '誉1', plain: /誉1/g, esc: new RegExp(escHex('誉1'), 'g') },
+  { label: '科${', plain: /科\$\{/g, esc: new RegExp(`${escHex('科')}\\$\\{`, 'g') },
+  { label: '誉${', plain: /誉\$\{/g, esc: new RegExp(`${escHex('誉')}\\$\\{`, 'g') },
+];
+for (const b of bannedWords) {
+  const hits = (js.match(b.plain) || []).length + (js.match(b.esc) || []).length;
+  check(`静态扫描 game.js: 0 × 生造简称「${b.label}」`, hits === 0, `${hits} hits`);
+}
+// SB-REVIEW-01 §1.5：生产包不得携带原版逆向产物（orig/ 目录、逆向包名、原版专有标识符）。
+const originTraces = ['Idle Rocket Launchpad', 'orig/benchmark', 'origUpgradeCost', 'ORIGIN_COST_MODEL', 'IdleRocketLaunchpad'];
+const originHits = originTraces.filter((t) => js.includes(t) || js.includes(escHex(t)));
+check('静态扫描 game.js: 0 × 原版逆向产物痕迹', originHits.length === 0, originHits.join(', ') || 'clean');
 // V4.2：激励视频广告适配层必须真实存在于产物里（广告位 ID 为空 = 开发验收期直接放行）。
 check('game.js 含激励视频广告适配（createRewardedVideoAd / showRewardedAd）', js.includes('createRewardedVideoAd') && js.includes('showRewardedAd'));
 
@@ -296,7 +357,11 @@ if (app) {
   app.saveNow();
   check('wx.setStorageSync 已写入存档', [...storage.keys()].some((k) => k.includes('save')), [...storage.keys()].join(', '));
   // 音频资源均存在对应文件
-  const expectedAudio = ['bgm_orbital_dawn', 'sfx_click', 'sfx_build', 'sfx_upgrade', 'sfx_ignition', 'sfx_separation', 'sfx_cash', 'sfx_contract', 'sfx_landing', 'sfx_error', 'sfx_accident'].map((n) => `audio/${n}.mp3`);
+  const expectedAudio = [
+    'bgm_orbital_dawn', 'sfx_click', 'sfx_build', 'sfx_upgrade', 'sfx_ignition',
+    'sfx_separation', 'sfx_cash', 'sfx_contract', 'sfx_landing', 'sfx_error', 'sfx_accident',
+    'sfx_upgrade_p0', 'sfx_upgrade_p1', 'sfx_upgrade_p2', 'sfx_upgrade_p3', 'sfx_upgrade_p4',
+  ].map((n) => `audio/${n}.mp3`);
   check('运行时音频路径全部存在', expectedAudio.every((f) => files.includes(f)));
 }
 

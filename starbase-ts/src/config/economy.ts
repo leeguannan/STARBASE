@@ -14,14 +14,6 @@ export const TESTING_ECONOMY: TestingEconomyConfig = {
   costMultiplier: 0.1,
 };
 
-export function getIncomeMultiplier(cfg: TestingEconomyConfig = TESTING_ECONOMY): number {
-  return cfg.incomeMultiplier;
-}
-
-export function getCostMultiplier(cfg: TestingEconomyConfig = TESTING_ECONOMY): number {
-  return cfg.costMultiplier;
-}
-
 /** 用于长线平衡模拟的正式经济参数（与默认开关解耦）。 */
 export const NORMAL_ECONOMY: TestingEconomyConfig = {
   enabled: false,
@@ -29,6 +21,27 @@ export const NORMAL_ECONOMY: TestingEconomyConfig = {
   incomeMultiplier: 0.4,
   costMultiplier: 1,
 };
+
+/**
+ * 读取生效的收入倍率。
+ *
+ * 关键：`enabled` 必须真正参与判定 —— 历史上这里直接返回 cfg.incomeMultiplier，
+ * 导致「把 TESTING_ECONOMY.enabled 改成 false 即可切回正式经济」成为假开关，
+ * 提审后仍按 10 倍收入 / 0.1 倍成本运行（见 SB-REVIEW-01 §1.3）。
+ */
+export function getIncomeMultiplier(cfg: TestingEconomyConfig = TESTING_ECONOMY): number {
+  return cfg.enabled ? cfg.incomeMultiplier : NORMAL_ECONOMY.incomeMultiplier;
+}
+
+/** 读取生效的成本倍率（同上，enabled 必须参与判定）。 */
+export function getCostMultiplier(cfg: TestingEconomyConfig = TESTING_ECONOMY): number {
+  return cfg.enabled ? cfg.costMultiplier : NORMAL_ECONOMY.costMultiplier;
+}
+
+/** 当前是否处于测试经济（供构建门禁与审计脚本读取）。 */
+export function isTestingEconomyActive(cfg: TestingEconomyConfig = TESTING_ECONOMY): boolean {
+  return cfg.enabled === true;
+}
 
 export const ECONOMY_NOTES = {
   startingCash: 1600,

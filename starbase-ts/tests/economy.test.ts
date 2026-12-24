@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { NORMAL_ECONOMY, TESTING_ECONOMY } from '../src/config/economy';
+import {
+  NORMAL_ECONOMY,
+  TESTING_ECONOMY,
+  getCostMultiplier,
+  getIncomeMultiplier,
+  isTestingEconomyActive,
+  type TestingEconomyConfig,
+} from '../src/config/economy';
 import { FACILITIES, FACILITY_ORDER } from '../src/config/facilities';
 import { ROCKET_ORDER } from '../src/config/rockets';
 import { GameSimulation } from '../src/core/GameSimulation';
@@ -144,5 +151,39 @@ describe('STARBASE v3 long-horizon management economy', () => {
       expect(r.reachedAtDay!).toBeGreaterThanOrEqual(21);
       expect(r.reachedAtDay!).toBeLessThanOrEqual(45);
     }
+  });
+});
+
+/**
+ * SB-REVIEW-01 §1.3 P0：TESTING_ECONOMY 开关必须真正生效。
+ * 历史缺陷：getIncomeMultiplier / getCostMultiplier 未判断 cfg.enabled，
+ * 导致「把 enabled 改成 false 即可切回正式经济」是假开关，提审后仍按 10x/0.1x 运行。
+ */
+describe('SB-REVIEW-01 P0：经济总开关 enabled 真正参与判定', () => {
+  it('enabled = true 时使用测试倍率（10x 收入 / 0.1x 成本）', () => {
+    expect(getIncomeMultiplier(TESTING_ECONOMY)).toBe(10);
+    expect(getCostMultiplier(TESTING_ECONOMY)).toBe(0.1);
+    expect(isTestingEconomyActive(TESTING_ECONOMY)).toBe(true);
+  });
+
+  it('enabled = false 时必须回落正式经济倍率（0.4x 收入 / 1x 成本），而非沿用测试值', () => {
+    const off: TestingEconomyConfig = { ...TESTING_ECONOMY, enabled: false };
+    expect(getIncomeMultiplier(off)).toBe(NORMAL_ECONOMY.incomeMultiplier);
+    expect(getCostMultiplier(off)).toBe(NORMAL_ECONOMY.costMultiplier);
+    expect(getIncomeMultiplier(off)).not.toBe(TESTING_ECONOMY.incomeMultiplier);
+    expect(getCostMultiplier(off)).not.toBe(TESTING_ECONOMY.costMultiplier);
+    expect(isTestingEconomyActive(off)).toBe(false);
+  });
+
+  it('NORMAL_ECONOMY 自身解析为正式倍率（长线平衡模拟口径不被开关改写）', () => {
+    expect(getIncomeMultiplier(NORMAL_ECONOMY)).toBe(0.4);
+    expect(getCostMultiplier(NORMAL_ECONOMY)).toBe(1);
+  });
+
+  it('模拟层读到的是「生效倍率」：同一 cfg 只切 enabled 即可改变产出口径', () => {
+    const on = { enabled: true, incomeMultiplier: 10, costMultiplier: 0.1 } as TestingEconomyConfig;
+    const off = { enabled: false, incomeMultiplier: 10, costMultiplier: 0.1 } as TestingEconomyConfig;
+    expect(getIncomeMultiplier(on) / getIncomeMultiplier(off)).toBeCloseTo(10 / 0.4, 6);
+    expect(getCostMultiplier(on) / getCostMultiplier(off)).toBeCloseTo(0.1 / 1, 6);
   });
 });

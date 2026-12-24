@@ -130,7 +130,7 @@ export function renderHangar(ui: Ui, host: UiHost, clipTop: number, clipBottom: 
         ];
         if (unlocked) {
           const sLv = [rs.subsystems.engine, rs.subsystems.airframe, rs.subsystems.avionics];
-          chips.push({ text: `动${sLv[0]}·体${sLv[1]}·电${sLv[2]}`, color: '#9FD8FF' });
+          chips.push({ text: `发动机 ${sLv[0]}·箭体 ${sLv[1]}·航电 ${sLv[2]}`, color: '#9FD8FF' });
           chips.push({ text: `已飞 ${rs.launches}`, color: '#9FD8FF' });
         }
         // 锁定世代只保留 3 个紧凑数值胶囊；解锁价格（现金/科研/阶段）集中在右侧大按钮内。
@@ -188,7 +188,7 @@ export function renderHangar(ui: Ui, host: UiHost, clipTop: number, clipBottom: 
           const st = sim.rocketStatus(id);
           const can = st.canUnlock;
           const label = `解锁 T${def.tier}`;
-          const cost = `¥${formatCompact(st.cost.cash)} 科${formatCompact(st.cost.science)}`;
+          const cost = `¥${formatCompact(st.cost.cash)} 科研 ${formatCompact(st.cost.science)}`;
           const pressed = host.pressedId === `rocket:unlock:${id}`;
           drawRoundRect(ctx, bx, y + 24 + (pressed ? 2 : 0), bw, 100, {
             radius: 24,
@@ -269,7 +269,7 @@ export function renderHangar(ui: Ui, host: UiHost, clipTop: number, clipBottom: 
             { text: `阶段${def.stage}`, color: state.qualificationLevel >= def.stage ? '#8CFFD2' : '#FFC56E' },
           ];
           if (st.cost.cash > 0) chips.push({ text: money(st.cost.cash), color: state.cash >= st.cost.cash ? '#8CFFD2' : '#FFC56E' });
-          if (st.cost.science > 0) chips.push({ text: `科${formatCompact(st.cost.science)}`, color: state.science >= st.cost.science ? '#8CFFD2' : '#FFC56E' });
+          if (st.cost.science > 0) chips.push({ text: `科研 ${formatCompact(st.cost.science)}`, color: state.science >= st.cost.science ? '#8CFFD2' : '#FFC56E' });
           chipFlow(ctx, chips, x + 122, y + 84, cw - 122 - 250, { h: 40, size: 23, gapX: 8, gapY: 6 });
           const bx = x + cw - 244;
           const bw = 222;
@@ -471,11 +471,11 @@ function drawTechTree(ctx: Ctx, ui: Ui, host: UiHost, topY: number): number {
       drawText(ctx, '已研发', p.cx, py + pillH / 2 + 1, { size: 23, weight: 800, color: meta.color, align: 'center', baseline: 'middle' });
     } else if (can) {
       drawRoundRect(ctx, p.cx - pillW / 2, py, pillW, pillH, { radius: pillH / 2, fill: 'rgba(60,227,154,0.12)', stroke: 'rgba(60,227,154,0.48)', lw: 1.8 });
-      const costTxt = `¥${formatCompact(st.cost.cash)}·科${formatCompact(st.cost.science)}`;
+      const costTxt = `¥${formatCompact(st.cost.cash)}·科研 ${formatCompact(st.cost.science)}`;
       drawText(ctx, costTxt, p.cx, py + pillH / 2 + 1, { size: 24, weight: 800, color: '#8CFFD2', align: 'center', baseline: 'middle', maxWidth: pillW - 22, minSize: 18 });
     } else {
       const showCost = state.tech.includes(node.requires[0] ?? '') || node.requires.length === 0;
-      const txt = showCost ? `需 ¥${formatCompact(st.cost.cash)}·科${formatCompact(st.cost.science)}` : '未解锁';
+      const txt = showCost ? `需 ¥${formatCompact(st.cost.cash)}·科研 ${formatCompact(st.cost.science)}` : '未解锁';
       drawText(ctx, txt, p.cx, py + pillH / 2 + 1, { size: 23, weight: 700, color: showCost ? '#FFC56E' : '#5E7C9B', align: 'center', baseline: 'middle', maxWidth: pillW, minSize: 18 });
     }
     ui.hit(`tech:${node.id}`, p.cx - colW / 2 + 4, cy - 56, colW - 8, rowH - 2, () => { selectedTechId = node.id; }, 'button');

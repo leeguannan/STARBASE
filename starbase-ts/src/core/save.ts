@@ -6,6 +6,7 @@ import { EXPEDITIONS, EXPEDITION_ORDER } from '../config/expeditions';
 import { TECHS } from '../config/tech';
 import { PROTOCOL_ORDER, RISK_TIER_ORDER, WEATHER_CYCLE, ACHIEVEMENT_MAP, MANAGEMENT_EVENT_MAP } from '../config/v3';
 import { SKINS } from '../config/expeditions';
+import { DROPOFF_FIRST_AT } from '../config/fieldOps';
 import { SAVE_VERSION, createFreshState, fillContractSlots } from './state';
 import type {
   ActiveFlight,
@@ -105,6 +106,8 @@ function normalizePad(raw: unknown, fallback: PadSlotState): PadSlotState {
     cooldown: num(r.cooldown, fallback.cooldown, 0, 10000),
     holdSec: num(r.holdSec, fallback.holdSec, 0, 100),
     launchQueued: bool(r.launchQueued, fallback.launchQueued),
+    countdownSec: num(r.countdownSec, 0, 0, 60),
+    countdownManual: bool(r.countdownManual, false),
     flight: null,
     maintenance: null,
   };
@@ -495,6 +498,10 @@ export function normalizeState(raw: unknown, now = Date.now()): GameState | null
       bestFlightAltitudeKm: num(rf.bestFlightAltitudeKm, 0, 0, 1e9),
       bestLandingGrade: typeof rf.bestLandingGrade === 'string' ? rf.bestLandingGrade.slice(0, 2) : '-',
       recoveriesTotal: int(rf.recoveriesTotal, 0, 0, 1e9), maxReliabilityEver: num(rf.maxReliabilityEver, 0, 0, 1), challengeGrades: Array.isArray(rf.challengeGrades) ? Array.from(new Set(rf.challengeGrades.filter((x): x is string => typeof x === 'string' && ['S', 'A', 'B', 'C'].includes(x)))).slice(0, 8) : [],
+      claimedGoals: Array.isArray(rf.claimedGoals) ? Array.from(new Set(rf.claimedGoals.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 48))).slice(0, 64) : [],
+      claimedMilestones: Array.isArray(rf.claimedMilestones) ? Array.from(new Set(rf.claimedMilestones.filter((x): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0 && x <= 1e6))).slice(0, 16) : [],
+      dropoffReadyAt: num(rf.dropoffReadyAt, 0, 0, 1e9),
+      dropoffNextAt: num(rf.dropoffNextAt, DROPOFF_FIRST_AT, 0, 1e9),
     };
   }
   if (out.lastLaunch) out.lastTickAt = Math.max(out.lastTickAt, 0);

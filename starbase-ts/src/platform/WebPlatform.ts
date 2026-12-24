@@ -4,6 +4,7 @@ import type {
   IPlatform,
   PointerInput,
   SafeAreaInfo,
+  SfxPlayOptions,
   ViewportInfo,
 } from './IPlatform';
 import {
@@ -11,11 +12,17 @@ import {
   type RewardedAdResult,
   type RewardedAdSlot,
 } from '../config/ads';
+import {
+  SFX_EVENT_GAIN,
+  UPGRADE_PITCH_MIN_INTERVAL_MS,
+  isUpgradePitchFile,
+  sfxGainFor,
+  sfxVolume,
+} from '../config/audio';
 import { runRewardedAd, type RewardedVideoAdFactory } from './RewardedAd';
 
 const LOGICAL_WIDTH = 1080;
 const BASE_BGM_VOLUME = 0.34;
-const BASE_SFX_VOLUME = 0.62;
 
 interface WebAudioState {
   bgm: HTMLAudioElement | null;
@@ -29,6 +36,8 @@ interface WebAudioState {
   pools: Map<string, HTMLAudioElement[]>;
   poolCursor: Map<string, number>;
   unlockedByGesture: boolean;
+  /** 连点节流：上次升级音阶播放时刻（毫秒）。 */
+  lastPitchAt: number;
 }
 
 class WebAudioBackend implements AudioBackend {
@@ -43,6 +52,7 @@ class WebAudioBackend implements AudioBackend {
     pools: new Map(),
     poolCursor: new Map(),
     unlockedByGesture: false,
+    lastPitchAt: -Infinity,
   };
 
   constructor() {
@@ -139,29 +149,48 @@ class WebAudioBackend implements AudioBackend {
 
   /** 验收探针：真实下发的音效文件名序列（不受音频解锁状态影响，仅记录已送达后端且通道开启的调用）。 */
   plays: string[] = [];
+  /** 验收探针：每次播放实际生效的音量（clamp(BASE_SFX_VOLUME × 增益)）。 */
   sfxAttempts = 0;
 
-  playSfx(name: string): void {
+  /**
+   * 播放音效（V5.0 R1 轻柔精密仪器音景）。
+   * - 实际音量 = clamp(BASE_SFX_VOLUME × 事件增益, 0, 1)，播放前写入 audio.volume；
+   * - 对象池按「实际资源文件名」分池，每池 4 槽；
+   * - 播放只做 currentTime = 0 + play()，禁止同步 stop()。
+   */
+  playSfx(name: string, opts?: SfxPlayOptions): void {
     this.sfxAttempts += 1;
     if (!this.state.sfxEnabled) return;
     this.plays.push(name);
     if (!this.state.unlocked) return;
+    // opts.file 指向实际资源（连点音阶轮播），对象池按它分池。
+    const resource = opts?.file || name;
+    const gain = opts?.gain ?? sfxGainFor(name) ?? sfxGainFor(resource) ?? SFX_EVENT_GAIN.ui;
+    const volume = sfxVolume(gain);
+    // 连点节流：70ms 窗口内只播一次升级音阶，避免连点刺耳。
+    if (isUpgradePitchFile(resource)) {
+      const now = Date.now();
+      if (now - this.state.lastPitchAt < UPGRADE_PITCH_MIN_INTERVAL_MS) return;
+      this.state.lastPitchAt = now;
+    }
     try {
-      let pool = this.state.pools.get(name);
+      let pool = this.state.pools.get(resource);
       if (!pool) {
         pool = [];
         for (let i = 0; i < 4; i++) {
-          const a = new Audio(`audio/${name}.mp3`);
+          const a = new Audio(`audio/${resource}.mp3`);
           a.preload = 'auto';
-          a.volume = BASE_SFX_VOLUME;
+          a.volume = volume;
           pool.push(a);
         }
-        this.state.pools.set(name, pool);
-        this.state.poolCursor.set(name, 0);
+        this.state.pools.set(resource, pool);
+        this.state.poolCursor.set(resource, 0);
       }
-      const idx = this.state.poolCursor.get(name) ?? 0;
+      const idx = this.state.poolCursor.get(resource) ?? 0;
       const audio = pool[idx % pool.length];
-      this.state.poolCursor.set(name, (idx + 1) % pool.length);
+      this.state.poolCursor.set(resource, (idx + 1) % pool.length);
+      // 同一资源被不同事件增益复用时（如点火手动 / 后台自动），播放前同步音量。
+      if (audio.volume !== volume) audio.volume = volume;
       try {
         audio.currentTime = 0;
       } catch {

@@ -9,14 +9,15 @@ export const TOP_H = 96;
 /** 底部导航栏高度。 */
 export const TAB_H = 124;
 /** 首页底部操作条高度。 */
-export const ACTION_H = 112;
+/** R1：首页不再有整条操作栏，ACTION_H 作为场景带与底部导航之间的贴边安全缝。 */
+export const ACTION_H = 12;
 
 export const TABS: Array<{ id: TabId; label: string; icon: IconName }> = [
-  { id: 'home', label: '星港', icon: 'home' },
-  { id: 'hangar', label: '机库', icon: 'hangar' },
-  { id: 'missions', label: '任务', icon: 'missions' },
-  { id: 'orbit', label: '轨道站', icon: 'orbit' },
-  { id: 'supplies', label: '补给', icon: 'supplies' },
+  { id: 'supplies', label: '商店', icon: 'supplies' },
+  { id: 'missions', label: '星球', icon: 'orbit' },
+  { id: 'home', label: '发射场', icon: 'rocket' },
+  { id: 'hangar', label: '研发', icon: 'hangar' },
+  { id: 'orbit', label: '控制中心', icon: 'radar' },
 ];
 
 function shortNum(n: number): string {
@@ -24,7 +25,10 @@ function shortNum(n: number): string {
 }
 
 export function renderTopBar(ctx: Ctx, W: number, safeTop: number, host: UiHost, onGear: () => void): void {
-  const y = safeTop + 16;
+  // 避让微信右上胶囊：安全区顶已含胶囊高度；若胶囊下沿仍压到资源条，则整体再下移。
+  const cap = host.safe.capsule;
+  const capBottom = cap ? cap.y + cap.height + 12 : 0;
+  const y = Math.max(safeTop + 16, capBottom + 16);
   const h = 64;
   // 顶部渐隐暗幕（让胶囊与场景自然融合）
   const g = ctx.createLinearGradient(0, safeTop - 4, 0, safeTop + TOP_H + 20);
@@ -36,8 +40,12 @@ export function renderTopBar(ctx: Ctx, W: number, safeTop: number, host: UiHost,
 
   const state = host.state;
   const rate = host.stats.publicCashPerSec * 60;
+  const cashText = shortNum(state.cash);
+  const scienceText = shortNum(state.science);
+  const repText = shortNum(state.reputation);
+  const km = state.flags.bestFlightAltitudeKm ?? 0;
 
-  const pill = (x: number, w: number, icon: IconName, value: string, color: string, extra?: string) => {
+  const pill = (x: number, w: number, icon: IconName, value: string, color: string, unit?: string) => {
     drawRoundRect(ctx, x, y, w, h, {
       radius: h / 2,
       fill: 'rgba(8,22,38,0.86)',
@@ -47,25 +55,42 @@ export function renderTopBar(ctx: Ctx, W: number, safeTop: number, host: UiHost,
       shadowBlur: 10,
       shadowY: 3,
     });
-    drawIcon(ctx, icon, x + 34, y + h / 2, 34, color, 2.6);
-    drawText(ctx, value, x + 62, y + h / 2 + 1, { size: 34, weight: 800, color: '#F2FAFF', baseline: 'middle', maxWidth: extra ? w - 74 - 108 : w - 80, minSize: 24 });
-    if (extra) {
-      drawText(ctx, extra, x + w - 18, y + h / 2 + 2, { size: 19, weight: 700, color: '#6EE7A8', align: 'right', baseline: 'middle' });
+    const isz = icon === 'cash' ? 36 : 30;
+    drawIcon(ctx, icon, x + 32, y + h / 2, isz, color, 2.6);
+    drawText(ctx, value, x + (unit ? 56 : 58), y + h / 2 + 1, {
+      size: icon === 'cash' ? 36 : 30, weight: 800, color: '#F2FAFF', baseline: 'middle',
+      maxWidth: w - (unit ? 104 : 74), minSize: 22,
+    });
+    if (unit) {
+      drawText(ctx, unit, x + w - 16, y + h / 2 + 3, { size: 20, weight: 800, color: hexUnit(color), align: 'right', baseline: 'middle' });
     }
   };
 
-  const cashW = 352;
-  pill(20, cashW, 'cash', shortNum(state.cash), '#F2B84B', rate > 0.5 ? `+${shortNum(rate)}/分` : undefined);
-  const sciX = 20 + cashW + 12;
-  pill(sciX, 248, 'science', shortNum(state.science), '#47D1FF');
-  const repX = sciX + 248 + 12;
-  pill(repX, 232, 'rep', shortNum(state.reputation), '#FF9BB0');
+  // 左组：有效航程（KM）｜科研｜声誉
+  pill(20, 232, 'rocket', km.toFixed(1), '#9DE7FF', 'KM');
+  pill(20 + 244, 164, 'science', scienceText, '#47D1FF');
+  pill(20 + 244 + 176, 148, 'rep', repText, '#FF9BB0');
 
-  // 设置齿轮（最右，避让右上胶囊与安全区）
-  const gx = W - 20 - 72;
+  // 中组：发射场名称 + 每分钟收益
+  const cx = 612;
+  const siteName = state.facilities.pad2_deep.built ? '星港 · 深空发射场' : '星港发射场';
+  drawRoundRect(ctx, cx, y, 184, h, {
+    radius: 20,
+    fill: 'rgba(8,22,38,0.72)',
+    stroke: 'rgba(110,190,240,0.22)',
+    lw: 1.6,
+  });
+  drawText(ctx, siteName, cx + 92, y + 22, { size: 25, weight: 800, color: '#E6F6FF', align: 'center', baseline: 'middle', maxWidth: 168, minSize: 18 });
+  drawText(ctx, `每分钟收益 +${shortNum(rate)}`, cx + 92, y + 46, { size: 21, weight: 800, color: '#6EE7A8', align: 'center', baseline: 'middle', maxWidth: 168, minSize: 14 });
+
+  // 右组：现金（避让右上胶囊后仍保持右对齐）
+  pill(806, 186, 'cash', cashText, '#F2B84B');
+
+  // 设置齿轮（最右，最小组件，避让右上胶囊与安全区）
+  const gx = W - 20 - 56;
   const pressed = host.pressedId === 'top:settings';
-  drawRoundRect(ctx, gx, y + (pressed ? 2 : 0), 72, 72, {
-    radius: 22,
+  drawRoundRect(ctx, gx, y + 4 + (pressed ? 2 : 0), 56, 56, {
+    radius: 18,
     fill: 'rgba(10,28,48,0.9)',
     stroke: 'rgba(110,190,240,0.42)',
     lw: 2,
@@ -73,8 +98,13 @@ export function renderTopBar(ctx: Ctx, W: number, safeTop: number, host: UiHost,
     shadowBlur: 10,
     shadowY: 3,
   });
-  drawIcon(ctx, 'gear', gx + 36, y + 36 + (pressed ? 2 : 0), 42, '#BFE6FF', 2.6);
-  host.hits.push({ id: 'top:settings', x: gx - 6, y: y - 6, w: 84, h: 84, kind: 'tab', onClick: onGear });
+  drawIcon(ctx, 'gear', gx + 28, y + 32 + (pressed ? 2 : 0), 36, '#BFE6FF', 2.6);
+  host.hits.push({ id: 'top:settings', x: gx - 6, y: y - 2, w: 68, h: 68, kind: 'tab', onClick: onGear });
+}
+
+/** 单位字符的柔和着色（保持数值高亮不被稀释）。 */
+function hexUnit(base: string): string {
+  return base === '#9DE7FF' ? 'rgba(157,231,255,0.72)' : 'rgba(242,250,255,0.6)';
 }
 
 /** 渐进显露：未到阶段的页签只显示锁点，不提前展示次级细节。 */

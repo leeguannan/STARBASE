@@ -61,7 +61,7 @@ export function renderSupplies(ui: Ui, host: UiHost, clipTop: number, clipBottom
     const autoForecast = autoLaunchForecast(state, stats);
     const offlineAutoOn = offlineAutoLaunchActive(state);
     // 每小时离线收益：与 GameSimulation.applyOfflineRewards 结算 1 小时的入账金额严格一致
-    // （站收与自动发射净产值共用 formulas.offlineCashSplit 口径，绝不再出现 60 倍漂移）。
+    // （空间站收益与自动发射净产值共用 formulas.offlineCashSplit 口径，绝不再出现 60 倍漂移）。
     const offlineHourly = offlineHourlyCash(state, stats);
     const autoPerHour = offlineAutoOn ? Math.max(0, Math.floor(3600 / autoForecast.cycleSec)) : 0;
     // 主卡：每小时离线收益
@@ -158,7 +158,7 @@ export function renderSupplies(ui: Ui, host: UiHost, clipTop: number, clipBottom
       drawText(ctx, `D${d}`, cx + cellW / 2, cy + 22, { size: 23, weight: 900, color, align: 'center', baseline: 'middle' });
       drawIcon(ctx, isDone ? 'check' : d === 7 ? 'chest' : 'cash', cx + cellW / 2, cy + 52, 26, color, 2.7);
       drawText(ctx, `¥${formatCompact(Math.round(rw.cash * mult))}`, cx + cellW / 2, cy + 80, { size: 22, weight: 800, color: isNext || isDone ? '#FFE9B0' : '#8FAAC4', align: 'center', baseline: 'middle', maxWidth: cellW - 10, minSize: 16 });
-      drawText(ctx, `科${formatCompact(Math.round(rw.science * mult))}`, cx + cellW / 2, cy + 105, { size: 19, weight: 700, color: isNext || isDone ? '#9FE0FF' : '#7E9AB6', align: 'center', baseline: 'middle', maxWidth: cellW - 10, minSize: 14 });
+      drawText(ctx, `科研 ${formatCompact(Math.round(rw.science * mult))}`, cx + cellW / 2, cy + 105, { size: 19, weight: 700, color: isNext || isDone ? '#9FE0FF' : '#7E9AB6', align: 'center', baseline: 'middle', maxWidth: cellW - 10, minSize: 14 });
     }
     y += Math.ceil(7 / cols) * (cellH + gap) + 8;
     drawAction(ctx, ui, {
@@ -191,8 +191,8 @@ export function renderSupplies(ui: Ui, host: UiHost, clipTop: number, clipBottom
         const chips: Array<{ text: string; color?: string }> = built || can
           ? [
               { text: `¥${formatCompact(Math.round(rw.cash * mult))}`, color: '#FFD98A' },
-              { text: `科${formatCompact(Math.round(rw.science * mult))}`, color: '#9FE0FF' },
-              { text: `誉${formatCompact(Math.round(rw.rep * mult))}`, color: '#FFB3C4' },
+              { text: `科研 ${formatCompact(Math.round(rw.science * mult))}`, color: '#9FE0FF' },
+              { text: `声誉 ${formatCompact(Math.round(rw.rep * mult))}`, color: '#FFB3C4' },
             ]
           : [{ text: '待建成', color: '#8FA8C0' }];
         chipFlow(ctx, chips, x + 106, y + 64, bx - x - 106 - 12, { h: 40, size: 23, gapX: 8, gapY: 6 });
@@ -222,7 +222,7 @@ export function renderSupplies(ui: Ui, host: UiHost, clipTop: number, clipBottom
     drawText(ctx, boostActive ? `剩余 ${Math.ceil(remain)} 秒` : `持续 ${ECONOMY_NOTES.boostDurationSec} 秒`, x + 118, y + 90, { size: 28, weight: 800, color: '#BFE6FF', baseline: 'middle' });
     const chips: Array<{ text: string; color?: string }> = [
       { text: '发射收益', color: '#FFD98A' },
-      { text: '站收', color: '#FFD98A' },
+      { text: '空间站收益', color: '#FFD98A' },
       { text: '生产', color: '#FFD98A' },
     ];
     chipFlow(ctx, chips, x + 28, y + 126, cw - 56, { h: 40, size: 23, gapX: 8, gapY: 6 });

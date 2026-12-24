@@ -4,6 +4,7 @@ import type {
   IPlatform,
   PointerInput,
   SafeAreaInfo,
+  SfxPlayOptions,
   ViewportInfo,
 } from './IPlatform';
 import {
@@ -12,13 +13,19 @@ import {
   type RewardedAdResult,
   type RewardedAdSlot,
 } from '../config/ads';
+import {
+  SFX_EVENT_GAIN,
+  UPGRADE_PITCH_MIN_INTERVAL_MS,
+  isUpgradePitchFile,
+  sfxGainFor,
+  sfxVolume,
+} from '../config/audio';
 import { runRewardedAd, type RewardedVideoAdFactory } from './RewardedAd';
 
 declare const wx: any;
 
 const LOGICAL_WIDTH = 1080;
 const BASE_BGM_VOLUME = 0.34;
-const BASE_SFX_VOLUME = 0.62;
 const SFX_POOL_SIZE = 4;
 
 class WeChatAudioBackend implements AudioBackend {
@@ -32,6 +39,8 @@ class WeChatAudioBackend implements AudioBackend {
   private interrupted = false;
   private pools: Record<string, any[]> = {};
   private cursor: Record<string, number> = {};
+  /** 连点节流：上次升级音阶播放时刻（毫秒）。 */
+  private lastPitchAt = -Infinity;
 
   constructor() {
     try {
@@ -135,29 +144,47 @@ class WeChatAudioBackend implements AudioBackend {
     }
   }
 
-  playSfx(name: string): void {
+  /**
+   * 播放音效（V5.0 R1 轻柔精密仪器音景）。
+   * - 实际音量 = clamp(BASE_SFX_VOLUME × 事件增益, 0, 1)，播放前写入 ctx.volume；
+   * - 对象池按「实际资源文件名」分池，每池 4 槽；
+   * - 播放只做 seek(0) + play()，禁止同步 stop()（避免尾音硬切与同步阻塞）。
+   */
+  playSfx(name: string, opts?: SfxPlayOptions): void {
     if (!this.sfxEnabled) return;
     if (typeof wx === 'undefined' || typeof wx.createInnerAudioContext !== 'function') return;
+    // opts.file 指向实际资源（连点音阶轮播），对象池按它分池。
+    const resource = opts?.file || name;
+    const gain = opts?.gain ?? sfxGainFor(name) ?? sfxGainFor(resource) ?? SFX_EVENT_GAIN.ui;
+    const volume = sfxVolume(gain);
+    // 连点节流：70ms 窗口内只播一次升级音阶，避免连点刺耳。
+    if (isUpgradePitchFile(resource)) {
+      const now = Date.now();
+      if (now - this.lastPitchAt < UPGRADE_PITCH_MIN_INTERVAL_MS) return;
+      this.lastPitchAt = now;
+    }
     try {
-      let pool = this.pools[name];
+      let pool = this.pools[resource];
       if (!pool) {
         pool = [];
         for (let i = 0; i < SFX_POOL_SIZE; i++) {
           const ctx = wx.createInnerAudioContext();
-          ctx.src = `audio/${name}.mp3`;
+          ctx.src = `audio/${resource}.mp3`;
           ctx.loop = false;
-          ctx.volume = BASE_SFX_VOLUME;
+          ctx.volume = volume;
           ctx.autoplay = false;
           ctx.obeyMuteSwitch = false;
           if (typeof ctx.onError === 'function') ctx.onError(() => undefined);
           pool.push(ctx);
         }
-        this.pools[name] = pool;
-        this.cursor[name] = 0;
+        this.pools[resource] = pool;
+        this.cursor[resource] = 0;
       }
-      const idx = this.cursor[name] ?? 0;
+      const idx = this.cursor[resource] ?? 0;
       const ctx = pool[idx % pool.length];
-      this.cursor[name] = (idx + 1) % pool.length;
+      this.cursor[resource] = (idx + 1) % pool.length;
+      // 同一资源被不同事件增益复用时（如点火手动 / 后台自动），播放前同步音量。
+      if (ctx.volume !== volume) ctx.volume = volume;
       // 四槽对象池：抢占最旧槽位时直接 seek(0)+play，避免 stop 造成尾音硬切和同步阻塞。
       ctx.seek(0);
       ctx.play();

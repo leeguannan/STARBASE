@@ -1,11 +1,24 @@
 import type { GameSimulation } from '../core/GameSimulation';
 import { IGNITION_HOLD_SEC } from '../core/GameSimulation';
-import type { FacilityId, RocketId, WeatherId } from '../core/types';
+import type { FacilityId, PadSlotState, RocketId, WeatherId } from '../core/types';
 import { FACILITIES } from '../config/facilities';
 import { ROCKETS } from '../config/rockets';
 import { weatherAt } from '../config/v3';
 import { drawRocketArt } from './RocketArt';
 import { LAUNCH_ANIM_SEC } from './sceneModel';
+import {
+  RECOVERY_STAGE_GATE,
+  COUNTDOWN_LABELS,
+  COUNTDOWN_MANUAL_SEC,
+  COUNTDOWN_AUTO_SEC,
+  COUNTDOWN_STEP_RATIO,
+  CARGO_TUNNEL_DEPTH,
+  CARGO_TRAVEL_SEC,
+  CARGO_LOAD_SEC,
+  GROUND_RAIL_OFFSET,
+  DROPOFF_TTL,
+} from '../config/fieldOps';
+import { bandTop, cargoPhase, countdownLabelIndex, dropoffView, recoveryZoneRect } from './SceneOps';
 import { drawRoundRect, drawText, drawLine, drawCircle, drawArc, hexA, clamp, lerp, formatCompact, type Ctx } from './CanvasKit';
 
 const CY = '#47D1FF';
@@ -26,6 +39,10 @@ export interface SceneDrawOpts {
   focus?: FacilityId | null;
   /** 减少天气粒子（低端机/测试）。 */
   lite?: boolean;
+  /** 场景带上边界（逻辑像素）：给了就把地面与缩放改为按可用高度自适应。 */
+  viewTop?: number;
+  /** 场景带下边界（逻辑像素）：给了就把地面与缩放改为按可用高度自适应。 */
+  viewBottom?: number;
 }
 
 export interface BuildingBox { id: FacilityId; cx: number; x: number; y: number; w: number; h: number; top: number; bottom: number; }
@@ -37,6 +54,9 @@ export interface SceneLayout {
   rocket: { cx: number; padTopY: number; height: number; towerX: number; towerTop: number; towerW: number };
   asds: { cx: number; y: number; w: number };
   pad2: { cx: number; y: number; w: number };
+  /** 场景带边界（仅在调用方传入时存在）。 */
+  viewTop?: number;
+  viewBottom?: number;
 }
 
 interface Particle {
@@ -107,7 +127,7 @@ export class SceneRenderer {
   private boltAt = -99;
   private nextBoltAt = 1.2;
   private bolts: Array<Array<[number, number]>> = [];
-  private emitters = { smokeAcc: 0, rainAcc: 0, windAcc: 0, goldAcc: 0, mistAcc: 0, meteorAcc: 0, flameAcc: 0, sparkAcc: 0 };
+  private emitters = { smokeAcc: 0, rainAcc: 0, windAcc: 0, goldAcc: 0, mistAcc: 0, meteorAcc: 0, flameAcc: 0, sparkAcc: 0, cdMistAcc: 0, cdSparkAcc: 0 };
   private booster: BoosterDrop | null = null;
   private activeFlightSeq = '';
   private lastW = 1080;
@@ -116,6 +136,15 @@ export class SceneRenderer {
   private lastSafeBottom = 0;
   private lightningFlash = 0;
   private rocketFade = 1;
+  private lastViewTop: number | undefined = undefined;
+  private lastViewBottom: number | undefined = undefined;
+  /** 工厂造好的箭体沿地面轨运往发射台的动画。 */
+  private kitAnim: { rocketId: RocketId; t0: number; dur: number } | null = null;
+  private kitArrived = false;
+  private seenKitObj: unknown = null;
+  private padLoadFlash = 0;
+  /** 已装部件整数量，用来触发单颗收益浮字。 */
+  private lastPartsInt = -1;
 
   constructor(seed = 7351) {
     this.seed = seed;
@@ -137,6 +166,11 @@ export class SceneRenderer {
     return this.rngState / 4294967296;
   }
 
+  /** 发射台倒计时剩余秒数（字段可能尚未初始化，按 0 处理）。 */
+  private countdownSecOf(slot: { countdownSec?: number }): number {
+    return typeof slot.countdownSec === 'number' ? slot.countdownSec : 0;
+  }
+
   private spawn(p: Particle): void {
     if (this.particles.length > 320) this.particles.shift();
     this.particles.push(p);
@@ -150,12 +184,17 @@ export class SceneRenderer {
   // =========================================================================
   // 布局
   // =========================================================================
-  layout(W: number, H: number, safeTop: number, safeBottom: number, rocketId: RocketId = 'T1'): SceneLayout {
+  layout(W: number, H: number, safeTop: number, safeBottom: number, rocketId: RocketId = 'T1', viewTop?: number, viewBottom?: number): SceneLayout {
     const tabY = H - safeBottom - 124;
     const actionTop = tabY - 112 - 12;
-    const groundY = actionTop - 14;
+    // 场景带模式：viewTop/viewBottom 存在时，地面与缩放按可用高度自适应；
+    // 不传时保持 V4 的全屏推导，行为与旧版完全一致（现有测试依赖这点）。
+    const hasTop = typeof viewTop === 'number' && Number.isFinite(viewTop);
+    const hasBottom = typeof viewBottom === 'number' && Number.isFinite(viewBottom);
+    // 有下边界时：为地底货运隧道预留地下剖面带（CARGO_TUNNEL_DEPTH）。
+    const groundY = hasBottom ? (viewBottom as number) - 14 - (hasTop ? CARGO_TUNNEL_DEPTH : 0) : actionTop - 14;
     // V4：星港主体更饱满——设施与箭体随可用高度放大，天空仍是天气演出的舞台。
-    const k = clamp((groundY - (safeTop + 96)) / 1620, 0.66, 1.12);
+    const k = clamp((groundY - (hasTop ? (viewTop as number) : safeTop + 96)) / 1620, hasTop ? 0.42 : 0.66, 1.12);
     const horizonY = groundY - 330 * k;
     const mk = (id: FacilityId, cx: number, w: number, h: number, bottom = groundY + 4): BuildingBox => ({
       id, cx, w, h, x: cx - w / 2, y: bottom - h, top: bottom - h, bottom,
@@ -169,13 +208,47 @@ export class SceneRenderer {
       asds: { id: 'asds', cx: 968, x: 893, y: horizonY + 128 * k, w: 150, h: 100, top: horizonY + 128 * k - 60, bottom: horizonY + 128 * k + 30 },
       pad2_deep: { id: 'pad2_deep', cx: 1012, x: 952, y: horizonY + 46 * k, w: 120, h: 110, top: horizonY + 46 * k - 80, bottom: horizonY + 46 * k + 20 },
     };
-    const rocketH = ROCKETS[rocketId].heightPx * 2.1 * k;
+    // 场景带变矮时：把高瘦建筑（总装楼 / 加注塔）与深海工位压回带内，避免顶出画布或互相重叠。
+    if (hasTop) {
+      const vt = viewTop as number;
+      for (const id of ['vab', 'cryo'] as FacilityId[]) {
+        const bb = b[id];
+        const fixed = bandTop(bb.top, bb.bottom, vt, 40);
+ bb.top = fixed.top; bb.y = fixed.top; bb.h = fixed.h;
+      }
+      for (const id of ['asds', 'pad2_deep'] as FacilityId[]) {
+        const bb = b[id];
+        const minTop = vt + 40;
+        if (bb.y < minTop) {
+          const dy = minTop - bb.y;
+          bb.y += dy; bb.top += dy; bb.bottom += dy;
+        }
+      }
+    }
+    let rocketH = ROCKETS[rocketId].heightPx * 2.1 * k;
+    if (hasTop) {
+      // 箭体也要留在场景带内：勤务塔塔顶不得越过上边界。
+      const avail = groundY - (viewTop as number) - 52 * k - 20;
+      const maxH = Math.max(60, avail / 1.12);
+      if (rocketH > maxH) rocketH = maxH;
+    }
     const padTopY = groundY - 52 * k;
     const towerX = 884 - 116;
     const towerTop = padTopY - rocketH * 1.12;
-    const asds = { cx: 968, y: horizonY + 128 * k, w: 150 };
-    const pad2 = { cx: 1012, y: horizonY + 46 * k, w: 120 };
-    return { W, H, safeTop, safeBottom, k, groundY, horizonY, tabY, actionTop, b, rocket: { cx: 884, padTopY, height: rocketH, towerX, towerTop, towerW: 34 }, asds, pad2 };
+    const asds = { cx: 968, y: b.asds.y, w: 150 };
+    const pad2 = { cx: 1012, y: b.pad2_deep.y, w: 120 };
+    return {
+      W, H, safeTop, safeBottom, k, groundY, horizonY, tabY, actionTop, b,
+      rocket: { cx: 884, padTopY, height: rocketH, towerX, towerTop, towerW: 34 },
+      asds, pad2,
+      viewTop: hasTop ? (viewTop as number) : undefined,
+      viewBottom: hasBottom ? (viewBottom as number) : undefined,
+    };
+  }
+
+  /** 用最近一次 draw 的画布与场景带参数推导布局（update 阶段也要拿到正确坐标）。 */
+  private layoutNow(rocketId: RocketId = 'T1'): SceneLayout {
+    return this.layout(this.lastW, this.lastH, this.lastSafeTop, this.lastSafeBottom, rocketId, this.lastViewTop, this.lastViewBottom);
   }
 
   // =========================================================================
@@ -226,13 +299,49 @@ export class SceneRenderer {
       }
       this.upgradeAnim = { id, t0: t };
     }
+    // ---- 工厂总装完成：箭体沿地面轨运往发射台 ----
+    if (fx.kit && fx.kit !== this.seenKitObj) {
+      this.seenKitObj = fx.kit;
+      this.kitAnim = { rocketId: fx.kit.rocketId, t0: t, dur: CARGO_TRAVEL_SEC };
+      this.kitArrived = false;
+    }
+    if (this.kitAnim) {
+      const kit = this.kitAnim;
+      const tau = t - kit.t0;
+      if (tau >= kit.dur && !this.kitArrived) {
+        // 到位：发射台装填闪光 + 该箭体单颗收益浮字
+        this.kitArrived = true;
+        const L = this.layoutNow(kit.rocketId);
+        const quote = sim.launchQuote(kit.rocketId);
+        this.spawnBurst(L.rocket.cx, L.groundY - 26, 26, [CY, '#FFFFFF', AM], 260);
+        this.addFloat({ x: L.rocket.cx, y: L.groundY - 130, vy: -26, life: 0, max: 2.4, text: `+¥${formatCompact(quote.revenue)}`, color: '#FFD36E', size: 40, weight: 900 });
+        this.padLoadFlash = 1;
+      }
+      if (tau >= kit.dur + 1.2) this.kitAnim = null;
+    }
+    this.padLoadFlash = Math.max(0, this.padLoadFlash - safeDt * 1.6);
+    // ---- 地底货运隧道：每装填一颗部件冒出一条单颗收益浮字 ----
+    {
+      const slot = state.pipeline.pads.pad1;
+      const ridNow = (slot.rocketId ?? state.activeRocket) as RocketId;
+      const needNow = Math.max(1, ROCKETS[ridNow].partsNeeded);
+      const partsInt = Math.floor(slot.buildParts + 1e-6);
+      if (this.lastPartsInt < 0) this.lastPartsInt = partsInt;
+      if (partsInt > this.lastPartsInt && !slot.flight) {
+        const Lp = this.layoutNow(ridNow);
+        const quote = sim.launchQuote(ridNow);
+        const per = Math.max(1, Math.round(quote.revenue / needNow));
+        this.addFloat({ x: Lp.rocket.cx - 96, y: Lp.groundY - 66, vy: -28, life: 0, max: 1.5, text: `+¥${formatCompact(per)}`, color: '#FFD36E', size: 30, weight: 900 });
+      }
+      this.lastPartsInt = partsInt;
+    }
     const pad1 = state.pipeline.pads.pad1;
     const launchPad1 = this.launch && this.launch.pad === 'pad1' ? this.launch : null;
     let target = 0;
     if (launchPad1) {
       const p = (now - launchPad1.at) / LAUNCH_ANIM_SEC;
       target = p < 0.52 ? 1 : 0;
-    } else if (pad1.launchQueued || pad1.holdSec > 0) {
+    } else if (pad1.launchQueued || pad1.holdSec > 0 || this.countdownSecOf(pad1) > 0) {
       target = 1;
     }
     const rate = target > this.armRetract ? 7.5 : 2.6;
@@ -256,16 +365,18 @@ export class SceneRenderer {
       this.booster = null;
     }
     if (!flight) this.activeFlightSeq = '';
-    if (flight && flight.elapsedSec / Math.max(0.01, flight.durationSec) > 0.42 && !this.booster) {
-      const L = this.layout(this.lastW, this.lastH, this.lastSafeTop, this.lastSafeBottom, flight.rocketId);
+    // V5：一级助推器只有过了级间分离节点（RECOVERY_STAGE_GATE）才进入返航回收流程。
+    if (flight && flight.elapsedSec / Math.max(0.01, flight.durationSec) >= RECOVERY_STAGE_GATE && !this.booster) {
+      const L = this.layoutNow(flight.rocketId);
       const rocketH = L.rocket.height;
       const p = flight.elapsedSec / flight.durationSec;
       const lift = (p * p * 0.7 + p * 0.3) * (L.rocket.padTopY - (L.safeTop - 220));
       const fromY = L.rocket.padTopY - lift;
       const asdsBuilt = state.facilities.asds.built;
+      const zone = recoveryZoneRect(L.W, L.horizonY, L.groundY, L.k);
       this.booster = {
         startT: t, fromX: L.rocket.cx, fromY,
-        toX: asdsBuilt ? L.asds.cx : L.rocket.cx + 40, toY: asdsBuilt ? L.asds.y - 6 : L.horizonY + 160 * L.k,
+        toX: asdsBuilt ? L.asds.cx : zone.x + zone.w * 0.58, toY: asdsBuilt ? L.asds.y - 6 : zone.y + zone.h * 0.62,
         dur: 2.4, landed: false, splashed: false, rocketId: flight.rocketId, height: rocketH * 0.56,
       };
       this.spawnBurst(L.rocket.cx, fromY, 14, [CY, '#FFFFFF', AM], 220);
@@ -275,8 +386,17 @@ export class SceneRenderer {
       const tau = t - b.startT;
       if (tau >= b.dur && !b.splashed) {
         b.splashed = true;
-        if (state.facilities.asds.built) this.splash(b.toX, b.toY, false);
-        else this.splash(b.toX, b.toY, false);
+        if (state.facilities.asds.built) {
+          // 落台成功：金色溅花 + 复用省下的发射成本（绿色收益浮字）
+          b.landed = true;
+          this.splash(b.toX, b.toY, true);
+          const quote = sim.launchQuote(b.rocketId);
+          const saved = Math.max(0, Math.round(quote.cost * quote.reuseDiscount));
+          this.addFloat({ x: b.toX, y: b.toY - 58, vy: -30, life: 0, max: 2.4, text: `+¥${formatCompact(saved)} 复用`, color: '#7CFFC4', size: 34, weight: 900 });
+        } else {
+          // 未建回收船：近海溅落，红色火花
+          this.splashRed(b.toX, b.toY);
+        }
       }
       if (tau > b.dur + 1.6) this.booster = null;
     }
@@ -299,7 +419,7 @@ export class SceneRenderer {
   }
 
   private igniteBurst(): void {
-    const L = this.layout(this.lastW, this.lastH, this.lastSafeTop, this.lastSafeBottom);
+    const L = this.layoutNow();
     const x = L.rocket.cx;
     const y = L.rocket.padTopY;
     this.spawnBurst(x, y, 30, ['#FFF4D0', AM, '#FF9B4A', '#FFFFFF'], 360);
@@ -309,14 +429,14 @@ export class SceneRenderer {
   }
 
   private tapRipple(padCx: number): void {
-    const L = this.layout(this.lastW, this.lastH, this.lastSafeTop, this.lastSafeBottom);
+    const L = this.layoutNow();
     const y = padCx === L.rocket.cx ? L.rocket.padTopY - L.rocket.height * 0.4 : L.pad2.y - 60;
     for (let i = 0; i < 2; i++) this.spawn({ x: padCx, y, vx: 0, vy: 0, life: -i * 0.12, max: 0.75, size: 30 + i * 18, color: CY, kind: 'ripple', drag: 1 });
     this.spawnBurst(padCx, y, 12, [CY, '#FFFFFF', '#9DE7FF'], 200);
   }
 
   private buildBurst(id: FacilityId): void {
-    const L = this.layout(this.lastW, this.lastH, this.lastSafeTop, this.lastSafeBottom);
+    const L = this.layoutNow();
     const bb = L.b[id];
     if (!bb) return;
     this.spawnBurst(bb.cx, bb.y + bb.h * 0.4, 26, [CY, '#FFFFFF', AM, '#9DE7FF'], 260);
@@ -335,8 +455,15 @@ export class SceneRenderer {
     this.spawnBurst(x, y - 4, 18, gold ? [AM, '#FFE7A8', '#FFFFFF'] : ['#BFEFFF', '#FFFFFF', CY], 200);
   }
 
+  /** 回收失败：红色溅落火花（区别于落台成功的金色溅花）。 */
+  private splashRed(x: number, y: number): void {
+    for (let i = 0; i < 3; i++) this.spawn({ x, y, vx: 0, vy: 0, life: -i * 0.16, max: 1.0, size: 22 + i * 12, color: RED, kind: 'ripple', drag: 1 });
+    this.spawnBurst(x, y - 4, 22, [RED, '#FF9B4A', '#FFFFFF'], 240);
+    for (let i = 0; i < 6; i++) this.spawn({ x: x + (this.rnd() - 0.5) * 44, y: y - 6, vx: (this.rnd() - 0.5) * 130, vy: -60 - this.rnd() * 70, life: 0, max: 0.8 + this.rnd() * 0.5, size: 8 + this.rnd() * 10, color: 'rgba(255,94,122,0.6)', kind: 'smoke', drag: 0.94, grav: -20 });
+  }
+
   private onSettle(last: NonNullable<GameSimulation['state']['lastLaunch']>): void {
-    const L = this.layout(this.lastW, this.lastH, this.lastSafeTop, this.lastSafeBottom);
+    const L = this.layoutNow();
     const x = L.rocket.cx;
     const y = L.safeTop + 96 + 168;
     if (last.success) {
@@ -388,7 +515,7 @@ export class SceneRenderer {
     const weather = weatherAt(state.gameTimeSec).id as WeatherId;
     const W = this.lastW;
     const H = this.lastH;
-    const L = this.layout(W, H, this.lastSafeTop, this.lastSafeBottom, state.activeRocket);
+    const L = this.layoutNow(state.activeRocket);
     const e = this.emitters;
     // 天气粒子
     if (weather === 'storm') {
@@ -467,6 +594,22 @@ export class SceneRenderer {
         this.spawnBurst(bb.x + bb.w * 0.52, bb.bottom - 26, 5, ['#FFE7A8', AM, '#FFFFFF'], 110);
       }
     }
+    // 手动点火倒计时：发射台底部液氧白雾 + 底部火花
+    const cdSec = this.countdownSecOf(pad);
+    if (cdSec > 0) {
+      e.cdMistAcc += dt * 26;
+      while (e.cdMistAcc >= 1) {
+        e.cdMistAcc -= 1;
+        const mx = L.rocket.cx + (this.rnd() - 0.5) * 118;
+        const my = L.groundY - 8 - this.rnd() * 18;
+        this.spawn({ x: mx, y: my, vx: (this.rnd() - 0.5) * 130, vy: -16 - this.rnd() * 26, life: 0, max: 1.2 + this.rnd() * 0.9, size: 16 + this.rnd() * 22, color: 'rgba(238,250,255,0.5)', kind: 'mist', drag: 0.97, grav: -6 });
+      }
+      e.cdSparkAcc += dt * 15;
+      while (e.cdSparkAcc >= 1) {
+        e.cdSparkAcc -= 1;
+        this.spawnBurst(L.rocket.cx + (this.rnd() - 0.5) * 84, L.groundY - 4, 4, ['#FFF6D8', AM, '#FF9B4A'], 150);
+      }
+    }
   }
 
   private updateParticles(dt: number): void {
@@ -511,8 +654,9 @@ export class SceneRenderer {
     const safeTop = opts.safeTop ?? 0;
     const safeBottom = opts.safeBottom ?? 0;
     this.lastW = W; this.lastH = H; this.lastSafeTop = safeTop; this.lastSafeBottom = safeBottom;
+    this.lastViewTop = opts.viewTop; this.lastViewBottom = opts.viewBottom;
     const activeId = (state.activeRocket ?? 'T1') as RocketId;
-    const L = this.layout(W, H, safeTop, safeBottom, activeId);
+    const L = this.layout(W, H, safeTop, safeBottom, activeId, opts.viewTop, opts.viewBottom);
     const weather = weatherAt(state.gameTimeSec);
     const wid = weather.id as WeatherId;
     const t = this.time;
@@ -524,7 +668,9 @@ export class SceneRenderer {
     this.drawWeatherBack(ctx, L, wid, t);
     this.drawSea(ctx, L, wid, t);
     this.drawFarSkyline(ctx, L, t);
+    this.drawRecoveryZone(ctx, L, t);
     this.drawOffshore(ctx, sim, L, s, t);
+    this.drawDropoff(ctx, sim, L, t);
     this.drawPlatform(ctx, L, t, wid);
 
     // 主建筑（从远到近）
@@ -533,6 +679,9 @@ export class SceneRenderer {
     this.drawTransport(ctx, sim, L, s, t);
     this.drawCryo(ctx, sim, L, s, t);
     this.drawPad(ctx, sim, L, s, t, wid, activeId);
+    this.drawCargoTunnel(ctx, sim, L, t);
+    this.drawKitTransport(ctx, L, t);
+    this.drawCountdown(ctx, sim, L, t);
 
     this.drawWeatherFront(ctx, L, wid, t);
     this.drawLightning(ctx, L, t);
@@ -543,6 +692,8 @@ export class SceneRenderer {
     // 点击区域（后注册的优先命中）
     if (opts.interactive && opts.onHit) {
       const hit = opts.onHit;
+      const drop = this.dropoffAnchor(sim, L, t);
+      if (drop) hit({ id: 'scene:dropoff', x: drop.x - 42, y: drop.y - 78, w: 84, h: 104, kind: 'scene' });
       const padBox = L.b.pad1;
       hit({ id: 'scene:pad1', x: L.rocket.towerX - 40, y: L.rocket.towerTop - 24, w: L.rocket.cx + 54 - (L.rocket.towerX - 40), h: L.groundY + 10 - (L.rocket.towerTop - 24), kind: 'scene' });
       void padBox;
@@ -2001,4 +2152,244 @@ export class SceneRenderer {
       ctx.restore();
     }
   }
+
+  // =========================================================================
+  // R1 沙盘增强：近海回收区 / 海上委托空投 / 地底货运隧道 / 地面轨转运 / 倒计时
+  // =========================================================================
+  /** 右侧近海回收区：虚线蓝图隔区，飞行进度达到级间分离节点（RECOVERY_STAGE_GATE）后才亮起。 */
+  private drawRecoveryZone(ctx: Ctx, L: SceneLayout, t: number): void {
+    const z = recoveryZoneRect(L.W, L.horizonY, L.groundY, L.k);
+    const gate = Math.round(RECOVERY_STAGE_GATE * 100);
+    const pulse = 0.42 + 0.2 * Math.sin(t * 1.7);
+    ctx.save();
+    drawRoundRect(ctx, z.x, z.y, z.w, z.h, {
+      radius: 16,
+      fill: 'rgba(8,26,44,0.18)',
+      stroke: hexA(CY, 0.28 + pulse * 0.22),
+      lw: 2.4,
+      dash: [14, 11],
+    });
+    // 四角定位括号
+    const cl = 20;
+    const cs: Array<[number, number, number, number]> = [
+      [z.x + 6, z.y + 6, 1, 1], [z.x + z.w - 6, z.y + 6, -1, 1],
+      [z.x + 6, z.y + z.h - 6, 1, -1], [z.x + z.w - 6, z.y + z.h - 6, -1, -1],
+    ];
+    for (const [px, py, sx, sy] of cs) {
+      drawLine(ctx, px, py, px + sx * cl, py, hexA(CY, 0.85), 3);
+      drawLine(ctx, px, py, px, py + sy * cl, hexA(CY, 0.85), 3);
+    }
+    // 扫描线
+    const scanX = z.x + ((t * 60) % z.w);
+    drawLine(ctx, scanX, z.y + 4, scanX, z.y + z.h - 4, hexA(CY, 0.16), 2);
+    drawText(ctx, `近海回收区 · 级间分离 ${gate}% 后返航`, z.x + 18, z.y + 24, { size: 21, weight: 700, color: hexA('#BFF0FF', 0.9), align: 'left', baseline: 'middle', maxWidth: z.w - 36, minSize: 16 });
+    ctx.restore();
+  }
+
+  /** 海上委托空投箱的锚点（未出现或已超时返回 null）。 */
+  private dropoffAnchor(sim: GameSimulation, L: SceneLayout, t: number): { x: number; y: number } | null {
+    const view = dropoffView(sim.state.flags, sim.state.gameTimeSec, DROPOFF_TTL);
+    if (!view.visible) return null;
+    const k = Math.max(0.5, L.k);
+    const top = (L.viewTop ?? L.safeTop + 96) + 96;
+    const x = clamp(L.W * 0.52, 90, L.W - 90);
+    const bob = Math.sin(t * 1.7) * 5;
+    const descend = view.toReady > 0 ? clamp(view.toReady * 22, 0, 120) : 0;
+    const y = Math.max(top, L.horizonY - 46 * k - descend + bob);
+    return { x, y };
+  }
+
+  /** 海上委托空投：伞降的发光补给箱，落位后可点击领取。 */
+  private drawDropoff(ctx: Ctx, sim: GameSimulation, L: SceneLayout, t: number): void {
+    const a = this.dropoffAnchor(sim, L, t);
+    if (!a) return;
+    const view = dropoffView(sim.state.flags, sim.state.gameTimeSec, DROPOFF_TTL);
+    const ready = view.toReady <= 0;
+    const { x, y } = a;
+    const k = clamp(L.k, 0.5, 1.1);
+    const sw = Math.sin(t * 1.3) * 6;
+    ctx.save();
+    // 伞衣
+    const cy = y - 74 * k;
+    ctx.beginPath();
+    ctx.ellipse(x + sw * 0.4, cy - 18 * k, 40 * k, 20 * k, 0, Math.PI, Math.PI * 2);
+    ctx.closePath();
+    ctx.fillStyle = hexA(AM, 0.2);
+    ctx.fill();
+    ctx.strokeStyle = hexA(AM, 0.9);
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+    for (const dx of [-34, -18, 0, 18, 34]) {
+      drawLine(ctx, x + sw * 0.4 + dx * k * 0.82, cy - 18 * k - Math.sqrt(Math.max(0, 1 - (dx / 40) ** 2)) * 20 * k, x + dx * k * 0.34, y - 30 * k, hexA('#FFE7A8', 0.6), 1.6);
+    }
+    // 箱体
+    const glowA = ready ? 0.6 + 0.3 * Math.sin(t * 3.4) : 0.25;
+    drawRoundRect(ctx, x - 30 * k, y - 32 * k, 60 * k, 44 * k, {
+      radius: 10 * k,
+      fill: 'rgba(14,40,64,0.95)',
+      stroke: hexA(ready ? GR : CY, 0.9),
+      lw: 2.6,
+      shadowColor: hexA(ready ? GR : CY, glowA),
+      shadowBlur: 20,
+      shadowY: 0,
+    });
+    drawLine(ctx, x - 30 * k, y - 18 * k, x + 30 * k, y - 18 * k, hexA(CY, 0.6), 2);
+    drawLine(ctx, x, y - 32 * k, x, y + 12 * k, hexA(AM, 0.8), 2.2);
+    // 标签
+    const label = ready ? '海上委托 · 可领取' : '海上委托 · 吊装中';
+    const tw = 168;
+    drawRoundRect(ctx, x - tw / 2, y - 78 * k, tw, 34, { radius: 17, fill: 'rgba(8,24,40,0.92)', stroke: hexA(ready ? GR : CY, 0.8), lw: 2 });
+    drawText(ctx, label, x, y - 78 * k + 18, { size: 20, weight: 800, color: ready ? '#8CFFD2' : '#BDEBFF', align: 'center', baseline: 'middle' });
+    // 剩余时间
+    if (view.remaining > 0) {
+      const total = DROPOFF_TTL + 6;
+      const ratio = clamp(view.remaining / total, 0, 1);
+      drawArc(ctx, x, y - 4 * k, 40 * k, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio, hexA(ready ? AM : CY, 0.85), 4);
+    }
+    ctx.restore();
+  }
+
+  /** 地底虚线蓝图货运隧道：发光载荷传送 + 垂直装填 + 已装/容量。 */
+  private drawCargoTunnel(ctx: Ctx, sim: GameSimulation, L: SceneLayout, t: number): void {
+    const state = sim.state;
+    const pad = state.pipeline.pads.pad1;
+    const k = Math.max(0.5, L.k);
+    const x0 = L.b.factory.cx - 20;
+    const x1 = L.rocket.cx;
+    const yTop = L.groundY + 6;
+    const yBot = L.groundY + CARGO_TUNNEL_DEPTH - 4;
+    const midY = (yTop + yBot) / 2;
+    const flow = state.facilities.factory.built;
+    ctx.save();
+    // 隧道虚线剖面（上/下壁）
+    drawLine(ctx, x0, yTop, x1, yTop, hexA(CY, 0.34), 2.2, [12, 10]);
+    drawLine(ctx, x0, yBot, x1, yBot, hexA(CY, 0.42), 2.4, [12, 10]);
+    for (let i = 0; i < 7; i++) {
+      const px = x0 + ((x1 - x0) / 7) * i;
+      drawLine(ctx, px, yTop, px, yBot, hexA(CY, 0.12), 1.6, [6, 8]);
+    }
+    // 流动的发光载荷块
+    if (flow) {
+      const count = 4;
+      for (let i = 0; i < count; i++) {
+        const ph = cargoPhase(t, CARGO_TRAVEL_SEC, i, count);
+        const px = x0 + (x1 - x0) * ph;
+        const fade = Math.sin(ph * Math.PI);
+        const s = 12 * k;
+        drawRoundRect(ctx, px - s / 2, midY - s / 2, s, s, {
+          radius: 3,
+          fill: hexA(AM, 0.5 + 0.4 * fade),
+          shadowColor: hexA(AM, 0.9),
+          shadowBlur: 14,
+          shadowY: 0,
+        });
+        drawLine(ctx, px - s, midY, px - s / 2, midY, hexA(AM, 0.4 * fade), 2);
+        drawLine(ctx, px, midY, px + s, midY, hexA(AM, 0.16 * fade), 2);
+      }
+    }
+    // 垂直装填：隧道末端向发射台箭体升起的光柱与脉冲
+    const loadY = L.rocket.padTopY - L.rocket.height * 0.62;
+    const load = clamp((t % CARGO_LOAD_SEC) / Math.max(0.05, CARGO_LOAD_SEC), 0, 1);
+    drawLine(ctx, x1, yBot, x1, loadY, hexA(CY, 0.42), 2.6, [10, 8]);
+    const py = yBot - (yBot - loadY) * load;
+    drawCircle(ctx, x1, py, 6 * k, hexA(AM, 0.9), '#FFF1C8', 1.8);
+    const p2 = (load + 0.5) % 1;
+    drawCircle(ctx, x1, yBot - (yBot - loadY) * p2, 4 * k, hexA(CY, 0.7));
+    // 已装 / 容量
+    const rid = (pad.rocketId ?? state.activeRocket) as RocketId;
+    const need = Math.max(1, ROCKETS[rid].partsNeeded);
+    const installed = pad.rocketOnPad && !flow ? need : Math.min(need, Math.floor(pad.buildParts + 1e-6));
+    drawText(ctx, `已装 ${installed}/${need}`, x1, yBot + 20, { size: 21, weight: 800, color: hexA('#BFF0FF', 0.9), align: 'center', baseline: 'middle' });
+    ctx.restore();
+  }
+
+  /** 工厂造好的箭体沿地面水平轨平移至发射台。 */
+  private drawKitTransport(ctx: Ctx, L: SceneLayout, t: number): void {
+    const kit = this.kitAnim;
+    if (!kit) return;
+    const tau = t - kit.t0;
+    if (tau < 0 || tau > kit.dur) return;
+    const p = clamp(tau / kit.dur, 0, 1);
+    const eased = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+    const k = clamp(L.k, 0.5, 1.1);
+    const x0 = L.b.factory.cx + 20;
+    const x1 = L.rocket.cx - 26;
+    const railY = L.groundY - GROUND_RAIL_OFFSET;
+    const x = lerp(x0, x1, eased);
+    ctx.save();
+    // 地面水平轨
+    drawLine(ctx, x0, railY, x1, railY, hexA(CY, 0.55), 2.6, [16, 10]);
+    drawLine(ctx, x0, railY + 6, x1, railY + 6, hexA(CY, 0.24), 2, [8, 10]);
+    // 拖车
+    const y = railY - 8 * k;
+    drawRoundRect(ctx, x - 34 * k, y + 6, 68 * k, 10 * k, { radius: 4, fill: 'rgba(20,56,88,0.95)', stroke: hexA(CY, 0.8), lw: 2 });
+    // 箭体（横卧胶囊 + 尾翼 + 顶锥）
+    const bw = 74 * k;
+    const bh = 26 * k;
+    ctx.save();
+    ctx.shadowColor = hexA(CY, 0.75);
+    ctx.shadowBlur = 18;
+    ctx.beginPath();
+    ctx.ellipse(x, y - bh * 0.5, bw / 2, bh / 2, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(206,238,255,0.94)';
+    ctx.fill();
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+    drawLine(ctx, x - bw * 0.28, y - bh * 0.5, x - bw * 0.28, y + bh * 0.5, hexA(AM, 0.85), 2.4);
+    drawLine(ctx, x + bw * 0.2, y - bh * 0.5, x + bw * 0.2, y + bh * 0.5, hexA(AM, 0.85), 2);
+    // 车头灯 + 到位闪
+    drawCircle(ctx, x + bw * 0.5 + 6, y - bh * 0.5, 4, '#FFE7A8');
+    if (this.padLoadFlash > 0) {
+      const fr = 24 + (1 - this.padLoadFlash) * 80;
+      ctx.save();
+      ctx.globalAlpha = this.padLoadFlash * 0.8;
+      drawCircle(ctx, L.rocket.cx, L.groundY - 16, fr, undefined, hexA(GR, 0.9), 4);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  /** 发射倒计时：手动 T-3→T-2→T-1→点火（大号），自动发射走紧凑节拍（小号低干扰）。 */
+  private drawCountdown(ctx: Ctx, sim: GameSimulation, L: SceneLayout, t: number): void {
+    const state = sim.state;
+    const pad = state.pipeline.pads.pad1;
+    if (pad.flight || !pad.rocketOnPad) return;
+    const R = L.rocket;
+    const cd = this.countdownSecOf(pad);
+    const k = clamp(L.k, 0.55, 1.05);
+    if (cd > 0) {
+      const idx = countdownLabelIndex(cd, COUNTDOWN_MANUAL_SEC, COUNTDOWN_STEP_RATIO);
+      const label = COUNTDOWN_LABELS[idx] ?? '点火';
+      const ratio = clamp(cd / COUNTDOWN_MANUAL_SEC, 0, 1);
+      const cx = R.cx;
+      const cy = Math.max((L.viewTop ?? L.safeTop + 96) + 54, R.padTopY - R.height - 44 * k);
+      const r = 44 * k;
+      ctx.save();
+      drawCircle(ctx, cx, cy, r, 'rgba(8,22,38,0.88)', hexA(AM, 0.92), 3.2);
+      drawArc(ctx, cx, cy, r + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - ratio), hexA('#FFD36E', 0.92), 6 * k);
+      drawText(ctx, label, cx, cy + 1, { size: Math.round(42 * k), weight: 900, color: '#FFE7A8', align: 'center', baseline: 'middle' });
+      ctx.restore();
+      void t;
+      return;
+    }
+    // 自动发射：紧凑节拍（依据 holdSec 进度映射 4 拍，不占用产能）
+    if (state.autoLaunch && pad.holdSec > 0 && pad.prepProgress >= 1 && pad.fuelLoaded >= ROCKETS[(pad.rocketId ?? state.activeRocket) as RocketId].fuelNeeded - 1e-6) {
+      const ratio = clamp(pad.holdSec / IGNITION_HOLD_SEC, 0, 1);
+      const idx = Math.min(COUNTDOWN_LABELS.length - 1, Math.floor(ratio * COUNTDOWN_LABELS.length));
+      const label = COUNTDOWN_LABELS[idx] ?? '点火';
+      const cx = R.cx;
+      const cy = Math.max((L.viewTop ?? L.safeTop + 96) + 40, R.padTopY - R.height - 30 * k);
+      const r = 24 * k;
+      ctx.save();
+      ctx.globalAlpha = 0.82;
+      drawCircle(ctx, cx, cy, r, 'rgba(8,22,38,0.72)', hexA(CY, 0.7), 2.2);
+      drawArc(ctx, cx, cy, r + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio, hexA(CY, 0.8), 3.4);
+      drawText(ctx, label, cx, cy + 1, { size: Math.round(22 * k), weight: 800, color: '#DFF7FF', align: 'center', baseline: 'middle' });
+      ctx.restore();
+      void COUNTDOWN_AUTO_SEC;
+    }
+  }
+
 }

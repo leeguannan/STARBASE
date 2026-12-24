@@ -11,6 +11,9 @@ import {
   type TestingEconomyConfig,
 } from '../config/economy';
 import { FACILITIES, FACILITY_ORDER } from '../config/facilities';
+import { ALTITUDE_MILESTONES } from '../config/milestones';
+import { DROPOFF_REWARD, DROPOFF_FIRST_AT, DROPOFF_INTERVAL, DROPOFF_TTL, DROPOFF_DESCENT_SEC, COUNTDOWN_MANUAL_SEC } from '../config/fieldOps';
+import { goalById, goalViews } from './goals';
 import { ROCKETS, ROCKET_ORDER } from '../config/rockets';
 import { TECH_MAP, TECHS } from '../config/tech';
 import { CREW, CREW_ORDER } from '../config/crew';
@@ -265,6 +268,7 @@ export class GameSimulation {
     this.pumpPads(dt, s);
     this.pumpFlights(dt);
     this.pumpRefurb(dt, s);
+    this.pumpDropoff();
     this.updateManagement();
     this.checkAchievements();
     this.updateQualification();
@@ -281,6 +285,30 @@ export class GameSimulation {
       }
     }
     if (changed) fillContractSlots(state);
+  }
+
+  /**
+   * 海上委托空投调度：
+   * - 空投箱从海面吊装下降，DROPOFF_DESCENT_SEC 后可领取；
+   * - 领取或超时后清空，进入 DROPOFF_INTERVAL 的下一次投放窗口。
+   */
+  private pumpDropoff(): void {
+    const state = this.state;
+    const flags = state.flags;
+    const readyAt = flags.dropoffReadyAt ?? 0;
+    if (readyAt > 0) {
+      if (state.gameTimeSec > readyAt + DROPOFF_TTL) {
+        // 超时消失
+        flags.dropoffReadyAt = 0;
+        flags.dropoffNextAt = state.gameTimeSec + DROPOFF_INTERVAL;
+      }
+      return;
+    }
+    const nextAt = flags.dropoffNextAt ?? DROPOFF_FIRST_AT;
+    if (state.gameTimeSec < nextAt) return;
+    flags.dropoffReadyAt = state.gameTimeSec + DROPOFF_DESCENT_SEC;
+    flags.dropoffNextAt = state.gameTimeSec + DROPOFF_INTERVAL;
+    this.emit('info', '海上委托空投正在吊装 · 落位后可领取', '#47D1FF');
   }
 
   private pumpManualWorkshop(dt: number): void {
@@ -452,6 +480,7 @@ export class GameSimulation {
       const ready = slot.prepProgress >= 1 - 1e-9 && slot.fuelLoaded >= def.fuelNeeded - 1e-6;
       if (!ready) {
         slot.holdSec = 0;
+        slot.countdownSec = 0;
         continue;
       }
       if (slot.holdSec < IGNITION_HOLD_SEC) {
@@ -459,6 +488,12 @@ export class GameSimulation {
       }
       const holdDone = slot.holdSec >= IGNITION_HOLD_SEC - 1e-9;
       const wantLaunch = slot.launchQueued || state.autoLaunch;
+      // 手动点火倒计时（T-3 → T-2 → T-1 → 点火）：倒计时归零后才真正起飞。
+      // 自动发射不占用产能（countdownSec 恒为 0），紧凑节拍只在渲染层呈现。
+      if (holdDone && wantLaunch && slot.countdownSec > 0) {
+        slot.countdownSec = Math.max(0, slot.countdownSec - dt);
+        continue;
+      }
       if (holdDone && wantLaunch) {
         const manual = slot.launchQueued || !state.autoLaunch;
         const res = this.firePad(pad, manual);
@@ -550,8 +585,10 @@ export class GameSimulation {
     const def = ROCKETS[slot.rocketId];
     if (slot.prepProgress < 1 - 1e-9) return { ok: false, reason: '发射前检查尚未完成，请点击发射坪加速整备' };
     if (slot.fuelLoaded < def.fuelNeeded - 1e-6) return { ok: false, reason: '推进剂加注尚未完成' };
-    // 当流动资金低于发射成本时，航天局应急基金补足差额，确保产业链不会因现金不足而停摆。
+   // 当流动资金低于发射成本时，航天局应急基金补足差额，确保产业链不会因现金不足而停摆。
     slot.launchQueued = true;
+    slot.countdownSec = COUNTDOWN_MANUAL_SEC;
+    slot.countdownManual = true;
     this.emit('info', `${def.name} 点火程序启动 · 机械摆臂收回中`, '#F2B84B');
     return { ok: true };
   }
@@ -664,6 +701,8 @@ export class GameSimulation {
     slot.buildParts = 0;
     slot.holdSec = 0;
     slot.launchQueued = false;
+    slot.countdownSec = 0;
+    slot.countdownManual = false;
     slot.cooldown = 0;
     slot.flight = flight;
     state.launchesTotal += 1;
@@ -1722,9 +1761,89 @@ export class GameSimulation {
     return { ok: true, rewards };
   }
 
-  activateBoost(): ActionResult {
+  /** V5：领取一条已达成的短期目标；领完自动切到下一条。 */
+  claimGoal(id: string): ActionResult {
     const state = this.state;
-    const base = Math.max(state.gameTimeSec, state.daily.boostUntilSec);
+    const view = goalById(state, id);
+    if (!view) return { ok: false, reason: '目标不存在' };
+    if (view.claimed) return { ok: false, reason: '该目标已经领取过了' };
+    if (!view.done) return { ok: false, reason: '目标尚未达成' };
+    const s = this.stats();
+    const rewards: RewardBundle = {
+      cash: Math.round(view.def.reward.cash * s.incomeMult * s.medalBonus),
+      science: Math.round(view.def.reward.science * s.incomeMult * s.medalBonus),
+      rep: Math.round(view.def.reward.rep * s.incomeMult * s.medalBonus),
+    };
+    state.cash += rewards.cash;
+    state.science += rewards.science;
+    this.addReputation(rewards.rep, false);
+    if (!state.flags.claimedGoals) state.flags.claimedGoals = [];
+    state.flags.claimedGoals.push(view.def.id);
+    this.emit('chest', `目标达成：${view.def.title} · +${fmtNum(rewards.cash)} 资金 · +${fmtNum(rewards.science)} 科研`, '#3CE39A');
+    this.updateQualification();
+    this.invalidate();
+    return { ok: true, rewards };
+  }
+
+  /** V5：领取高度里程碑（顶栏「飞行领取」）。 */
+  claimAltitudeMilestone(km: number): ActionResult {
+    const state = this.state;
+    const milestone = ALTITUDE_MILESTONES.find((m) => m.km === km);
+    if (!milestone) return { ok: false, reason: '里程碑不存在' };
+    if (state.flags.bestFlightAltitudeKm + 1e-6 < milestone.km) return { ok: false, reason: '有效航程尚未达到该里程碑' };
+    if (!state.flags.claimedMilestones) state.flags.claimedMilestones = [];
+    if (state.flags.claimedMilestones.includes(milestone.km)) return { ok: false, reason: '该里程碑已经领取过了' };
+    const s = this.stats();
+    const rewards: RewardBundle = {
+      cash: Math.round(milestone.reward.cash * s.incomeMult * s.medalBonus),
+      science: Math.round(milestone.reward.science * s.incomeMult * s.medalBonus),
+      rep: Math.round(milestone.reward.rep * s.incomeMult * s.medalBonus),
+    };
+    state.cash += rewards.cash;
+    state.science += rewards.science;
+    this.addReputation(rewards.rep, false);
+    state.flags.claimedMilestones.push(milestone.km);
+    this.emit('chest', `飞行里程碑达成：${milestone.title} · +${fmtNum(rewards.cash)} 资金 · +${fmtNum(rewards.science)} 科研`, '#FFD36E');
+    this.updateQualification();
+    this.invalidate();
+    return { ok: true, rewards };
+  }
+
+  /** V5：海上委托空投的兑现奖励。 */
+  claimDropoff(): ActionResult {
+    const state = this.state;
+    const readyAt = state.flags.dropoffReadyAt ?? 0;
+    if (readyAt <= 0) return { ok: false, reason: '当前没有可领取的海上空投' };
+    if (state.gameTimeSec < readyAt) return { ok: false, reason: '空投箱尚未落位' };
+    if (state.gameTimeSec > readyAt + DROPOFF_TTL) {
+      state.flags.dropoffReadyAt = 0;
+      state.flags.dropoffNextAt = state.gameTimeSec + DROPOFF_INTERVAL;
+      return { ok: false, reason: '空投箱已被海流带走' };
+    }
+    const s = this.stats();
+    const rewards: RewardBundle = {
+      cash: Math.round(DROPOFF_REWARD.cash * s.incomeMult * s.medalBonus),
+      science: Math.round(DROPOFF_REWARD.science * s.incomeMult * s.medalBonus),
+      rep: Math.round(DROPOFF_REWARD.rep * s.incomeMult * s.medalBonus),
+    };
+    state.cash += rewards.cash;
+    state.science += rewards.science;
+    this.addReputation(rewards.rep, false);
+    state.flags.dropoffReadyAt = 0;
+    state.flags.dropoffNextAt = state.gameTimeSec + DROPOFF_INTERVAL;
+    this.emit('chest', `海上委托空投已接收：+${fmtNum(rewards.cash)} 资金 · +${fmtNum(rewards.science)} 科研`, '#3CE39A');
+    this.updateQualification();
+    this.invalidate();
+    return { ok: true, rewards };
+  }
+
+  /** V5：短期目标视图（供主界面目标条使用）。 */
+  goalList() {
+    return goalViews(this.state);
+  }
+
+  activateBoost(): ActionResult {
+    const state = this.state;    const base = Math.max(state.gameTimeSec, state.daily.boostUntilSec);
     state.daily.boostUntilSec = base + ECONOMY_NOTES.boostDurationSec;
     this.fx.boostAt = state.gameTimeSec;
     this.emit('boost', `激励加速生效：全局发射/空间站收益 ×${ECONOMY_NOTES.boostMultiplier}，持续 ${ECONOMY_NOTES.boostDurationSec} 秒`, '#47D1FF');

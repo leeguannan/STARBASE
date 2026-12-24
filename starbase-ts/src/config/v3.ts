@@ -263,7 +263,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'risk_2', title: '刀尖舞者', desc: '成功完成一次 Ⅱ 级高危发射', category: '挑战', color: '#F2B84B', reward: { cash: 80000, science: 220, rep: 55 } },
   { id: 'risk_3', title: '深空赌徒', desc: '成功完成一次 Ⅲ 级高危发射', category: '挑战', color: '#FF8B5C', reward: { cash: 420000, science: 760, rep: 130 } },
   { id: 'risk_4', title: '星海豪赌', desc: '成功完成一次 Ⅳ 级高危发射', category: '挑战', color: '#FF5E7A', reward: { cash: 2600000, science: 2800, rep: 420 } },
-  { id: 'challenge_first', title: '第一次亲飞', desc: '在手动试飞或精准回收中获得 A 级以上', category: '挑战', color: '#47D1FF', reward: { cash: 9000, science: 45, rep: 15 } },
+  { id: 'challenge_first', title: '首次手动试飞', desc: '在手动试飞或精准回收中获得 A 级以上', category: '挑战', color: '#47D1FF', reward: { cash: 9000, science: 45, rep: 15 } },
   { id: 'challenge_all', title: '四项全能', desc: '在试飞与回收挑战中累计达成 S/A/B/C 四级评价', category: '挑战', color: '#C99BFF', reward: { cash: 250000, science: 600, rep: 120 } },
   { id: 'recoveries_10', title: '海上十连收', desc: '累计完成 10 次海上回收或入库翻新', category: '挑战', color: '#3CE39A', reward: { cash: 150000, science: 320, rep: 70 } },
   { id: 'blackbox_20', title: '黑匣子收藏家', desc: '累计取得 20 份成功飞行黑匣子数据', category: '可靠', color: '#47D1FF', reward: { cash: 180000, science: 900, rep: 80 } },

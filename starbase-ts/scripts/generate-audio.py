@@ -1,44 +1,69 @@
 #!/usr/bin/env python3
 """
-STARBASE V4 商业级音频合成管线（numpy / scipy DSP → ffmpeg libmp3lame）。
-生成 64s 无缝循环立体声 BGM（128 kbps）与 10 条多层质感 SFX（44.1 kHz MP3）。
-所有声音均由物理/音乐模型合成：失谐模拟 Pad、FM 电钢/玻璃竖琴、粉红/棕噪喷流、
-卷积大厅混响、软削波母带，绝不使用方波或未滤波蜂鸣。
+STARBASE V5.0 R1「轻柔精密仪器音景重混」音频合成管线
+(numpy / scipy DSP → ffmpeg libmp3lame)。
+
+100% 自研合成，禁止任何第三方音源：
+- BGM  bgm_orbital_dawn : 64s 无缝循环母带 → 下混单声道 44.1 kHz / 48 kbps（≈384 KB）；
+- SFX  10 条             : 单声道 22.05 kHz / 56 kbps，每条 ≤ 20 KB（轻柔精密仪器感）；
+- 升级连点音阶 5 条      : 单声道 22.05 kHz / 40 kbps，每条 ≤ 8 KB、半音递增
+                           （sfx_upgrade_p0 … sfx_upgrade_p4）。
+
+产物目录 src/assets/audio/ 共 16 个 MP3，全部为合法 MPEG 容器（无 RIFF/WAVE）。
 """
 import os
 import subprocess
 import sys
 import tempfile
 import wave
+
 import numpy as np
 from scipy import signal
 
-SR = 44100
+SR = 44100            # 合成采样率
+SR_SFX = 22050        # SFX 成品采样率（体积优先）
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'src', 'assets', 'audio')
 rng = np.random.default_rng(20261223)
+
+BGM_RATE = '48k'
+SFX_RATE = '56k'
+PITCH_RATE = '40k'
+UPGRADE_PITCH_STEPS = 5
+UPGRADE_PITCH_BASE_HZ = 880.0
 
 # ───────────────────────────── 基础 DSP ─────────────────────────────
 def db(x):
     return 10.0 ** (x / 20.0)
 
+
 def midi(n):
     return 440.0 * 2.0 ** ((n - 69) / 12.0)
 
-def tt(dur):
-    return np.arange(int(round(dur * SR)), dtype=np.float64) / SR
+
+def tt(dur, sr=SR):
+    return np.arange(int(round(dur * sr)), dtype=np.float64) / sr
+
 
 def lp(x, fc, order=2):
-    sos = signal.butter(order, min(fc, SR * 0.45) / (SR / 2), 'low', output='sos')
+    sos = signal.butter(order, min(fc, sr_of(x) * 0.45) / (sr_of(x) / 2), 'low', output='sos')
     return signal.sosfilt(sos, x, axis=0)
+
 
 def hp(x, fc, order=2):
-    sos = signal.butter(order, fc / (SR / 2), 'high', output='sos')
+    sos = signal.butter(order, fc / (sr_of(x) / 2), 'high', output='sos')
     return signal.sosfilt(sos, x, axis=0)
 
+
 def bp(x, f1, f2, order=2):
-    sos = signal.butter(order, [f1 / (SR / 2), min(f2, SR * 0.45) / (SR / 2)], 'band', output='sos')
+    sos = signal.butter(order, [f1 / (sr_of(x) / 2), min(f2, sr_of(x) * 0.45) / (sr_of(x) / 2)], 'band', output='sos')
     return signal.sosfilt(sos, x, axis=0)
+
+
+def sr_of(x):
+    """本脚本所有滤波器都在 SR 上运行（重采样在写盘前统一做）。"""
+    return SR
+
 
 def noise(n, kind='white', seed=None):
     r = np.random.default_rng(seed) if seed is not None else rng
@@ -55,14 +80,6 @@ def noise(n, kind='white', seed=None):
     out = np.fft.irfft(spec, n)
     return out / (np.max(np.abs(out)) + 1e-12)
 
-def env_ad(n, a, d, curve=4.5):
-    """指数衰减包络：attack(线性) → decay(指数)。"""
-    t = np.arange(n) / SR
-    e = np.exp(-t / max(d, 1e-4) * curve)
-    if a > 0:
-        att = np.clip(t / a, 0, 1)
-        e *= att
-    return e
 
 def fade_edges(x, fi=0.002, fo=0.02):
     y = x.copy()
@@ -75,17 +92,19 @@ def fade_edges(x, fi=0.002, fo=0.02):
         y[-no:] *= ramp[:, None] if y.ndim > 1 else ramp
     return y
 
+
 def stereo(x, pan=0.0):
     """pan ∈ [-1,1]，等功率声像；单声道转立体声。"""
     a = (pan + 1) * np.pi / 4
     return np.stack([x * np.cos(a), x * np.sin(a)], axis=1)
 
+
 def widen(x, ms=9.0):
-    """Haas 微延迟 + 轻微去相关，让单声道变立体声。"""
     d = int(ms * SR / 1000)
     l = x.copy()
     r = np.concatenate([np.zeros(d), x[:-d]]) if d > 0 else x.copy()
     return np.stack([l, r], axis=1)
+
 
 def make_ir(dur=2.8, decay=2.2, bright=6800.0, predelay=0.018, seed=7, width=1.0):
     """合成大厅脉冲响应：预延迟 + 指数衰减 + 频带限制 + 左右去相关。"""
@@ -97,11 +116,10 @@ def make_ir(dur=2.8, decay=2.2, bright=6800.0, predelay=0.018, seed=7, width=1.0
         w = r.standard_normal(n) * np.exp(-t / decay * 3.0)
         w = lp(w, bright, 1)
         w = hp(w, 160, 1)
-        # 早期反射簇
         for k in range(7):
             pos = int((0.011 + 0.017 * k + 0.004 * ch) * SR)
             if pos < n:
-                w[pos] += (0.55 - 0.06 * k) * (1 if (k + ch) % 2 == 0 else -1)
+                w[pos] += (0.55 - 0.06 * k) * (1 if (ch + k) % 2 == 0 else -1)
         w = np.concatenate([np.zeros(int(predelay * SR)), w])
         ir.append(w)
     ir = np.stack(ir, axis=1)
@@ -111,16 +129,16 @@ def make_ir(dur=2.8, decay=2.2, bright=6800.0, predelay=0.018, seed=7, width=1.0
         ir = m + (ir - m) * width
     return ir
 
+
 def convolve_reverb(dry_st, ir, mix=0.25):
-    """立体声卷积混响，返回与 dry 等长（含尾音截断）的湿声混合。"""
     wet = np.stack([
         signal.fftconvolve(dry_st[:, 0], ir[:, 0])[: len(dry_st)],
         signal.fftconvolve(dry_st[:, 1], ir[:, 1])[: len(dry_st)],
     ], axis=1)
     return dry_st * (1 - mix * 0.35) + wet * mix
 
+
 def add_at(buf, x, at_sec, gain=1.0):
-    """把（单声道或立体声）片段叠加到立体声缓冲区。"""
     s = int(round(at_sec * SR))
     if s >= len(buf):
         return
@@ -129,50 +147,72 @@ def add_at(buf, x, at_sec, gain=1.0):
     n = min(len(x), len(buf) - s)
     buf[s:s + n] += x[:n] * gain
 
+
 def softclip(x, drive=1.0):
     return np.tanh(x * drive) / np.tanh(drive)
 
-def normalize_peak(x, peak_db=-1.0):
+
+def normalize_peak(x, peak_db=-3.0):
     p = np.max(np.abs(x)) + 1e-12
     return x * (db(peak_db) / p)
 
-def normalize_rms(x, rms_db=-16.0, ceiling_db=-1.0):
+
+def normalize_rms(x, rms_db=-21.0, ceiling_db=-3.0):
+    """统一「轻柔」响度：RMS 目标 + 峰值上限（软削波，绝不硬切）。"""
     rms = np.sqrt(np.mean(x ** 2)) + 1e-12
     y = x * (db(rms_db) / rms)
     peak = np.max(np.abs(y)) + 1e-12
     if peak > db(ceiling_db):
-        y = softclip(y / db(ceiling_db), 1.35) * db(ceiling_db)
+        y = softclip(y / db(ceiling_db), 1.25) * db(ceiling_db)
     return y
 
-def write_mp3(name, x, bitrate='128k', channels=1):
+
+def to_mono(x):
+    return x.mean(axis=1) if x.ndim > 1 else x
+
+
+def resample(x, sr_from, sr_to):
+    if sr_from == sr_to:
+        return x
+    g = np.gcd(int(sr_from), int(sr_to))
+    return signal.resample_poly(x, int(sr_to) // g, int(sr_from) // g)
+
+
+# ───────────────────────────── 写盘 ─────────────────────────────
+def write_mp3(name, x, rate=SR_SFX, bitrate=SFX_RATE):
+    """写单声道 MP3（合法 MPEG 容器，无 ID3v2 / 无 RIFF-WAVE 残留）。"""
     os.makedirs(OUT, exist_ok=True)
-    if x.ndim == 1:
-        x = np.stack([x, x], axis=1)
-    if channels == 1:
-        x = x.mean(axis=1)
+    x = to_mono(np.asarray(x, dtype=np.float64))
     x = np.clip(x, -1.0, 1.0)
     pcm = (x * 32767.0).astype('<i2')
     tmp = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
     tmp.close()
     with wave.open(tmp.name, 'wb') as w:
-        w.setnchannels(pcm.shape[1] if pcm.ndim > 1 else 1)
+        w.setnchannels(1)
         w.setsampwidth(2)
-        w.setframerate(SR)
+        w.setframerate(int(rate))
         w.writeframes(pcm.tobytes())
     dst = os.path.join(OUT, f'{name}.mp3')
     cmd = ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', tmp.name,
-           '-codec:a', 'libmp3lame', '-b:a', bitrate, '-ar', str(SR),
-           '-ac', str(channels), '-map_metadata', '-1', '-id3v2_version', '0', dst]
+           '-codec:a', 'libmp3lame', '-b:a', bitrate, '-ar', str(int(rate)),
+           '-ac', '1', '-map_metadata', '-1', '-id3v2_version', '0', '-write_id3v1', '0', dst]
     subprocess.run(cmd, check=True)
     os.unlink(tmp.name)
-    dur = len(x) / SR
+    dur = len(x) / rate
     rms = 20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-12)
     peak = 20 * np.log10(np.max(np.abs(x)) + 1e-12)
-    print(f'  {name}.mp3  {dur:5.2f}s  {os.path.getsize(dst)/1024:6.1f} KB  peak {peak:5.1f} dBFS  rms {rms:5.1f} dBFS')
+    print(f'  {name}.mp3  {dur:5.2f}s  {os.path.getsize(dst)/1024:6.1f} KB  '
+          f'peak {peak:5.1f} dBFS  rms {rms:5.1f} dBFS  {int(rate)} Hz mono {bitrate}')
+
+
+def write_sfx(name, x, bitrate=SFX_RATE):
+    """SFX 统一：44.1 kHz 合成 → 单声道 → 22.05 kHz 重采样 → MP3。"""
+    write_mp3(name, resample(to_mono(x), SR, SR_SFX), rate=SR_SFX, bitrate=bitrate)
+
 
 # ───────────────────────────── FM 音色 ─────────────────────────────
 def epiano(freq, dur, bright=1.0, amp=1.0, decay=0.9):
-    """温暖电钢琴 / 玻璃竖琴：FM 2:1 + 轻微失谐合奏，指数衰减尾音。"""
+    """温暖电钢琴：FM 2:1 + 轻微失谐合奏，指数衰减尾音。"""
     t = tt(dur)
     ph = 2 * np.pi * freq * t
     idx = (1.5 * bright) * np.exp(-t / 0.22) + 0.25 * bright
@@ -180,8 +220,8 @@ def epiano(freq, dur, bright=1.0, amp=1.0, decay=0.9):
     car2 = np.sin(ph * 1.002 + idx * 0.8 * np.sin(2.0 * ph * 1.002))
     tine = 0.16 * bright * np.sin(ph * 3.01) * np.exp(-t / 0.09)
     env = np.clip(t / 0.004, 0, 1) * np.exp(-t / decay * 3.2)
-    out = (0.62 * car + 0.34 * car2 + tine) * env
-    return out * amp
+    return (0.62 * car + 0.34 * car2 + tine) * env * amp
+
 
 def glass_bell(freq, dur=1.1, amp=1.0):
     """玻璃竖琴钟音：非整数比 FM + 高频闪烁。"""
@@ -193,8 +233,19 @@ def glass_bell(freq, dur=1.1, amp=1.0):
     out *= np.clip(t / 0.003, 0, 1)
     return out * amp
 
+
+def soft_bell(freq, dur=0.5, amp=1.0, decay=0.14):
+    """柔和铃音：正弦 + 弱二次/三次泛音，快衰减（清脆不刺耳）。"""
+    t = tt(dur)
+    x = np.sin(2 * np.pi * freq * t)
+    x += 0.30 * np.sin(2 * np.pi * freq * 2.0 * t + 0.35)
+    x += 0.10 * np.sin(2 * np.pi * freq * 3.01 * t + 0.9)
+    env = np.clip(t / 0.004, 0, 1) * np.exp(-t / decay)
+    return x * env * amp
+
+
 def pad_note(freq, dur, cutoff_curve, phase_seed=0, detune=(0.0,)):
-    """模拟失谐 Pad：多振荡器带限锯齿 → 时变谐波权重（模拟低通呼吸）。"""
+    """模拟失谐 Pad：多振荡器带限锯齿 → 时变谐波权重。"""
     n = len(cutoff_curve)
     t = np.arange(n) / SR
     r = np.random.default_rng(phase_seed)
@@ -207,24 +258,24 @@ def pad_note(freq, dur, cutoff_curve, phase_seed=0, detune=(0.0,)):
             out += np.sin(h * ph + r.uniform(0, 0.2)) * w / h
     return out / len(detune)
 
+
 # ───────────────────────────── BGM ─────────────────────────────
 def build_bgm():
-    print('[bgm_orbital_dawn] 64s seamless stereo 128 kbps')
+    """64s 无缝循环 → 下混单声道 44.1 kHz / 48 kbps（体积 ≈ 384 KB）。"""
+    print('[bgm_orbital_dawn] 64s seamless loop → mono 44.1 kHz 48 kbps')
     beat = 1.0  # 60 BPM
     chord_len = 16 * beat
     chords = [
-        # name, bass midi, pad midis, arp midis (从低到高)
         ('Dmaj9', 38, [50, 57, 66, 73, 76], [62, 66, 69, 73, 76, 78, 81, 86]),
         ('Bm9',   35, [47, 54, 62, 69, 73], [59, 62, 66, 69, 73, 74, 78, 81]),
         ('Gmaj7', 31, [43, 50, 59, 66, 69], [55, 59, 62, 66, 69, 71, 74, 78]),
         ('A6',    33, [45, 52, 61, 66, 71], [57, 61, 64, 66, 69, 71, 76, 78]),
     ]
-    N = int(round(chord_len * len(chords) * SR))  # 64 s
+    N = int(round(chord_len * len(chords) * SR))
     L = int(0.06 * SR)
     tail = int(4.0 * SR)
     total = N + L + tail
     T = np.arange(total) / SR
-    # 全局慢速呼吸截止频率（约 16s 周期 + 7.3s 次波动）
     cutoff = 880.0 + 520.0 * np.sin(2 * np.pi * T / 16.0 - np.pi / 2) + 170.0 * np.sin(2 * np.pi * T / 7.3 + 0.8)
     cutoff = np.clip(cutoff, 380, 1700)
 
@@ -235,7 +286,6 @@ def build_bgm():
     for ci, (name, bass_m, pads, arps) in enumerate(chords):
         start = ci * chord_len
         n0 = int(start * SR)
-        # 平滑交叠窗：提前 1.6s 淡入，尾部 2.2s 淡出
         seg_n = int((chord_len + 3.2) * SR)
         seg_t = np.arange(seg_n) / SR
         win = np.ones(seg_n)
@@ -250,12 +300,10 @@ def build_bgm():
             f = midi(m)
             det = (-7.0, 0.0, 6.5) if vi % 2 == 0 else (-5.5, 1.5, 7.0)
             v = pad_note(f, seg_n / SR, cseg, phase_seed=100 * ci + vi, detune=det) * win
-            # 每个和弦音独立立体声位置，形成宽声场
             pan = [-0.55, 0.45, -0.25, 0.6, -0.4][vi % 5]
             pan = pan * (1 if ci % 2 == 0 else -1) * 0.8
             gain = [0.95, 0.72, 0.62, 0.52, 0.42][vi % 5]
             add_at(pad, stereo(v * gain, pan), max(0.0, start - 1.6), 1.0)
-        # 次低音：根音正弦 + 少量二次谐波，缓慢呼吸
         bf = midi(bass_m)
         nb = int((chord_len + 0.6) * SR)
         tb = np.arange(nb) / SR
@@ -263,7 +311,6 @@ def build_bgm():
         trem = 1.0 + 0.08 * np.sin(2 * np.pi * 0.25 * tb + ci)
         b = (np.sin(2 * np.pi * bf * tb) + 0.16 * np.sin(2 * np.pi * bf * 2 * tb + 0.4) + 0.05 * np.sin(2 * np.pi * bf * 3 * tb)) * env_b * trem
         add_at(bass, stereo(b, 0.0), start, 1.0)
-        # 电钢琴 / 玻璃竖琴分解和弦
         pattern = [0, 2, 4, 3, None, 5, 2, 6, 4, None, 1, 5, 3, 7, 4, None]
         if ci == 1:
             pattern = [0, 3, 2, 4, None, 6, 3, 5, 2, 7, 4, None, 1, 5, 3, None]
@@ -285,212 +332,239 @@ def build_bgm():
             else:
                 note = epiano(f, 2.4, bright=0.75 + 0.25 * (ci % 2), amp=amp * 0.7, decay=0.85)
                 add_at(ep, stereo(note, pan), t_at, 1.0)
-            # 极轻的高八度闪烁装饰
             if step in (3, 9, 14) and ci % 2 == 0:
                 add_at(ep, stereo(glass_bell(f * 2, 1.2, 0.12), -pan * 0.8), t_at + 0.25, 1.0)
 
-    # 卷积混响（大厅）
     ir = make_ir(dur=3.4, decay=2.8, bright=6200, predelay=0.022, seed=11)
     pad_w = convolve_reverb(pad, ir, mix=0.34)
     ep_w = convolve_reverb(ep, ir, mix=0.42)
     bass_w = lp(bass, 260, 2)
 
     mix = pad_w * 0.30 + ep_w * 0.34 + bass_w * 0.34
-    # 母带：高通去直流、柔和空气感高频滚降、软削波
     mix = hp(mix, 28, 2)
     mix = lp(mix, 15000, 1)
     mix = mix / (np.max(np.abs(mix)) + 1e-12) * 0.9
     mix = softclip(mix, 1.25)
-    # 无缝循环：把越过循环点的尾音（Pad 余韵、竖琴/电钢衰减、大厅混响）周期折叠回开头。
-    # 等价于对周期信号做循环卷积：y[n] = Σ mix[n + kN]，首尾内容天然连续，不会产生交叉淡化断点。
+    # 无缝循环：把越过循环点的尾音周期折叠回开头（等价循环卷积，无交叉淡化断点）。
     over = len(mix) - N
     final = mix[:N].copy()
     if over > 0:
         ov = min(over, N)
         final[:ov] += mix[N:N + ov]
-    final = normalize_rms(final, -17.5, -1.4)
     final = np.clip(final, -1, 1)
-    write_mp3('bgm_orbital_dawn', final, '128k', channels=2)
+    # 下混单声道（微信主包体积预算），再统一响度。
+    mono = to_mono(final)
+    mono = normalize_rms(mono, -18.0, -2.2)
+    write_mp3('bgm_orbital_dawn', mono, rate=SR, bitrate=BGM_RATE)
 
-# ───────────────────────────── SFX ─────────────────────────────
+
+# ───────────────────────────── SFX：轻柔精密仪器感 ─────────────────────────────
 def sfx_click():
-    t = tt(0.16)
-    body = np.sin(2 * np.pi * 1850 * t) * np.exp(-t / 0.012) * 0.6
-    body += np.sin(2 * np.pi * 2680 * t + 0.5) * np.exp(-t / 0.008) * 0.3
-    body += np.sin(2 * np.pi * 640 * t) * np.exp(-t / 0.02) * 0.35
-    tick = bp(noise(len(t), 'white'), 1800, 5200, 2) * np.exp(-t / 0.0035) * 0.45
-    x = body + tick
-    x = lp(x, 5600, 2)
-    ir = make_ir(0.35, 0.22, 5200, 0.006, 21, width=0.6)
-    st = convolve_reverb(widen(x, 4.0), ir, 0.16)
-    st = fade_edges(st, 0.001, 0.03)
-    write_mp3('sfx_click', normalize_peak(st, -5.5), '96k')
+    """清脆短促但不刺耳：纯律三度的柔和木琴点击（无噪声咔哒）。"""
+    dur = 0.10
+    t = tt(dur)
+    f = 1180.0
+    x = np.sin(2 * np.pi * f * t) * 0.78
+    x += np.sin(2 * np.pi * f * 1.5 * t + 0.2) * 0.26
+    x += np.sin(2 * np.pi * f * 2.0 * t + 0.5) * 0.10
+    env = np.clip(t / 0.006, 0, 1) * np.exp(-t / 0.030)
+    x *= env
+    x = lp(x, 5200, 2)
+    write_sfx('sfx_click', normalize_rms(fade_edges(x, 0.001, 0.02), -21.0, -3.0))
+
 
 def sfx_build():
-    dur = 1.15
-    buf = np.zeros((int(dur * SR), 2))
-    # 机械落位：下扫低频 + 阻尼噪声 thunk
-    t = tt(0.42)
-    f = 96 * np.exp(-t / 0.16) + 44
-    ph = 2 * np.pi * np.cumsum(f) / SR
-    thunk = np.sin(ph) * np.exp(-t / 0.13) * 0.95
-    thunk += lp(noise(len(t), 'brown', 31), 240, 2) * np.exp(-t / 0.07) * 0.55
-    thunk += bp(noise(len(t), 'white', 32), 700, 2200, 2) * np.exp(-t / 0.014) * 0.22
-    add_at(buf, stereo(thunk, 0.0), 0.0, 1.0)
-    # 温暖上升三和弦（D4 → F#4 → A4 → D5）电钢微泛音
-    for i, m in enumerate([62, 66, 69, 74]):
-        note = epiano(midi(m), 1.0, bright=0.85, amp=0.42, decay=0.75)
-        add_at(buf, stereo(note, (-0.35, 0.25, -0.15, 0.4)[i]), 0.07 + i * 0.075, 1.0)
-    ir = make_ir(1.4, 1.1, 6800, 0.012, 33)
-    st = convolve_reverb(buf, ir, 0.26)
-    write_mp3('sfx_build', normalize_peak(fade_edges(st, 0.002, 0.08), -2.0), '112k')
-
-def sfx_upgrade():
-    dur = 0.95
-    buf = np.zeros((int(dur * SR), 2))
-    # 清透晶莹上升双泛音：E5 → B5 → E6 钟音 + 轻微上滑泛音
-    for i, (m, at, a) in enumerate([(76, 0.0, 0.55), (83, 0.07, 0.48), (88, 0.15, 0.42)]):
-        add_at(buf, stereo(glass_bell(midi(m), 0.85, a), (-0.3 + i * 0.3)), at, 1.0)
-    t = tt(0.6)
-    gl = np.sin(2 * np.pi * (1200 * t + 900 * t * t)) * np.exp(-t / 0.16) * 0.13 * np.clip(t / 0.02, 0, 1)
-    add_at(buf, stereo(gl, 0.2), 0.02, 1.0)
-    ir = make_ir(1.3, 1.0, 7600, 0.01, 41)
-    st = convolve_reverb(buf, ir, 0.30)
-    st = lp(st, 11500, 1)
-    write_mp3('sfx_upgrade', normalize_peak(fade_edges(st, 0.002, 0.08), -3.5), '112k')
-
-def sfx_cash():
+    """建造落位：低频机械落位 + 温暖三和弦，柔和无尖刺。"""
     dur = 0.85
     buf = np.zeros((int(dur * SR), 2))
-    # 现代柔和双频入账：两组 FM 铃音 + 极淡尾韵
-    for i, (m, at, a, pan) in enumerate([(88, 0.0, 0.5, -0.25), (93, 0.055, 0.42, 0.3), (98, 0.12, 0.34, -0.1), (100, 0.165, 0.24, 0.2)]):
-        add_at(buf, stereo(glass_bell(midi(m), 0.75, a), pan), at, 1.0)
-    t = tt(0.5)
-    shimmer = np.sin(2 * np.pi * 2637 * t) * np.exp(-t / 0.11) * 0.12 + np.sin(2 * np.pi * 3520 * t) * np.exp(-t / 0.08) * 0.08
-    add_at(buf, stereo(shimmer, 0.0), 0.01, 1.0)
-    ir = make_ir(1.0, 0.8, 8000, 0.008, 51)
-    st = convolve_reverb(buf, ir, 0.26)
-    write_mp3('sfx_cash', normalize_peak(fade_edges(st, 0.002, 0.06), -4.0), '112k')
+    t = tt(0.40)
+    f = 92 * np.exp(-t / 0.15) + 42
+    thunk = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.12) * 0.95
+    thunk += lp(noise(len(t), 'brown', 31), 220, 2) * np.exp(-t / 0.06) * 0.5
+    add_at(buf, stereo(thunk, 0.0), 0.0, 1.0)
+    for i, m in enumerate([62, 66, 69, 74]):
+        note = epiano(midi(m), 0.9, bright=0.75, amp=0.40, decay=0.60)
+        add_at(buf, stereo(note, (-0.35, 0.25, -0.15, 0.4)[i]), 0.07 + i * 0.07, 1.0)
+    st = convolve_reverb(buf, make_ir(1.2, 1.0, 5200, 0.012, 33), 0.22)
+    st = lp(st, 7000, 2)
+    write_sfx('sfx_build', normalize_rms(fade_edges(st, 0.002, 0.06), -21.0, -3.0))
+
+
+def sfx_upgrade():
+    """升级完成：上行柔和三音钟（C5 → E5 → A5），不刺眼。"""
+    dur = 0.70
+    buf = np.zeros((int(dur * SR), 2))
+    for i, (m, at, a) in enumerate([(72, 0.0, 0.52), (76, 0.06, 0.46), (81, 0.12, 0.40)]):
+        add_at(buf, stereo(glass_bell(midi(m), 0.62, a), (-0.3 + i * 0.3)), at, 1.0)
+    st = convolve_reverb(buf, make_ir(1.0, 0.8, 5600, 0.010, 41), 0.26)
+    st = lp(st, 7500, 2)
+    write_sfx('sfx_upgrade', normalize_rms(fade_edges(st, 0.002, 0.05), -21.0, -3.0))
+
+
+def sfx_cash():
+    """金币入账：短促柔和三音铃（C6 → F6 → 高八度弱音）。"""
+    dur = 0.42
+    buf = np.zeros((int(dur * SR), 2))
+    for i, (f, at, a, pan) in enumerate([(1046.5, 0.0, 0.55, -0.25), (1396.9, 0.05, 0.44, 0.30),
+                                         (2093.0, 0.10, 0.26, -0.10)]):
+        add_at(buf, stereo(soft_bell(f, 0.36, a, decay=0.11), pan), at, 1.0)
+    st = convolve_reverb(buf, make_ir(0.8, 0.6, 6000, 0.008, 51), 0.22)
+    st = lp(st, 8000, 2)
+    write_sfx('sfx_cash', normalize_rms(fade_edges(st, 0.002, 0.04), -21.0, -3.0))
+
 
 def sfx_ignition():
-    dur = 2.4
+    """点火：柔化为低频气流白噪（低通 ≈700 Hz）+ 40–90 Hz 缓慢上扬包络，无高频尖峰。"""
+    dur = 0.85
     n = int(dur * SR)
     t = np.arange(n) / SR
-    buf = np.zeros((n, 2))
-    # 棕噪低频推力 + 粉噪喷流 + 高频嘶声，各自独立滤波与起伏
-    for ch, seed in ((0, 61), (1, 62)):
-        brown = lp(noise(n, 'brown', seed), 190, 2)
-        rumble_mod = 0.72 + 0.28 * np.sin(2 * np.pi * (23 + ch * 1.7) * t + ch) * np.sin(2 * np.pi * 7.1 * t + 0.3)
-        jet = bp(noise(n, 'pink', seed + 10), 320, 1900, 2) * (0.75 + 0.25 * np.sin(2 * np.pi * 31 * t + ch * 0.7))
-        hiss = bp(noise(n, 'white', seed + 20), 2800, 7200, 2) * 0.35 * (0.7 + 0.3 * np.sin(2 * np.pi * 17 * t + 1))
-        # 50–95 Hz 次低频隆隆
-        sub_f = 68 + 9 * np.sin(2 * np.pi * 1.3 * t + ch * 0.4)
-        sub = np.sin(2 * np.pi * np.cumsum(sub_f) / SR) * (0.8 + 0.2 * np.sin(2 * np.pi * 27 * t + ch))
-        buf[:, ch] = brown * 1.45 * rumble_mod + jet * 0.72 + hiss * 0.6 + sub * 0.85
-    # 包络：0.2s 点火爆燃渐强 → 保持并微增 → 尾部渐弱
-    att = np.clip(t / 0.2, 0, 1) ** 1.6
-    boom = np.exp(-np.maximum(t - 0.03, 0) / 0.085) * (t < 0.9)
-    env = att * (0.82 + 0.18 * np.clip((t - 0.2) / 1.4, 0, 1))
-    rel = np.clip((dur - t) / 0.55, 0, 1) ** 1.4
-    buf *= (env * rel)[:, None]
-    # 点火爆燃瞬态
-    burst = bp(noise(n, 'white', 71), 180, 3600, 2) * boom * 0.55
-    thump = np.sin(2 * np.pi * (88 * np.exp(-t / 0.1) + 42) * t) * np.exp(-t / 0.12) * 0.6
-    buf += stereo(burst + thump, 0.0)
-    buf = hp(buf, 28, 2)
-    buf = softclip(buf / (np.max(np.abs(buf)) + 1e-12) * 1.15, 1.3)
-    write_mp3('sfx_ignition', normalize_peak(fade_edges(buf, 0.004, 0.12), -2.6), '128k')
+    # 低频气流：白噪 → 4 阶低通 700 Hz
+    air = lp(noise(n, 'white', 601), 700, 4)
+    air /= (np.max(np.abs(air)) + 1e-12)
+    # 缓慢上扬的低频正弦包络（40 → 90 Hz）
+    env_f = 40.0 + 50.0 * (t / dur)
+    lfo = (np.sin(2 * np.pi * np.cumsum(env_f) / SR) + 1.0) * 0.5
+    # 起音渐强 + 尾部渐弱（无咔哒）
+    env = np.clip(t / 0.14, 0, 1) ** 1.5 * (0.30 + 0.70 * lfo)
+    env *= np.clip((dur - t) / 0.30, 0, 1) ** 1.4
+    # 次低频推力（48 → 70 Hz）
+    sub = np.sin(2 * np.pi * np.cumsum(48.0 + 22.0 * (t / dur)) / SR)
+    x = 0.88 * air * env + 0.32 * sub * env
+    x = hp(x, 24, 2)
+    x = lp(x, 700, 4)          # 二次低通：确保 ≥6 kHz 已滚降到底
+    x = softclip(x / (np.max(np.abs(x)) + 1e-12) * 1.1, 1.2)
+    write_sfx('sfx_ignition', normalize_rms(fade_edges(x, 0.004, 0.10), -21.0, -3.0))
+
 
 def sfx_separation():
-    dur = 1.25
+    """级间分离：柔和气压释放 + 低幅轻金属 ping（不刺耳）。"""
+    dur = 0.80
     buf = np.zeros((int(dur * SR), 2))
-    # 气压闷响解耦
-    t = tt(0.3)
+    t = tt(0.30)
     thud = np.sin(2 * np.pi * np.cumsum(74 * np.exp(-t / 0.07) + 38) / SR) * np.exp(-t / 0.075) * 0.9
-    thud += bp(noise(len(t), 'pink', 81), 120, 900, 2) * np.exp(-t / 0.05) * 0.6
+    thud += lp(noise(len(t), 'pink', 81), 200, 2) * np.exp(-t / 0.05) * 0.55
     add_at(buf, stereo(thud, 0.0), 0.0, 1.0)
-    # 金属清脆脱扣（非谐波 FM ping）
-    t2 = tt(0.5)
-    ping = np.zeros(len(t2))
-    for i, (f, d, a) in enumerate([(1320, 0.09, 0.5), (2140, 0.06, 0.38), (3390, 0.04, 0.26), (4970, 0.025, 0.16)]):
-        ping += np.sin(2 * np.pi * f * t2 + 1.4 * np.exp(-t2 / 0.03) * np.sin(2 * np.pi * f * 1.41 * t2)) * np.exp(-t2 / d) * a
-    add_at(buf, stereo(ping, 0.3), 0.045, 0.85)
-    # 推力加速啸声：带通噪声 + 上升扫频
-    t3 = tt(0.8)
-    sweep_f = 240 * np.exp(t3 / 0.33) + 180
-    sweep = np.sin(2 * np.pi * np.cumsum(sweep_f) / SR) * np.clip(t3 / 0.05, 0, 1) * np.exp(-t3 / 0.42) * 0.28
-    rush = bp(noise(len(t3), 'pink', 83), 700, 3200, 2) * np.clip(t3 / 0.06, 0, 1) * np.exp(-t3 / 0.3) * 0.7
-    add_at(buf, stereo(sweep + rush, -0.15), 0.08, 1.0)
-    ir = make_ir(1.2, 0.9, 6500, 0.012, 84)
-    st = convolve_reverb(buf, ir, 0.22)
-    write_mp3('sfx_separation', normalize_peak(fade_edges(st, 0.002, 0.1), -2.0), '128k')
+    # 轻金属脱扣：1100 / 1780 Hz，低幅度、极快衰减
+    t2 = tt(0.40)
+    ping = soft_bell(1100.0, 0.34, 0.34, decay=0.055) + soft_bell(1780.0, 0.34, 0.16, decay=0.038)
+    add_at(buf, stereo(ping, 0.25), 0.045, 0.85)
+    # 推力加速：低频上扫气流
+    t3 = tt(0.60)
+    sweep_f = 150 * np.exp(t3 / 0.30) + 110
+    sweep = np.sin(2 * np.pi * np.cumsum(sweep_f) / SR) * np.clip(t3 / 0.06, 0, 1) * np.exp(-t3 / 0.34) * 0.30
+    rush = lp(noise(len(t3), 'pink', 83), 900, 2) * np.clip(t3 / 0.08, 0, 1) * np.exp(-t3 / 0.26) * 0.55
+    add_at(buf, stereo(sweep + rush, -0.15), 0.09, 1.0)
+    st = convolve_reverb(buf, make_ir(1.0, 0.8, 5200, 0.012, 84), 0.20)
+    st = lp(st, 6000, 2)
+    write_sfx('sfx_separation', normalize_rms(fade_edges(st, 0.002, 0.08), -21.0, -3.0))
+
 
 def sfx_landing():
-    dur = 2.6
+    """回收 / 着陆：温和厚重的低频「噗—嗡」（低通噪声着地 + 58 Hz 嗡鸣），无高频尖峰。"""
+    dur = 0.85
     n = int(dur * SR)
-    buf = np.zeros((n, 2))
     t = np.arange(n) / SR
-    # 反推尾焰渐弱
-    for ch, seed in ((0, 91), (1, 92)):
-        rumble = lp(noise(n, 'brown', seed), 260, 2) * 0.9 + bp(noise(n, 'pink', seed + 5), 400, 2400, 2) * 0.4
-        e = np.clip(t / 0.05, 0, 1) * np.exp(-np.maximum(t - 0.35, 0) / 0.32)
-        buf[:, ch] += rumble * e * 0.6
-    # 液压着陆腿沉稳触地
-    t2 = tt(0.45)
-    thump = np.sin(2 * np.pi * np.cumsum(66 * np.exp(-t2 / 0.08) + 34) / SR) * np.exp(-t2 / 0.11) * 1.1
-    thump += lp(noise(len(t2), 'brown', 93), 180, 2) * np.exp(-t2 / 0.06) * 0.5
-    hyd = bp(noise(len(t2), 'white', 94), 900, 2600, 2) * np.exp(-t2 / 0.02) * 0.22
-    add_at(buf, stereo(thump + hyd, 0.0), 0.62, 1.0)
-    # 温暖成功三和弦（Dadd9）
-    for i, (m, at) in enumerate([(62, 0.72), (66, 0.77), (69, 0.82), (76, 0.9)]):
-        add_at(buf, stereo(epiano(midi(m), 1.8, 0.8, 0.36, 0.95), (-0.3, 0.25, -0.15, 0.35)[i]), at, 1.0)
-    ir = make_ir(2.4, 1.9, 6800, 0.018, 95)
-    st = convolve_reverb(buf, ir, 0.30)
-    write_mp3('sfx_landing', normalize_peak(fade_edges(st, 0.004, 0.14), -1.8), '128k')
+    # 「噗」：着地气流冲击，低通 300 Hz
+    puff = lp(noise(n, 'brown', 91), 300, 3)
+    puff /= (np.max(np.abs(puff)) + 1e-12)
+    puff_env = np.clip(t / 0.012, 0, 1) * np.exp(-np.maximum(t - 0.02, 0) / 0.14)
+    # 「嗡」：58 Hz 低频嗡鸣 + 弱二次谐波
+    hum = np.sin(2 * np.pi * (58.0 - 8.0 * t / dur) * t) * np.exp(-t / 0.42)
+    hum += 0.30 * np.sin(2 * np.pi * 116.0 * t + 0.4) * np.exp(-t / 0.30)
+    x = 0.80 * puff * puff_env + 0.75 * hum * np.clip(t / 0.02, 0, 1)
+    x = hp(x, 22, 2)
+    x = lp(x, 2500, 3)          # 去掉全部高频尖峰
+    x = softclip(x / (np.max(np.abs(x)) + 1e-12) * 1.1, 1.2)
+    write_sfx('sfx_landing', normalize_rms(fade_edges(x, 0.004, 0.12), -21.0, -3.0))
+
 
 def sfx_contract():
-    dur = 2.4
+    """合约签署：温暖上行五音和弦，柔和收束。"""
+    dur = 1.00
     buf = np.zeros((int(dur * SR), 2))
-    for i, (m, at, a) in enumerate([(62, 0.0, 0.5), (69, 0.04, 0.44), (74, 0.08, 0.44), (78, 0.13, 0.4), (86, 0.2, 0.3)]):
-        add_at(buf, stereo(epiano(midi(m), 2.0, 0.95, a, 1.1), (-0.4 + i * 0.2)), at, 1.0)
-    add_at(buf, stereo(glass_bell(midi(86), 1.6, 0.3), 0.3), 0.2, 1.0)
-    ir = make_ir(2.8, 2.3, 7200, 0.02, 101)
-    st = convolve_reverb(buf, ir, 0.36)
-    write_mp3('sfx_contract', normalize_peak(fade_edges(st, 0.003, 0.2), -3.0), '128k')
+    for i, (m, at, a) in enumerate([(62, 0.0, 0.50), (66, 0.04, 0.46), (69, 0.08, 0.44),
+                                    (74, 0.12, 0.40), (78, 0.16, 0.32)]):
+        add_at(buf, stereo(epiano(midi(m), 1.6, 0.85, a, 1.0), (-0.4 + i * 0.2)), at, 1.0)
+    st = convolve_reverb(buf, make_ir(1.8, 1.4, 5600, 0.016, 101), 0.30)
+    st = lp(st, 6500, 2)
+    write_sfx('sfx_contract', normalize_rms(fade_edges(st, 0.003, 0.16), -21.0, -3.0))
+
 
 def sfx_accident():
-    dur = 2.6
+    """事故：厚重的低频闷爆（全低频，无高频碎片）。"""
+    dur = 0.95
     n = int(dur * SR)
     t = np.arange(n) / SR
-    buf = np.zeros((n, 2))
-    for ch, seed in ((0, 111), (1, 112)):
-        # 厚重低频爆炸：棕噪低通 + 次低频下扫
-        boom = lp(noise(n, 'brown', seed), 160, 2) * np.exp(-t / 0.42) * 1.8
-        sub = np.sin(2 * np.pi * np.cumsum(64 * np.exp(-t / 0.3) + 26) / SR) * np.exp(-t / 0.34) * 1.1
-        mid = bp(noise(n, 'pink', seed + 9), 180, 1400, 2) * np.exp(-t / 0.26) * 0.95
-        debris = bp(noise(n, 'white', seed + 19), 1800, 6500, 2) * np.exp(-t / 0.5) * 0.3
-        crackle = (rng.random(n) > 0.9992).astype(float) * np.exp(-t / 0.55) * 2.2
-        crackle = bp(crackle, 1200, 5200, 1)
-        buf[:, ch] = boom + sub + mid + debris + crackle
-    # 爆炸起音 12ms + 后期滤波衰减
-    att = np.clip(t / 0.012, 0, 1)
-    tail = np.exp(-np.maximum(t - 0.6, 0) / 0.6)
-    buf *= (att * tail)[:, None]
-    buf = lp(buf, 7200, 1)
-    buf = hp(buf, 26, 2)
-    buf = softclip(buf / (np.max(np.abs(buf)) + 1e-12) * 1.5, 1.35)
-    write_mp3('sfx_accident', normalize_peak(fade_edges(buf, 0.004, 0.2), -1.0), '128k')
+    boom = lp(noise(n, 'brown', 111), 170, 3) * np.exp(-t / 0.34) * 1.8
+    sub = np.sin(2 * np.pi * np.cumsum(62 * np.exp(-t / 0.28) + 26) / SR) * np.exp(-t / 0.30) * 1.0
+    mid = lp(noise(n, 'pink', 120), 420, 2) * np.exp(-t / 0.22) * 0.9
+    x = boom + sub + mid
+    x *= np.clip(t / 0.014, 0, 1)
+    x = lp(x, 3000, 3)          # 高频碎片全部去掉
+    x = hp(x, 24, 2)
+    x = softclip(x / (np.max(np.abs(x)) + 1e-12) * 1.4, 1.3)
+    write_sfx('sfx_accident', normalize_rms(fade_edges(x, 0.004, 0.18), -21.0, -3.0))
+
 
 def sfx_error():
-    dur = 0.42
+    """错误提示：两声低沉柔和的短音（不刺耳）。"""
+    dur = 0.38
     buf = np.zeros((int(dur * SR), 2))
     for at, m in ((0.0, 50), (0.13, 47)):
         t = tt(0.18)
         f = midi(m)
-        tone = (np.sin(2 * np.pi * f * t) + 0.3 * np.sin(2 * np.pi * f * 2 * t)) * np.exp(-t / 0.055) * np.clip(t / 0.006, 0, 1)
+        tone = (np.sin(2 * np.pi * f * t) + 0.28 * np.sin(2 * np.pi * f * 2 * t)) * np.exp(-t / 0.06)
+        tone *= np.clip(t / 0.008, 0, 1)
         tone = lp(tone, 900, 2)
         add_at(buf, stereo(tone, 0.0), at, 1.0)
-    write_mp3('sfx_error', normalize_peak(fade_edges(buf, 0.002, 0.05), -7.0), '96k')
+    write_sfx('sfx_error', normalize_rms(fade_edges(buf, 0.002, 0.05), -21.0, -3.0))
+
+
+# ───────────────────────────── 升级连点音阶 ─────────────────────────────
+def sfx_upgrade_pitch(step):
+    """
+    升级连点音阶的一级（半音递增）：880 Hz 起，每级 ×2^(1/12)。
+    轻微失谐的正弦 + 三角混合「电子木琴 / 水滴」质感，8 ms 攻击 + 指数衰减包络。
+    """
+    base = UPGRADE_PITCH_BASE_HZ * (2.0 ** (step / 12.0))
+    dur = 0.12
+    t = tt(dur)
+    # 起音轻微下滑（水滴感），20 ms 内回到基准音
+    glide = base * (1.0 + 0.015 * np.exp(-t / 0.018))
+    s1 = np.sin(2 * np.pi * np.cumsum(glide) / SR)
+    s2 = np.sin(2 * np.pi * np.cumsum(base * 1.006) / SR + 0.35)
+    tri = 2 * np.abs(2 * ((base * t) % 1.0) - 1.0) - 1.0
+    x = 0.60 * s1 + 0.26 * s2 + 0.14 * tri
+    env = np.clip(t / 0.008, 0, 1) * np.exp(-t / 0.040)
+    x *= env
+    x = lp(x, 7000, 2)
+    write_sfx(f'sfx_upgrade_p{step}', normalize_rms(fade_edges(x, 0.001, 0.015), -21.0, -3.0),
+              bitrate=PITCH_RATE)
+
+
+def build_upgrade_pitch_ladder():
+    for step in range(UPGRADE_PITCH_STEPS):
+        sfx_upgrade_pitch(step)
+
+
+# ───────────────────────────── 产物清单 ─────────────────────────────
+EXPECTED = [
+    'bgm_orbital_dawn',
+    'sfx_click', 'sfx_build', 'sfx_upgrade', 'sfx_cash',
+    'sfx_ignition', 'sfx_separation', 'sfx_landing',
+    'sfx_contract', 'sfx_accident', 'sfx_error',
+] + [f'sfx_upgrade_p{i}' for i in range(UPGRADE_PITCH_STEPS)]
+
+
+def prune_stale():
+    """清掉不在产物清单里的历史 mp3，保证目录恰好 16 个文件。"""
+    if not os.path.isdir(OUT):
+        return
+    for name in sorted(os.listdir(OUT)):
+        if name.lower().endswith('.mp3') and name[:-4] not in EXPECTED:
+            os.remove(os.path.join(OUT, name))
+            print(f'  [prune] removed stale {name}')
+
 
 def main():
     os.makedirs(OUT, exist_ok=True)
@@ -500,13 +574,16 @@ def main():
         'sfx_click': sfx_click, 'sfx_build': sfx_build, 'sfx_upgrade': sfx_upgrade, 'sfx_cash': sfx_cash,
         'sfx_ignition': sfx_ignition, 'sfx_separation': sfx_separation, 'sfx_landing': sfx_landing,
         'sfx_contract': sfx_contract, 'sfx_accident': sfx_accident, 'sfx_error': sfx_error,
+        'upgrade_pitch': build_upgrade_pitch_ladder,
     }
     for name, fn in jobs.items():
         if only and name not in only:
             continue
         fn()
+    prune_stale()
     total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith('.mp3'))
-    print(f'[audio] total mp3 = {total / 1024:.1f} KB')
+    print(f'[audio] total mp3 = {total} bytes ({total / 1024:.1f} KB), files = {len(EXPECTED)}')
+
 
 if __name__ == '__main__':
     main()

@@ -802,7 +802,7 @@ export function offlineAutoLaunchActive(state: GameState): boolean {
   return state.facilities.factory.built && state.autoLaunch;
 }
 
-/** 离线现金结算口径：站收 + 常规自动发射净产值。 */
+/** 离线现金结算口径：空间站收益 + 常规自动发射净产值。 */
 export interface OfflineCashSplit {
   stationCash: number;
   autoCash: number;

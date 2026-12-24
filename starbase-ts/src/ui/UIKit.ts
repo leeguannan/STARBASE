@@ -76,8 +76,8 @@ export function compact(n: number): string {
 export function priceText(cost: { cash?: number; science?: number; rep?: number }): string {
   const parts: string[] = [];
   if (cost.cash && cost.cash > 0) parts.push(`¥${compact(cost.cash)}`);
-  if (cost.science && cost.science > 0) parts.push(`科${compact(cost.science)}`);
-  if (cost.rep && cost.rep > 0) parts.push(`誉${compact(cost.rep)}`);
+  if (cost.science && cost.science > 0) parts.push(`科研 ${compact(cost.science)}`);
+  if (cost.rep && cost.rep > 0) parts.push(`声誉 ${compact(cost.rep)}`);
   return parts.join(' · ') || '免费';
 }
 

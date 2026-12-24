@@ -337,6 +337,10 @@ export interface PadSlotState {
   cooldown: number;
   holdSec: number;
   launchQueued: boolean;
+  /** V5：手动点火的倒计时剩余秒数（T-3 → T-2 → T-1 → 点火）。 */
+  countdownSec: number;
+  /** V5：当前倒计时是否为手动点火（自动发射走紧凑节拍，不占用产能）。 */
+  countdownManual: boolean;
   /** V3：正在执行的不可中断三段式飞行。 */
   flight: ActiveFlight | null;
   /** V3：失败后的事故检修倒计时。 */
@@ -627,6 +631,14 @@ export interface GameState {
     recoveriesTotal?: number;
     maxReliabilityEver?: number;
     challengeGrades?: string[];
+    /** V5：已领取的短期目标 id 列表（线性目标条）。 */
+    claimedGoals?: string[];
+    /** V5：已领取的高度里程碑（公里）。 */
+    claimedMilestones?: number[];
+    /** V5：海上委托空投的可领取时刻（游戏内秒）；0/缺失表示当前没有空投。 */
+    dropoffReadyAt?: number;
+    /** V5：下一次海上委托空投出现时刻（游戏内秒）。 */
+    dropoffNextAt?: number;
   };
 }
 

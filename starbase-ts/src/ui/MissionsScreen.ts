@@ -222,8 +222,8 @@ export function renderMissions(ui: Ui, host: UiHost, clipTop: number, clipBottom
         if (c.minPayloadTons > 0) chips.push({ text: `≥${c.minPayloadTons}t`, color: '#C6DCF0' });
         if (urgentNow) chips.push({ text: `紧急 ×2.2`, color: '#FFB0A6' });
         chips.push({ text: `¥${formatCompact(c.rewardCash)}`, color: '#FFD98A' });
-        chips.push({ text: `科${formatCompact(c.rewardScience)}`, color: '#9FE0FF' });
-        chips.push({ text: `誉${formatCompact(c.rewardRep)}`, color: '#FFB3C4' });
+        chips.push({ text: `科研 ${formatCompact(c.rewardScience)}`, color: '#9FE0FF' });
+        chips.push({ text: `声誉 ${formatCompact(c.rewardRep)}`, color: '#FFB3C4' });
         chipFlow(ctx, chips, ix, y + 74, infoW, { h: 38, size: 22, gapX: 7, gapY: 5 });
         // 进度条
         const pct = Math.max(0, Math.min(1, c.progress / Math.max(1, c.count)));
@@ -485,8 +485,8 @@ export function renderMissions(ui: Ui, host: UiHost, clipTop: number, clipBottom
       // 奖励胶囊
       const chips: Array<{ text: string; color?: string }> = [];
       if (a.reward.cash) chips.push({ text: `¥${formatCompact(a.reward.cash)}`, color: on ? '#FFD98A' : '#6E8CA8' });
-      if (a.reward.science) chips.push({ text: `科${formatCompact(a.reward.science)}`, color: on ? '#9FE0FF' : '#6E8CA8' });
-      if (a.reward.rep) chips.push({ text: `誉${formatCompact(a.reward.rep)}`, color: on ? '#FFB3C4' : '#6E8CA8' });
+      if (a.reward.science) chips.push({ text: `科研 ${formatCompact(a.reward.science)}`, color: on ? '#9FE0FF' : '#6E8CA8' });
+      if (a.reward.rep) chips.push({ text: `声誉 ${formatCompact(a.reward.rep)}`, color: on ? '#FFB3C4' : '#6E8CA8' });
       const canClaim = on && !done;
       const chipBottom = chipFlow(ctx, chips, bx + 24, by + 84, aw - 48 - (canClaim ? 140 : 0), { h: 34, size: 20, gapX: 6, gapY: 4 });
       if (done) {
@@ -534,7 +534,7 @@ export function renderMissions(ui: Ui, host: UiHost, clipTop: number, clipBottom
 function priceTextShort(cost: { cash?: number; science?: number; rep?: number }): string {
   const parts: string[] = [];
   if (cost.cash && cost.cash > 0) parts.push(money(cost.cash));
-  if (cost.science && cost.science > 0) parts.push(`科${formatCompact(Math.ceil(cost.science))}`);
-  if (cost.rep && cost.rep > 0) parts.push(`誉${formatCompact(Math.ceil(cost.rep))}`);
+  if (cost.science && cost.science > 0) parts.push(`科研 ${formatCompact(Math.ceil(cost.science))}`);
+  if (cost.rep && cost.rep > 0) parts.push(`声誉 ${formatCompact(Math.ceil(cost.rep))}`);
   return parts.join(' ') || '免费';
 }

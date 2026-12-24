@@ -47,10 +47,26 @@ export interface AudioBackend {
   stopBgm(): void;
   pauseBgm(): void;
   resumeBgm(): void;
-  playSfx(name: string): void;
+  /**
+   * 播放音效。
+   * @param name 逻辑音效名（如 sfx_click / sfx_upgrade），缺省即资源文件名。
+   * @param opts.gain 事件增益；缺省按逻辑名查 SFX_FILE_GAIN。
+   *                  实际音量 = clamp(BASE_SFX_VOLUME × gain, 0, 1)。
+   * @param opts.file 实际资源文件名（不含扩展名），用于连点音阶轮播
+   *                   （sfx_upgrade_p0 … sfx_upgrade_p4）。对象池按该文件名分池。
+   */
+  playSfx(name: string, opts?: SfxPlayOptions): void;
   setBgmEnabled(enabled: boolean): void;
   setSfxEnabled(enabled: boolean): void;
   dispose(): void;
+}
+
+/** playSfx 的可选参数。 */
+export interface SfxPlayOptions {
+  /** 事件增益（相对 BASE_SFX_VOLUME）。 */
+  gain?: number;
+  /** 实际资源文件名（不含扩展名）。 */
+  file?: string;
 }
 
 export interface PlatformCallbacks {
