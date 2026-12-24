@@ -230,6 +230,8 @@ EXIT=0
 ## 13. 提交与推送
 
 - 工作分支：`feat/ts-canvas-minigame`（origin 同名分支）
+- 提交号：`18260d8`（父提交 `87555eb` R1.6 收尾）
+- 推送记录：`87555eb..18260d8  feat/ts-canvas-minigame -> feat/ts-canvas-minigame`
 - 本次提交范围：`starbase-ts/src/**`（config / core / ui）、`starbase-ts/tests/**`、`starbase-ts/scripts/shot-r2.mjs`、`starbase-ts/dist-wechat/game.js`（构建产物）、`docs/evidence-ts-r2/`、`docs/R2_DELIVERY_REPORT.md`
 - 不提交：Unity 残留目录、`node_modules/`、本地构建中间件
 - 推送后进入评审，评审通过再合并主干。
