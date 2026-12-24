@@ -1,6 +1,6 @@
 # 《星港轨道计划 STARBASE》V5.0 · 第 1 轮（R1）交付报告
 
-- 分支：`feat/ts-canvas-minigame`（最新提交见文末「提交」节）
+- 分支：`feat/ts-canvas-minigame` → `origin`，提交 `aa7a009`（父提交 `20f9759 V4.2 终极封版修复`）
 - 基线：`20f9759 V4.2 终极封版修复`
 - 工程根：`starbase-ts/`（纯 TypeScript + 原生 Canvas 2D，逻辑宽 1080）
 - 本文字数所引数值均来自本机实测输出（`npm run check`、`python3 scripts/audit-audio.py`、`node scripts/shot-r1.mjs`）。
@@ -310,6 +310,6 @@
 
 ## 提交
 
-- 提交信息：`V5.0 R1：底座净身 + 主界面 4 段式重造 + 轻柔音景`
-- 推送分支：`feat/ts-canvas-minigame` → `origin`
+- 提交：`aa7a009 V5.0 R1：底座净身 + 主界面 4 段式重造 + 轻柔音景`（83 files changed, 5103 insertions(+), 652 deletions(-)）
+- 推送：`20f9759..aa7a009  feat/ts-canvas-minigame -> feat/ts-canvas-minigame`（`origin https://github.com/leeguannan/STARBASE.git`）
 - 评审方式：`git log -1 --stat` 查看本轮改动；本报告第 4 节命令可在 `starbase-ts/` 下逐条复现。
