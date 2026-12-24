@@ -271,7 +271,7 @@ if (app) {
   bootSnap = app.debugSnapshot();
   check('wx 帧循环持续调度（canvas.requestAnimationFrame）', rafQueue.length > 0 && rafDriven, `queued=${rafQueue.length}`);
   check('wx 启动 8 帧零异常', frameErrors.length === 0, frameErrors.join(' | '));
-  check('wx 首帧渲染命中区已注册（首页场景/顶栏/页签/设置齿轮）', bootSnap.hits.length >= 8 && bootSnap.hits.some((h) => h.id === 'tab:home') && bootSnap.hits.some((h) => h.id === 'scene:pad1') && bootSnap.hits.some((h) => h.id === 'top:settings') && bootSnap.hits.some((h) => h.id === 'home:primary'), `${bootSnap.hits.length} hits`);
+  check('wx 首帧渲染命中区已注册（场景/里程碑条/升级坞页签/底部导航/设置齿轮）', bootSnap.hits.length >= 8 && bootSnap.hits.some((h) => h.id === 'tab:home') && bootSnap.hits.some((h) => h.id === 'scene:pad1') && bootSnap.hits.some((h) => h.id === 'top:settings') && bootSnap.hits.some((h) => h.id === 'home:tab:factory') && bootSnap.hits.some((h) => h.id === 'home:milestone'), `${bootSnap.hits.length} hits`);
   check('新档开局零引导（无教程遮罩命中区）', !bootSnap.hits.some((h) => /tutorial|guide|coach/.test(h.id)), bootSnap.hits.map((h) => h.id).join(','));
   check('wx 胶囊避让：safeTop ≥ capsule.bottom + 10', bootSnap.platform.safe.top >= bootSnap.platform.safe.capsule.y + bootSnap.platform.safe.capsule.height + 10, `top=${bootSnap.platform.safe.top.toFixed(1)}, capsuleBottom=${(bootSnap.platform.safe.capsule.y + bootSnap.platform.safe.capsule.height).toFixed(1)}`);
   check('wx BGM 通道使用 InnerAudioContext 且 src=audio/bgm_orbital_dawn.mp3', audioContexts.length >= 1 && audioContexts[0].src === 'audio/bgm_orbital_dawn.mp3' && audioContexts[0].loop === true, audioContexts[0]?.src);

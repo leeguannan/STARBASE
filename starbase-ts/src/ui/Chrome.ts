@@ -3,13 +3,13 @@ import { drawRoundRect, drawText, drawLine, formatCompact } from '../render/Canv
 import { drawIcon, type IconName } from './Icons';
 import type { ModalKind, TabId, UiHost } from './UIKit';
 import { prestigeEligible, prestigeGain } from '../core/formulas';
+import { DS, R } from './design';
 
 /** 顶栏高度（安全区下方）。 */
 export const TOP_H = 96;
 /** 底部导航栏高度。 */
 export const TAB_H = 124;
-/** 首页底部操作条高度。 */
-/** R1：首页不再有整条操作栏，ACTION_H 作为场景带与底部导航之间的贴边安全缝。 */
+/** R1.5：首页场景带与底部导航之间的贴边安全缝。 */
 export const ACTION_H = 12;
 
 export const TABS: Array<{ id: TabId; label: string; icon: IconName }> = [
@@ -20,91 +20,78 @@ export const TABS: Array<{ id: TabId; label: string; icon: IconName }> = [
   { id: 'orbit', label: '控制中心', icon: 'radar' },
 ];
 
+const TOP_FONT = '"PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
+
 function shortNum(n: number): string {
   return formatCompact(Math.max(0, Math.floor(n)));
 }
 
+/**
+ * R1.5 顶栏：彻底无胶囊三列排版。
+ * 左列（两行）：火箭图标 + 航程 KM ／ 科研 · 声誉；
+ * 中列居中：发射场名 ／ 大号亮绿每分钟收益；
+ * 右列右对齐：大号纯白现金 + 极简线框齿轮。
+ */
 export function renderTopBar(ctx: Ctx, W: number, safeTop: number, host: UiHost, onGear: () => void): void {
-  // 避让微信右上胶囊：安全区顶已含胶囊高度；若胶囊下沿仍压到资源条，则整体再下移。
+  // 自然避让微信右上胶囊：safeTop 已含胶囊底 + 12，若胶囊下沿更低则整体下移。
   const cap = host.safe.capsule;
   const capBottom = cap ? cap.y + cap.height + 12 : 0;
-  const y = Math.max(safeTop + 16, capBottom + 16);
-  const h = 64;
-  // 顶部渐隐暗幕（让胶囊与场景自然融合）
-  const g = ctx.createLinearGradient(0, safeTop - 4, 0, safeTop + TOP_H + 20);
-  g.addColorStop(0, 'rgba(4,10,20,0.92)');
-  g.addColorStop(0.72, 'rgba(4,10,20,0.55)');
-  g.addColorStop(1, 'rgba(4,10,20,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, safeTop - 4, W, TOP_H + 24);
-
+  const y = Math.max(safeTop + 8, capBottom + 10);
   const state = host.state;
   const rate = host.stats.publicCashPerSec * 60;
+  const km = state.flags.bestFlightAltitudeKm ?? 0;
   const cashText = shortNum(state.cash);
   const scienceText = shortNum(state.science);
   const repText = shortNum(state.reputation);
-  const km = state.flags.bestFlightAltitudeKm ?? 0;
 
-  const pill = (x: number, w: number, icon: IconName, value: string, color: string, unit?: string) => {
-    drawRoundRect(ctx, x, y, w, h, {
-      radius: h / 2,
-      fill: 'rgba(8,22,38,0.86)',
-      stroke: 'rgba(110,190,240,0.3)',
-      lw: 1.8,
-      shadowColor: 'rgba(0,0,0,0.35)',
-      shadowBlur: 10,
-      shadowY: 3,
-    });
-    const isz = icon === 'cash' ? 36 : 30;
-    drawIcon(ctx, icon, x + 32, y + h / 2, isz, color, 2.6);
-    drawText(ctx, value, x + (unit ? 56 : 58), y + h / 2 + 1, {
-      size: icon === 'cash' ? 36 : 30, weight: 800, color: '#F2FAFF', baseline: 'middle',
-      maxWidth: w - (unit ? 104 : 74), minSize: 22,
-    });
-    if (unit) {
-      drawText(ctx, unit, x + w - 16, y + h / 2 + 3, { size: 20, weight: 800, color: hexUnit(color), align: 'right', baseline: 'middle' });
-    }
-  };
+  // 顶部微弱过渡（#07101B → 透明），无边框、无药丸底。
+  const g = ctx.createLinearGradient(0, safeTop - 44, 0, safeTop + TOP_H + 18);
+  g.addColorStop(0, DS.bgTop);
+  g.addColorStop(0.84, 'rgba(7,16,27,0.95)');
+  g.addColorStop(1, 'rgba(6,12,20,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, safeTop - 44, W, TOP_H + 62);
 
-  // 左组：有效航程（KM）｜科研｜声誉
-  pill(20, 232, 'rocket', km.toFixed(1), '#9DE7FF', 'KM');
-  pill(20 + 244, 164, 'science', scienceText, '#47D1FF');
-  pill(20 + 244 + 176, 148, 'rep', repText, '#FF9BB0');
+  // ---------------- 左列 ----------------
+  const lx = 34;
+  drawIcon(ctx, 'rocket', lx + 10, y + 26, 26, DS.cyan, 2.2);
+  const kmText = km.toFixed(1);
+  drawText(ctx, kmText, lx + 32, y + 28, { size: 38, weight: 800, color: DS.ice, baseline: 'middle' });
+  ctx.save();
+  ctx.font = `800 38px ${TOP_FONT}`;
+  const kmW = ctx.measureText(kmText).width;
+  ctx.restore();
+  drawText(ctx, 'KM', lx + 32 + kmW + 10, y + 32, { size: 20, weight: 700, color: 'rgba(41,199,232,0.82)', baseline: 'middle' });
 
-  // 中组：发射场名称 + 每分钟收益
-  const cx = 612;
+  drawIcon(ctx, 'science', lx + 12, y + 64, 22, DS.cyan, 2.0);
+  drawText(ctx, scienceText, lx + 28, y + 66, { size: 25, weight: 700, color: DS.iceSoft, baseline: 'middle', maxWidth: 92, minSize: 18 });
+  drawIcon(ctx, 'rep', lx + 146, y + 64, 22, DS.cyan, 2.0);
+  drawText(ctx, repText, lx + 162, y + 66, { size: 25, weight: 700, color: DS.iceSoft, baseline: 'middle', maxWidth: 92, minSize: 18 });
+
+  // ---------------- 中列 ----------------
+  const cx = W / 2;
   const siteName = state.facilities.pad2_deep.built ? '星港 · 深空发射场' : '星港发射场';
-  drawRoundRect(ctx, cx, y, 184, h, {
-    radius: 20,
-    fill: 'rgba(8,22,38,0.72)',
-    stroke: 'rgba(110,190,240,0.22)',
-    lw: 1.6,
+  drawText(ctx, siteName, cx, y + 24, { size: 30, weight: 800, color: DS.ice, align: 'center', baseline: 'middle', maxWidth: 380, minSize: 22 });
+  drawText(ctx, `每分钟收益 ¥${shortNum(rate)}/分钟`, cx, y + 58, {
+    size: 27, weight: 900, color: DS.green, align: 'center', baseline: 'middle', maxWidth: 400, minSize: 19,
   });
-  drawText(ctx, siteName, cx + 92, y + 22, { size: 25, weight: 800, color: '#E6F6FF', align: 'center', baseline: 'middle', maxWidth: 168, minSize: 18 });
-  drawText(ctx, `每分钟收益 +${shortNum(rate)}`, cx + 92, y + 46, { size: 21, weight: 800, color: '#6EE7A8', align: 'center', baseline: 'middle', maxWidth: 168, minSize: 14 });
 
-  // 右组：现金（避让右上胶囊后仍保持右对齐）
-  pill(806, 186, 'cash', cashText, '#F2B84B');
+  // ---------------- 右列 ----------------
+  const cashLabel = `¥${cashText}`;
+  drawText(ctx, cashLabel, W - 92, y + 34, { size: 44, weight: 900, color: DS.white, align: 'right', baseline: 'middle', maxWidth: 250, minSize: 28 });
+  ctx.save();
+  ctx.font = `900 44px ${TOP_FONT}`;
+  const cashW = ctx.measureText(cashLabel).width;
+  ctx.restore();
+  // 极简线框现金图标：安静地落在金额左侧
+  drawIcon(ctx, 'cash', Math.max(720, W - 92 - cashW - 30), y + 34, 28, DS.iceSoft, 2.0);
 
-  // 设置齿轮（最右，最小组件，避让右上胶囊与安全区）
-  const gx = W - 20 - 56;
+  // 极简线框齿轮（无底框）
+  const gx = W - 50;
+  const gy = y + 34;
   const pressed = host.pressedId === 'top:settings';
-  drawRoundRect(ctx, gx, y + 4 + (pressed ? 2 : 0), 56, 56, {
-    radius: 18,
-    fill: 'rgba(10,28,48,0.9)',
-    stroke: 'rgba(110,190,240,0.42)',
-    lw: 2,
-    shadowColor: 'rgba(0,0,0,0.35)',
-    shadowBlur: 10,
-    shadowY: 3,
-  });
-  drawIcon(ctx, 'gear', gx + 28, y + 32 + (pressed ? 2 : 0), 36, '#BFE6FF', 2.6);
-  host.hits.push({ id: 'top:settings', x: gx - 6, y: y - 2, w: 68, h: 68, kind: 'tab', onClick: onGear });
-}
-
-/** 单位字符的柔和着色（保持数值高亮不被稀释）。 */
-function hexUnit(base: string): string {
-  return base === '#9DE7FF' ? 'rgba(157,231,255,0.72)' : 'rgba(242,250,255,0.6)';
+  drawIcon(ctx, 'gear', gx, gy + (pressed ? 1 : 0), 34, pressed ? DS.ice : DS.iceSoft, 2.0);
+  host.hits.push({ id: 'top:settings', x: gx - 32, y: gy - 32, w: 64, h: 64, kind: 'tab', onClick: onGear });
 }
 
 /** 渐进显露：未到阶段的页签只显示锁点，不提前展示次级细节。 */
@@ -119,14 +106,17 @@ export function tabLocks(state: UiHost['state']): Partial<Record<TabId, string>>
   return locks;
 }
 
+/**
+ * R1.5 底部 5 主入口导航：纯深底 #070E18 + 顶部分割细线；
+ * 选中项仅用扁平微亮青蓝块衬底（无光晕、无渐变）。
+ */
 export function renderTabBar(ctx: Ctx, W: number, H: number, safeBottom: number, host: UiHost, active: TabId, onTab: (t: TabId) => void): number {
   const tabY = H - safeBottom - TAB_H;
-  const g = ctx.createLinearGradient(0, tabY, 0, H);
-  g.addColorStop(0, 'rgba(8,22,40,0.97)');
-  g.addColorStop(1, 'rgba(4,12,24,0.99)');
-  ctx.fillStyle = g;
+  ctx.save();
+  ctx.fillStyle = DS.navBg;
   ctx.fillRect(0, tabY, W, TAB_H + safeBottom);
-  drawLine(ctx, 0, tabY, W, tabY, 'rgba(71,209,255,0.22)', 2);
+  ctx.restore();
+  drawLine(ctx, 0, tabY, W, tabY, 'rgba(130,185,225,0.18)', 1);
 
   const cellW = W / TABS.length;
   const locks = tabLocks(host.state);
@@ -136,21 +126,25 @@ export function renderTabBar(ctx: Ctx, W: number, H: number, safeBottom: number,
     const on = t.id === active;
     const lock = locks[t.id];
     const pressed = host.pressedId === `tab:${t.id}`;
+    const oy = pressed ? 1 : 0;
     if (on) {
-      const rg = ctx.createRadialGradient(cx, tabY + 44, 2, cx, tabY + 44, 74);
-      rg.addColorStop(0, 'rgba(71,209,255,0.26)');
-      rg.addColorStop(1, 'rgba(71,209,255,0)');
-      ctx.fillStyle = rg;
-      ctx.fillRect(cx - 76, tabY + 2, 152, TAB_H - 2);
-      drawRoundRect(ctx, cx - 30, tabY + 8, 60, 6, { radius: 3, fill: '#47D1FF', shadowColor: 'rgba(71,209,255,0.7)', shadowBlur: 12, shadowY: 0 });
+      drawRoundRect(ctx, cx - 96, tabY + 10, 192, 100, {
+        radius: R.md,
+        fill: 'rgba(41,199,232,0.11)',
+        stroke: 'rgba(41,199,232,0.34)',
+        lw: 1,
+      });
+      ctx.save();
+      ctx.fillStyle = DS.cyan;
+      ctx.fillRect(cx - 26, tabY + 1, 52, 3);
+      ctx.restore();
     }
-    const color = lock ? '#3F5873' : on ? '#5FDCFF' : '#7C97B4';
-    drawIcon(ctx, t.icon, cx, tabY + 48 + (pressed ? 2 : 0), 48, color, on ? 2.9 : 2.3);
-    drawText(ctx, t.label, cx, tabY + 96 + (pressed ? 2 : 0), { size: 23, weight: on ? 800 : 600, color: lock ? '#3F5873' : on ? '#D6F4FF' : '#7C97B4', align: 'center', baseline: 'middle' });
+    const icolor = lock ? '#3A5065' : on ? DS.ice : '#7C95AC';
+    const tcolor = lock ? '#3F556A' : on ? DS.ice : '#7C95AC';
+    drawIcon(ctx, t.icon, cx, tabY + 46 + oy, 44, icolor, on ? 2.4 : 2.0);
+    drawText(ctx, t.label, cx, tabY + 92 + oy, { size: 22, weight: on ? 800 : 600, color: tcolor, align: 'center', baseline: 'middle' });
     if (lock) {
-      // 简洁锁点：只提示未到阶段，不展示次级细节
-      drawRoundRect(ctx, cx + 18, tabY + 22, 34, 34, { radius: 17, fill: 'rgba(8,20,36,0.96)', stroke: 'rgba(100,140,175,0.4)', lw: 1.6 });
-      drawIcon(ctx, 'lock', cx + 35, tabY + 39, 22, '#6D89A6', 2.6);
+      drawIcon(ctx, 'lock', cx + 24, tabY + 28, 18, '#4A6076', 2.0);
     }
     host.hits.push({
       id: `tab:${t.id}`, x: cellW * i, y: tabY, w: cellW, h: TAB_H, kind: 'tab',
@@ -167,20 +161,15 @@ export function renderToast(ctx: Ctx, W: number, baseY: number, text: string, co
   if (alpha <= 0.01) return;
   ctx.save();
   ctx.globalAlpha = Math.min(1, alpha);
-  ctx.font = `700 28px "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif`;
-  const tw = Math.min(W - 120, ctx.measureText(text).width + 76);
+  ctx.font = `600 26px "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif`;
+  const tw = Math.min(W - 120, ctx.measureText(text).width + 88);
   const x = (W - tw) / 2;
-  const y = baseY - 68;
-  drawRoundRect(ctx, x, y, tw, 58, {
-    radius: 29,
-    fill: 'rgba(6,18,32,0.94)',
-    stroke: color,
-    lw: 2,
-    shadowColor: 'rgba(0,0,0,0.45)',
-    shadowBlur: 16,
-    shadowY: 4,
-  });
-  drawText(ctx, text, W / 2, y + 30, { size: 28, weight: 700, color, align: 'center', baseline: 'middle', maxWidth: tw - 48, minSize: 22 });
+  const y = baseY - 62;
+  // 扁平深底 + 1px 细边（无大圆角、无光晕）
+  drawRoundRect(ctx, x, y, tw, 52, { radius: 8, fill: 'rgba(8,17,28,0.96)', stroke: color, lw: 1.2 });
+  ctx.fillStyle = color;
+  ctx.fillRect(x + 18, y + 21, 4, 11);
+  drawText(ctx, text, W / 2 + 4, y + 27, { size: 26, weight: 600, color, align: 'center', baseline: 'middle', maxWidth: tw - 60, minSize: 20 });
   ctx.restore();
 }
 

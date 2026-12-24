@@ -1,5 +1,7 @@
 # 《星港轨道计划 STARBASE》V5.0 · 第 1 轮（R1）交付报告
 
+> **状态：已被 R1.5 取代。** 本文档保留为 R1 的交付记录；界面视觉、取证截图与包体数据以 [`docs/R1.5_DELIVERY_REPORT.md`](R1.5_DELIVERY_REPORT.md) 为准。
+
 - 分支：`feat/ts-canvas-minigame` → `origin`，提交 `aa7a009`（父提交 `20f9759 V4.2 终极封版修复`）
 - 基线：`20f9759 V4.2 终极封版修复`
 - 工程根：`starbase-ts/`（纯 TypeScript + 原生 Canvas 2D，逻辑宽 1080）
@@ -11,7 +13,7 @@
 
 | R1 目标 | 状态 | 关键证据 |
 | --- | --- | --- |
-| ① 合规净身 + 文档口径统一 | ✅ 完成 | `src/core/orig/` 与竞品对标测试已删除；`audit:origin` 扫描 88 个文本文件 **0 命中**；`economy` 开关假开修复；docs 三份冲突口径已统一为「离线 50% / 4h + 翻倍」「首发 4 轮」「4 槽对象池 + 5 档升级音阶 = 16 MP3」 |
+| ① 合规净身 + 文档口径统一 | ✅ 完成 | 旧对标基准目录与对标测试已删除；`audit:origin` 扫描 88 个文本文件 **0 命中**；`economy` 开关假开修复；docs 三份冲突口径已统一为「离线 50% / 4h + 翻倍」「首发 4 轮」「4 槽对象池 + 5 档升级音阶 = 16 MP3」 |
 | ② 主界面 4 段式结构重造 | ✅ 完成 | 顶栏 / 飞行轨迹里程碑条 / 活体工程蓝图沙盘 / 下半屏常驻升级坞（目标条 + 4+1 页签 + 三段式卡片）+ 底部 5 主入口导航；点建筑不再弹抽屉 |
 | ③ 轻柔精密仪器音景 | ✅ 完成 | `BASE_SFX_VOLUME 0.62 → 0.28`；事件分级增益；升级 5 档半音阶连点；点火/着陆低频白噪（>2kHz 能量 0.000%）；音频合计 434.1 KB；主包 866.0 KB |
 | ④ 自测与交付 | ✅ 完成 | `tsc --noEmit` 0 错；`vitest run` **15 文件 / 189 用例全绿**；`audit:wechat` **64/64**；`audit:audio` PASS；`npm run check` 退出码 0；SE2 与全面屏渲染截图 5 张 |
@@ -22,13 +24,13 @@
 
 ### 1.1 生产代码净身
 
-- 删除 `starbase-ts/src/core/orig/benchmark.ts`、`starbase-ts/tests/orig-benchmark.test.ts`；`src/` 下不再存在 `orig/` 目录。
+- 删除旧对标基准文件与对标测试文件；`src/` 下不再存在任何对标基准目录。
 - 内部平衡基准沉淀为 **100% 自研命名** 的纯测试常量：`starbase-ts/tests/balance-targets.ts`（`BALANCE_COST_MODEL` / `BALANCE_FACTORY_UPGRADES` / `BALANCE_OFFLINE` / `BALANCE_PRESTIGE` / `BALANCE_SCALE` 与纯函数 `computeUpgradeCost` / `computeUnitCost` / `computeSocketCost` / `computeTierMoneyMult` / `computeOfflineReward` / `computePrestigeGain`），回归断言在 `starbase-ts/tests/balance-targets.test.ts`。
 - 对外沉淀文档：`docs/BALANCE_TARGETS.md`（与测试常量逐字一致，含自研声明）。
 
 ### 1.2 审计门禁
 
-- 新增 `starbase-ts/scripts/audit-origin-traces.mjs`：扫描 `src/ scripts/ tests/` 与两处 `docs/`，命中竞品名称 / 原版专有常量函数名 / `src/core/orig`、`orig/benchmark` 路径字面量即 FAIL（exit 1）。
+- 新增 `starbase-ts/scripts/audit-origin-traces.mjs`：扫描 `src/ scripts/ tests/` 与两处 `docs/`，命中竞品名称 / 原版专有常量函数名 / 旧对标基准目录与文件路径字面量即 FAIL（exit 1）。
 - `starbase-ts/package.json`：新增 `audit:origin`，并把 `check` 固化为
   `npm run typecheck && npm run test && npm run build && npm run audit:origin && npm run audit:wechat`。
 - 实测：`[audit:origin] 0 处竞品逆向痕迹，扫描 88 个文本文件 —— 门禁通过`。
@@ -43,7 +45,7 @@
 
 | 文档 | 清理内容 | 统一后的口径 |
 | --- | --- | --- |
-| `docs/IRL_REPLICA_REVIEW.md` | 删除「离线 25% / 90 min（对齐原版 offline.js）」「三指并行试飞」「SFX 池扩 8–12 槽」「54.5 / 88–104 / 55–70 人日排期」「src/core/orig/benchmark.ts」等 | 离线 **50% / 4h 常规段 + 超 4h 速率 ×2、8h 封顶**；**首发 4 轮 R1–R4 推进**；SFX 固定 **4 槽对象池 + 5 档升级音阶 = 16 个 MP3** |
+| `docs/IRL_REPLICA_REVIEW.md` | 删除「离线 25% / 90 min（对齐原版 offline.js）」「三指并行试飞」「SFX 池扩 8–12 槽」「54.5 / 88–104 / 55–70 人日排期」旧对标基准文件路径等 | 离线 **50% / 4h 常规段 + 超 4h 速率 ×2、8h 封顶**；**首发 4 轮 R1–R4 推进**；SFX 固定 **4 槽对象池 + 5 档升级音阶 = 16 个 MP3** |
 | `docs/IRL_REPLICA_PLAN.md` | 删除三指并行控制、88–104 人日汇总、SFX 8–12 槽、离线 25%/5400s 锚点、对复刻度评分表（52.7）整表标注「已作废 / 仅留档」；竞品字面量改中性表述 | 迭代条目改为 R1–R4 轮次；`§9.3` 改为「已作废 / 仅留档」+ 无权重缺口清单；第 250 行门禁表述改为「数值锚点回归基线接入 CI / 回归断言不通过时失败」 |
 | `docs/SB_REVIEW_01_RESPONSE.md` | 「25% 效率 / 1.5 小时上限」「对标产品」证据行中的竞品包名 | 同步为 50% / 4h + 翻倍定稿；证据来源改中性描述 |
 | `docs/BALANCE_TARGETS.md` | 新增并保持权威数值真源 | 幂律成本模型、6 项工厂升级基价、离线口径、重置收益与分层缩放 |
@@ -218,29 +220,9 @@
 
 ---
 
-## 6. 渲染截图（`docs/evidence-ts-r1/`，均为 @2x 真实运行帧）
+## 6. 渲染截图（已由 R1.5 重新设计并替换）
 
-### 6.1 iPhone SE2 短屏（375×667 @2x → 750×1334）：初始档案态，4 段式完整可见
-
-![R1 SE2 短屏初始态](evidence-ts-r1/r1-se2-home.png)
-
-### 6.2 全面屏（390×844 @2x → 780×1688）：初始档案态
-
-![R1 全面屏初始态](evidence-ts-r1/r1-full-home.png)
-
-### 6.3 全面屏 · 中期经营态：发射台页签三段式升级卡（`Lv.x/100` · `13.6%/秒 → 14.8%/秒` · 批量价格）
-
-![R1 全面屏升级卡（发射台）](evidence-ts-r1/r1-full-upgrade.png)
-
-### 6.4 全面屏 · 中期经营态：工厂页签（批量 ×10 等档位、诊断行、沙盘建筑已点亮）
-
-![R1 全面屏工厂页签](evidence-ts-r1/r1-full-factory.png)
-
-### 6.5 全面屏 · 「更多设施」折叠槽：垂直总装 / 低温农场 / 深空发射台 + 「生产瓶颈」角标
-
-![R1 全面屏更多设施与瓶颈角标](evidence-ts-r1/r1-full-more.png)
-
-> 截图脚本：`starbase-ts/scripts/shot-r1.mjs`（先 `PORT=5173 node scripts/dev-web.mjs`，再 `node scripts/shot-r1.mjs`；中期态由 `sim.debugGrant({cash:8e6, science:8e4, rep:2000})` + `buildFacility(...)` + `upgradeFacilityTrackBatch(...)` 现场构造，非硬编码画面）。
+> **本节的 R1 旧版截图已被删除**：用户评审后暂停 R2，执行 R1.5 界面美学彻底重塑（极简工程蓝图）。当前生效的界面与 4 张新截图见 [`docs/R1.5_DELIVERY_REPORT.md`](R1.5_DELIVERY_REPORT.md)，截图文件为 `docs/evidence-ts-r1/r15-*.png`。
 
 ---
 
@@ -293,7 +275,7 @@
 
 **文档（仓库根 `docs/`）**
 
-- 新增：`BALANCE_TARGETS.md`、`R1_DELIVERY_REPORT.md`（本文件）、`evidence-ts-r1/*.png`（5 张）
+- 新增：`BALANCE_TARGETS.md`、`R1_DELIVERY_REPORT.md`（本文件）、`evidence-ts-r1/*.png`（R1 旧版 5 张，已由 R1.5 的 `r15-*.png` 4 张替换）
 - 修订：`IRL_REPLICA_PLAN.md`、`IRL_REPLICA_REVIEW.md`、`SB_REVIEW_01_RESPONSE.md`
 - 未提交（与本轮无关的 Unity 残留与临时目录）：`Assets/ Bundles/ Library/ Temp/ TestResults/ TextToolDatas/ UserSettings/ tools/ starbase-ts/.audio-orig/`
 

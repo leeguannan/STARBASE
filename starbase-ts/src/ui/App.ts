@@ -19,6 +19,7 @@ import { renderHangar } from './HangarScreen';
 import { renderMissions } from './MissionsScreen';
 import { renderOrbit } from './OrbitScreen';
 import { renderSupplies } from './SuppliesScreen';
+import { DS } from './design';
 import { Ui, type BatchCount, type HitRegion, type ModalKind, type TabId, type UiHost } from './UIKit';
 import { canFireHaptic, settingFeedback } from './feedback';
 import { SFX_EVENT_GAIN, UPGRADE_PITCH_STEPS, upgradePitchFile, sfxGainFor } from '../config/audio';
@@ -802,7 +803,7 @@ export class App implements UiHost, ChallengeHost {
     const scale = this.platform.viewport.pixelWidth / W;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = COLORS.bg0;
+    ctx.fillStyle = DS.bgDeep;
     ctx.fillRect(0, 0, W, H + 4);
     this.hits = [];
     this.pressedId = this.pointer || this.challengeButton ? this.pressedId : null;
