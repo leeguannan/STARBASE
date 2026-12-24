@@ -1,12 +1,14 @@
 import type { Ctx } from '../render/CanvasKit';
-import { drawRoundRect, drawText, drawLine, formatCompact } from '../render/CanvasKit';
+import { drawRoundRect, drawText, drawLine, formatCompact, hexA, clamp } from '../render/CanvasKit';
 import { drawIcon, type IconName } from './Icons';
 import type { ModalKind, TabId, UiHost } from './UIKit';
-import { prestigeEligible, prestigeGain } from '../core/formulas';
+import { prestigeEligible, prestigeGain, effectiveRangeKm } from '../core/formulas';
+import { ALTITUDE_MILESTONES } from '../config/milestones';
+import { nextUnclaimedMilestone } from '../core/flight/mission';
 import { DS, R } from './design';
 
-/** 顶栏高度（安全区下方）。 */
-export const TOP_H = 96;
+/** 顶栏高度（安全区下方）。R2 保持 R1.5 的极简双行排布：≤104 为视觉护栏。 */
+export const TOP_H = 104;
 /** 底部导航栏高度。 */
 export const TAB_H = 124;
 /** R1.5：首页场景带与底部导航之间的贴边安全缝。 */
@@ -27,19 +29,27 @@ function shortNum(n: number): string {
 }
 
 /**
- * R1.5 顶栏：彻底无胶囊三列排版。
- * 左列（两行）：火箭图标 + 航程 KM ／ 科研 · 声誉；
- * 中列居中：发射场名 ／ 大号亮绿每分钟收益；
- * 右列右对齐：大号纯白现金 + 极简线框齿轮。
+ * R2 顶栏：彻底无胶囊三列排版，双行收进 104px。
+ * 第一行：左=火箭图标 + 有效航程 KM ／ 中=发射场名 + 下一里程碑标题 ／ 右=纯白现金 + 极简齿轮。
+ * 第二行：科研 · 声誉 · 每分钟收益 ／ 有效航程→里程碑进度条 + 数值 ／ 扁平「飞行领取」升空入口。
  */
-export function renderTopBar(ctx: Ctx, W: number, safeTop: number, host: UiHost, onGear: () => void): void {
+export function renderTopBar(
+  ctx: Ctx,
+  W: number,
+  safeTop: number,
+  host: UiHost,
+  onGear: () => void,
+  onFlight: () => void,
+): void {
   // 自然避让微信右上胶囊：safeTop 已含胶囊底 + 12，若胶囊下沿更低则整体下移。
   const cap = host.safe.capsule;
   const capBottom = cap ? cap.y + cap.height + 12 : 0;
   const y = Math.max(safeTop + 8, capBottom + 10);
   const state = host.state;
   const rate = host.stats.publicCashPerSec * 60;
-  const km = state.flags.bestFlightAltitudeKm ?? 0;
+  const rangeKm = effectiveRangeKm(state, state.activeRocket);
+  const nextMile = nextUnclaimedMilestone(state.flags.claimedMilestones ?? []);
+  const claimable = rangeKm >= nextMile.km;
   const cashText = shortNum(state.cash);
   const scienceText = shortNum(state.science);
   const repText = shortNum(state.reputation);
@@ -54,44 +64,93 @@ export function renderTopBar(ctx: Ctx, W: number, safeTop: number, host: UiHost,
 
   // ---------------- 左列 ----------------
   const lx = 34;
-  drawIcon(ctx, 'rocket', lx + 10, y + 26, 26, DS.cyan, 2.2);
-  const kmText = km.toFixed(1);
-  drawText(ctx, kmText, lx + 32, y + 28, { size: 38, weight: 800, color: DS.ice, baseline: 'middle' });
+  drawIcon(ctx, 'rocket', lx + 10, y + 20, 26, DS.cyan, 2.2);
+  const kmText = rangeKm >= 1000 ? String(Math.round(rangeKm)) : rangeKm.toFixed(1);
+  drawText(ctx, kmText, lx + 32, y + 22, { size: 36, weight: 800, color: DS.ice, baseline: 'middle' });
   ctx.save();
-  ctx.font = `800 38px ${TOP_FONT}`;
+  ctx.font = `800 36px ${TOP_FONT}`;
   const kmW = ctx.measureText(kmText).width;
   ctx.restore();
-  drawText(ctx, 'KM', lx + 32 + kmW + 10, y + 32, { size: 20, weight: 700, color: 'rgba(41,199,232,0.82)', baseline: 'middle' });
-
-  drawIcon(ctx, 'science', lx + 12, y + 64, 22, DS.cyan, 2.0);
-  drawText(ctx, scienceText, lx + 28, y + 66, { size: 25, weight: 700, color: DS.iceSoft, baseline: 'middle', maxWidth: 92, minSize: 18 });
-  drawIcon(ctx, 'rep', lx + 146, y + 64, 22, DS.cyan, 2.0);
-  drawText(ctx, repText, lx + 162, y + 66, { size: 25, weight: 700, color: DS.iceSoft, baseline: 'middle', maxWidth: 92, minSize: 18 });
+  const kmX = lx + 32 + kmW + 8;
+  drawText(ctx, 'KM', kmX, y + 26, { size: 19, weight: 700, color: 'rgba(41,199,232,0.82)', baseline: 'middle' });
+  drawText(ctx, '有效航程', kmX + 32, y + 26, { size: 19, weight: 700, color: DS.dim, baseline: 'middle' });
 
   // ---------------- 中列 ----------------
   const cx = W / 2;
   const siteName = state.facilities.pad2_deep.built ? '星港 · 深空发射场' : '星港发射场';
-  drawText(ctx, siteName, cx, y + 24, { size: 30, weight: 800, color: DS.ice, align: 'center', baseline: 'middle', maxWidth: 380, minSize: 22 });
-  drawText(ctx, `每分钟收益 ¥${shortNum(rate)}/分钟`, cx, y + 58, {
-    size: 27, weight: 900, color: DS.green, align: 'center', baseline: 'middle', maxWidth: 400, minSize: 19,
+  drawText(ctx, siteName, cx, y + 16, { size: 26, weight: 800, color: DS.ice, align: 'center', baseline: 'middle', maxWidth: 380, minSize: 20 });
+  drawText(ctx, `下一里程碑 · ${nextMile.title}`, cx, y + 44, {
+    size: 19, weight: 700, color: DS.iceSoft, align: 'center', baseline: 'middle', maxWidth: 400, minSize: 16,
   });
 
   // ---------------- 右列 ----------------
   const cashLabel = `¥${cashText}`;
-  drawText(ctx, cashLabel, W - 92, y + 34, { size: 44, weight: 900, color: DS.white, align: 'right', baseline: 'middle', maxWidth: 250, minSize: 28 });
+  drawText(ctx, cashLabel, W - 92, y + 22, { size: 40, weight: 900, color: DS.white, align: 'right', baseline: 'middle', maxWidth: 250, minSize: 26 });
   ctx.save();
-  ctx.font = `900 44px ${TOP_FONT}`;
+  ctx.font = `900 40px ${TOP_FONT}`;
   const cashW = ctx.measureText(cashLabel).width;
   ctx.restore();
   // 极简线框现金图标：安静地落在金额左侧
-  drawIcon(ctx, 'cash', Math.max(720, W - 92 - cashW - 30), y + 34, 28, DS.iceSoft, 2.0);
+  drawIcon(ctx, 'cash', Math.max(720, W - 92 - cashW - 30), y + 22, 28, DS.iceSoft, 2.0);
 
   // 极简线框齿轮（无底框）
   const gx = W - 50;
-  const gy = y + 34;
+  const gy = y + 22;
   const pressed = host.pressedId === 'top:settings';
   drawIcon(ctx, 'gear', gx, gy + (pressed ? 1 : 0), 34, pressed ? DS.ice : DS.iceSoft, 2.0);
   host.hits.push({ id: 'top:settings', x: gx - 32, y: gy - 32, w: 64, h: 64, kind: 'tab', onClick: onGear });
+
+  // ---------------- 第二行：科研 · 声誉 · 收益 ----------------
+  drawIcon(ctx, 'science', lx + 12, y + 66, 22, DS.cyan, 2.0);
+  drawText(ctx, scienceText, lx + 28, y + 68, { size: 24, weight: 700, color: DS.iceSoft, baseline: 'middle', maxWidth: 92, minSize: 18 });
+  drawIcon(ctx, 'rep', lx + 136, y + 66, 22, DS.cyan, 2.0);
+  drawText(ctx, repText, lx + 152, y + 68, { size: 24, weight: 700, color: DS.iceSoft, baseline: 'middle', maxWidth: 92, minSize: 18 });
+  drawText(ctx, '每分钟收益', lx + 258, y + 68, { size: 19, weight: 700, color: DS.dim, baseline: 'middle' });
+  drawText(ctx, `¥${shortNum(rate)}/分钟`, lx + 362, y + 68, {
+    size: 21, weight: 900, color: DS.green, baseline: 'middle', maxWidth: 120, minSize: 16,
+  });
+
+  // ---------------- 第二行：有效航程 → 下一里程碑进度条 ----------------
+  drawText(ctx, `${kmText} / ${nextMile.km}`, lx + 482, y + 68, {
+    size: 19, weight: 800, color: DS.cyan, baseline: 'middle', maxWidth: 120, minSize: 15,
+  });
+  const barX = lx + 596;
+  const barW = Math.max(120, W - 34 - 190 - barX);
+  const barY = y + 66;
+  drawRoundRect(ctx, barX, barY - 2, barW, 4, { radius: 2, fill: 'rgba(130,185,225,0.16)' });
+  const ratio = clamp(rangeKm / Math.max(1, nextMile.km), 0, 1);
+  if (ratio > 0.002) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(41,199,232,0.55)';
+    ctx.shadowBlur = 8;
+    drawRoundRect(ctx, barX, barY - 2, Math.max(4, barW * ratio), 4, { radius: 2, fill: DS.cyan });
+    ctx.restore();
+  }
+  // 已达成里程碑刻度
+  for (const m of ALTITUDE_MILESTONES) {
+    if (m.km > nextMile.km) break;
+    const px = barX + barW * clamp(m.km / Math.max(1, nextMile.km), 0, 1);
+    ctx.fillStyle = 'rgba(130,185,225,0.45)';
+    ctx.fillRect(px - 1, barY - 6, 2, 12);
+  }
+  // ---------------- 右侧：「飞行领取」升空入口 ----------------
+  const fbW = 176;
+  const fbH = 42;
+  const fbX = W - 34 - fbW;
+  const fbY = y + 45;
+  const fbPressed = host.pressedId === 'top:flight';
+  drawRoundRect(ctx, fbX, fbY, fbW, fbH, {
+    radius: R.md,
+    fill: claimable
+      ? (fbPressed ? DS.greenPressed : DS.green)
+      : (fbPressed ? 'rgba(41,199,232,0.20)' : 'rgba(41,199,232,0.08)'),
+    stroke: claimable ? 'rgba(255,255,255,0.08)' : hexA(DS.cyan, 0.55),
+    lw: 1,
+  });
+  drawText(ctx, '飞行领取', fbX + fbW / 2, fbY + fbH / 2, {
+    size: 23, weight: 900, color: claimable ? DS.greenInk : DS.cyan, align: 'center', baseline: 'middle',
+  });
+  host.hits.push({ id: 'top:flight', x: fbX, y: fbY, w: fbW, h: fbH, kind: 'primary', onClick: onFlight });
 }
 
 /** 渐进显露：未到阶段的页签只显示锁点，不提前展示次级细节。 */

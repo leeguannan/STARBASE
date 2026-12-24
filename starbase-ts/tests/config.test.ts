@@ -32,7 +32,7 @@ describe('content catalogue integrity', () => {
     const heights: number[] = [];
     for (const id of ROCKET_ORDER) {
       const r = ROCKETS[id];
-      expect(r.subsystems.map((s) => s.id)).toEqual(['engine', 'airframe', 'avionics']);
+      expect(r.parts.map((s) => s.id)).toEqual(['fairing', 'fins', 'heatShield', 'engine']);
       expect(r.stages).toBeGreaterThanOrEqual(1);
       expect(r.heightPx).toBeGreaterThanOrEqual(185);
       expect(r.heightPx).toBeLessThanOrEqual(265);
@@ -54,10 +54,15 @@ describe('content catalogue integrity', () => {
     expect(ROCKETS.T4.stages).toBe(3);
   });
 
-  it('has a 20-node, 4-branch tech tree with valid acyclic prerequisites', () => {
-    expect(TECHS).toHaveLength(20);
+  it('has a 24-node, 5-branch tech tree with valid acyclic prerequisites', () => {
+    expect(TECHS).toHaveLength(24);
+    expect(TECH_BRANCH_ORDER).toEqual(['common', 'factory', 'launch', 'cargo', 'recovery']);
+    const expectedPerBranch: Record<string, number> = { common: 5, factory: 5, launch: 5, cargo: 5, recovery: 4 };
     for (const branch of TECH_BRANCH_ORDER) {
-      expect(TECHS.filter((t) => t.branch === branch)).toHaveLength(5);
+      const nodes = TECHS.filter((t) => t.branch === branch);
+      expect(nodes).toHaveLength(expectedPerBranch[branch]);
+      // 每组 tier 必须是从 1 起连续递增
+      expect(nodes.map((t) => t.tier).sort((a, b) => a - b)).toEqual(nodes.map((_, i) => i + 1));
     }
     const visiting = new Set<string>();
     const done = new Set<string>();

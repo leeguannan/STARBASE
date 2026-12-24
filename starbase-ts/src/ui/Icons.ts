@@ -559,12 +559,15 @@ export function facilityIcon(id: string): IconName {
   }
 }
 
+/** R2 科技树分组图标：通用 / 工厂 / 发射 / 货运 / 回收，未知分支回落到通用齿轮。 */
 export function branchIcon(branch: string): IconName {
   switch (branch) {
-    case 'propulsion': return 'tech-propulsion';
-    case 'structure': return 'tech-structure';
-    case 'automation': return 'tech-automation';
-    default: return 'tech-deepspace';
+    case 'common': return 'boost';
+    case 'factory': return 'factory';
+    case 'launch': return 'rocket';
+    case 'cargo': return 'transport';
+    case 'recovery': return 'landing';
+    default: return 'gear';
   }
 }
 

@@ -21,7 +21,7 @@ function expectMonotoneNumbers(m: BotMilestones): void {
     }
   }
   expect(m.facilityTrackLevels).toHaveLength(21);
-  expect(m.subsystemLevels).toHaveLength(24);
+  expect(m.subsystemLevels).toHaveLength(32);
   expect(m.stationLevels).toHaveLength(6);
   expect(m.facilityTrackLevels.every((v) => Number.isFinite(v) && v >= 0 && v <= 100)).toBe(true);
   expect(m.subsystemLevels.every((v) => Number.isFinite(v) && v >= 0 && v <= 50)).toBe(true);
@@ -47,14 +47,14 @@ describe('STARBASE v3 long-horizon management economy', () => {
     expect(ROCKET_ORDER.every((id) => id === 'T1' || bot.rocketUnlockedMin[id] !== undefined)).toBe(true);
     expect(bot.rocketUnlockedMin.T8!).toBeGreaterThan(120);
     expect(bot.rocketUnlockedMin.T8!).toBeLessThanOrEqual(420);
-    // V3 目标：完整 T8 + 20 科技 + 6 站 + 5 远征落在 21–45 个运营日。
+    // V3 目标：完整 T8 + 24 科技 + 6 站 + 5 远征落在 21–45 个运营日。
     expect(bot.reachedAtDay).toBeGreaterThanOrEqual(21);
     expect(bot.reachedAtDay).toBeLessThanOrEqual(45);
     expect(bot.reachedAtMin).toBeGreaterThan(120); // 主线通关以活跃分钟计，不是满级长征
     expect(bot.reachedAtMin).toBeLessThanOrEqual(420);
 
     // 31 天内所有主线系统全部走完
-    expect(bot.techResearchedCount).toBe(20);
+    expect(bot.techResearchedCount).toBe(24);
     expect(bot.crewRecruitedCount).toBe(12);
     expect(bot.techAllMin).not.toBeNull();
     expect(Object.keys(bot.expeditionsCompletedMin)).toHaveLength(5);
@@ -65,7 +65,7 @@ describe('STARBASE v3 long-horizon management economy', () => {
     // 满级长征：真实的高阶消耗曲线，后期仍有可见成长
     expect(bot.maxStationLevel).toBeGreaterThanOrEqual(55);
     expect(bot.maxStationLevel).toBeLessThanOrEqual(60);
-    expect(bot.maxedSubsystems).toBe(24);
+    expect(bot.maxedSubsystems).toBe(32);
     expect(bot.maxedFacilityTracks).toBeGreaterThanOrEqual(4);
     expect(Math.min(...bot.facilityTrackLevels)).toBeGreaterThanOrEqual(50);
     expect(bot.stationLevels.every((l) => l >= 25)).toBe(true);
@@ -86,7 +86,7 @@ describe('STARBASE v3 long-horizon management economy', () => {
     expect(testing.stationAllBuiltMin).toBeLessThan(30);
     expect(testing.reachedAtMin).not.toBeNull();
     expect(testing.reachedAtMin!).toBeLessThan(60);
-    expect(testing.techResearchedCount).toBe(20);
+    expect(testing.techResearchedCount).toBe(24);
     expect(testing.crewRecruitedCount).toBe(12);
     expect(testing.maxStationLevel).toBeGreaterThanOrEqual(50);
     expect(testing.maxedSubsystems).toBeGreaterThanOrEqual(12);
@@ -134,7 +134,7 @@ describe('STARBASE v3 long-horizon management economy', () => {
       const r = runBot(NORMAL_ECONOMY, { seed });
       // eslint-disable-next-line no-console
       console.log(`[MC seed=${seed}] reachedDay=${r.reachedAtDay}, T8=${r.rocketUnlockedMin.T8} activeMin, stationMax=${r.maxStationLevel}, maxedFacility=${r.maxedFacilityTracks}/21`);
-      expect(r.techResearchedCount).toBe(20);
+      expect(r.techResearchedCount).toBe(24);
       expect(r.crewRecruitedCount).toBe(12);
       expect(r.rocketUnlockedMin.T8).toBeDefined();
       expect(r.stationAllBuiltMin).toBeDefined();

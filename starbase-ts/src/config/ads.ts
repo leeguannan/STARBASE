@@ -8,8 +8,14 @@
  * adUnitId 留空字符串 = 开发/验收期：不拉起广告、直接放行判奖，不阻塞体验。
  */
 
-/** 激励视频广告位槽位。 */
-export type RewardedAdSlot = 'offline_double' | 'boost';
+/**
+ * 激励视频广告位槽位。
+ * - offline_double：离线收益翻倍
+ * - boost：全局收益加速
+ * - flight_range：飞行结算「增程重试」（提升本次飞行可达高度）
+ * - research_speed：研发队列倒计时减时
+ */
+export type RewardedAdSlot = 'offline_double' | 'boost' | 'flight_range' | 'research_speed';
 
 export interface RewardedAdResult {
   /** true 表示「完整看完广告」，允许发奖。 */
@@ -22,6 +28,8 @@ export interface RewardedAdResult {
 export const WECHAT_AD_UNIT_IDS: Record<RewardedAdSlot, string> = {
   offline_double: '',
   boost: '',
+  flight_range: '',
+  research_speed: '',
 };
 
 /** 广告正在播放（防连点锁）。 */

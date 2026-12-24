@@ -1,536 +1,807 @@
-import { FACILITIES, FACILITY_ORDER } from '../config/facilities';
 import { ROCKETS, ROCKET_ORDER } from '../config/rockets';
-import { TECH_BRANCH_ORDER, TECH_BRANCH_META, TECHS, getTechsByBranch } from '../config/tech';
-import { COLORS } from '../config/theme';
-import { reliabilityBreakdown } from '../core/formulas';
-import { drawText, drawRoundRect, drawLine, hexA, formatCompact, clamp, type Ctx } from '../render/CanvasKit';
+import { TECH_BRANCH_META, TECH_BRANCH_ORDER, getTechsByBranch } from '../config/tech';
+import { effectiveRangeKm, partRangeKm, partTierLabel } from '../core/formulas';
+import { nextUnclaimedMilestone } from '../core/flight/mission';
+import type { RocketId, TechBranch } from '../core/types';
+import { clamp, drawLine, drawRoundRect, drawText, formatCompact, measureText, type Ctx } from '../render/CanvasKit';
 import { drawRocketArt } from '../render/RocketArt';
-import { drawIcon, facilityIcon, branchIcon, type IconName } from './Icons';
-import type { BatchCount, Ui, UiHost } from './UIKit';
-import { drawChip, drawMiniTabs, drawBatchPills, cardBg, iconTile, sectionTitle, chipFlow, money, textW } from './Widgets';
+import { branchIcon, drawIcon } from './Icons';
+import { DS, R } from './design';
+import { priceText, type Ui, type UiHost } from './UIKit';
+import { drawPartBlueprint } from './PartsArt';
 
-const FONT = '"PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif';
-const FACILITY_SHORT: Record<string, string> = {
-  pad1: '发射坪', factory: '航材工厂', transport: '重载转运', vab: 'VAB 总装', cryo: '低温农场', asds: 'ASDS 回收', pad2_deep: '2 号工位',
-};
-const SUB_SHORT = ['发动机', '箭体', '飞控'];
-const TRACK_SHORT: Record<string, string> = {
-  speed: '速度', quality: '收益', capacity: '工位',
-  efficiency: '效率', concurrency: '并发', precision: '校准',
-  purity: '纯度', tank: '储罐', recovery: '节拍', maintenance: '复用', calibration: '校准',
-};
-const TRACK_ICON_FALLBACK: IconName = 'boost';
-const TRACK_ICON: Record<string, IconName> = {
-  speed: 'boost', quality: 'shield', capacity: 'core',
-  efficiency: 'vab', concurrency: 'core', precision: 'radar',
-  purity: 'cryo', tank: 'cryo', recovery: 'asds', maintenance: 'station', calibration: 'radar',
-};
-const TRACK_COLOR: Record<string, string> = {
-  speed: '#47D1FF', quality: '#F2B84B', capacity: '#3CE39A',
-  efficiency: '#47D1FF', concurrency: '#3CE39A', precision: '#F2B84B',
-  purity: '#47D1FF', tank: '#3CE39A', recovery: '#47D1FF', maintenance: '#F2B84B', calibration: '#F2B84B',
+/** 页头高度。 */
+const HEAD_H = 78;
+/** 研发队列条高度。 */
+const QUEUE_H = 108;
+/** 主页签高度。 */
+const TAB_H = 58;
+/** 左右外边距。 */
+const M = 20;
+/** 侧栏（火箭蓝图 + 航程数据）宽度。 */
+const SIDE_W = 340;
+/** 左右列间距。 */
+const COL_GAP = 16;
+/** 部件工程卡行间距。 */
+const PART_GAP = 12;
+/** 科技节点卡高度区间。 */
+const TECH_CARD_H_MIN = 120;
+const TECH_CARD_H_MAX = 180;
+/** 科技节点卡间距。 */
+const TECH_CARD_GAP = 12;
+
+/** 部件物理通道短标签。 */
+const PHYSICS_SHORT: Record<string, string> = {
+  drag: '减阻',
+  cooling: '散热',
+  heat: '抗热',
+  thrust: '推力',
 };
 
-/** 兼容导出：紧凑子页签。 */
-export function renderSubtabs(
-  ui: Ui,
+/** 基础设施分组当前选择（模块内保留，跨帧不丢）。 */
+let infraBranch: TechBranch = 'common';
+
+/** 公里数展示：大数走紧凑格式，小数保留一位。 */
+function fmtKm(n: number): string {
+  if (!isFinite(n)) return '0';
+  if (Math.abs(n) >= 1e5) return formatCompact(n);
+  const r = Math.round(n * 10) / 10;
+  return Number.isInteger(r) ? String(r) : r.toFixed(1);
+}
+
+/** 扁平翡翠绿矩形按钮（圆角 8px，无渐变无发光）。 */
+function flatButton(
+  ctx: Ctx,
   x: number,
   y: number,
   w: number,
-  items: Array<{ id: string; label: string; icon?: IconName }>,
-  activeId: string,
-  onSelect: (id: string) => void,
+  h: number,
+  label: string,
+  on: boolean,
+  pressed = false,
+  fontSize = 26,
+  sub?: string,
 ): void {
-  drawMiniTabs(ui.ctx, ui, x, y, w, items, activeId, onSelect);
+  drawRoundRect(ctx, x, y + (pressed ? 1 : 0), w, h, {
+    radius: R.md,
+    fill: on ? (pressed ? DS.greenPressed : DS.green) : DS.greenDim,
+  });
+  if (sub) {
+    drawText(ctx, label, x + w / 2, y + h * 0.36 + (pressed ? 1 : 0), {
+      size: fontSize, weight: 900, color: on ? DS.greenInk : DS.greenDimText, align: 'center', baseline: 'middle', maxWidth: w - 16, minSize: 16,
+    });
+    drawText(ctx, sub, x + w / 2, y + h * 0.72 + (pressed ? 1 : 0), {
+      size: Math.max(15, fontSize - 8), weight: 700, color: on ? DS.greenInk : DS.greenDimText, align: 'center', baseline: 'middle', maxWidth: w - 16, minSize: 13,
+    });
+  } else {
+    drawText(ctx, label, x + w / 2, y + h / 2 + 1 + (pressed ? 1 : 0), {
+      size: fontSize, weight: 900, color: on ? DS.greenInk : DS.greenDimText, align: 'center', baseline: 'middle', maxWidth: w - 16, minSize: 16,
+    });
+  }
 }
 
-export function renderBatchBar(ui: Ui, host: UiHost, x: number, y: number, _w: number, _title: string): number {
-  return drawBatchPills(ui.ctx, ui, x, y, host.batch, (b) => host.setBatch(b)) + 14;
+/** 扁平次级按钮（科技青描边，无填充药丸）。 */
+function flatGhostButton(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  label: string,
+  on: boolean,
+  pressed = false,
+  fontSize = 24,
+  sub?: string,
+): void {
+  drawRoundRect(ctx, x, y + (pressed ? 1 : 0), w, h, {
+    radius: R.sm,
+    fill: on ? 'rgba(41,199,232,0.10)' : 'rgba(11,20,32,0.85)',
+    stroke: on ? DS.cyan : DS.hair,
+    lw: 1,
+  });
+  if (sub) {
+    drawText(ctx, label, x + w / 2, y + h * 0.36 + (pressed ? 1 : 0), {
+      size: fontSize, weight: 800, color: on ? DS.cyan : DS.dim, align: 'center', baseline: 'middle', maxWidth: w - 14, minSize: 15,
+    });
+    drawText(ctx, sub, x + w / 2, y + h * 0.72 + (pressed ? 1 : 0), {
+      size: Math.max(14, fontSize - 7), weight: 700, color: on ? DS.cyanSoft : DS.dim, align: 'center', baseline: 'middle', maxWidth: w - 14, minSize: 12,
+    });
+  } else {
+    drawText(ctx, label, x + w / 2, y + h / 2 + 1 + (pressed ? 1 : 0), {
+      size: fontSize, weight: 800, color: on ? DS.cyan : DS.dim, align: 'center', baseline: 'middle', maxWidth: w - 14, minSize: 15,
+    });
+  }
 }
 
-function screenHead(ctx: Ctx, icon: IconName, title: string, color: string, x: number, y: number): void {
-  iconTile(ctx, x + 36, y + 36, 36, icon, color);
-  drawText(ctx, title, x + 88, y + 38, { size: 42, weight: 900, color: '#F2FAFF', baseline: 'middle' });
+/** 极细 CAD 背景网格。 */
+function drawBlueprintGrid(ctx: Ctx, W: number, top: number, bottom: number, scrollY: number): void {
+  ctx.save();
+  ctx.strokeStyle = DS.grid;
+  ctx.lineWidth = 1;
+  for (let gx = 24; gx < W; gx += 54) {
+    ctx.beginPath();
+    ctx.moveTo(gx, top);
+    ctx.lineTo(gx, bottom);
+    ctx.stroke();
+  }
+  const step = 54;
+  const off = ((scrollY % step) + step) % step;
+  for (let gy = top - off; gy < bottom; gy += step) {
+    ctx.beginPath();
+    ctx.moveTo(0, gy);
+    ctx.lineTo(W, gy);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
-function stateColor(ok: boolean): string {
-  return ok ? '#8CFFD2' : '#8FA8C0';
+/** 页头：图标 + 标题 + 科研点余额。 */
+function drawHead(ctx: Ctx, host: UiHost, x: number, y: number, W: number): void {
+  const cy = y + 30;
+  drawIcon(ctx, 'hangar', x + 26, cy, 34, DS.cyan, 2.2);
+  drawText(ctx, '研发', x + 62, cy - 8, { size: 40, weight: 900, color: DS.ice, baseline: 'middle' });
+  drawText(ctx, '部件等级 · 基础设施科技', x + 62, cy + 20, { size: 20, weight: 600, color: DS.muted, baseline: 'middle' });
+  drawIcon(ctx, 'science', W - x - 108, cy, 26, DS.cyan, 2.0);
+  drawText(ctx, formatCompact(host.state.science), W - x, cy + 1, {
+    size: 30, weight: 800, color: DS.ice, align: 'right', baseline: 'middle', mono: true,
+  });
 }
 
-/** 机库：运载火箭 / 星港设施 / 可视化科技树。 */
+/**
+ * 研发队列条：左侧槽位（槽 1 = 免费槽），右侧当前项目 + 实时倒计时 + 激励视频减时。
+ */
+function drawQueueBar(ctx: Ctx, ui: Ui, host: UiHost, x: number, y: number, w: number): void {
+  const h = QUEUE_H;
+  const sim = host.sim;
+  const q = sim.researchQueueStatus();
+  drawRoundRect(ctx, x, y, w, h, { radius: R.md, fill: DS.card, stroke: DS.stroke, lw: 1 });
+
+  // ---- 槽位指示（扁平矩形槽位，槽 1 = 免费槽） ----
+  const pip = 40;
+  const pipGap = 8;
+  const pipY = y + 16;
+  const slots = Math.max(1, q.slots);
+  for (let i = 0; i < slots; i++) {
+    const px = x + 16 + i * (pip + pipGap);
+    const used = i < q.jobs.length;
+    drawRoundRect(ctx, px, pipY, pip, pip, {
+      radius: R.sm,
+      fill: used ? 'rgba(41,199,232,0.14)' : DS.goalBg,
+      stroke: used ? DS.cyan : DS.stroke,
+      lw: 1,
+    });
+    drawText(ctx, used ? '研' : '空', px + pip / 2, pipY + pip / 2 + 1, {
+      size: 20, weight: 800, color: used ? DS.cyan : DS.dim, align: 'center', baseline: 'middle',
+    });
+  }
+  const pipEnd = x + 16 + slots * (pip + pipGap);
+
+  // ---- 右侧：激励视频减时按钮 ----
+  const adW = 196;
+  const adH = 56;
+  const adX = x + w - adW - 16;
+  const adY = y + (h - adH) / 2;
+  const job = q.jobs[0];
+  const adOn = Boolean(job);
+  const adPressed = host.pressedId === 'hangar:ad-skip';
+  drawRoundRect(ctx, adX, adY + (adPressed ? 1 : 0), adW, adH, {
+    radius: R.sm,
+    fill: adOn ? 'rgba(41,199,232,0.10)' : 'rgba(11,20,32,0.85)',
+    stroke: adOn ? DS.cyan : DS.hair,
+    lw: 1,
+  });
+  drawIcon(ctx, 'play', adX + 34, adY + adH / 2 + (adPressed ? 1 : 0), 22, adOn ? DS.cyan : DS.dim, 2.0);
+  drawText(ctx, '看广告减时', adX + 58, adY + adH / 2 + 1 + (adPressed ? 1 : 0), {
+    size: 23, weight: 800, color: adOn ? DS.cyan : DS.dim, baseline: 'middle', maxWidth: adW - 74, minSize: 16,
+  });
+  if (adOn) {
+    ui.hit('hangar:ad-skip', adX, adY, adW, adH, () => {
+      host.platform.showRewardedAd('research_speed').then((res) => {
+        if (!res.rewarded) {
+          host.sfx('error');
+          host.toast(res.reason || '未看完广告，减时未生效', DS.amber);
+          return;
+        }
+        const r = sim.skipResearchTimer();
+        if (r.ok) {
+          host.sfx('upgrade');
+          host.haptic('medium');
+          host.toast('研发剩余时间已清零', DS.green);
+          host.saveSoon();
+        } else {
+          host.sfx('error');
+          host.toast(r.reason || '当前没有研发项目', DS.amber);
+        }
+      }).catch(() => {
+        host.sfx('error');
+        host.toast('广告加载失败，请稍后再试', DS.amber);
+      });
+    }, 'primary');
+  }
+
+  // ---- 中部：当前研究项目 ----
+  const projX = pipEnd + 16;
+  const projW = Math.max(120, adX - 190 - projX);
+  if (job) {
+    const rdef = ROCKETS[job.rocketId];
+    const pdef = rdef.parts.find((p) => p.id === job.partId);
+    const tier = partTierLabel(job.targetLevel);
+    drawText(ctx, `${pdef?.name ?? job.partId} · ${tier}`, projX, y + 36, {
+      size: 27, weight: 800, color: DS.ice, baseline: 'middle', maxWidth: projW, minSize: 18,
+    });
+    drawText(ctx, `${rdef.name} · 目标 Lv.${job.targetLevel} · 科研 ${formatCompact(job.scienceCost)}`, projX, y + 66, {
+      size: 19, weight: 600, color: DS.muted, baseline: 'middle', maxWidth: projW, minSize: 14,
+    });
+    // 细进度条
+    const ratio = job.totalSec > 0 ? clamp(1 - job.remainSec / job.totalSec, 0, 1) : 1;
+    const barY = y + h - 22;
+    drawRoundRect(ctx, projX, barY, projW, 4, { radius: 2, fill: 'rgba(130,185,225,0.16)' });
+    if (ratio > 0.002) drawRoundRect(ctx, projX, barY, Math.max(4, projW * ratio), 4, { radius: 2, fill: DS.cyan });
+    // 实时倒计时
+    const remain = Math.max(0, Math.ceil(job.remainSec));
+    const mm = Math.floor(remain / 60);
+    const ss = remain % 60;
+    const clock = `${mm}:${ss < 10 ? `0${ss}` : ss}`;
+    drawText(ctx, clock, adX - 24, y + 40, {
+      size: 38, weight: 800, color: DS.cyan, align: 'right', baseline: 'middle', mono: true,
+    });
+  } else {
+    drawText(ctx, '研发队列空闲', projX, y + 40, {
+      size: 26, weight: 800, color: DS.iceSoft, baseline: 'middle', maxWidth: projW, minSize: 18,
+    });
+    drawText(ctx, `槽位 ${q.free}/${q.slots} 空闲 · 在部件卡点「研发」排入 30 秒队列`, projX, y + 70, {
+      size: 19, weight: 600, color: DS.dim, baseline: 'middle', maxWidth: projW, minSize: 13,
+    });
+  }
+}
+
+/** 主页签：火箭部件 / 基础设施（扁平矩形，1px 细描边，选中科技青描边）。 */
+function drawMainTabs(ctx: Ctx, ui: Ui, host: UiHost, x: number, y: number, w: number, active: 'rockets' | 'tech'): void {
+  const gap = 10;
+  const tw = (w - gap) / 2;
+  const items: Array<{ id: 'rockets' | 'tech'; label: string }> = [
+    { id: 'rockets', label: '火箭部件' },
+    { id: 'tech', label: '基础设施' },
+  ];
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    const on = active === it.id;
+    const tx = x + i * (tw + gap);
+    const pressed = host.pressedId === `hangar:tab:${it.id}`;
+    drawRoundRect(ctx, tx, y + (pressed ? 1 : 0), tw, TAB_H, {
+      radius: R.sm,
+      fill: on ? 'rgba(41,199,232,0.10)' : DS.card,
+      stroke: on ? DS.cyan : DS.stroke,
+      lw: 1,
+    });
+    drawText(ctx, it.label, tx + tw / 2, y + TAB_H / 2 + 1 + (pressed ? 1 : 0), {
+      size: 30, weight: on ? 900 : 700, color: on ? DS.cyan : DS.iceSoft, align: 'center', baseline: 'middle',
+    });
+    ui.hit(`hangar:tab:${it.id}`, tx, y, tw, TAB_H, () => host.setSubtab('hangar', it.id), 'tab');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 火箭部件页
+// ---------------------------------------------------------------------------
+
+/** T1–T8 火箭选择 chips。 */
+function drawRocketChips(ctx: Ctx, ui: Ui, host: UiHost, x: number, y: number, w: number, rocketId: RocketId): number {
+  const state = host.state;
+  const sim = host.sim;
+  const gap = 8;
+  const chipW = (w - gap * (ROCKET_ORDER.length - 1)) / ROCKET_ORDER.length;
+  const chipH = 64;
+  for (let i = 0; i < ROCKET_ORDER.length; i++) {
+    const id = ROCKET_ORDER[i];
+    const def = ROCKETS[id];
+    const unlocked = state.rockets[id].unlocked;
+    const active = rocketId === id;
+    const cx = x + i * (chipW + gap);
+    const pressed = host.pressedId === `hangar:rocket:${id}`;
+    const oy = pressed ? 1 : 0;
+    drawRoundRect(ctx, cx, y + oy, chipW, chipH, {
+      radius: R.sm,
+      fill: active ? 'rgba(41,199,232,0.12)' : unlocked ? DS.goalBg : 'rgba(8,14,24,0.55)',
+      stroke: active ? DS.cyan : unlocked ? DS.stroke : DS.hair,
+      lw: 1,
+    });
+    drawText(ctx, `T${def.tier}`, cx + chipW / 2, y + oy + 25, {
+      size: 27, weight: 800, color: active ? DS.cyan : unlocked ? DS.ice : DS.dim, align: 'center', baseline: 'middle',
+    });
+    if (unlocked) {
+      drawText(ctx, active ? '现役' : '可用', cx + chipW / 2, y + oy + 47, {
+        size: 17, weight: 700, color: active ? DS.green : DS.dim, align: 'center', baseline: 'middle',
+      });
+    } else {
+      const st = sim.rocketStatus(id);
+      drawText(ctx, `¥${formatCompact(st.cost.cash)}`, cx + chipW / 2, y + oy + 47, {
+        size: 16, weight: 700, color: DS.dim, align: 'center', baseline: 'middle', maxWidth: chipW - 22, minSize: 11,
+      });
+      drawIcon(ctx, 'lock', cx + chipW - 17, y + oy + 20, 16, DS.dim, 1.8);
+    }
+    ui.hit(`hangar:rocket:${id}`, cx, y, chipW, chipH, () => {
+      if (unlocked) {
+        const res = sim.selectRocket(id);
+        if (res.ok) {
+          host.sfx('click');
+          host.saveSoon();
+        } else {
+          host.sfx('error');
+          host.toast(res.reason || '无法切换现役火箭', DS.amber);
+        }
+      } else {
+        const res = sim.unlockRocket(id);
+        if (res.ok) {
+          host.sfx('upgrade');
+          host.haptic('medium');
+          host.toast(res.message || `${def.name} 已解锁`, DS.green);
+          host.saveSoon();
+        } else {
+          host.sfx('error');
+          host.toast(res.reason || '暂时无法解锁', DS.amber);
+        }
+      }
+    }, 'chip');
+  }
+
+  // 状态行：现役火箭 + 下一个待解锁火箭的解锁条件
+  const lineY = y + chipH + 8;
+  const def = ROCKETS[rocketId];
+  drawText(ctx, `现役 T${def.tier} · ${def.name}`, x, lineY + 12, {
+    size: 21, weight: 700, color: DS.ice, baseline: 'middle', maxWidth: 420, minSize: 15,
+  });
+  const nextLocked = ROCKET_ORDER.find((rid) => !state.rockets[rid].unlocked);
+  if (nextLocked) {
+    const st = sim.rocketStatus(nextLocked);
+    const hint = `T${ROCKETS[nextLocked].tier} 解锁：${st.reason ?? `¥${formatCompact(st.cost.cash)}`}`;
+    drawText(ctx, hint, x + w, lineY + 12, {
+      size: 19, weight: 600, color: DS.muted, align: 'right', baseline: 'middle', maxWidth: 520, minSize: 13,
+    });
+  }
+  return chipH + 8 + 30;
+}
+
+/** 左侧栏：主力火箭极细蓝图缩略图 + 有效航程 + 下一个里程碑。 */
+function drawRocketSide(ctx: Ctx, host: UiHost, x: number, y: number, w: number, h: number, rocketId: RocketId): void {
+  const state = host.state;
+  const def = ROCKETS[rocketId];
+  drawRoundRect(ctx, x, y, w, h, { radius: R.md, fill: DS.card, stroke: DS.stroke, lw: 1 });
+
+  drawText(ctx, `T${def.tier} · ${def.name}`, x + 18, y + 34, {
+    size: 28, weight: 900, color: DS.ice, baseline: 'middle', maxWidth: w - 36, minSize: 19,
+  });
+  drawText(ctx, `${def.codename} · ${def.role}`, x + 18, y + 62, {
+    size: 17, weight: 600, color: DS.muted, baseline: 'middle', maxWidth: w - 36, minSize: 13,
+  });
+
+  // ---- 蓝图区：细钢架发射塔 + 线稿火箭 ----
+  const dataH = 268;
+  const bpTop = y + 82;
+  const bpH = Math.max(120, h - 82 - dataH - 12);
+  const groundY = bpTop + bpH;
+  drawLine(ctx, x + 16, groundY, x + w - 16, groundY, 'rgba(41,199,232,0.22)', 1);
+  const rocketH = clamp(bpH * 0.68, 200, 560);
+  const rocketCx = x + w * 0.56;
+  drawLaunchTower(ctx, x + 44, bpTop + 20, groundY - (bpTop + 20));
+  drawRocketArt(ctx, rocketId, rocketCx, groundY, rocketH, host.time, { time: host.time });
+  // CAD 标注尺
+  const dimY = groundY + 10;
+  ctx.save();
+  ctx.setLineDash([4, 5]);
+  ctx.strokeStyle = 'rgba(130,185,225,0.20)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x + 28, dimY);
+  ctx.lineTo(x + w - 28, dimY);
+  ctx.stroke();
+  ctx.restore();
+  drawLine(ctx, x + 28, dimY - 4, x + 28, dimY + 4, 'rgba(130,185,225,0.24)', 1);
+  drawLine(ctx, x + w - 28, dimY - 4, x + w - 28, dimY + 4, 'rgba(130,185,225,0.24)', 1);
+
+  const dividerY = groundY + 26;
+  drawLine(ctx, x + 18, dividerY, x + w - 18, dividerY, DS.hair, 1);
+
+  // 有效航程（顶栏同源，每帧直读 state，升级后立即同步）
+  const rangeKm = effectiveRangeKm(state, rocketId);
+  drawText(ctx, '有效航程', x + 18, dividerY + 28, {
+    size: 21, weight: 600, color: DS.muted, baseline: 'middle',
+  });
+  const rangeText = fmtKm(rangeKm);
+  const rangeW = measureText(ctx, rangeText, 54, 900, true);
+  drawText(ctx, rangeText, x + 18, dividerY + 74, {
+    size: 54, weight: 900, color: DS.ice, baseline: 'middle', mono: true,
+  });
+  drawText(ctx, 'KM', x + 18 + rangeW + 10, dividerY + 82, {
+    size: 27, weight: 800, color: DS.cyan, baseline: 'middle',
+  });
+
+  // 下一个里程碑目标
+  const milestone = nextUnclaimedMilestone(state.flags.claimedMilestones ?? []);
+  drawText(ctx, '下一个里程碑目标', x + 18, dividerY + 118, {
+    size: 21, weight: 600, color: DS.muted, baseline: 'middle',
+  });
+  drawText(ctx, `${fmtKm(milestone.km)} KM · ${milestone.title}`, x + 18, dividerY + 150, {
+    size: 24, weight: 700, color: DS.cyanSoft, baseline: 'middle', maxWidth: w - 36, minSize: 15,
+  });
+  const ratio = milestone.km > 0 ? clamp(rangeKm / milestone.km, 0, 1) : 0;
+  const barY = dividerY + 176;
+  drawRoundRect(ctx, x + 18, barY, w - 36, 4, { radius: 2, fill: 'rgba(130,185,225,0.16)' });
+  if (ratio > 0.002) drawRoundRect(ctx, x + 18, barY, Math.max(4, (w - 36) * ratio), 4, { radius: 2, fill: DS.cyan });
+  drawText(ctx, `${Math.round(ratio * 100)}%`, x + w - 18, barY + 18, {
+    size: 17, weight: 700, color: DS.dim, align: 'right', baseline: 'middle',
+  });
+}
+
+/** 细钢架发射塔（1px 极细线）。 */
+function drawLaunchTower(ctx: Ctx, x: number, top: number, h: number): void {
+  const w = 26;
+  const color = 'rgba(41,199,232,0.32)';
+  drawLine(ctx, x, top, x, top + h, color, 1);
+  drawLine(ctx, x + w, top, x + w, top + h, color, 1);
+  const seg = 4;
+  for (let i = 0; i < seg; i++) {
+    const y0 = top + (h * i) / seg;
+    const y1 = top + (h * (i + 1)) / seg;
+    drawLine(ctx, x, y0, x + w, y0, color, 1);
+    drawLine(ctx, x, y0, x + w, y1, color, 1);
+  }
+  drawLine(ctx, x, top + h, x + w, top + h, color, 1);
+}
+
+/** 单个部件工程卡（宽行卡：线框图标 + 名称 + 阶位 + 航程增量 + 升级/研发）。 */
+function drawPartCard(ctx: Ctx, ui: Ui, host: UiHost, x: number, y: number, w: number, h: number, rocketId: RocketId, idx: number): void {
+  const sim = host.sim;
+  const def = ROCKETS[rocketId];
+  const part = def.parts[idx];
+  const st = sim.partStatus(rocketId, idx);
+  const level = st.level;
+  const maxed = level >= st.maxLevel;
+  const curKm = partRangeKm(rocketId, idx, level);
+  const nextKm = partRangeKm(rocketId, idx, Math.min(st.maxLevel, level + 1)) - curKm;
+  const id = `hangar:part:${rocketId}:${idx}`;
+  const pressed = host.pressedId === id;
+  const oy = pressed ? 1 : 0;
+
+  drawRoundRect(ctx, x, y + oy, w, h, {
+    radius: R.md,
+    fill: pressed ? DS.cardPressed : DS.card,
+    stroke: DS.stroke,
+    lw: 1,
+  });
+
+  // 线框图标
+  const ib = Math.min(116, h - 32);
+  const ix = x + 16;
+  const iy = y + 16 + oy;
+  drawRoundRect(ctx, ix, iy, ib, ib, {
+    radius: R.sm,
+    fill: 'rgba(6,14,24,0.75)',
+    stroke: DS.strokeStrong,
+    lw: 1,
+  });
+  drawPartBlueprint(ctx, ix + ib / 2, iy + ib / 2, Math.round(ib * 0.74), part.id);
+
+  // 部件名 + MK 阶位徽章
+  const tx = ix + ib + 20;
+  const nameSize = 32;
+  drawText(ctx, part.name, tx, y + 52 + oy, {
+    size: nameSize, weight: 800, color: DS.ice, baseline: 'middle', maxWidth: 260, minSize: 20,
+  });
+  const nameW = measureText(ctx, part.name, nameSize, 800, false);
+  const bw = 74;
+  const bh = 36;
+  const bx = tx + nameW + 16;
+  drawRoundRect(ctx, bx, y + 34 + oy, bw, bh, {
+    radius: R.xs,
+    fill: 'rgba(41,199,232,0.10)',
+    stroke: DS.cyan,
+    lw: 1,
+  });
+  drawText(ctx, partTierLabel(level), bx + bw / 2, y + 34 + bh / 2 + 1 + oy, {
+    size: 22, weight: 800, color: DS.cyan, align: 'center', baseline: 'middle',
+  });
+  drawText(ctx, PHYSICS_SHORT[part.physics] ?? '', tx, y + 88 + oy, {
+    size: 20, weight: 600, color: DS.dim, baseline: 'middle',
+  });
+  drawText(ctx, `等级 ${level}/${st.maxLevel}`, tx, y + 122 + oy, {
+    size: 22, weight: 600, color: DS.muted, baseline: 'middle',
+  });
+
+  // 下一级增量 + 当前累计
+  drawText(ctx, '下一级', tx, y + 160 + oy, {
+    size: 19, weight: 600, color: DS.dim, baseline: 'middle',
+  });
+  drawText(ctx, `+${fmtKm(nextKm)} KM`, tx + 80, y + 158 + oy, {
+    size: 32, weight: 800, color: DS.cyan, baseline: 'middle', mono: true,
+  });
+  drawText(ctx, `累计 +${fmtKm(curKm)} KM`, tx, y + 202 + oy, {
+    size: 23, weight: 700, color: DS.iceSoft, baseline: 'middle', mono: true,
+  });
+
+  // ---- 右侧按钮组 ----
+  const btnW = 216;
+  const btnH = 60;
+  const btnX = x + w - 16 - btnW;
+  const upId = `hangar:part-up:${rocketId}:${idx}`;
+  const upPressed = host.pressedId === upId;
+  const canUp = !maxed && st.canUpgrade;
+  const upY = y + 54 + oy;
+  flatButton(ctx, btnX, upY, btnW, btnH, maxed ? 'MAX' : `升级 ${priceText({ cash: st.cost })}`, canUp, upPressed, 25);
+  ui.hit(upId, btnX, upY, btnW, btnH, () => {
+    if (maxed) {
+      host.sfx('error');
+      host.toast(`${part.name} 已达最高等级`, DS.amber);
+      return;
+    }
+    if (!st.canUpgrade) {
+      host.sfx('error');
+      host.toast(st.reason ?? '资金不足', DS.amber);
+      return;
+    }
+    const res = sim.upgradeRocketPart(rocketId, idx);
+    if (res.ok) {
+      host.sfx('upgrade');
+      host.haptic('medium');
+      host.toast(`${part.name} 升至 Lv.${level + 1} · 航程 +${fmtKm(nextKm)} KM`, DS.green);
+      host.saveSoon();
+    } else {
+      host.sfx('error');
+      host.toast(res.reason ?? '暂时无法升级', DS.amber);
+    }
+  }, 'primary');
+
+  // 研发（排队 30 秒，消耗科研点）
+  const sciCost = Math.max(1, Math.ceil(st.cost * 0.5));
+  const queue = sim.researchQueueStatus();
+  const rdId = `hangar:part-rd:${rocketId}:${idx}`;
+  const rdPressed = host.pressedId === rdId;
+  const canResearch = host.state.rockets[rocketId].unlocked && !maxed && host.state.science >= sciCost && queue.free > 0;
+  const rdY = y + 126 + oy;
+  flatGhostButton(ctx, btnX, rdY, btnW, btnH, '研发', canResearch, rdPressed, 24, `科研 ${formatCompact(sciCost)}`);
+  ui.hit(rdId, btnX, rdY, btnW, btnH, () => {
+    const res = sim.enqueuePartResearch(rocketId, idx);
+    if (res.ok) {
+      host.sfx('upgrade');
+      host.toast(res.message ?? '已排入研发队列', DS.cyan);
+      host.saveSoon();
+    } else {
+      host.sfx('error');
+      host.toast(res.reason ?? '暂时无法排入研发队列', DS.amber);
+    }
+  }, 'secondary');
+}
+
+/** 火箭部件页整页。 */
+function drawPartsPage(ctx: Ctx, ui: Ui, host: UiHost, x: number, y: number, w: number, avail: number): number {
+  const rocketId = host.state.activeRocket;
+  const headH = drawRocketChips(ctx, ui, host, x, y, w, rocketId);
+  const colY = y + headH + 6;
+  const bodyH = Math.max(600, avail - headH - 14);
+  const rowH = clamp((bodyH - PART_GAP * 3) / 4, 260, 340);
+  const colH = rowH * 4 + PART_GAP * 3;
+
+  drawRocketSide(ctx, host, x, colY, SIDE_W, colH, rocketId);
+
+  const rightX = x + SIDE_W + COL_GAP;
+  const rightW = w - SIDE_W - COL_GAP;
+  const def = ROCKETS[rocketId];
+  for (let i = 0; i < def.parts.length; i++) {
+    const cy = colY + i * (rowH + PART_GAP);
+    drawPartCard(ctx, ui, host, rightX, cy, rightW, rowH, rocketId, i);
+  }
+  return headH + 6 + colH;
+}
+
+// ---------------------------------------------------------------------------
+// 基础设施页
+// ---------------------------------------------------------------------------
+
+/** 分组选择 chips（通用 / 工厂 / 发射 / 货运 / 回收）。 */
+function drawBranchChips(ctx: Ctx, ui: Ui, host: UiHost, x: number, y: number, w: number): number {
+  const chipH = 56;
+  const gap = 8;
+  const chipW = (w - gap * (TECH_BRANCH_ORDER.length - 1)) / TECH_BRANCH_ORDER.length;
+  for (let i = 0; i < TECH_BRANCH_ORDER.length; i++) {
+    const b = TECH_BRANCH_ORDER[i];
+    const meta = TECH_BRANCH_META[b];
+    const on = infraBranch === b;
+    const cx = x + i * (chipW + gap);
+    const pressed = host.pressedId === `hangar:branch:${b}`;
+    drawRoundRect(ctx, cx, y + (pressed ? 1 : 0), chipW, chipH, {
+      radius: R.sm,
+      fill: on ? 'rgba(41,199,232,0.12)' : DS.card,
+      stroke: on ? DS.cyan : DS.stroke,
+      lw: 1,
+    });
+    drawIcon(ctx, branchIcon(b), cx + chipW / 2, y + 20 + (pressed ? 1 : 0), 22, on ? DS.cyan : DS.muted, 2.0);
+    drawText(ctx, meta.name, cx + chipW / 2, y + chipH - 13 + (pressed ? 1 : 0), {
+      size: 22, weight: on ? 800 : 700, color: on ? DS.cyan : DS.iceSoft, align: 'center', baseline: 'middle',
+    });
+    ui.hit(`hangar:branch:${b}`, cx, y, chipW, chipH, () => {
+      infraBranch = b;
+      host.sfx('click');
+    }, 'chip');
+  }
+  return chipH + 8;
+}
+
+/** 单个科技节点卡。 */
+function drawTechCard(ctx: Ctx, ui: Ui, host: UiHost, x: number, y: number, w: number, h: number, techId: string): void {
+  const sim = host.sim;
+  const list = getTechsByBranch(infraBranch);
+  const def = list.find((t) => t.id === techId);
+  if (!def) return;
+  const st = sim.techResearchStatus(def.id);
+  const owned = st.owned;
+  const meta = TECH_BRANCH_META[def.branch];
+  const id = `hangar:tech:${def.id}`;
+  const pressed = host.pressedId === id;
+  const oy = pressed ? 1 : 0;
+
+  drawRoundRect(ctx, x, y + oy, w, h, {
+    radius: R.md,
+    fill: pressed ? DS.cardPressed : DS.card,
+    stroke: owned ? 'rgba(23,201,131,0.42)' : DS.stroke,
+    lw: 1,
+  });
+
+  // 图标框
+  const ib = 64;
+  drawRoundRect(ctx, x + 14, y + 16 + oy, ib, ib, {
+    radius: R.sm,
+    fill: 'rgba(6,14,24,0.75)',
+    stroke: DS.strokeStrong,
+    lw: 1,
+  });
+  drawIcon(ctx, branchIcon(def.branch), x + 14 + ib / 2, y + 16 + ib / 2 + oy, 32, meta.color, 2.0);
+
+  // 名称 + tier 徽章
+  const nameSize = 27;
+  drawText(ctx, def.name, x + 92, y + 34 + oy, {
+    size: nameSize, weight: 800, color: DS.ice, baseline: 'middle', maxWidth: w - 92 - 250, minSize: 17,
+  });
+  const nameW = measureText(ctx, def.name, nameSize, 800, false);
+  const tbW = 52;
+  const tbH = 28;
+  const tbX = x + 92 + nameW + 12;
+  drawRoundRect(ctx, tbX, y + 20 + oy, tbW, tbH, {
+    radius: R.xs,
+    fill: 'rgba(6,14,24,0.75)',
+    stroke: meta.color,
+    lw: 1,
+  });
+  drawText(ctx, `T${def.tier}`, tbX + tbW / 2, y + 20 + tbH / 2 + 1 + oy, {
+    size: 19, weight: 800, color: meta.color, align: 'center', baseline: 'middle',
+  });
+
+  // 效果 + 前置条件提示
+  drawText(ctx, def.effectText, x + 92, y + 68 + oy, {
+    size: 19, weight: 600, color: DS.iceSoft, baseline: 'middle', maxWidth: w - 92 - 210, minSize: 13,
+  });
+  if (!owned && !st.canResearch && st.reason) {
+    drawText(ctx, st.reason, x + 92, y + 96 + oy, {
+      size: 17, weight: 600, color: DS.amber, baseline: 'middle', maxWidth: w - 92 - 210, minSize: 12,
+    });
+  }
+
+  // 成本 + 研发按钮
+  const btnW = 156;
+  const btnH = 52;
+  const btnX = x + w - btnW - 14;
+  const btnY = y + h - btnH - 16 + oy;
+  if (owned) {
+    drawRoundRect(ctx, btnX, btnY, btnW, btnH, {
+      radius: R.md,
+      fill: 'rgba(23,201,131,0.12)',
+      stroke: DS.green,
+      lw: 1,
+    });
+    drawText(ctx, '已研发', btnX + btnW / 2, btnY + btnH / 2 + 1, {
+      size: 24, weight: 800, color: DS.green, align: 'center', baseline: 'middle',
+    });
+  } else {
+    flatButton(ctx, btnX, btnY, btnW, btnH, '研发', st.canResearch, pressed, 24);
+  }
+  drawText(ctx, priceText({ cash: def.costCash, science: def.costScience }), btnX + btnW, y + 34 + oy, {
+    size: 20, weight: 700, color: DS.muted, align: 'right', baseline: 'middle', maxWidth: w - 24 - 180, minSize: 13,
+  });
+
+  if (!owned) {
+    ui.hit(id, btnX, btnY, btnW, btnH, () => {
+      const res = sim.researchTech(def.id);
+      if (res.ok) {
+        host.sfx('upgrade');
+        host.haptic('medium');
+        host.toast(res.message ?? `${def.name} 研发完成`, DS.green);
+        host.saveSoon();
+      } else {
+        host.sfx('error');
+        host.toast(res.reason ?? '暂时无法研发', DS.amber);
+      }
+    }, 'primary');
+  }
+}
+
+/** 基础设施页整页。 */
+function drawInfraPage(ctx: Ctx, ui: Ui, host: UiHost, x: number, y: number, w: number, avail: number): number {
+  const meta = TECH_BRANCH_META[infraBranch];
+  const headH = drawBranchChips(ctx, ui, host, x, y, w);
+  drawText(ctx, `${meta.name} · ${meta.subtitle}`, x, y + headH + 14, {
+    size: 21, weight: 700, color: DS.muted, baseline: 'middle',
+  });
+  const listTop = y + headH + 34;
+  const list = getTechsByBranch(infraBranch);
+  const cardH = clamp(Math.floor((avail - headH - 40) / Math.max(1, list.length + 1)), TECH_CARD_H_MIN, TECH_CARD_H_MAX);
+  // 科技树连线：先画连线（随后被卡片填充遮住卡片内段，只留跨卡间隙的树干线）
+  const linkX = x + 46;
+  for (let i = 1; i < list.length; i++) {
+    const y0 = listTop + (i - 1) * (cardH + TECH_CARD_GAP) + 16 + 32;
+    const y1 = listTop + i * (cardH + TECH_CARD_GAP) + 16 + 32;
+    ctx.save();
+    ctx.setLineDash([4, 6]);
+    ctx.strokeStyle = 'rgba(41,199,232,0.30)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(linkX, y0);
+    ctx.lineTo(linkX, y1);
+    ctx.stroke();
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(linkX, y1, 3.5, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(41,199,232,0.45)';
+    ctx.stroke();
+  }
+  for (let i = 0; i < list.length; i++) {
+    const cy = listTop + i * (cardH + TECH_CARD_GAP);
+    drawTechCard(ctx, ui, host, x, cy, w, cardH, list[i].id);
+  }
+  return headH + 34 + list.length * (cardH + TECH_CARD_GAP);
+}
+
+// ---------------------------------------------------------------------------
+// 页面入口
+// ---------------------------------------------------------------------------
+
+/**
+ * 研发页（R2）：研发队列槽 + 双页签（火箭部件 / 基础设施）。
+ * 页面内容整体可滚动，所有数值每帧直读 state，升级后顶栏航程立即同步。
+ */
 export function renderHangar(ui: Ui, host: UiHost, clipTop: number, clipBottom: number, scrollY: number): number {
   const ctx = ui.ctx;
   const W = ui.w;
-  const time = ui.time;
-  const state = host.state;
-  const stats = host.stats;
-  const sim = host.sim;
-  const top = clipTop + 14;
-  let sub = host.subOf('hangar');
-  const techLocked = state.launchesTotal < 1;
-  if (sub === 'tech' && techLocked) sub = 'rockets';
+  const contentW = W - M * 2;
 
-  // 背景：深蓝蓝图细网格
-  ctx.save();
-  ctx.strokeStyle = 'rgba(71,209,255,0.045)';
-  ctx.lineWidth = 1;
-  for (let gx = 24; gx < W; gx += 54) { ctx.beginPath(); ctx.moveTo(gx, clipTop); ctx.lineTo(gx, clipBottom); ctx.stroke(); }
-  for (let gy = clipTop + ((scrollY % 54) + 54) % 54; gy < clipBottom; gy += 54) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
-  ctx.restore();
+  drawBlueprintGrid(ctx, W, clipTop, clipBottom, scrollY);
 
-  screenHead(ctx, 'hangar', '机库', COLORS.cyan, 24, top);
-  const subY = top + 86;
-  drawMiniTabs(ctx, ui, 20, subY, 1040, [
-    { id: 'rockets', label: '火箭', icon: 'rocket' },
-    { id: 'facilities', label: '设施', icon: 'factory' },
-    { id: 'tech', label: '科技', icon: 'science', locked: techLocked },
-  ], sub, (id) => host.setSubtab('hangar', id), () => host.toast('发射 1 次解锁', '#8FB4D4'));
+  let y = clipTop + 22;
+  drawHead(ctx, host, M, y, W);
+  y += HEAD_H;
 
-  const listTop = subY + 88;
-  ui.clipTop = listTop - 4;
+  drawQueueBar(ctx, ui, host, M, y, contentW);
+  y += QUEUE_H + 10;
+
+  const raw = host.subOf('hangar');
+  const sub: 'rockets' | 'tech' = raw === 'tech' ? 'tech' : 'rockets';
+  drawMainTabs(ctx, ui, host, M, y, contentW, sub);
+  y += TAB_H + 12;
+
+  const listTop = y;
+  const avail = Math.max(600, clipBottom - listTop);
+  ui.clipTop = listTop - 6;
   ui.clipBottom = clipBottom;
   ctx.save();
   ctx.beginPath();
-  ctx.rect(0, listTop - 4, W, clipBottom - listTop + 4);
+  ctx.rect(0, listTop - 6, W, clipBottom - listTop + 6);
   ctx.clip();
-  let y = listTop - scrollY;
-
-  if (sub === 'rockets') {
-    for (const id of ROCKET_ORDER) {
-      const def = ROCKETS[id];
-      const rs = state.rockets[id];
-      const unlocked = rs.unlocked;
-      const isActive = state.activeRocket === id;
-      const x = 24;
-      const cw = W - 48;
-      const h = unlocked ? 232 : 150;
-      if (y + h > listTop - 30 && y < clipBottom + 30) {
-        cardBg(ctx, x, y, cw, h, { color: isActive ? COLORS.amber : COLORS.cyan, active: isActive, dim: !unlocked && id !== 'T1' && !sim.rocketStatus(id).canUnlock });
-        const accent = unlocked ? (isActive ? COLORS.amberBright : '#7FE3FF') : '#5E7C9B';
-        // 左侧箭体蓝图
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(x + 8, y + 6, 156, h - 12);
-        ctx.clip();
-        drawLine(ctx, x + 20, y + h - 24, x + 156, y + h - 24, hexA(accent, 0.4), 2);
-        drawRocketArt(ctx, id, x + 86, y + h - 24, Math.min(h - 40, 124 + def.tier * 6), time, { flame: isActive ? 0.25 : 0, ghost: unlocked ? 0 : 0.5, time });
-        ctx.restore();
-        // 代际徽章
-        const ix = x + 176;
-        drawRoundRect(ctx, ix, y + 18, 64, 42, { radius: 13, fill: hexA(accent, 0.16), stroke: hexA(accent, 0.6), lw: 1.8 });
-        drawText(ctx, `T${def.tier}`, ix + 32, y + 40, { size: 26, weight: 900, color: accent, align: 'center', baseline: 'middle' });
-        drawText(ctx, def.name, ix + 80, y + 41, { size: 35, weight: 900, color: unlocked ? '#F2FAFF' : '#A9C0D9', baseline: 'middle', maxWidth: cw - 176 - 80 - 260, minSize: 27 });
-
-        const infoW = cw - 176 - 262;
-        const rel = Math.round(reliabilityBreakdown(state, id, stats).total * 100);
-        const chips: Array<{ text: string; color?: string }> = [
-          { text: `可靠 ${rel}%`, color: unlocked ? '#8CFFD2' : '#7E9AB6' },
-          { text: `收益 ¥${formatCompact(def.baseRevenue)}`, color: unlocked ? '#FFD98A' : '#7E9AB6' },
-          { text: `${def.stages}级`, color: unlocked ? '#BFE6FF' : '#7E9AB6' },
-        ];
-        if (unlocked) {
-          const sLv = [rs.subsystems.engine, rs.subsystems.airframe, rs.subsystems.avionics];
-          chips.push({ text: `发动机 ${sLv[0]}·箭体 ${sLv[1]}·航电 ${sLv[2]}`, color: '#9FD8FF' });
-          chips.push({ text: `已飞 ${rs.launches}`, color: '#9FD8FF' });
-        }
-        // 锁定世代只保留 3 个紧凑数值胶囊；解锁价格（现金/科研/阶段）集中在右侧大按钮内。
-        chipFlow(ctx, chips, ix, y + 72, infoW, { h: 40, size: 23, gapX: 8, gapY: 6 });
-
-        // 右侧操作
-        const bx = x + cw - 244;
-        const bw = 222;
-        if (unlocked) {
-          if (isActive) {
-            drawRoundRect(ctx, bx, y + 20, bw, 80, { radius: 22, fill: 'rgba(60,227,154,0.14)', stroke: hexA(COLORS.green, 0.8), lw: 2.4 });
-            drawIcon(ctx, 'check', bx + 44, y + 60, 30, COLORS.green, 3.2);
-            drawText(ctx, '现役', bx + bw / 2 + 18, y + 61, { size: 32, weight: 900, color: COLORS.greenBright, align: 'center', baseline: 'middle' });
-          } else {
-            ui.button({
-              id: `rocket:select:${id}`, x: bx, y: y + 20, w: bw, h: 80, label: '设为现役', icon: 'rocket', variant: 'secondary', labelSize: 31,
-              onClick: () => {
-                const r = sim.selectRocket(id);
-                if (r.ok) { host.saveSoon(); }
-                else if (r.reason) { host.sfx('error'); host.toast(r.reason, COLORS.amber); }
-              },
-            });
-          }
-          // 三轨子系统研发按钮（紧凑图标+等级+价格）
-          const avail = infoW + 8;
-          const gap = 8;
-          const sw = (avail - gap * 2) / 3;
-          for (let si = 0; si < 3 && si < def.subsystems.length; si++) {
-            const sst = sim.subsystemStatus(id, si);
-            const sb = sim.subsystemBatchUpgradeStatus(id, si, host.batch);
-            const sx = ix + si * (sw + gap);
-            const sy = y + h - 78;
-            const sid = `rocket:sub:${id}:${si}`;
-            const pressed = host.pressedId === sid;
-            const maxed = sst.level >= sst.maxLevel;
-            const can = !maxed && sb.affordable && sb.levels > 0;
-            drawRoundRect(ctx, sx, sy + (pressed ? 2 : 0), sw, 62, {
-              radius: 18,
-              fill: can ? (pressed ? 'rgba(71,209,255,0.28)' : 'rgba(71,209,255,0.13)') : 'rgba(12,28,46,0.9)',
-              stroke: can ? hexA(COLORS.cyan, 0.66) : 'rgba(90,125,160,0.32)',
-              lw: 1.9,
-            });
-            const py = sy + (pressed ? 2 : 0);
-            drawText(ctx, `${SUB_SHORT[si]} ${sst.level}`, sx + 14, py + 21, { size: 23, weight: 800, color: can ? '#EAF8FF' : '#A6BDD4', baseline: 'middle', maxWidth: sw - 26, minSize: 19 });
-            const price = maxed ? 'MAX' : sb.levels <= 0 ? '—' : `▲${sb.levels} ¥${formatCompact(Math.ceil(sb.total))}`;
-            drawText(ctx, price, sx + sw - 12, py + 44, { size: 21, weight: 800, color: maxed ? COLORS.amberBright : stateColor(can), align: 'right', baseline: 'middle', maxWidth: sw - 22, minSize: 17 });
-            ui.hit(sid, sx, sy, sw, 62, () => {
-              if (maxed) { host.sfx('error'); return; }
-              const r = sim.upgradeRocketSubsystemBatch(id, si, host.batch);
-              if (r.ok) { host.sfx('upgrade'); host.saveSoon(); }
-              else { host.sfx('error'); host.toast(r.reason || '资源不足', COLORS.amber); }
-            }, 'button');
-          }
-        } else {
-          const st = sim.rocketStatus(id);
-          const can = st.canUnlock;
-          const label = `解锁 T${def.tier}`;
-          const cost = `¥${formatCompact(st.cost.cash)} 科研 ${formatCompact(st.cost.science)}`;
-          const pressed = host.pressedId === `rocket:unlock:${id}`;
-          drawRoundRect(ctx, bx, y + 24 + (pressed ? 2 : 0), bw, 100, {
-            radius: 24,
-            fill: can ? '#F2B84B' : 'rgba(20,40,62,0.9)',
-            stroke: can ? '#FFE9B0' : 'rgba(100,135,170,0.4)',
-            lw: 2.2,
-            shadowColor: can ? 'rgba(242,184,75,0.3)' : undefined,
-            shadowBlur: can ? 14 : 0,
-            shadowY: can ? 3 : 0,
-          });
-          drawText(ctx, label, bx + bw / 2, y + 24 + (pressed ? 2 : 0) + 36, { size: 31, weight: 900, color: can ? '#0A1626' : '#93AEC8', align: 'center', baseline: 'middle' });
-          drawText(ctx, cost, bx + bw / 2, y + 24 + (pressed ? 2 : 0) + 74, { size: 22, weight: 800, color: can ? '#3A2A08' : '#7E9AB6', align: 'center', baseline: 'middle', maxWidth: bw - 20, minSize: 18 });
-          if (can) {
-            ui.hit(`rocket:unlock:${id}`, bx, y + 24, bw, 100, () => {
-              const r = sim.unlockRocket(id);
-              if (r.ok) { host.sfx('build'); host.haptic('medium'); host.saveSoon(); }
-              else { host.sfx('error'); host.toast(r.reason || '', COLORS.amber); }
-            }, 'button');
-          }
-        }
-      }
-      y += h + 14;
-    }
-  } else if (sub === 'facilities') {
-    y = drawBatchPills(ctx, ui, 24, y, host.batch, (b) => host.setBatch(b));
-    y += 16;
-    for (const id of FACILITY_ORDER) {
-      const def = FACILITIES[id];
-      const fs = state.facilities[id];
-      const built = fs.built;
-      const x = 24;
-      const cw = W - 48;
-      const h = built ? 232 : 146;
-      if (y + h > listTop - 30 && y < clipBottom + 30) {
-        cardBg(ctx, x, y, cw, h, { color: built ? COLORS.cyan : COLORS.amber, active: built, dim: !built && !sim.facilityStatus(id).canBuild });
-        iconTile(ctx, x + 66, y + 62, 40, facilityIcon(id), built ? COLORS.cyan : COLORS.amber, !built);
-        drawText(ctx, FACILITY_SHORT[id] ?? def.shortName, x + 122, y + 48, { size: 34, weight: 900, color: built ? '#F2FAFF' : '#B9CFE5', baseline: 'middle' });
-        if (built) {
-          const lv = stats.facilityLevel[id] ?? 0;
-          drawChip(ctx, `Lv.${lv}`, x + 124, y + 74, { h: 38, size: 22, color: COLORS.amberBright, fill: 'rgba(242,184,75,0.1)', stroke: 'rgba(242,184,75,0.4)' });
-          const infoX = x + 190;
-          const gap = 8;
-          const avail = cw - 190 - 28;
-          const sw = (avail - gap * 2) / 3;
-          for (let ti = 0; ti < 3 && ti < def.tracks.length; ti++) {
-            const td = def.tracks[ti];
-            const ts = sim.facilityTrackStatus(id, ti);
-            const tb = sim.facilityTrackBatchStatus(id, ti, host.batch);
-            const col = TRACK_COLOR[td.id] ?? COLORS.cyan;
-            const sx = infoX + ti * (sw + gap);
-            const sy = y + h - 86;
-            const sid = `facility:track:${id}:${ti}`;
-            const pressed = host.pressedId === sid;
-            const maxed = ts.level >= ts.maxLevel;
-            const can = !maxed && tb.affordable && tb.levels > 0;
-            drawRoundRect(ctx, sx, sy + (pressed ? 2 : 0), sw, 68, {
-              radius: 19,
-              fill: can ? hexA(col, pressed ? 0.3 : 0.13) : 'rgba(12,28,46,0.9)',
-              stroke: can ? hexA(col, 0.66) : 'rgba(90,125,160,0.32)',
-              lw: 1.9,
-            });
-            const py = sy + (pressed ? 2 : 0);
-            drawIcon(ctx, TRACK_ICON[td.id] ?? TRACK_ICON_FALLBACK, sx + 30, py + 34, 30, can ? col : hexA(col, 0.6), 2.5);
-            drawText(ctx, `${TRACK_SHORT[td.id]} ${ts.level}`, sx + 52, py + 23, { size: 23, weight: 800, color: can ? '#EAF8FF' : '#A6BDD4', baseline: 'middle', maxWidth: sw - 62, minSize: 19 });
-            const price = maxed ? 'MAX' : tb.levels <= 0 ? '—' : `▲${tb.levels} ¥${formatCompact(Math.ceil(tb.total))}`;
-            drawText(ctx, price, sx + sw - 14, py + 48, { size: 21, weight: 800, color: maxed ? COLORS.amberBright : stateColor(can), align: 'right', baseline: 'middle', maxWidth: sw - 26, minSize: 17 });
-            ui.hit(sid, sx, sy, sw, 68, () => {
-              if (maxed) { host.sfx('error'); return; }
-              const r = sim.upgradeFacilityTrackBatch(id, ti, host.batch);
-              if (r.ok) { host.sfx('upgrade'); host.saveSoon(); }
-              else { host.sfx('error'); host.toast(r.reason || '资源不足', COLORS.amber); }
-            }, 'button');
-          }
-        } else {
-          const st = sim.facilityStatus(id);
-          const can = st.canBuild;
-          const chips: Array<{ text: string; color?: string }> = [
-            { text: `阶段${def.stage}`, color: state.qualificationLevel >= def.stage ? '#8CFFD2' : '#FFC56E' },
-          ];
-          if (st.cost.cash > 0) chips.push({ text: money(st.cost.cash), color: state.cash >= st.cost.cash ? '#8CFFD2' : '#FFC56E' });
-          if (st.cost.science > 0) chips.push({ text: `科研 ${formatCompact(st.cost.science)}`, color: state.science >= st.cost.science ? '#8CFFD2' : '#FFC56E' });
-          chipFlow(ctx, chips, x + 122, y + 84, cw - 122 - 250, { h: 40, size: 23, gapX: 8, gapY: 6 });
-          const bx = x + cw - 244;
-          const bw = 222;
-          const pressed = host.pressedId === `facility:build:${id}`;
-          drawRoundRect(ctx, bx, y + 30 + (pressed ? 2 : 0), bw, 86, {
-            radius: 24,
-            fill: can ? '#F2B84B' : 'rgba(20,40,62,0.9)',
-            stroke: can ? '#FFE9B0' : 'rgba(100,135,170,0.4)',
-            lw: 2.2,
-          });
-          drawText(ctx, '建造', bx + bw / 2, y + 30 + (pressed ? 2 : 0) + 43, { size: 34, weight: 900, color: can ? '#0A1626' : '#93AEC8', align: 'center', baseline: 'middle' });
-          if (can) {
-            ui.hit(`facility:build:${id}`, bx, y + 30, bw, 86, () => {
-              const r = sim.buildFacility(id);
-              if (r.ok) { host.sfx('build'); host.haptic('medium'); host.saveSoon(); }
-              else { host.sfx('error'); host.toast(r.reason || '', COLORS.amber); }
-            }, 'button');
-          }
-        }
-      }
-      y += h + 14;
-    }
-    y += 6;
-  } else {
-    y = drawTechTree(ctx, ui, host, y);
-  }
+  const cy = listTop - scrollY;
+  const contentH = sub === 'tech'
+    ? drawInfraPage(ctx, ui, host, M, cy, contentW, avail)
+    : drawPartsPage(ctx, ui, host, M, cy, contentW, avail);
   ctx.restore();
   ui.clipTop = clipTop;
   ui.clipBottom = clipBottom;
+
   // 溢出量 = 内容真实底边（未减 scrollY） - 可视区底边；一屏装下即为 0。
-  return Math.max(0, (y + scrollY) - clipBottom);
-}
-
-// ---------------- 可视化科技树 ----------------
-let selectedTechId: string | null = null;
-
-function drawTechTree(ctx: Ctx, ui: Ui, host: UiHost, topY: number): number {
-  const sim = host.sim;
-  const state = host.state;
-  const time = ui.time;
-  const W = ui.w;
-  const x0 = 18;
-  const gap = 10;
-  const colW = (W - x0 * 2 - gap * 3) / 4;
-  const headH = 74;
-  const rowH = 178;
-  const nodeR = 38;
-  const SHORT: Record<string, string> = { propulsion: '推进', structure: '结构', automation: '自动化', deepspace: '深空' };
-  const treeTop = topY + 8;
-  const maxRows = Math.max(...TECH_BRANCH_ORDER.map((b) => getTechsByBranch(b).length), 1);
-
-  // 选中节点：默认第一个可研究或首个未拥有
-  const flat = TECHS;
-  let sel = flat.find((t) => t.id === selectedTechId) ?? null;
-  if (!sel) sel = flat.find((t) => sim.techResearchStatus(t.id).canResearch) ?? flat[0];
-
-  const posOf = (id: string): { cx: number; cy: number; col: number; row: number } | null => {
-    for (let bi = 0; bi < TECH_BRANCH_ORDER.length; bi++) {
-      const arr = getTechsByBranch(TECH_BRANCH_ORDER[bi]);
-      const idx = arr.findIndex((n) => n.id === id);
-      if (idx >= 0) return { cx: x0 + bi * (colW + gap) + colW / 2, cy: treeTop + headH + 58 + idx * rowH, col: bi, row: idx };
-    }
-    return null;
-  };
-
-  // 1) 分支底板
-  for (let bi = 0; bi < TECH_BRANCH_ORDER.length; bi++) {
-    const branch = TECH_BRANCH_ORDER[bi];
-    const meta = TECH_BRANCH_META[branch];
-    const nodes = getTechsByBranch(branch);
-    const bx = x0 + bi * (colW + gap);
-    const bh = headH + 58 + (maxRows - 1) * rowH + 126;
-    const g = ctx.createLinearGradient(0, treeTop, 0, treeTop + bh);
-    g.addColorStop(0, hexA(meta.color, 0.1));
-    g.addColorStop(0.45, 'rgba(9,24,42,0.86)');
-    g.addColorStop(1, 'rgba(6,17,32,0.94)');
-    drawRoundRect(ctx, bx, treeTop, colW, bh, { radius: 28, fill: g, stroke: hexA(meta.color, 0.32), lw: 2 });
-    // 头部色带
-    drawRoundRect(ctx, bx + 1.5, treeTop + 1.5, colW - 3, headH - 1, { radius: 26, fill: hexA(meta.color, 0.1) });
-    drawRoundRect(ctx, bx + 1.5, treeTop + headH - 26, colW - 3, 26, { radius: 0, fill: hexA(meta.color, 0.1) });
-    drawIcon(ctx, branchIcon(branch), bx + 40, treeTop + 37, 40, meta.color, 2.8);
-    drawText(ctx, SHORT[branch] ?? meta.name, bx + 68, treeTop + 38, { size: 31, weight: 900, color: meta.color, baseline: 'middle', maxWidth: colW - 128, minSize: 24 });
-    const ownedCount = nodes.filter((n) => state.tech.includes(n.id)).length;
-    drawText(ctx, `${ownedCount}/${nodes.length}`, bx + colW - 22, treeTop + 39, { size: 27, weight: 800, color: hexA(meta.color, 0.95), align: 'right', baseline: 'middle' });
-    drawLine(ctx, bx + 18, treeTop + headH, bx + colW - 18, treeTop + headH, hexA(meta.color, 0.24), 1.6);
-  }
-
-  // 2) 前置连线（先画，位于节点下方）
-  for (const node of TECHS) {
-    const child = posOf(node.id);
-    if (!child) continue;
-    const meta = TECH_BRANCH_META[node.branch];
-    for (const reqId of node.requires) {
-      const parent = posOf(reqId);
-      if (!parent) continue;
-      const owned = state.tech.includes(reqId);
-      const col = owned ? hexA(meta.color, 0.9) : '#33506C';
-      ctx.save();
-      ctx.strokeStyle = col;
-      ctx.lineWidth = owned ? 4.5 : 3;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      if (owned) { ctx.shadowColor = hexA(meta.color, 0.55); ctx.shadowBlur = 10; }
-      ctx.beginPath();
-      if (parent.col === child.col) {
-        ctx.moveTo(parent.cx, parent.cy + nodeR + 2);
-        ctx.lineTo(child.cx, child.cy - nodeR - 4);
-      } else {
-        const midY = child.cy - nodeR - 30;
-        ctx.moveTo(parent.cx, parent.cy + nodeR + 2);
-        ctx.lineTo(parent.cx, midY);
-        ctx.lineTo(child.cx, midY);
-        ctx.lineTo(child.cx, child.cy - nodeR - 4);
-      }
-      ctx.stroke();
-      ctx.restore();
-      if (parent.col === child.col) {
-        ctx.save();
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.moveTo(child.cx - 9, child.cy - nodeR - 16);
-        ctx.lineTo(child.cx + 9, child.cy - nodeR - 16);
-        ctx.lineTo(child.cx, child.cy - nodeR - 3);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-      }
-    }
-  }
-
-  // 3) 节点
-  for (const node of TECHS) {
-    const p = posOf(node.id);
-    if (!p) continue;
-    const meta = TECH_BRANCH_META[node.branch];
-    const st = sim.techResearchStatus(node.id);
-    const owned = st.owned;
-    const can = st.canResearch;
-    const selected = sel.id === node.id;
-    const r = nodeR;
-    const cy = p.cy;
-    const branchArr = getTechsByBranch(node.branch);
-    const tierIdx = branchArr.findIndex((n) => n.id === node.id) + 1;
-
-    if (can) {
-      const pulse = 0.45 + 0.35 * Math.sin(time * 4 + p.col * 1.3 + p.row);
-      ctx.save();
-      ctx.strokeStyle = hexA(meta.color, pulse * 0.8);
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(p.cx, cy, r + 12 + pulse * 5, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-    if (selected) {
-      ctx.save();
-      ctx.strokeStyle = '#FFF3D0';
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.arc(p.cx, cy, r + 10, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-    if (owned) {
-      const fg = ctx.createLinearGradient(0, cy - r, 0, cy + r);
-      fg.addColorStop(0, hexA(meta.color, 0.32));
-      fg.addColorStop(1, 'rgba(8,22,38,0.95)');
-      drawRoundRect(ctx, p.cx - r, cy - r, r * 2, r * 2, { radius: r, fill: fg, stroke: meta.color, lw: 2.8, shadowColor: hexA(meta.color, 0.4), shadowBlur: 12, shadowY: 0 });
-      drawIcon(ctx, 'check', p.cx, cy, 46, meta.color, 4);
-    } else {
-      drawRoundRect(ctx, p.cx - r, cy - r, r * 2, r * 2, {
-        radius: r,
-        fill: can ? '#123257' : '#0A1A2D',
-        stroke: can ? meta.color : '#36526E',
-        lw: can ? 3.2 : 2.2,
-        shadowColor: can ? hexA(meta.color, 0.38) : undefined,
-        shadowBlur: can ? 14 : 0,
-        shadowY: 0,
-      });
-      if (can) drawIcon(ctx, branchIcon(node.branch), p.cx, cy, 44, meta.color, 2.8);
-      else drawIcon(ctx, 'lock', p.cx, cy, 34, '#587593', 2.6);
-    }
-    // 小阶位角标
-    drawRoundRect(ctx, p.cx + 26, cy - r - 6, 36, 30, { radius: 11, fill: '#0A1A2B', stroke: hexA(meta.color, owned ? 0.9 : 0.35), lw: 1.6 });
-    drawText(ctx, String(tierIdx), p.cx + 44, cy - r + 10, { size: 21, weight: 800, color: owned ? meta.color : can ? '#CFE6FA' : '#6F8CA8', align: 'center', baseline: 'middle' });
-
-    // 名称
-    const nameCol = owned ? '#F2FAFF' : can ? '#E6F4FF' : '#7E9AB5';
-    const label = node.name.length > 7 ? node.name.slice(0, 7) : node.name;
-    drawText(ctx, label, p.cx, cy + r + 27, { size: 29, weight: owned || can ? 900 : 700, color: nameCol, align: 'center', baseline: 'middle', maxWidth: colW - 14, minSize: 21 });
-
-    // 状态：固定宽度胶囊（过长自动缩字，永不越界）
-    const pillW = Math.min(colW - 26, 214);
-    const pillH = 40;
-    const py = cy + r + 50;
-    if (owned) {
-      const tw = Math.min(pillW, Math.ceil(textW('已研发', 23) + 22));
-      drawRoundRect(ctx, p.cx - tw / 2, py, tw, pillH, { radius: pillH / 2, fill: hexA(meta.color, 0.14), stroke: hexA(meta.color, 0.45), lw: 1.8 });
-      drawText(ctx, '已研发', p.cx, py + pillH / 2 + 1, { size: 23, weight: 800, color: meta.color, align: 'center', baseline: 'middle' });
-    } else if (can) {
-      drawRoundRect(ctx, p.cx - pillW / 2, py, pillW, pillH, { radius: pillH / 2, fill: 'rgba(60,227,154,0.12)', stroke: 'rgba(60,227,154,0.48)', lw: 1.8 });
-      const costTxt = `¥${formatCompact(st.cost.cash)}·科研 ${formatCompact(st.cost.science)}`;
-      drawText(ctx, costTxt, p.cx, py + pillH / 2 + 1, { size: 24, weight: 800, color: '#8CFFD2', align: 'center', baseline: 'middle', maxWidth: pillW - 22, minSize: 18 });
-    } else {
-      const showCost = state.tech.includes(node.requires[0] ?? '') || node.requires.length === 0;
-      const txt = showCost ? `需 ¥${formatCompact(st.cost.cash)}·科研 ${formatCompact(st.cost.science)}` : '未解锁';
-      drawText(ctx, txt, p.cx, py + pillH / 2 + 1, { size: 23, weight: 700, color: showCost ? '#FFC56E' : '#5E7C9B', align: 'center', baseline: 'middle', maxWidth: pillW, minSize: 18 });
-    }
-    ui.hit(`tech:${node.id}`, p.cx - colW / 2 + 4, cy - 56, colW - 8, rowH - 2, () => { selectedTechId = node.id; }, 'button');
-  }
-
-  // 4) 选中节点紧凑详情浮条
-  const treeBottom = treeTop + headH + 58 + (maxRows - 1) * rowH + 126;
-  const dy = treeBottom + 16;
-  const dh = 176;
-  const meta = TECH_BRANCH_META[sel.branch];
-  const st = sim.techResearchStatus(sel.id);
-  const dg = ctx.createLinearGradient(0, dy, 0, dy + dh);
-  dg.addColorStop(0, hexA(meta.color, 0.2));
-  dg.addColorStop(1, 'rgba(9,24,42,0.98)');
-  drawRoundRect(ctx, 24, dy, W - 48, dh, {
-    radius: 28, fill: dg, stroke: hexA(meta.color, 0.7), lw: 2.4,
-    shadowColor: 'rgba(0,0,0,0.4)', shadowBlur: 18, shadowY: 6,
-  });
-  // 右侧操作按钮
-  const bw = 208;
-  const bh = 72;
-  const bx = W - 24 - 24 - bw;
-  const by = dy + 22;
-  drawIcon(ctx, branchIcon(sel.branch), 76, dy + 58, 44, meta.color, 2.8);
-  drawText(ctx, sel.name, 112, dy + 58, { size: 38, weight: 900, color: '#F2FAFF', baseline: 'middle', maxWidth: bx - 112 - 20, minSize: 26 });
-  const pressed = host.pressedId === `tech:research:${sel.id}`;
-  if (st.owned) {
-    drawRoundRect(ctx, bx, by, bw, bh, { radius: 22, fill: 'rgba(60,227,154,0.14)', stroke: hexA(COLORS.green, 0.8), lw: 2.4 });
-    drawIcon(ctx, 'check', bx + 40, by + bh / 2, 30, COLORS.green, 3.2);
-    drawText(ctx, '已研发', bx + bw / 2 + 18, by + bh / 2 + 1, { size: 30, weight: 900, color: COLORS.greenBright, align: 'center', baseline: 'middle' });
-  } else {
-    const can = st.canResearch;
-    drawRoundRect(ctx, bx, by + (pressed ? 2 : 0), bw, bh, {
-      radius: 22,
-      fill: can ? '#F2B84B' : 'rgba(20,40,62,0.9)',
-      stroke: can ? '#FFE9B0' : 'rgba(100,135,170,0.4)', lw: 2.2,
-      shadowColor: can ? 'rgba(242,184,75,0.3)' : undefined, shadowBlur: can ? 14 : 0, shadowY: can ? 3 : 0,
-    });
-    drawText(ctx, '研究', bx + bw / 2, by + (pressed ? 2 : 0) + bh / 2 + 1, { size: 34, weight: 900, color: can ? '#0A1626' : '#93AEC8', align: 'center', baseline: 'middle' });
-    if (can) {
-      ui.hit(`tech:research:${sel.id}`, bx, by, bw, bh, () => {
-        const r = sim.researchTech(sel.id);
-        if (r.ok) { host.sfx('contract'); host.saveSoon(); }
-        else { host.sfx('error'); host.toast(r.reason || '', COLORS.amber); }
-      }, 'button');
-    }
-  }
-  // 数值胶囊：成本（如未研发）+ 效果
-  const chips: Array<{ text: string; color?: string; fill?: string; stroke?: string }> = [];
-  if (!st.owned) {
-    chips.push({ text: `¥${formatCompact(st.cost.cash)}`, color: st.canResearch ? '#8CFFD2' : '#FFC56E', fill: 'rgba(8,22,38,0.9)', stroke: st.canResearch ? 'rgba(60,227,154,0.45)' : 'rgba(255,197,110,0.4)' });
-    chips.push({ text: `科研 ${formatCompact(st.cost.science)}`, color: st.canResearch ? '#8CFFD2' : '#FFC56E', fill: 'rgba(8,22,38,0.9)', stroke: st.canResearch ? 'rgba(60,227,154,0.45)' : 'rgba(255,197,110,0.4)' });
-  }
-  const effs = sel.effectText.split('·').map((s) => s.trim()).filter(Boolean);
-  for (const e of effs) chips.push({ text: e, color: '#FFE2A6', fill: 'rgba(242,184,75,0.08)', stroke: 'rgba(242,184,75,0.32)' });
-  chipFlow(ctx, chips, 48, dy + dh - 66, W - 96, { h: 42, size: 24, gapX: 10, gapY: 6 });
-  return dy + dh + 24;
+  return Math.max(0, listTop + contentH - clipBottom);
 }

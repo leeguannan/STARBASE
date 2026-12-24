@@ -12,6 +12,7 @@ import {
 } from '../config/economy';
 import { FACILITIES, FACILITY_ORDER } from '../config/facilities';
 import { ALTITUDE_MILESTONES } from '../config/milestones';
+import { FLIGHT_TRACE_MAX_SAMPLES } from './flight/mission';
 import { DROPOFF_REWARD, DROPOFF_FIRST_AT, DROPOFF_INTERVAL, DROPOFF_TTL, DROPOFF_DESCENT_SEC, COUNTDOWN_MANUAL_SEC } from '../config/fieldOps';
 import { goalById, goalViews } from './goals';
 import { ROCKETS, ROCKET_ORDER } from '../config/rockets';
@@ -45,9 +46,10 @@ import {
   rocketUnlockCost,
   stationBuildCost,
   stationNextUpgradeCost,
-  subsystemUpgradeCost,
+  partTierIndex,
+  partUpgradeCost,
   trackBatchUpgradeCost,
-  subsystemBatchUpgradeCost,
+  partBatchUpgradeCost,
   stationBatchUpgradeCost,
   techCost,
   techStatus,
@@ -85,6 +87,7 @@ import type {
   WeatherId,
   PadSlotState,
   RefurbItem,
+  ResearchJob,
   RocketId,
   StationModuleId,
 } from './types';
@@ -95,6 +98,8 @@ export interface ActionResult extends CouponResult {
   summary?: LaunchSummary;
   recovered?: boolean;
   refurbStock?: number;
+  /** R2：本次结算领取的里程碑数量。 */
+  claimed?: number;
 }
 
 export interface CanResult {
@@ -269,6 +274,7 @@ export class GameSimulation {
     this.pumpFlights(dt);
     this.pumpRefurb(dt, s);
     this.pumpDropoff();
+    this.pumpResearch(dt);
     this.updateManagement();
     this.checkAchievements();
     this.updateQualification();
@@ -937,7 +943,7 @@ export class GameSimulation {
       accidents_20: m.totalFailures >= 20,
       reliability_90: anyReliability(0.9) && state.tech.length >= 5,
       phoenix_95: m.totalFailures >= 1 && anyReliability(0.95) && state.tech.length >= 8,
-      reliability_96: anyReliability(0.96) && state.tech.length >= 10 && (state.flags.maxSubsystemLevel ?? 0) >= 8,
+      reliability_96: anyReliability(0.96) && state.tech.length >= 10 && (state.flags.maxPartLevel ?? 0) >= 8,
       risk_1: m.highestRiskCleared >= 1,
       risk_2: m.highestRiskCleared >= 2,
       risk_3: m.highestRiskCleared >= 3,
@@ -990,7 +996,7 @@ export class GameSimulation {
     const def = ROCKETS[rid];
     if (!def.reusable || !state.facilities.asds.built || s.refurbSpeed <= 0) return false;
     if (state.pipeline.refurbQueue.length >= s.refurbDockSlots) return false;
-    const avionics = state.rockets[rid].subsystems.avionics ?? 0;
+    const avionics = state.rockets[rid].parts.fins ?? 0;
     const chance = clamp(s.recoveryChance + INDUSTRY.rocketAvionicsRecoveryPerLv * avionics, 0, 0.95);
     if (nextRandom(state) >= chance) return false;
     const item: RefurbItem = {
@@ -1239,25 +1245,25 @@ export class GameSimulation {
     return { ok: true, message: `升级 ${levels} 级，支出 ${fmtNum(total)}` };
   }
 
-  subsystemBatchUpgradeStatus(id: RocketId, subIdx: number, count: number | 'max'): { total: number; levels: number; affordable: boolean } {
+  partBatchUpgradeStatus(id: RocketId, partIdx: number, count: number | 'max'): { total: number; levels: number; affordable: boolean } {
     const st = this.state;
-    const r = subsystemBatchUpgradeCost(st, id, subIdx, count, this.economy);
+    const r = partBatchUpgradeCost(st, id, partIdx, count, this.economy);
     return { ...r, affordable: st.rockets[id].unlocked && r.levels > 0 && st.cash >= r.total };
   }
 
-  upgradeRocketSubsystemBatch(id: RocketId, subIdx: number, count: number | 'max'): ActionResult {
+  upgradeRocketPartBatch(id: RocketId, partIdx: number, count: number | 'max'): ActionResult {
     const st = this.state;
-    const sub = ROCKETS[id].subsystems[subIdx];
-    if (!sub || !st.rockets[id].unlocked) return { ok: false, reason: '尚未解锁该火箭' };
-    const { total, levels } = subsystemBatchUpgradeCost(st, id, subIdx, count, this.economy);
+    const part = ROCKETS[id].parts[partIdx];
+    if (!part || !st.rockets[id].unlocked) return { ok: false, reason: '尚未解锁该火箭' };
+    const { total, levels } = partBatchUpgradeCost(st, id, partIdx, count, this.economy);
     if (levels <= 0) return { ok: false, reason: '已达最高等级' };
     if (st.cash < total) return { ok: false, reason: `资金不足（批量升级需 ${fmtNum(total)}）` };
-    const prev = st.rockets[id].subsystems[sub.id];
+    const prev = st.rockets[id].parts[part.id];
     st.cash -= total;
-    st.rockets[id].subsystems[sub.id] = prev + levels;
+    st.rockets[id].parts[part.id] = prev + levels;
     this.fx.upgradeAt = st.gameTimeSec;
-    this.emit('upgrade', `${ROCKETS[id].name} · ${sub.name} Lv.${prev} → Lv.${prev + levels}`, '#47D1FF');
-    st.flags.maxSubsystemLevel = Math.max(st.flags.maxSubsystemLevel ?? 0, prev + levels);
+    this.emit('upgrade', `${ROCKETS[id].name} · ${part.name} Lv.${prev} → Lv.${prev + levels}`, '#47D1FF');
+    st.flags.maxPartLevel = Math.max(st.flags.maxPartLevel ?? 0, prev + levels);
     this.invalidate();
     return { ok: true, message: `升级 ${levels} 级，支出 ${fmtNum(total)}` };
   }
@@ -1314,30 +1320,95 @@ export class GameSimulation {
     return { ok: true };
   }
 
-  subsystemStatus(id: RocketId, subIdx: number): { canUpgrade: boolean; reason: string | null; cost: number; level: number; maxLevel: number } {
+  partStatus(id: RocketId, partIdx: number): { canUpgrade: boolean; reason: string | null; cost: number; level: number; maxLevel: number; kmPerLevel: number; tier: number } {
     const state = this.state;
     const def = ROCKETS[id];
-    const sub = def.subsystems[subIdx];
-    const level = state.rockets[id].subsystems[sub.id];
-    const cost = subsystemUpgradeCost(state, id, subIdx, this.economy);
-    const maxLevel = trackMaxLevel(state, sub.maxLevel);
-    if (!state.rockets[id].unlocked) return { canUpgrade: false, reason: '尚未解锁该火箭', cost, level, maxLevel };
-    if (level >= maxLevel) return { canUpgrade: false, reason: '已满级', cost, level, maxLevel };
-    if (state.cash < cost) return { canUpgrade: false, reason: `资金不足（需 ${fmtNum(cost)}）`, cost, level, maxLevel };
-    return { canUpgrade: true, reason: null, cost, level, maxLevel };
+    const part = def.parts[partIdx];
+    const level = state.rockets[id].parts[part.id];
+    const cost = partUpgradeCost(state, id, partIdx, this.economy);
+    const maxLevel = trackMaxLevel(state, part.maxLevel);
+    const tier = partTierIndex(level);
+    if (!state.rockets[id].unlocked) return { canUpgrade: false, reason: '尚未解锁该火箭', cost, level, maxLevel, kmPerLevel: part.kmPerLevel, tier };
+    if (level >= maxLevel) return { canUpgrade: false, reason: '已满级', cost, level, maxLevel, kmPerLevel: part.kmPerLevel, tier };
+    if (state.cash < cost) return { canUpgrade: false, reason: `资金不足（需 ${fmtNum(cost)}）`, cost, level, maxLevel, kmPerLevel: part.kmPerLevel, tier };
+    return { canUpgrade: true, reason: null, cost, level, maxLevel, kmPerLevel: part.kmPerLevel, tier };
   }
 
-  upgradeRocketSubsystem(id: RocketId, subIdx: number): ActionResult {
+  upgradeRocketPart(id: RocketId, partIdx: number): ActionResult {
     const state = this.state;
-    const status = this.subsystemStatus(id, subIdx);
-    const sub = ROCKETS[id].subsystems[subIdx];
+    const status = this.partStatus(id, partIdx);
+    const part = ROCKETS[id].parts[partIdx];
     if (!status.canUpgrade) return { ok: false, reason: status.reason ?? '暂时无法升级' };
     state.cash -= status.cost;
-    state.rockets[id].subsystems[sub.id] = status.level + 1;
+    state.rockets[id].parts[part.id] = status.level + 1;
     this.fx.upgradeAt = state.gameTimeSec;
-    this.emit('upgrade', `${ROCKETS[id].name} · ${sub.name} 升至 Lv.${status.level + 1}`, '#47D1FF');
+    this.emit('upgrade', `${ROCKETS[id].name} · ${part.name} 升至 Lv.${status.level + 1}`, '#47D1FF');
+    state.flags.maxPartLevel = Math.max(state.flags.maxPartLevel ?? 0, status.level + 1);
     this.invalidate();
     return { ok: true };
+  }
+
+  // =========================================================================
+  // R2 研发队列（槽位制：槽位 1 免费）
+  // =========================================================================
+
+  researchQueueStatus(): { slots: number; free: number; jobs: ResearchJob[] } {
+    const q = this.state.research;
+    return { slots: q.slots, free: Math.max(0, q.slots - q.jobs.length), jobs: q.jobs };
+  }
+
+  /** 部件研发：消耗科研点占用一个免费槽位，倒计时结束后部件 +1 级。 */
+  enqueuePartResearch(id: RocketId, partIdx: number): ActionResult {
+    const st = this.state;
+    const part = ROCKETS[id].parts[partIdx];
+    if (!part) return { ok: false, reason: '部件不存在' };
+    if (!st.rockets[id].unlocked) return { ok: false, reason: '尚未解锁该火箭' };
+    const q = st.research;
+    if (q.jobs.length >= q.slots) return { ok: false, reason: '研发队列已满（等待当前项目完成）' };
+    const level = st.rockets[id].parts[part.id];
+    const maxLevel = trackMaxLevel(st, part.maxLevel);
+    if (level >= maxLevel) return { ok: false, reason: '已达最高等级' };
+    const scienceCost = Math.max(1, Math.ceil(partUpgradeCost(st, id, partIdx, this.economy) * 0.5));
+    if (st.science < scienceCost) return { ok: false, reason: `科研点不足（需 ${fmtNum(scienceCost)}）` };
+    st.science -= scienceCost;
+    const totalSec = 30;
+    q.jobs.push({ rocketId: id, partId: part.id, targetLevel: level + 1, totalSec, remainSec: totalSec, scienceCost });
+    this.emit('tech', `研发队列 + ${ROCKETS[id].name} · ${part.name} Lv.${level + 1}`, '#29C7E8');
+    this.invalidate();
+    return { ok: true, message: `研发项目已入队（${totalSec}s）` };
+  }
+
+  /** 激励视频减时：把当前项目剩余时间直接清零（由 UI 层先完成广告回调）。 */
+  skipResearchTimer(): ActionResult {
+    const q = this.state.research;
+    const job = q.jobs[0];
+    if (!job) return { ok: false, reason: '当前没有研发项目' };
+    job.remainSec = 0;
+    this.invalidate();
+    return { ok: true };
+  }
+
+  /** 推进研发队列倒计时；返回本次完成的项目数。 */
+  private pumpResearch(dt: number): number {
+    const q = this.state.research;
+    if (q.jobs.length === 0) return 0;
+    let done = 0;
+    for (const job of q.jobs) job.remainSec = Math.max(0, job.remainSec - dt);
+    for (let i = q.jobs.length - 1; i >= 0; i--) {
+      const job = q.jobs[i];
+      if (job.remainSec > 0) continue;
+      const rocket = this.state.rockets[job.rocketId];
+      const part = ROCKETS[job.rocketId].parts.find((p) => p.id === job.partId);
+      if (rocket && part) {
+        rocket.parts[job.partId] = Math.max(rocket.parts[job.partId], job.targetLevel);
+        this.state.flags.maxPartLevel = Math.max(this.state.flags.maxPartLevel ?? 0, job.targetLevel);
+        this.emit('upgrade', `${ROCKETS[job.rocketId].name} · ${part.name} 研发完成 Lv.${job.targetLevel}`, '#17C983');
+        done++;
+      }
+      q.jobs.splice(i, 1);
+    }
+    if (done > 0) this.invalidate();
+    return done;
   }
 
   // =========================================================================
@@ -1854,6 +1925,52 @@ export class GameSimulation {
   // =========================================================================
   // Challenge results
   // =========================================================================
+
+  /**
+   * R2 升空结算：写入最佳航程与幽灵轨迹，并自动领取突破的高度里程碑。
+   *
+   * 里程碑奖励按 `1 + Σ bonus` 的全局倍率发放（见 formulas.incomeMult），
+   * 一次升空若连续突破多个节点会按顺序全部领取。
+   */
+  applyAscentResult(p: { altitudeKm: number; trace: number[] }): ActionResult {
+    const state = this.state;
+    const before = state.flags.bestFlightAltitudeKm ?? 0;
+    state.flags.bestFlightAltitudeKm = Math.max(before, p.altitudeKm);
+
+    // 幽灵轨迹：只有刷新纪录时才替换，避免旧轨迹被短途飞行覆盖。
+    const prevTrace = state.flags.bestFlightTrace ?? [];
+    if (p.altitudeKm > before || prevTrace.length === 0) {
+      state.flags.bestFlightTrace = p.trace.slice(0, FLIGHT_TRACE_MAX_SAMPLES);
+    }
+
+    let cash = 0;
+    let science = 0;
+    let rep = 0;
+    let claimed = 0;
+    let lastTitle = '';
+    for (const m of ALTITUDE_MILESTONES) {
+      if (m.km > p.altitudeKm + 1e-6) break;
+      const res = this.claimAltitudeMilestone(m.km);
+      if (!res.ok || !res.rewards) continue;
+      claimed += 1;
+      cash += res.rewards.cash;
+      science += res.rewards.science;
+      rep += res.rewards.rep;
+      lastTitle = m.title;
+    }
+
+    if (claimed > 0) {
+      this.emit(
+        'challenge',
+        `升空结算：${p.altitudeKm.toFixed(1)} KM · 突破 ${claimed} 个里程碑（${lastTitle}）· +${fmtNum(cash)} 资金 · +${fmtNum(science)} 科研`,
+        '#47D1FF',
+      );
+    }
+    this.checkAchievements();
+    this.updateQualification();
+    this.invalidate();
+    return { ok: true, rewards: { cash, science, rep }, claimed };
+  }
 
   applyFlightResult(p: { altitudeKm: number; science: number; cash: number; rep: number; grade?: 'S' | 'A' | 'B' | 'C' }): ActionResult {
     const state = this.state;

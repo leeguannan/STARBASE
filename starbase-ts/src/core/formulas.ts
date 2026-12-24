@@ -13,6 +13,7 @@ import { CREW } from '../config/crew';
 import { STATION_MODULES, STATION_MODULE_ORDER } from '../config/station';
 import { EXPEDITIONS, EXPEDITION_ORDER } from '../config/expeditions';
 import { QUALIFICATION_THRESHOLDS } from '../config/contracts';
+import { milestoneBonusMult } from '../config/milestones';
 import {
   ACHIEVEMENT_GLOBAL_BONUS,
   MAINTENANCE_MAX_SEC,
@@ -267,7 +268,8 @@ export function monthlyStationRaw(state: GameState, id: StationModuleId, level: 
 }
 
 export function deriveStats(state: GameState, economy: TestingEconomyConfig = TESTING_ECONOMY): DerivedStats {
-  const incomeMult = getIncomeMultiplier(economy);
+  // R2：高度里程碑突破后按加法永久叠加全局收益倍率（1 + Σ bonus）。
+  const incomeMult = getIncomeMultiplier(economy) * milestoneBonusMult(state.flags.claimedMilestones ?? []);
   const costMult = getCostMultiplier(economy);
   const f = state.facilities;
 
@@ -492,7 +494,7 @@ export function rocketQualityMult(state: GameState, rocketId: RocketId, stats?: 
   let mult = 1;
   mult += s.factoryQualityRevenue + s.vabCalibrationRevenue + s.pad1QualityRevenue + s.cryoPurityRevenue;
   if (def.tier >= 6) mult += s.pad2PrecisionRevenue;
-  mult += INDUSTRY.rocketEngineRevenuePerLv * (rs?.subsystems.engine ?? 0) * milestoneFactor(rs?.subsystems.engine ?? 0, MILESTONE_STEP, SUBSYSTEM_MILESTONE_MULT);
+  mult += INDUSTRY.rocketEngineRevenuePerLv * (rs?.parts.engine ?? 0) * milestoneFactor(rs?.parts.engine ?? 0, MILESTONE_STEP, SUBSYSTEM_MILESTONE_MULT);
   if (def.tier === 1) mult += techEffect(state, 't1Revenue');
   if (def.fuelType === 'rp1lox' || def.fuelType === 'methalox' || def.fuelType === 'hydrolox') {
     mult += techEffect(state, 'liquidRevenue');
@@ -510,7 +512,7 @@ export function rocketPayloadTons(state: GameState, rocketId: RocketId, stats?: 
   const s = stats ?? deriveStats(state);
   const def = ROCKETS[rocketId];
   const rs = state.rockets[rocketId];
-  let mult = 1 + techEffect(state, 'payload') + INDUSTRY.rocketAirframePayloadPerLv * (rs?.subsystems.airframe ?? 0) * milestoneFactor(rs?.subsystems.airframe ?? 0, MILESTONE_STEP, SUBSYSTEM_MILESTONE_MULT);
+  let mult = 1 + techEffect(state, 'payload') + INDUSTRY.rocketAirframePayloadPerLv * (rs?.parts.fairing ?? 0) * milestoneFactor(rs?.parts.fairing ?? 0, MILESTONE_STEP, SUBSYSTEM_MILESTONE_MULT);
   if (def.tags.includes('lunar')) mult += techEffect(state, 'lunarPayload');
   if (def.tags.includes('mars')) mult += techEffect(state, 'marsPayload');
   if (def.tier >= 6 && s.weather?.payloadMult > 1) mult *= s.weather.payloadMult;
@@ -585,7 +587,7 @@ export function reliabilityBreakdown(state: GameState, rocketId: RocketId, stats
   const base = 0.68 - Math.max(0, def.tier - 1) * 0.012;
   const padQ = state.facilities.pad1.built ? state.facilities.pad1.tracks.quality ?? 0 : 0;
   const vabCal = state.facilities.vab.built ? state.facilities.vab.tracks.calibration ?? 0 : 0;
-  const avionics = state.rockets[rocketId]?.subsystems.avionics ?? 0;
+  const avionics = state.rockets[rocketId]?.parts.fins ?? 0;
   const risk = RISK_TIERS[opts?.ignoreRisk ? 0 : state.riskTier] ?? RISK_TIERS[0];
   const parts: ReliabilityPart[] = [];
   const add = (label: string, delta: number) => { if (Math.abs(delta) > 1e-9) parts.push({ label, delta }); };
@@ -634,7 +636,7 @@ export function rocketScienceGain(state: GameState, rocketId: RocketId, stats?: 
   const s = stats ?? deriveStats(state);
   const def = ROCKETS[rocketId];
   const rs = state.rockets[rocketId];
-  let mult = s.scienceMult + INDUSTRY.rocketAvionicsSciencePerLv * (rs?.subsystems.avionics ?? 0) * milestoneFactor(rs?.subsystems.avionics ?? 0, MILESTONE_STEP, SUBSYSTEM_MILESTONE_MULT);
+  let mult = s.scienceMult + INDUSTRY.rocketAvionicsSciencePerLv * (rs?.parts.fins ?? 0) * milestoneFactor(rs?.parts.fins ?? 0, MILESTONE_STEP, SUBSYSTEM_MILESTONE_MULT);
   if (s.boostActive) mult *= ECONOMY_NOTES.boostMultiplier;
   return Math.max(1, Math.round(def.baseScience * mult * s.incomeMult));
 }
@@ -973,15 +975,15 @@ export function trackUpgradeCost(
   return scaledCost(track.baseCost * Math.pow(track.costGrowth, lv), getCostMultiplier(economy));
 }
 
-export function subsystemUpgradeCost(
+export function partUpgradeCost(
   state: GameState,
   rocketId: RocketId,
-  subIdx: number,
+  partIdx: number,
   economy: TestingEconomyConfig = TESTING_ECONOMY,
 ): number {
-  const sub = ROCKETS[rocketId].subsystems[subIdx];
-  const lv = state.rockets[rocketId].subsystems[sub.id];
-  return scaledCost(sub.baseCost * Math.pow(sub.costGrowth, lv), getCostMultiplier(economy));
+  const part = ROCKETS[rocketId].parts[partIdx];
+  const lv = state.rockets[rocketId].parts[part.id];
+  return scaledCost(part.baseCost * Math.pow(part.costGrowth, lv), getCostMultiplier(economy));
 }
 
 export function rocketUnlockCost(rocketId: RocketId, economy: TestingEconomyConfig = TESTING_ECONOMY) {
@@ -1074,9 +1076,42 @@ export function trackBatchUpgradeCost(state: GameState, id: FacilityId, trackIdx
   return geometricUpgradeTotal(track.baseCost, track.costGrowth, state.facilities[id].tracks[track.id] ?? 0, count, track.maxLevel, getCostMultiplier(economy));
 }
 
-export function subsystemBatchUpgradeCost(state: GameState, rocketId: RocketId, subIdx: number, count: number | 'max', economy: TestingEconomyConfig = TESTING_ECONOMY): { total: number; levels: number } {
-  const sub = ROCKETS[rocketId].subsystems[subIdx];
-  return geometricUpgradeTotal(sub.baseCost, sub.costGrowth, state.rockets[rocketId].subsystems[sub.id] ?? 0, count, sub.maxLevel, getCostMultiplier(economy));
+export function partBatchUpgradeCost(state: GameState, rocketId: RocketId, partIdx: number, count: number | 'max', economy: TestingEconomyConfig = TESTING_ECONOMY): { total: number; levels: number } {
+  const part = ROCKETS[rocketId].parts[partIdx];
+  return geometricUpgradeTotal(part.baseCost, part.costGrowth, state.rockets[rocketId].parts[part.id] ?? 0, count, part.maxLevel, getCostMultiplier(economy));
+}
+
+/** R2：部件阶位（MK1–MK5）由等级阈值 0 / 10 / 20 / 30 / 40 决定。 */
+export const PART_TIER_THRESHOLDS = [0, 10, 20, 30, 40] as const;
+
+export function partTierIndex(level: number): number {
+  let tier = 1;
+  for (let i = 0; i < PART_TIER_THRESHOLDS.length; i++) {
+    if (level >= PART_TIER_THRESHOLDS[i]) tier = i + 1;
+  }
+  return tier;
+}
+
+export function partTierLabel(level: number): string {
+  return `MK${partTierIndex(level)}`;
+}
+
+/** R2：单部件已提供的有效航程增量（公里）。 */
+export function partRangeKm(rocketId: RocketId, partIdx: number, level: number): number {
+  const part = ROCKETS[rocketId].parts[partIdx];
+  return Math.round(level * part.kmPerLevel * 100) / 100;
+}
+
+/**
+ * R2：有效航程 = 火箭基准航程 + Σ 部件 KM 增量。
+ * 顶栏与研发页共用该函数，保证升级后立即同步。
+ */
+export function effectiveRangeKm(state: GameState, rocketId: RocketId): number {
+  const def = ROCKETS[rocketId];
+  const levels = state.rockets[rocketId]?.parts;
+  let sum = 0;
+  for (const part of def.parts) sum += (levels?.[part.id] ?? 0) * part.kmPerLevel;
+  return Math.round((def.maxAltitudeKm + sum) * 10) / 10;
 }
 
 export function stationBatchUpgradeCost(state: GameState, id: StationModuleId, count: number | 'max', economy: TestingEconomyConfig = TESTING_ECONOMY): { cash: number; science: number; levels: number } {

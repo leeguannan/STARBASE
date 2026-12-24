@@ -76,7 +76,7 @@ function achievementProgress(id: string, state: GameState, stats: DerivedStats):
     case 'accidents_20': return achCount('事故', m.totalFailures, 20);
     case 'reliability_90': return achPercent('可靠率', bestRel * 100, 90, Math.min(facilityGate, state.tech.length / 5));
     case 'phoenix_95': return achPercent('可靠率', bestRel * 100, 95, Math.min(facilityGate, state.tech.length / 8, Math.min(1, m.totalFailures)));
-    case 'reliability_96': return achPercent('可靠率', bestRel * 100, 96, Math.min(facilityGate, state.tech.length / 10, (state.flags.maxSubsystemLevel ?? 0) / 8));
+    case 'reliability_96': return achPercent('可靠率', bestRel * 100, 96, Math.min(facilityGate, state.tech.length / 10, (state.flags.maxPartLevel ?? 0) / 8));
     case 'risk_1': return achCount(`高危 ${GRADE_ROMAN[0]}`, m.highestRiskCleared, 1);
     case 'risk_2': return achCount(`高危 ${GRADE_ROMAN[1]}`, m.highestRiskCleared, 2);
     case 'risk_3': return achCount(`高危 ${GRADE_ROMAN[2]}`, m.highestRiskCleared, 3);
@@ -405,11 +405,11 @@ export function renderMissions(ui: Ui, host: UiHost, clipTop: number, clipBottom
     }
     y += 10;
 
-    // 一指小游戏入口
+    // R2：独立回收小游戏入口已下线（回收改由 R1 主界面近海沙盘自动动画呈现，
+    // 独立回收挑战后置 Phase 2）；此处只保留「模拟发射」。
     y = sectionTitle(ctx, '试飞挑战', x + 4, y, '#7FE3FF') + 2;
     const minis: Array<{ id: string; label: string; icon: IconName; color: string; chips: string[]; locked: boolean; action: () => void }> = [
       { id: 'challenge:flight', label: '模拟发射', icon: 'flight', color: COLORS.cyan, chips: ['轻点抛级', '保底科研'], locked: false, action: () => host.startChallenge('flight') },
-      { id: 'challenge:landing', label: '模拟回收', icon: 'landing', color: COLORS.green, chips: ['按住反推', '左右对准'], locked: !state.facilities.asds.built, action: () => host.startChallenge('landing') },
     ];
     for (const m of minis) {
       const h = 124;

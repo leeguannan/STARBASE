@@ -363,15 +363,18 @@ describe('V3 · 100/50/60 progression, atomic batches and offline', () => {
     expect(sim.facilityTrackBatchStatus('factory', 0, 'max').levels).toBe(0);
     expect(sim.upgradeFacilityTrackBatch('factory', 0, 1).ok).toBe(false);
 
-    const s5 = sim.subsystemBatchUpgradeStatus('T1', 0, 5);
+    // R2：部件顺序为 [整流罩, 尾翼, 隔热罩, 主发动机]，按 id 定位主发动机索引
+    const engineIdx = ROCKETS.T1.parts.findIndex((p) => p.id === 'engine');
+    expect(engineIdx).toBeGreaterThanOrEqual(0);
+    const s5 = sim.partBatchUpgradeStatus('T1', engineIdx, 5);
     expect(s5.levels).toBe(5);
-    expect(sim.upgradeRocketSubsystemBatch('T1', 0, 5).ok).toBe(true);
-    expect(sim.state.rockets.T1.subsystems.engine).toBe(5);
-    const smax = sim.subsystemBatchUpgradeStatus('T1', 0, 'max');
+    expect(sim.upgradeRocketPartBatch('T1', engineIdx, 5).ok).toBe(true);
+    expect(sim.state.rockets.T1.parts.engine).toBe(5);
+    const smax = sim.partBatchUpgradeStatus('T1', engineIdx, 'max');
     expect(smax.levels).toBe(45);
-    expect(sim.upgradeRocketSubsystemBatch('T1', 0, 'max').ok).toBe(true);
-    expect(sim.state.rockets.T1.subsystems.engine).toBe(50);
-    expect(sim.subsystemBatchUpgradeStatus('T1', 0, 5).levels).toBe(0);
+    expect(sim.upgradeRocketPartBatch('T1', engineIdx, 'max').ok).toBe(true);
+    expect(sim.state.rockets.T1.parts.engine).toBe(50);
+    expect(sim.partBatchUpgradeStatus('T1', engineIdx, 5).levels).toBe(0);
 
     const st5 = sim.stationBatchUpgradeStatus('core', 5);
     expect(st5.levels).toBe(5);
@@ -386,7 +389,7 @@ describe('V3 · 100/50/60 progression, atomic batches and offline', () => {
     expect(sim.state.station.core.level).toBe(60);
     expect(sim.upgradeStationModuleBatch('core', 1).ok).toBe(false);
     expect(sim.state.flags.maxFacilityLevel).toBe(100);
-    expect(sim.state.flags.maxSubsystemLevel).toBe(50);
+    expect(sim.state.flags.maxPartLevel).toBe(50);
     expect(sim.state.flags.maxStationLevel).toBe(60);
   });
 

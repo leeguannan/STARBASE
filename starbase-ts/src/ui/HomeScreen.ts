@@ -1,11 +1,18 @@
 import { FACILITIES } from '../config/facilities';
 import { MANAGEMENT_EVENTS, RISK_TIERS, WEATHERS, weatherAt } from '../config/v3';
 import { HOME_TABS, MORE_FACILITY_LABEL, homeTabFacilities, type HomeTabId } from '../config/facilityTabs';
-import { ALTITUDE_MILESTONES, claimableAltitudeMilestone, nextAltitudeMilestone } from '../config/milestones';
+import {
+  ALTITUDE_MILESTONES,
+  claimableAltitudeMilestone,
+  milestoneBonusMult,
+  nextAltitudeMilestone,
+} from '../config/milestones';
 import { MILESTONE_KM_DIGITS } from '../config/fieldOps';
 import { GOAL_SEQUENCE, currentGoal } from '../core/goals';
 import { isBottleneckFacility } from '../core/bottleneck';
 import { trackPreview } from '../core/upgradePreview';
+import { effectiveRangeKm } from '../core/formulas';
+import { nextUnclaimedMilestone } from '../core/flight/mission';
 import type { FacilityId, ProtocolId, RiskTier, WeatherId } from '../core/types';
 
 type EventOptionDef = (typeof MANAGEMENT_EVENTS)[number]['options'][number];
@@ -27,12 +34,15 @@ export interface HomeHost extends UiHost {
   configAt: number;
   eventOpen: boolean;
   eventAt: number;
+  /** R2：里程碑清单浮层开关。 */
+  milestoneOpen: boolean;
   setHomeTab(tab: HomeTabId): void;
   setHomeFacility(id: FacilityId): void;
   openBuildingDrawer(id: FacilityId): void;
   closeDrawers(): void;
   toggleConfig(): void;
   toggleEventPanel(): void;
+  toggleMilestoneList(): void;
   tapScene(id: string): void;
 }
 
@@ -181,10 +191,11 @@ export function renderHome(
   const dockTop = dockBottom - HOME_DOCK_H;
   const ribbonTop = clipTop + 6;
   const ribbonBottom = ribbonTop + RIBBON_H;
+  const rangeKm = effectiveRangeKm(state, state.activeRocket);
   const bestKm = state.flags.bestFlightAltitudeKm ?? 0;
   const claimedKm = state.flags.claimedMilestones ?? [];
   const claimMile = claimableAltitudeMilestone(bestKm, claimedKm);
-  const nextMile = nextAltitudeMilestone(bestKm);
+  const nextMile = nextUnclaimedMilestone(claimedKm);
   const bandTop = ribbonBottom + (claimMile ? RIBBON_CLAIM_H : 0);
   const bandBottom = dockTop;
 
@@ -203,7 +214,7 @@ export function renderHome(
   ui.clipBottom = tabY;
 
   // ---------- ② 单行里程碑条 ----------
-  drawMilestoneRibbon(ctx, ui, host, ribbonTop, bestKm, nextMile, claimMile);
+  drawMilestoneRibbon(ctx, ui, host, ribbonTop, rangeKm, nextMile, claimMile);
 
   // 仅航程达标可领取时：里程碑条正下方居中的扁平翠绿「飞行领取」
   if (claimMile) {
@@ -212,7 +223,7 @@ export function renderHome(
     const bx = (W - bw) / 2;
     const by = ribbonBottom + 8;
     const pressedClaim = host.pressedId === 'home:claim-flight';
-    flatButton(ctx, bx, by, bw, bh, `飞行领取  +¥${formatCompact(claimMile.reward.cash)}`, true, pressedClaim, 28);
+    flatButton(ctx, bx, by, bw, bh, `领取奖励  +¥${formatCompact(claimMile.reward.cash)}`, true, pressedClaim, 28);
     ui.hit('home:claim-flight', bx, by, bw, bh, () => {
       const res = sim.claimAltitudeMilestone(claimMile.km);
       if (res.ok) {
@@ -245,6 +256,11 @@ export function renderHome(
     drawEventPanel(ctx, ui, host, safeTop, at, W, activeEvent.id);
   }
 
+  // ---------- R2 里程碑清单浮层 ----------
+  if (host.milestoneOpen) {
+    drawMilestoneList(ctx, ui, host, W, H, safeTop);
+  }
+
   return 0;
 }
 
@@ -256,7 +272,7 @@ function drawMilestoneRibbon(
   ui: Ui,
   host: HomeHost,
   top: number,
-  bestKm: number,
+  rangeKm: number,
   nextMile: ReturnType<typeof nextAltitudeMilestone>,
   claimMile: ReturnType<typeof claimableAltitudeMilestone>,
 ): void {
@@ -271,7 +287,7 @@ function drawMilestoneRibbon(
 
   // 中间：4px 轨道进度条 + 4 个微发光节点 + 移动小火箭标
   const targetKm = nextMile ? nextMile.km : ALTITUDE_MILESTONES[ALTITUDE_MILESTONES.length - 1].km;
-  const ratio = clamp(bestKm / Math.max(1, targetKm), 0, 1);
+  const ratio = clamp(rangeKm / Math.max(1, targetKm), 0, 1);
   const barX = 322;
   const barR = 726;
   const barW = barR - barX;
@@ -303,20 +319,105 @@ function drawMilestoneRibbon(
   drawIcon(ctx, 'rocket', Math.max(barX, Math.min(barR, markerX)), barY - 15, 22, DS.cyanSoft, 2.2);
 
   // 右侧：当前/目标 KM + 里程碑 ›
-  drawText(ctx, `${bestKm.toFixed(MILESTONE_KM_DIGITS)} / ${targetKm} KM`, W - 170, cy + 1, {
+  const rangeText = rangeKm >= 1000 ? String(Math.round(rangeKm)) : rangeKm.toFixed(MILESTONE_KM_DIGITS);
+  drawText(ctx, `${rangeText} / ${targetKm} KM`, W - 170, cy + 1, {
     size: 26, weight: 800, color: DS.ice, align: 'right', baseline: 'middle', maxWidth: 220, minSize: 19,
   });
   drawText(ctx, '里程碑 ›', W - 36, cy + 2, {
     size: 22, weight: 700, color: claimMile ? DS.green : DS.cyan, align: 'right', baseline: 'middle',
   });
   ui.hit('home:milestone', W - 300, top, 280, h, () => {
-    if (nextMile) {
-      host.toast(`下一里程碑 ${nextMile.km} KM · 奖励 ¥${formatCompact(nextMile.reward.cash)}`, DS.cyan);
-    } else {
-      host.toast('全部高度里程碑已达成', DS.green);
-    }
-    if (claimMile) host.sfx('upgrade'); else host.sfx('click');
+    host.toggleMilestoneList();
   }, 'chip');
+}
+
+// ---------------------------------------------------------------------------
+// R2 里程碑清单浮层：18 阶高度节点 + 领取状态 + 全局收益倍率
+// ---------------------------------------------------------------------------
+function drawMilestoneList(
+  ctx: Ui['ctx'],
+  ui: Ui,
+  host: HomeHost,
+  W: number,
+  H: number,
+  safeTop: number,
+): void {
+  const state = host.state;
+  const claimed = new Set(state.flags.claimedMilestones ?? []);
+  const bestKm = state.flags.bestFlightAltitudeKm ?? 0;
+  const rangeKm = effectiveRangeKm(state, state.activeRocket);
+  const rows = ALTITUDE_MILESTONES;
+  const rowH = 58;
+  const pw = 960;
+  const ph = 104 + rows.length * rowH + 28;
+  const px = (W - pw) / 2;
+  const py = Math.max(safeTop + 40, (H - host.safeBottom - ph) / 2);
+
+  // 遮罩（点外部关闭）
+  ctx.fillStyle = 'rgba(4,9,16,0.72)';
+  ctx.fillRect(0, 0, W, H);
+  ui.hit('home:milestone-mask', 0, 0, W, H, () => host.toggleMilestoneList(), 'overlay-mask');
+
+  // 卡片：深底 + 1px 细边
+  drawRoundRect(ctx, px, py, pw, ph, { radius: R.lg, fill: 'rgba(9,17,27,0.98)', stroke: DS.strokeStrong, lw: 1 });
+  drawText(ctx, '高度里程碑 · 18 阶', px + 28, py + 44, { size: 32, weight: 800, color: DS.ice, baseline: 'middle' });
+  drawText(ctx, `全局收益倍率 ×${milestoneBonusMult(state.flags.claimedMilestones ?? []).toFixed(2)}`, px + pw - 28, py + 44, {
+    size: 26, weight: 800, color: DS.green, align: 'right', baseline: 'middle',
+  });
+  drawText(
+    ctx,
+    `有效航程 ${rangeKm >= 1000 ? Math.round(rangeKm) : rangeKm.toFixed(1)} KM · 最高纪录 ${bestKm.toFixed(1)} KM`,
+    px + 28,
+    py + 78,
+    { size: 21, weight: 700, color: DS.iceSoft, baseline: 'middle' },
+  );
+  drawLine(ctx, px + 24, py + 96, px + pw - 24, py + 96, DS.stroke, 1);
+
+  rows.forEach((m, i) => {
+    const y = py + 104 + i * rowH;
+    const cy = y + rowH / 2;
+    const isClaimed = claimed.has(m.km);
+    const isReached = bestKm + 1e-6 >= m.km;
+    if (i % 2 === 1) {
+      ctx.fillStyle = 'rgba(130,185,225,0.035)';
+      ctx.fillRect(px + 12, y, pw - 24, rowH);
+    }
+    // 状态点
+    ctx.save();
+    ctx.fillStyle = isClaimed ? DS.dim : isReached ? DS.green : '#1A2C3D';
+    ctx.beginPath();
+    ctx.arc(px + 40, cy, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    const kmText = m.km >= 1000 ? m.km.toLocaleString('en-US') : String(m.km);
+    const kmLabel = `${kmText} KM`;
+    drawText(ctx, kmLabel, px + 212, cy, {
+      size: kmLabel.length > 8 ? 22 : 25, weight: 800, color: isClaimed ? DS.muted : DS.cyan,
+      align: 'right', baseline: 'middle',
+    });
+    drawText(ctx, m.title, px + 232, cy, {
+      size: 24, weight: 700, color: isClaimed ? DS.dim : DS.iceSoft, baseline: 'middle', maxWidth: 250, minSize: 17,
+    });
+    drawText(ctx, `+${(m.bonus * 100).toFixed(0)}%`, px + 528, cy, {
+      size: 22, weight: 800, color: isClaimed ? DS.dim : DS.green, baseline: 'middle',
+    });
+    drawText(ctx, `¥${formatCompact(m.reward.cash)} · 科研 ${m.reward.science} · 声誉 ${m.reward.rep}`, px + pw - 28, cy, {
+      size: 21, weight: 700, color: DS.dim, align: 'right', baseline: 'middle',
+    });
+    if (!isClaimed && isReached) {
+      ui.hit(`home:milestone-claim:${m.km}`, px + 20, y, pw - 40, rowH, () => {
+        const res = host.sim.claimAltitudeMilestone(m.km);
+        if (res.ok) {
+          host.sfx('upgrade');
+          host.haptic('medium');
+          host.saveSoon();
+        } else {
+          host.sfx('error');
+          host.toast(res.reason || '暂不可领取', DS.amber);
+        }
+      }, 'button');
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------

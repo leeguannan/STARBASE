@@ -299,7 +299,7 @@ describe('GameSimulation · station, expeditions, prestige, offline', () => {
     expect(res.ok).toBe(true);
     expect(sim.state.era).toBe(2);
     expect(sim.state.medals).toBeGreaterThan(0);
-    expect(sim.state.tech.length).toBe(20);
+    expect(sim.state.tech.length).toBe(24);
     expect(sim.state.crew.lin_zhiyuan.level).toBe(2);
     expect(sim.state.crew.lin_zhiyuan.assignedSlot).toBeNull();
     expect(sim.state.facilities.pad1.built).toBe(true);

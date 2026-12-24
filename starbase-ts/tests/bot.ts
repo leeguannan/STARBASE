@@ -9,7 +9,7 @@ import { MANAGEMENT_EVENT_MAP } from '../src/config/v3';
 import { quoteLaunch } from '../src/core/formulas';
 import type { FacilityId, GameState, RocketId, StationModuleId } from '../src/core/types';
 
-const TECH_ORDER = ['solid_boost','alloy_airframe','heavy_transport','rideshare','rp1_lox_cycle','grid_fins','orbital_cryo_depot','robot_assembly','vertical_recovery','methalox_regen','fast_refurb_48h','smart_dispatch','lunar_isru','full_flow_staged','mars_supply_line','dual_pad_ops','carbon_composite','nuclear_thermal','deep_energy_array','autonomous_lighthouse'];
+const TECH_ORDER = ['solid_boost','alloy_airframe','heavy_transport','rideshare','rp1_lox_cycle','grid_fins','orbital_cryo_depot','robot_assembly','vertical_recovery','methalox_regen','fast_refurb_48h','smart_dispatch','lunar_isru','full_flow_staged','mars_supply_line','dual_pad_ops','carbon_composite','nuclear_thermal','deep_energy_array','autonomous_lighthouse','recovery_parachute_rack','recovery_drag_chute','recovery_heat_reuse','recovery_catch_ring'];
 const UPGRADE_ORDER: FacilityId[] = ['factory', 'transport', 'vab', 'cryo', 'pad1', 'asds', 'pad2_deep'];
 
 export interface BotMilestones {
@@ -96,7 +96,7 @@ export function runBot(economy: TestingEconomyConfig, opts: BotOptions = {}): Bo
     m.launchesTotal = s.launchesTotal; m.launchesSucceeded = s.launchesSucceeded; m.launchesFailed = s.launchesFailed;
     m.eventsResolved = s.management.eventsResolved; m.achievementsUnlocked = Object.values(s.achievements).filter((a) => a.unlocked).length; m.achievementsClaimed = Object.values(s.achievements).filter((a) => a.claimed).length;
     const flv = FACILITY_ORDER.flatMap((id) => FACILITIES[id].tracks.map((t) => s.facilities[id].built ? s.facilities[id].tracks[t.id] ?? 0 : 0));
-    const slv = ROCKET_ORDER.flatMap((id) => ROCKETS[id].subsystems.map((x) => s.rockets[id].subsystems[x.id] ?? 0));
+    const slv = ROCKET_ORDER.flatMap((id) => ROCKETS[id].parts.map((x) => s.rockets[id].parts[x.id] ?? 0));
     m.facilityTrackLevels = flv; m.subsystemLevels = slv; m.stationLevels = STATION_MODULE_ORDER.map((id) => s.station[id].level);
     m.maxedFacilityTracks = flv.filter((x) => x >= 100).length; m.maxedSubsystems = slv.filter((x) => x >= 50).length; m.maxStationLevel = Math.max(0, ...m.stationLevels);
     if (reachedGameTimeSec !== null) m.activeTimeMinAfter24h = Math.max(0, Math.round(((reachedGameTimeSec - 86400) / 60) * 10) / 10);
@@ -163,12 +163,12 @@ export function runBot(economy: TestingEconomyConfig, opts: BotOptions = {}): Bo
         let bs: { id: RocketId; si: number; cost: number } | null = null;
         for (const id of ROCKET_ORDER) {
           if (!s.rockets[id].unlocked) continue;
-          for (let si = 0; si < 3; si++) {
-            const us = sim.subsystemStatus(id, si);
+          for (let si = 0; si < 4; si++) {
+            const us = sim.partStatus(id, si);
             if (us.canUpgrade && (!bs || us.cost < bs.cost)) bs = { id, si, cost: us.cost };
           }
         }
-        if (bs && bs.cost <= s.cash * (nextLocked ? 0.12 : 0.32)) sim.upgradeRocketSubsystem(bs.id, bs.si);
+        if (bs && bs.cost <= s.cash * (nextLocked ? 0.12 : 0.32)) sim.upgradeRocketPart(bs.id, bs.si);
       }
     }
     for (const id of STATION_MODULE_ORDER) {
@@ -220,7 +220,7 @@ export function formatMilestones(m: BotMilestones, label = ''): string {
     `Expeditions (active min): ${Object.entries(m.expeditionsCompletedMin).map(([k, v]) => `${k}=${v}`).join(', ')}`,
     `Techs: ${m.techResearchedCount} (all at ${m.techAllMin} min), Crew: ${m.crewRecruitedCount}`,
     `Final: day ${m.reachedAtDay}, tier T${m.finalTier}, active=${m.activeMinutes} min, cash=${Math.round(m.finalCash)}, sci=${Math.round(m.finalScience)}, rep=${Math.round(m.finalTotalReputation)}, launches=${m.launchesSucceeded}/${m.launchesTotal}, events=${m.eventsResolved}`,
-    `Maxed: facilityTracks=${m.maxedFacilityTracks}/21 minLevel=${Math.min(...m.facilityTrackLevels)} maxLevel=${Math.max(...m.facilityTrackLevels)}, subsystems=${m.maxedSubsystems}/24 min=${Math.min(...m.subsystemLevels)} max=${Math.max(...m.subsystemLevels)}, stationMax=${m.maxStationLevel}, achievements=${m.achievementsClaimed}/${m.achievementsUnlocked}`,
+    `Maxed: facilityTracks=${m.maxedFacilityTracks}/21 minLevel=${Math.min(...m.facilityTrackLevels)} maxLevel=${Math.max(...m.facilityTrackLevels)}, parts=${m.maxedSubsystems}/32 min=${Math.min(...m.subsystemLevels)} max=${Math.max(...m.subsystemLevels)}, stationMax=${m.maxStationLevel}, achievements=${m.achievementsClaimed}/${m.achievementsUnlocked}`,
   ].join('\n');
 }
 

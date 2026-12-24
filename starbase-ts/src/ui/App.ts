@@ -19,11 +19,13 @@ import { renderHangar } from './HangarScreen';
 import { renderMissions } from './MissionsScreen';
 import { renderOrbit } from './OrbitScreen';
 import { renderSupplies } from './SuppliesScreen';
+import { FlightScreen } from './FlightScreen';
 import { DS } from './design';
 import { Ui, type BatchCount, type HitRegion, type ModalKind, type TabId, type UiHost } from './UIKit';
 import { canFireHaptic, settingFeedback } from './feedback';
 import { SFX_EVENT_GAIN, UPGRADE_PITCH_STEPS, upgradePitchFile, sfxGainFor } from '../config/audio';
 import { homeTabFacilities, homeTabOfFacility, type HomeTabId } from '../config/facilityTabs';
+import { flightPlan } from '../core/flight/mission';
 
 const SETTINGS_KEY = 'project_starbase_settings_v1';
 export const BGM_TRACK = 'bgm_orbital_dawn';
@@ -94,6 +96,12 @@ export class App implements UiHost, ChallengeHost {
   safeTop: number;
   safeBottom: number;
   challenges: ChallengeManager = new ChallengeManager();
+  /** R2 全屏升空模式（原创单指控温飞行）。 */
+  private flight: FlightScreen | null = null;
+  /** 升空模式下的指针状态（长按点火 / 结算按钮）。 */
+  private flightPointer: { x0: number; y0: number; hit: HitRegion | null } | null = null;
+  /** R2：里程碑清单浮层开关。 */
+  milestoneOpen = false;
   /** 旧存档字段保留为常量，仅用于兼容旧档结构；不再驱动任何引导。 */
   tutorialStep = 3;
   batch: BatchCount = 1;
@@ -531,6 +539,80 @@ export class App implements UiHost, ChallengeHost {
     this.saveSoon();
   }
 
+  // ==========================================================================
+  // R2 升空模式（原创单指控温飞行）
+  // ==========================================================================
+
+  /**
+   * 进入升空模式：按当前主力火箭与四部件等级生成飞行计划。
+   * @param boost 增程系数（1 = 常规；激励视频「增程重试」给 1.3）。
+   */
+  startFlight(boost = 1): void {
+    const state = this.sim.state;
+    const plan = flightPlan(state, state.activeRocket, boost);
+    this.modal = null;
+    this.pointer = null;
+    this.flightPointer = null;
+    this.pressedId = null;
+    this.milestoneOpen = false;
+    this.closeDrawers();
+    if (this.challenges.mode) this.challenges.stop();
+    this.flight = new FlightScreen(plan, state.flags.bestFlightTrace ?? []);
+    this.lastFrameMs = this.platform.now();
+  }
+
+  exitFlight(): void {
+    this.flight = null;
+    this.flightPointer = null;
+    this.pressedId = null;
+    this.saveSoon();
+  }
+
+  /** 激励视频「增程重试」：完整看完后以更高推力与燃料重飞一次。 */
+  private boostFlight(): void {
+    if (this.adBusy) return;
+    this.adBusy = true;
+    this.platform.showRewardedAd('flight_range').then((r) => {
+      this.adBusy = false;
+      if (!r.rewarded) {
+        this.sfx('error');
+        this.toast(r.reason || '未看完广告，本次不增程', COLORS.amber);
+        return;
+      }
+      this.sfx('boost');
+      this.startFlight(1.3);
+    });
+  }
+
+  /** 升空结算：高度与轨迹写回存档，并自动领取突破的里程碑。 */
+  private settleFlight(): void {
+    const f = this.flight;
+    if (!f || f.outcome || f.session.phase !== 'settled') return;
+    const km = f.session.peakKm;
+    const res = this.sim.applyAscentResult({ altitudeKm: km, trace: f.session.trace });
+    f.claimedList = [...(this.sim.state.flags.claimedMilestones ?? [])];
+    f.outcome = {
+      altitudeKm: km,
+      reached: f.session.reached,
+      milestoneTitle: f.session.plan.targetTitle,
+      claimed: res.claimed ?? 0,
+      cash: res.rewards?.cash ?? 0,
+      science: res.rewards?.science ?? 0,
+      rep: res.rewards?.rep ?? 0,
+    };
+    if ((res.claimed ?? 0) > 0) {
+      this.sfx('cash');
+      this.haptic('medium');
+    }
+    this.saveSoon();
+  }
+
+  /** 里程碑清单浮层开关。 */
+  toggleMilestoneList(): void {
+    this.milestoneOpen = !this.milestoneOpen;
+    this.sfx('click');
+  }
+
   requestPrestige(): void {
     this.openModal('prestige');
   }
@@ -552,6 +634,17 @@ export class App implements UiHost, ChallengeHost {
     if (this.paused) return;
     this.time += dt;
     this.now = Date.now();
+    if (this.flight) {
+      this.flight.update(dt, this.time);
+      this.settleFlight();
+      this.sim.tick(dt);
+      this.processEvents();
+      if (this.saveTimer > 0) {
+        this.saveTimer -= dt;
+        if (this.saveTimer <= 0) this.saveNow();
+      }
+      return;
+    }
     const inChallenge = this.challenges.mode !== null;
     if (inChallenge) {
       this.challenges.update(dt);
@@ -682,6 +775,22 @@ export class App implements UiHost, ChallengeHost {
   // ============================ 输入 ============================
   private onPointer(ev: PointerInput): void {
     this.now = Date.now();
+    if (this.flight) {
+      // 升空模式：长按任意位置 = 点火推进；结算面板的按钮按普通命中处理。
+      if (ev.type === 'down') {
+        const hit = this.hitAt(ev.x, ev.y);
+        this.flightPointer = { x0: ev.x, y0: ev.y, hit };
+        this.pressedId = hit?.id ?? null;
+        if (!hit) this.flight.session.setThrust(true);
+      } else if (ev.type === 'up' || ev.type === 'cancel') {
+        const p = this.flightPointer;
+        this.flightPointer = null;
+        this.flight.session.setThrust(false);
+        this.pressedId = null;
+        if (p?.hit && ev.type === 'up') this.invokeHit(p.hit);
+      }
+      return;
+    }
     if (this.challenges.mode) {
       if (ev.type === 'down') {
         const snap = this.challenges.snapshot() as { hits?: Array<{ id: string; x: number; y: number; w: number; h: number }> };
@@ -810,6 +919,15 @@ export class App implements UiHost, ChallengeHost {
     this.stats = this.sim.stats();
     this.state = this.sim.state;
 
+    if (this.flight) {
+      this.flight.render(ctx, W, H, this.safeTop, this.safeBottom, this.time, this, {
+        retry: () => this.startFlight(1),
+        boostRetry: () => this.boostFlight(),
+        exit: () => this.exitFlight(),
+      });
+      return;
+    }
+
     if (this.challenges.mode) {
       this.challenges.render(ctx, W, H, this.safeTop, this.safeBottom, this.time);
       // 小游戏进行中只保留微信系统胶囊层；重大事件提示仅在不遮挡能量环/结果卡/开局手势提示的底部安全区显示。
@@ -844,7 +962,7 @@ export class App implements UiHost, ChallengeHost {
     this.maxScroll[this.activeTab] = Math.max(0, overflow);
     if (this.scroll[this.activeTab] > this.maxScroll[this.activeTab] + 300) this.scroll[this.activeTab] = this.maxScroll[this.activeTab];
 
-    renderTopBar(ctx, W, this.safeTop, this, () => this.openModal('settings'));
+    renderTopBar(ctx, W, this.safeTop, this, () => this.openModal('settings'), () => this.startFlight(1));
     renderTabBar(ctx, W, H, this.safeBottom, this, this.activeTab, (t) => this.switchTab(t));
 
     // 紧凑视口：深度页内容超过一屏时，用极简箭头提示可上滑。
@@ -949,7 +1067,7 @@ export class App implements UiHost, ChallengeHost {
         cash: Math.round(s.cash), science: Math.round(s.science), reputation: Math.round(s.reputation),
         stage: s.qualificationLevel, activeRocket: s.activeRocket, gameTimeSec: +s.gameTimeSec.toFixed(1),
         facilities: Object.fromEntries(Object.entries(s.facilities).map(([id, f]) => [id, { built: f.built, tracks: f.tracks }])),
-        rockets: Object.fromEntries(Object.entries(s.rockets).map(([id, r]) => [id, { unlocked: r.unlocked, subsystems: r.subsystems }])),
+        rockets: Object.fromEntries(Object.entries(s.rockets).map(([id, r]) => [id, { unlocked: r.unlocked, parts: r.parts }])),
         tech: [...s.tech], crew: s.crew, station: s.station, expeditions: s.expeditions, contracts: s.contracts,
         pipeline: s.pipeline, autoLaunch: s.autoLaunch, tutorialDone: s.tutorialDone,
         pendingOffline: s.pendingOfflineReport, medals: s.medals, era: s.era,

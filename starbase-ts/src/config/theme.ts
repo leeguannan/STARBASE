@@ -1,3 +1,5 @@
+import { TECH_BRANCH_META, TECH_BRANCH_ORDER } from './tech';
+
 export const COLORS = {
   bg0: '#07111F',
   bg1: '#0B1A2E',
@@ -50,23 +52,19 @@ export const RADIUS = {
   pill: 999,
 } as const;
 
-export const BRANCH_COLORS: Record<string, string> = {
-  propulsion: COLORS.amber,
-  structure: COLORS.cyan,
-  automation: COLORS.green,
-  deepspace: COLORS.purple,
-};
+/** R2 分支配色与中文名直接取自科技树元信息，避免两处各写一份而走样。 */
+export const BRANCH_COLORS: Record<string, string> = Object.fromEntries(
+  TECH_BRANCH_ORDER.map((b) => [b, TECH_BRANCH_META[b].color]),
+);
 
-export const BRANCH_NAMES: Record<string, string> = {
-  propulsion: '推进分支',
-  structure: '结构与复用',
-  automation: '工业自动化',
-  deepspace: '深空与商业',
-};
+export const BRANCH_NAMES: Record<string, string> = Object.fromEntries(
+  TECH_BRANCH_ORDER.map((b) => [b, TECH_BRANCH_META[b].name]),
+);
 
 export const BRANCH_NAMES_EN: Record<string, string> = {
-  propulsion: 'PROPULSION',
-  structure: 'STRUCTURE',
-  automation: 'AUTOMATION',
-  deepspace: 'DEEPSPACE',
+  common: 'GENERAL',
+  factory: 'FACTORY',
+  launch: 'LAUNCH',
+  cargo: 'CARGO',
+  recovery: 'RECOVERY',
 };

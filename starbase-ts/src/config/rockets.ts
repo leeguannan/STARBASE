@@ -1,32 +1,55 @@
-import type { RocketDef, RocketId, SubsystemDef } from '../core/types';
+import type { PartDef, RocketDef, RocketId } from '../core/types';
 
 export const ROCKET_ORDER: RocketId[] = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8'];
 
-function subs(scale: number): [SubsystemDef, SubsystemDef, SubsystemDef] {
+/** 航程增量随箭体规模按平方根增长，避免高代火箭部件收益线性爆炸。 */
+function kmScale(scale: number): number {
+  return Math.sqrt(scale);
+}
+
+function parts(scale: number): PartDef[] {
+  const k = kmScale(scale);
+  const km = (base: number): number => Math.round(base * k * 100) / 100;
   return [
     {
-      id: 'engine',
-      name: '主发动机',
-      desc: '提升燃烧室压力与喷管效率，直接提高发射收益。',
-      baseCost: Math.round(140 * scale),
-      costGrowth: 1.2,
-      maxLevel: 50,
-    },
-    {
-      id: 'airframe',
-      name: '轻质箭体',
-      desc: '降低结构质量，提高有效载荷与转运效率。',
+      id: 'fairing',
+      name: '整流罩',
+      desc: '重整头锥外形，压低气动阻力系数，为箭体减重。',
       baseCost: Math.round(170 * scale),
-      costGrowth: 1.215,
+      costGrowth: 1.205,
       maxLevel: 50,
+      kmPerLevel: km(1.6),
+      physics: 'drag',
     },
     {
-      id: 'avionics',
-      name: '航电飞控',
-      desc: '升级制导冗余与遥测，提高科研产出与回收成功率。',
+      id: 'fins',
+      name: '尾翼',
+      desc: '增大散热面与稳定裕度，加速散热并稳住上升姿态。',
       baseCost: Math.round(155 * scale),
       costGrowth: 1.205,
       maxLevel: 50,
+      kmPerLevel: km(0.9),
+      physics: 'cooling',
+    },
+    {
+      id: 'heatShield',
+      name: '隔热罩',
+      desc: '加厚烧蚀防热层，推高箭体抗热上限。',
+      baseCost: Math.round(60 * scale),
+      costGrowth: 1.21,
+      maxLevel: 50,
+      kmPerLevel: km(1.1),
+      physics: 'heat',
+    },
+    {
+      id: 'engine',
+      name: '主发动机',
+      desc: '提升燃烧室压力与喷管效率，直接提高推力与发射收益。',
+      baseCost: Math.round(140 * scale),
+      costGrowth: 1.2,
+      maxLevel: 50,
+      kmPerLevel: km(1.4),
+      physics: 'thrust',
     },
   ];
 }
@@ -60,7 +83,7 @@ export const ROCKETS: Record<RocketId, RocketDef> = {
     color: '#E8F1FF',
     accent: '#F2B84B',
     unlock: { cash: 0, science: 0, rep: 0, stage: 0, tech: [] },
-    subsystems: subs(1),
+    parts: parts(1),
   },
   T2: {
     id: 'T2',
@@ -90,7 +113,7 @@ export const ROCKETS: Record<RocketId, RocketDef> = {
     color: '#E8F1FF',
     accent: '#47D1FF',
     unlock: { cash: 3000, science: 24, rep: 8, stage: 3, tech: [], requiresRocket: 'T1' },
-    subsystems: subs(2.2),
+    parts: parts(2.2),
   },
   T3: {
     id: 'T3',
@@ -127,7 +150,7 @@ export const ROCKETS: Record<RocketId, RocketDef> = {
       tech: ['grid_fins'],
       requiresRocket: 'T2',
     },
-    subsystems: subs(5),
+    parts: parts(5),
   },
   T4: {
     id: 'T4',
@@ -164,7 +187,7 @@ export const ROCKETS: Record<RocketId, RocketDef> = {
       tech: ['rp1_lox_cycle'],
       requiresRocket: 'T3',
     },
-    subsystems: subs(10),
+    parts: parts(10),
   },
   T5: {
     id: 'T5',
@@ -201,7 +224,7 @@ export const ROCKETS: Record<RocketId, RocketDef> = {
       tech: ['methalox_regen'],
       requiresRocket: 'T4',
     },
-    subsystems: subs(22),
+    parts: parts(22),
   },
   T6: {
     id: 'T6',
@@ -238,7 +261,7 @@ export const ROCKETS: Record<RocketId, RocketDef> = {
       tech: ['methalox_regen', 'lunar_isru'],
       requiresRocket: 'T5',
     },
-    subsystems: subs(42),
+    parts: parts(42),
   },
   T7: {
     id: 'T7',
@@ -275,7 +298,7 @@ export const ROCKETS: Record<RocketId, RocketDef> = {
       tech: ['full_flow_staged', 'mars_supply_line'],
       requiresRocket: 'T6',
     },
-    subsystems: subs(85),
+    parts: parts(85),
   },
   T8: {
     id: 'T8',
@@ -312,7 +335,7 @@ export const ROCKETS: Record<RocketId, RocketDef> = {
       tech: ['nuclear_thermal', 'deep_energy_array'],
       requiresRocket: 'T7',
     },
-    subsystems: subs(160),
+    parts: parts(160),
   },
 };
 

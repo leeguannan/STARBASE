@@ -11,7 +11,8 @@ export type PadId = 'pad1' | 'pad2';
 
 export type RocketId = 'T1' | 'T2' | 'T3' | 'T4' | 'T5' | 'T6' | 'T7' | 'T8';
 
-export type TechBranch = 'propulsion' | 'structure' | 'automation' | 'deepspace';
+/** R2 基础设施分组：通用 / 工厂 / 发射 / 货运 / 回收。 */
+export type TechBranch = 'common' | 'factory' | 'launch' | 'cargo' | 'recovery';
 
 export type CrewClass = 'designer' | 'propulsion' | 'assembly' | 'pilot';
 
@@ -132,13 +133,52 @@ export interface FacilityDef {
   visualTiers: [number, number, number, number];
 }
 
-export interface SubsystemDef {
-  id: 'engine' | 'airframe' | 'avionics';
+/**
+ * R2：火箭四部件标识。
+ * engine 主发动机（推力） / fairing 整流罩（减阻） / fins 尾翼（散热与稳态） / heatShield 隔热罩（抗热上限）。
+ */
+export type RocketPartId = 'engine' | 'fairing' | 'fins' | 'heatShield';
+
+/** 部件在主动飞行物理中的通道。 */
+export type PartPhysics = 'thrust' | 'drag' | 'heat' | 'cooling';
+
+export interface PartDef {
+  id: RocketPartId;
   name: string;
   desc: string;
   baseCost: number;
   costGrowth: number;
   maxLevel: number;
+  /** 每级提供的有效航程增量（公里）。 */
+  kmPerLevel: number;
+  /** 该部件在主动飞行中作用的物理通道。 */
+  physics: PartPhysics;
+}
+
+/** 火箭四部件等级（单一数据源，替代旧 subsystems）。 */
+export interface RocketPartLevels {
+  engine: number;
+  fairing: number;
+  fins: number;
+  heatShield: number;
+}
+
+/** R2：研发队列中的单个部件研发项目。 */
+export interface ResearchJob {
+  rocketId: RocketId;
+  partId: RocketPartId;
+  /** 完成后该部件等级被设为该值。 */
+  targetLevel: number;
+  totalSec: number;
+  remainSec: number;
+  scienceCost: number;
+}
+
+/** R2：研发队列（槽位制）。 */
+export interface ResearchState {
+  /** 空闲研发槽位数量；R2 初始 1 个免费槽。 */
+  slots: number;
+  jobs: ResearchJob[];
 }
 
 export interface RocketUnlockDef {
@@ -180,7 +220,7 @@ export interface RocketDef {
   color: string;
   accent: string;
   unlock: RocketUnlockDef;
-  subsystems: [SubsystemDef, SubsystemDef, SubsystemDef];
+  parts: PartDef[];
 }
 
 export interface TechDef {
@@ -285,7 +325,7 @@ export interface FacilityState {
 
 export interface RocketState {
   unlocked: boolean;
-  subsystems: { engine: number; airframe: number; avionics: number };
+  parts: RocketPartLevels;
   launches: number;
 }
 
@@ -618,6 +658,8 @@ export interface GameState {
   launchesFailed: number;
   /** 属性快照没有进入存档的可变临时值（例如事件带来的下一次成功加成）。 */
   burstCash: number;
+  /** R2：研发队列（槽位制）。 */
+  research: ResearchState;
   flags: {
     firstFactoryBuilt: boolean;
     manualRecoveries: number;
@@ -625,7 +667,8 @@ export interface GameState {
     bestFlightAltitudeKm: number;
     bestLandingGrade: string;
     maxFacilityLevel?: number;
-    maxSubsystemLevel?: number;
+    /** R2：历史最高部件等级（老存档由 maxSubsystemLevel 迁移）。 */
+    maxPartLevel?: number;
     maxStationLevel?: number;
     totalProductionCash?: number;
     recoveriesTotal?: number;
@@ -635,6 +678,8 @@ export interface GameState {
     claimedGoals?: string[];
     /** V5：已领取的高度里程碑（公里）。 */
     claimedMilestones?: number[];
+    /** R2：个人历史最佳轨迹（走廊高度比例 0–1），用于飞行界面的淡色虚影。 */
+    bestFlightTrace?: number[];
     /** V5：海上委托空投的可领取时刻（游戏内秒）；0/缺失表示当前没有空投。 */
     dropoffReadyAt?: number;
     /** V5：下一次海上委托空投出现时刻（游戏内秒）。 */

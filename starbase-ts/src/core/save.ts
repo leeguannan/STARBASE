@@ -151,14 +151,25 @@ function normalizeFacility(id: FacilityId, raw: unknown, fallback: FacilityState
 
 function normalizeRocket(id: RocketId, raw: unknown, fallback: RocketState): RocketState {
   const r = isRecord(raw) ? raw : {};
+  const rParts = isRecord(r.parts) ? r.parts : {};
   const rSub = isRecord(r.subsystems) ? r.subsystems : {};
-  const f = fallback.subsystems;
+  const f = fallback.parts;
+  // R2 迁移：老存档只有 subsystems（engine / airframe / avionics），
+  // 新结构为 parts（engine / fairing / fins / heatShield）。
+  // engine←engine，fairing←airframe，fins←avionics，heatShield 初始为 0。
+  const hasParts = isRecord(r.parts);
+  const partLevel = (part: 'engine' | 'fairing' | 'fins' | 'heatShield', legacyKey: string): number => {
+    if (hasParts) return int(rParts[part], f[part], 0, 200);
+    if (part === 'heatShield') return 0;
+    return int(rSub[legacyKey], f[part], 0, 200);
+  };
   return {
     unlocked: id === 'T1' ? true : bool(r.unlocked, fallback.unlocked),
-    subsystems: {
-      engine: int(rSub.engine, f.engine, 0, 200),
-      airframe: int(rSub.airframe, f.airframe, 0, 200),
-      avionics: int(rSub.avionics, f.avionics, 0, 200),
+    parts: {
+      engine: partLevel('engine', 'engine'),
+      fairing: partLevel('fairing', 'airframe'),
+      fins: partLevel('fins', 'avionics'),
+      heatShield: partLevel('heatShield', 'heatShield'),
     },
     launches: int(r.launches, fallback.launches, 0, 1_000_000_000),
   };
@@ -285,7 +296,7 @@ export function normalizeState(raw: unknown, now = Date.now()): GameState | null
   out.medals = int(raw.medals, 0, 0, 100000);
   out.prestigeCount = int(raw.prestigeCount, Math.max(0, out.era - 1), 0, 100000);
   out.rngState = seed;
-  out.autoLaunch = bool(raw.autoLaunch, rawVersion < SAVE_VERSION ? false : out.autoLaunch);
+  out.autoLaunch = bool(raw.autoLaunch, rawVersion < 3 ? false : out.autoLaunch);
   out.tutorialStep = int(raw.tutorialStep, 0, 0, 3);
   out.tutorialDone = bool(raw.tutorialDone, false);
   out.launchesSucceeded = int(raw.launchesSucceeded, 0, 0, 1e12);
@@ -322,6 +333,24 @@ export function normalizeState(raw: unknown, now = Date.now()): GameState | null
     out.facilities[fid] = normalizeFacility(fid, rFacilities[fid], out.facilities[fid]);
   }
   out.facilities.pad1.built = true;
+
+  // R2：研发队列（槽位 + 进行中的部件研发项目）。
+  if (isRecord(raw.research)) {
+    const rr = raw.research;
+    out.research = {
+      slots: int(rr.slots, 1, 1, 4),
+      jobs: Array.isArray(rr.jobs)
+        ? rr.jobs.filter(isRecord).slice(0, 4).map((j) => ({
+            rocketId: (ROCKET_IDS.includes(String(j.rocketId)) ? j.rocketId : 'T1') as RocketId,
+            partId: (['engine', 'fairing', 'fins', 'heatShield'] as const).includes(j.partId as 'engine') ? (j.partId as 'engine' | 'fairing' | 'fins' | 'heatShield') : 'engine',
+            targetLevel: int(j.targetLevel, 1, 1, 50),
+            totalSec: num(j.totalSec, 30, 1, 3600),
+            remainSec: num(j.remainSec, 30, 0, 3600),
+            scienceCost: num(j.scienceCost, 0, 0, 1e12),
+          }))
+        : [],
+    };
+  }
 
   const rRockets = isRecord(raw.rockets) ? raw.rockets : {};
   for (const id of ROCKET_IDS) {
@@ -500,6 +529,8 @@ export function normalizeState(raw: unknown, now = Date.now()): GameState | null
       recoveriesTotal: int(rf.recoveriesTotal, 0, 0, 1e9), maxReliabilityEver: num(rf.maxReliabilityEver, 0, 0, 1), challengeGrades: Array.isArray(rf.challengeGrades) ? Array.from(new Set(rf.challengeGrades.filter((x): x is string => typeof x === 'string' && ['S', 'A', 'B', 'C'].includes(x)))).slice(0, 8) : [],
       claimedGoals: Array.isArray(rf.claimedGoals) ? Array.from(new Set(rf.claimedGoals.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 48))).slice(0, 64) : [],
       claimedMilestones: Array.isArray(rf.claimedMilestones) ? Array.from(new Set(rf.claimedMilestones.filter((x): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0 && x <= 1e6))).slice(0, 16) : [],
+      bestFlightTrace: Array.isArray(rf.bestFlightTrace) ? rf.bestFlightTrace.filter((x): x is number => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= 1).slice(0, 480) : [],
+      maxPartLevel: int(rf.maxPartLevel ?? rf.maxSubsystemLevel, 0, 0, 200),
       dropoffReadyAt: num(rf.dropoffReadyAt, 0, 0, 1e9),
       dropoffNextAt: num(rf.dropoffNextAt, DROPOFF_FIRST_AT, 0, 1e9),
     };

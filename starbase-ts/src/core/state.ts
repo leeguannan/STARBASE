@@ -17,7 +17,8 @@ import type {
   RocketState,
 } from './types';
 
-export const SAVE_VERSION = 3;
+/** R2：四部件 + 研发队列结构落盘，版本号 3 → 4（老存档自动迁移）。 */
+export const SAVE_VERSION = 4;
 
 export function nextRandom(state: GameState): number {
   // mulberry32, state 存在存档中保证同档合同轮转可复现
@@ -117,7 +118,7 @@ export function createEmptyFacility(id: FacilityId): FacilityState {
 export function createEmptyRocket(id: RocketId): RocketState {
   return {
     unlocked: id === 'T1',
-    subsystems: { engine: 0, airframe: 0, avionics: 0 },
+    parts: { engine: 0, fairing: 0, fins: 0, heatShield: 0 },
     launches: 0,
   };
 }
@@ -214,6 +215,7 @@ export function createFreshState(now: number = Date.now(), seed?: number): GameS
     launchesSucceeded: 0,
     launchesFailed: 0,
     burstCash: 0,
+    research: { slots: 1, jobs: [] },
     rngState: (seed ?? (now ^ 0x5bd1e995)) >>> 0,
     pendingOfflineReport: null,
     flags: {
