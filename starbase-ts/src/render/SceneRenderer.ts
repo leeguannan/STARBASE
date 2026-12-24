@@ -25,7 +25,7 @@ import type { GameSimulation } from '../core/GameSimulation';
 import { clamp, drawRoundRect, drawText, formatCompact, lerp } from './CanvasKit';
 import type { Ctx } from './CanvasKit';
 import { LAUNCH_ANIM_SEC } from './sceneModel';
-import { drawRocketArt, rocketHalfWidthAt } from './RocketArt';
+import { armContactTipX, drawRocketArt } from './RocketArt';
 import { cargoPhase, dropoffView } from './SceneOps';
 import { DS } from '../ui/design';
 
@@ -233,9 +233,13 @@ export class SceneRenderer {
     }
     if (this.launch && st.gameTimeSec - this.launch.at > LAUNCH_ANIM_SEC) this.launch = null;
 
-    // 脐带摆臂：倒计时/排队/点火保持/发射动画期间收回，其余时间回位。
+    // 脐带摆臂：仅在实际点火流程（手动排队/倒计时、自动点火保持、发射动画）期间收回；
+    // 待机时即使 holdSec 已预热到位，摆臂也保持伸出并轻触箭体左外缘。
     const wantRetract = Boolean(
-      this.launch || slot.launchQueued || slot.holdSec > 0 || (slot.countdownSec ?? 0) > 0,
+      this.launch ||
+        slot.launchQueued ||
+        (slot.countdownSec ?? 0) > 0 ||
+        (st.autoLaunch && slot.holdSec > 0),
     );
     const rate = wantRetract ? 7.5 : 2.6;
     this.armRetract += (Number(wantRetract) - this.armRetract) * Math.min(1, safeDt * rate);
@@ -991,7 +995,8 @@ export class SceneRenderer {
     const armFrom = towerX + towerW;
     for (const frac of [0.4, 0.63]) {
       const ay = baseY - height * frac;
-      const touchX = cx - rocketHalfWidthAt(rid, frac) * scale;
+      // R1.6：箭体瘦身后摆臂仍以圆头端点精准相切箭体左外缘（误差 0px，见 armContactTipX）。
+      const touchX = armContactTipX(rid, cx, frac, height);
       const tipX = lerp(touchX, armFrom + 14, clamp(this.armRetract, 0, 1));
       ctx.strokeStyle = C_STEEL;
       ctx.lineCap = 'round';
@@ -1184,7 +1189,8 @@ export class SceneRenderer {
     const need = ROCKETS[rid].partsNeeded;
     const installed = slot.rocketOnPad ? need : Math.min(need, Math.floor(slot.buildParts));
     const x0 = 60;
-    const x1 = 690;
+    // R1.6：右端略收，让 90° 立管恰好折入发射台底座右肋
+    const x1 = 668;
     const y0 = L.groundY + 24;
     const th = 54;
     const y1 = y0 + th;
@@ -1232,6 +1238,33 @@ export class SceneRenderer {
       ctx.stroke();
       ctx.restore();
     }
+
+    // R1.6：隧道右端 90° 向上折入发射台底座的青色虚线立管，打通「地下运输 → 垂直装填」动线
+    const riserX = Math.min(x1 - 26, L.rocket.cx + 82);
+    const riserTop = L.rocket.baseY + 2;
+    const bendR = 18;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(41,199,232,0.82)';
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.setLineDash([7, 6]);
+    ctx.beginPath();
+    ctx.moveTo(riserX - bendR - 26, cy);
+    ctx.lineTo(riserX - bendR, cy);
+    ctx.arc(riserX - bendR, cy - bendR, bendR, Math.PI / 2, 0, true);
+    ctx.lineTo(riserX, riserTop);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // 折入端箭头：指向发射台底座内部的装填井
+    ctx.fillStyle = 'rgba(127,228,247,0.95)';
+    ctx.beginPath();
+    ctx.moveTo(riserX, riserTop - 9);
+    ctx.lineTo(riserX - 6.5, riserTop + 1);
+    ctx.lineTo(riserX + 6.5, riserTop + 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
 
     // 发射台垂直装填井（隧道 → 箭体）
     const px = L.rocket.cx;

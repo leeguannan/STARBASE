@@ -10,15 +10,27 @@ export type Ctx = CanvasRenderingContext2D;
  * 让 8 代火箭更修长、接近真实运载火箭的高径比；config 中的基础尺寸与玩法数值不变。
  */
 const SLIM: Record<RocketId, number> = {
-  T1: 0.68,
-  T2: 0.78,
-  T3: 0.8,
-  T4: 0.8,
-  T5: 0.83,
-  T6: 0.8,
-  T7: 0.8,
-  T8: 0.82,
+  T1: 0.442,
+  T2: 0.507,
+  T3: 0.517,
+  T4: 0.453,
+  T5: 0.502,
+  T6: 0.479,
+  T7: 0.384,
+  T8: 0.328,
 };
+
+/**
+ * 屏幕空间线宽换算系数（R1.6）：drawRocketArt 内 ctx.scale(scale, scale) 会把线宽放大 scale 倍，
+ * 这里在绘制期间把 lineWidth / glow 乘以 1/max(0.5, scale)，让所有描边回到屏幕像素尺度，
+ * 与整屏 2px 级极细 CAD 线稿保持同一套视觉语言。仅绘制层生效，不改变任何几何/玩法数据。
+ */
+let LS = 1;
+
+/** R1.6：箭体外轮廓的屏幕像素线宽（与整屏 CAD 描边同一量级）。 */
+export const ROCKET_HULL_STROKE_PX = 2.2;
+/** R1.6：场景脐带摆臂圆头端点的半径（屏幕像素），用于计算与箭体轮廓的精准相切位置。 */
+export const ROCKET_ARM_CAP_RADIUS = 2.5;
 
 /**
  * 箭体轮廓半宽系数（以 bodyHalfWidth × SLIM 为单位，按距底部高度比例 f∈[0,1] 取值）。
@@ -226,16 +238,19 @@ function strokeGlow(ctx: Ctx, build: PathFn, color: string, lw: number, glow = 0
   ctx.setLineDash([]);
   ctx.beginPath();
   build(ctx);
+  const px = lw * LS;
   if (glow > 0) {
-    ctx.strokeStyle = hexA(color, 0.1);
-    ctx.lineWidth = lw + glow * 1.5;
+    // 极轻的外晕：最多 0.6 屏幕像素，保持冰白轮廓锐利干净
+    const g = Math.min(glow, 0.6) * LS;
+    ctx.strokeStyle = hexA(color, 0.12);
+    ctx.lineWidth = px + g * 1.5;
     ctx.stroke();
-    ctx.strokeStyle = hexA(color, 0.2);
-    ctx.lineWidth = lw + glow * 0.55;
+    ctx.strokeStyle = hexA(color, 0.22);
+    ctx.lineWidth = px + g * 0.55;
     ctx.stroke();
   }
   ctx.strokeStyle = color;
-  ctx.lineWidth = lw;
+  ctx.lineWidth = px;
   ctx.stroke();
   ctx.restore();
 }
@@ -257,17 +272,17 @@ function cad(ctx: Ctx, pts: Array<[number, number]>, color: string, lw = 1.1, da
   if (pts.length < 2) return;
   ctx.save();
   ctx.strokeStyle = color;
-  ctx.lineWidth = lw;
+  ctx.lineWidth = lw * LS;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  if (dash) ctx.setLineDash(dash);
+  if (dash) ctx.setLineDash(dash.map((v) => v * LS));
   ctx.beginPath();
   pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
   ctx.stroke();
   ctx.restore();
 }
 
-function cadEllipse(ctx: Ctx, cx: number, cy: number, rx: number, ry: number, color: string, lw = 1.05, fill?: string): void {
+function cadEllipse(ctx: Ctx, cx: number, cy: number, rx: number, ry: number, color: string, lw = 1.05, fill?: string, dash?: number[]): void {
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(cx, cy, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, Math.PI * 2);
@@ -275,8 +290,9 @@ function cadEllipse(ctx: Ctx, cx: number, cy: number, rx: number, ry: number, co
     ctx.fillStyle = fill;
     ctx.fill();
   }
+  if (dash) ctx.setLineDash(dash.map((v) => v * LS));
   ctx.strokeStyle = color;
-  ctx.lineWidth = lw;
+  ctx.lineWidth = lw * LS;
   ctx.stroke();
   ctx.restore();
 }
@@ -327,7 +343,7 @@ function trussBand(ctx: Ctx, xL: number, xR: number, y0: number, y1: number, col
   }
   ctx.save();
   ctx.strokeStyle = color;
-  ctx.lineWidth = lw;
+  ctx.lineWidth = lw * LS;
   ctx.lineCap = 'round';
   ctx.beginPath();
   for (const [a, b] of pts) {
@@ -426,8 +442,8 @@ function nozzle(ctx: Ctx, x: number, yTop: number, yBot: number, wTop: number, w
   // 冷却肋线：自喉部放射到出口唇缘
   const ribs = [-0.62, -0.3, 0.0, 0.3, 0.62];
   ctx.save();
-  ctx.strokeStyle = hexA(pal.ice, 0.42);
-  ctx.lineWidth = 0.9;
+  ctx.strokeStyle = hexA(pal.ice, 0.34);
+  ctx.lineWidth = 0.9 * LS;
   for (let i = 0; i < ribs.length; i++) {
     const k = ribs[i];
     const xt0 = x + k * wTop * 0.5;
@@ -440,7 +456,7 @@ function nozzle(ctx: Ctx, x: number, yTop: number, yBot: number, wTop: number, w
   }
   // 出口唇缘双线
   ctx.strokeStyle = hexA(pal.hi, 0.92);
-  ctx.lineWidth = 1.25;
+  ctx.lineWidth = 1.25 * LS;
   ctx.beginPath();
   ctx.moveTo(x - wBot / 2, yBot);
   ctx.lineTo(x + wBot / 2, yBot);
@@ -457,8 +473,8 @@ function drawGridFin(ctx: Ctx, sx: number, x: number, y: number, w: number, h: n
   ctx.rotate(sx * 0.1);
   shape(ctx, rectPath(-w / 2, -h / 2, w, h), `rgba(12,30,52,${0.42 * base})`, hexA(col, hot ? 0.95 : 0.6), hot ? 1.45 : 1.2, hot ? 1.3 : 0);
   // 精细网格：外框内 4×4 单元 + 中肋
-  ctx.strokeStyle = hexA(col, hot ? 0.82 : 0.42);
-  ctx.lineWidth = hot ? 0.95 : 0.8;
+  ctx.strokeStyle = hexA(col, hot ? 0.7 : 0.4);
+  ctx.lineWidth = (hot ? 0.95 : 0.8) * LS;
   ctx.beginPath();
   for (let i = 1; i < 4; i++) {
     ctx.moveTo(-w / 2 + (w * i) / 4, -h / 2);
@@ -495,8 +511,8 @@ function drawVacuumEngine(ctx: Ctx, bw: number, pal: BpPal, t: number, flameLeve
   shape(ctx, bell, 'rgba(8,22,42,0.82)', hexA(pal.hi, 0.92), 1.55, 2.2);
   // 冷却肋骨：放射线
   ctx.save();
-  ctx.strokeStyle = hexA(pal.ice, 0.46);
-  ctx.lineWidth = 0.9;
+  ctx.strokeStyle = hexA(pal.ice, 0.34);
+  ctx.lineWidth = 0.9 * LS;
   for (const k of [-0.78, -0.42, 0, 0.42, 0.78]) {
     ctx.beginPath();
     ctx.moveTo(k * bw * 0.39, 6);
@@ -509,8 +525,8 @@ function drawVacuumEngine(ctx: Ctx, bw: number, pal: BpPal, t: number, flameLeve
     ctx.save();
     ctx.beginPath();
     ctx.ellipse(0, 7 + 28 * k, bw * (0.5 + k * 0.58), 2.6 + k * 1.6, 0, 0, Math.PI);
-    ctx.strokeStyle = hexA(pal.ice, 0.35 + k * 0.4);
-    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = hexA(pal.ice, 0.3 + k * 0.28);
+    ctx.lineWidth = 1.25 * LS;
     ctx.stroke();
     ctx.restore();
   }
@@ -541,8 +557,8 @@ function drawExposedPayload(ctx: Ctx, bw: number, h: number, t: number, pal: BpP
       pg.addColorStop(0.5, 'rgba(66,183,255,0.30)');
       pg.addColorStop(1, 'rgba(18,82,201,0.42)');
       shape(ctx, rectPath(xl, -20, ww, 40), pg, hexA('#A7E6FF', 0.92), 1.5, 2.6);
-      ctx.strokeStyle = hexA(pal.ice, 0.55);
-      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = hexA(pal.ice, 0.42);
+      ctx.lineWidth = 0.85 * LS;
       ctx.beginPath();
       for (let i = 1; i < 5; i++) {
         ctx.moveTo(xl + (ww * i) / 5, -20);
@@ -573,7 +589,7 @@ function drawExposedPayload(ctx: Ctx, bw: number, h: number, t: number, pal: BpP
   ctx.fillStyle = hexA(pal.ice, 0.2);
   ctx.fill();
   ctx.strokeStyle = hexA(pal.hi, 0.95);
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = 1.5 * LS;
   ctx.stroke();
   ctx.restore();
   cadEllipse(ctx, 0, -46, bw * 0.52, 6, hexA(pal.ice, 0.8), 1.15);
@@ -603,8 +619,12 @@ function taper(hw: number, yBot: number, ySh: number, yTip: number, a = 0.3, tig
 }
 
 /** 箭体外壳：深空半透蓝图底 + 高对比发光外轮廓。 */
-function hull(ctx: Ctx, p: PathFn, pal: BpPal, h: number, lw = 1.7, glow = 2.4): void {
-  shape(ctx, p, bpFill(ctx, h), hexA(pal.hi, 0.94), lw, glow);
+function hull(ctx: Ctx, p: PathFn, pal: BpPal, h: number, lw = 2.2, glow = 0.4): void {
+  void pal;
+  void lw;
+  void glow;
+  // R1.6：所有箭体外轮廓统一为 2.2 屏幕像素的纯净冰白锐利细线，外晕 ≤0.6px
+  shape(ctx, p, bpFill(ctx, h), '#EAF4FF', ROCKET_HULL_STROKE_PX, 0.4);
 }
 
 /** 内侧细冰青副线（双线轮廓感）。 */
@@ -619,7 +639,7 @@ function rails(ctx: Ctx, hw: number, y0: number, y1: number, pal: BpPal, alpha =
 function fin(ctx: Ctx, pts: Array<[number, number]>, pal: BpPal, col?: string, inner = true): void {
   const c = col ?? hexA(pal.ice, 0.9);
   const n = pts.length;
-  shape(ctx, polyPath(pts), 'rgba(10,28,50,0.5)', c, 1.55, 1.8);
+  shape(ctx, polyPath(pts), 'rgba(10,28,50,0.42)', c, 1.7, 0.5);
   if (inner) {
     const a = pts[0];
     const b = pts[n - 2];
@@ -692,8 +712,8 @@ function drawUpperStageOnly(
       ctx.save();
       ctx.globalAlpha = 0.42 + 0.1 * Math.sin(t * 3.1);
       ctx.strokeStyle = hexA(pal.ice, 0.9);
-      ctx.lineWidth = 1.7;
-      ctx.setLineDash([7, 6]);
+      ctx.lineWidth = 1.7 * LS;
+      ctx.setLineDash([7 * LS, 6 * LS]);
       for (const sx of [-1, 1]) {
         ctx.save();
         ctx.translate(sx * (bw * 2.0 + 9), -h * 0.285);
@@ -839,10 +859,10 @@ function drawRecoveryBooster(
       ctx.fillStyle = 'rgba(12,30,54,0.7)';
       ctx.fill();
       ctx.strokeStyle = hexA(pal.hi, 0.95);
-      ctx.lineWidth = 1.55;
+      ctx.lineWidth = 1.55 * LS;
       ctx.stroke();
       ctx.strokeStyle = hexA(pal.ice, 0.55);
-      ctx.lineWidth = 0.95;
+      ctx.lineWidth = 0.95 * LS;
       for (let k = -1; k <= 1; k++) {
         ctx.beginPath();
         ctx.moveTo(foot[0] + k * bw * 0.22, foot[1] - 2.2);
@@ -864,12 +884,23 @@ function drawRecoveryBooster(
   // 底部热反射弧
   ctx.save();
   ctx.strokeStyle = hexA(pal.ice, 0.45);
-  ctx.lineWidth = 1.35;
+  ctx.lineWidth = 1.35 * LS;
   ctx.beginPath();
   ctx.moveTo(-bw * 0.88, -h * 0.06);
   ctx.quadraticCurveTo(0, -h * 0.042, bw * 0.88, -h * 0.06);
   ctx.stroke();
   ctx.restore();
+}
+
+/**
+ * R1.6：场景脐带摆臂在屏幕空间的接触端点（圆头端点中心 X）。
+ * 圆头半径 ROCKET_ARM_CAP_RADIUS 向右延伸，恰好与箭体外轮廓外缘相切：
+ * 轮廓线中心 X = centerX - rocketHalfWidthAt·scale，外缘 = 中心 - ROCKET_HULL_STROKE_PX/2。
+ */
+export function armContactTipX(rocketId: RocketId, centerX: number, frac: number, heightPx: number): number {
+  const scale = heightPx / ROCKETS[rocketId].heightPx;
+  const outerEdge = centerX - rocketHalfWidthAt(rocketId, frac) * scale - ROCKET_HULL_STROKE_PX / 2;
+  return outerEdge - ROCKET_ARM_CAP_RADIUS;
 }
 
 export function drawRocketArt(
@@ -884,6 +915,9 @@ export function drawRocketArt(
   const def = ROCKETS[id];
   const H = heightOverride ?? def.heightPx;
   const scale = H / def.heightPx;
+  const prevLS = LS;
+  LS = 1 / Math.max(0.5, scale);
+  try {
   const flameLevel = opts.flame ?? 0;
   const ghost = opts.ghost ?? 0;
   const pal = BP[id];
@@ -976,7 +1010,7 @@ export function drawRocketArt(
   }
 
   ctx.globalAlpha = 1 - ghost * 0.58;
-  const ICE = (a: number): string => hexA(pal.ice, a);
+  const ICE = (a: number): string => hexA(pal.ice, a * 0.72);
 
   switch (id) {
     case 'T1': {
@@ -985,8 +1019,8 @@ export function drawRocketArt(
       const body = taper(bw, 0, shoulder, -h, 0.26, 0.1, 0.46);
       // 线框尾翼（在箭体后侧先画）
       for (const sx of [-1, 1]) {
-        fin(ctx, [[sx * bw * 0.98, -h * 0.135], [sx * bw * 2.55, -h * 0.006], [sx * bw * 2.55, -h * 0.052], [sx * bw * 0.98, -h * 0.30]], pal, hexA(pal.ice, 0.88));
-        cad(ctx, [[sx * brow(bw), -h * 0.118], [sx * bw * 2.38, -h * 0.03]], ICE(0.42), 0.95);
+        fin(ctx, [[sx * bw * 0.98, -h * 0.155], [sx * bw * 1.72, -h * 0.004], [sx * bw * 1.72, -h * 0.044], [sx * bw * 0.98, -h * 0.265]], pal, hexA(pal.ice, 0.88));
+        cad(ctx, [[sx * brow(bw), -h * 0.132], [sx * bw * 1.62, -h * 0.032]], ICE(0.42), 0.95);
       }
       nozzle(ctx, 0, -h * 0.085, h * 0.018, bw * 0.96, bw * 1.72, pal);
       hull(ctx, body, pal, h, 1.7, 2.4);
@@ -997,16 +1031,16 @@ export function drawRocketArt(
       cad(ctx, [[bw * 0.52, shoulder], [bw * 0.5, -h * 0.865]], ICE(0.4), 0.95);
       dot(ctx, 0, -h, 1.7, hexA(pal.hi, 0.98));
       // 琥珀金点缀：头锥分离环 + 箭身识别环（细线，不做大面积实心）
-      strokeGlow(ctx, rectPath(-bw, shoulder - 1.7, bw * 2, 2.1), accent, 1.75, 2.6);
-      strokeGlow(ctx, rectPath(-bw, shoulder + 3.6, bw * 2, 1.1), hexA(accent, 0.62), 0.95, 0);
-      strokeGlow(ctx, rectPath(-bw, -h * 0.285, bw * 2, 1.9), accent, 1.5, 2.2);
-      strokeGlow(ctx, rectPath(-bw, -h * 0.268, bw * 2, 1.0), hexA(accent, 0.6), 0.9, 0);
+      strokeGlow(ctx, rectPath(-bw, shoulder - 1.7, bw * 2, 1.25), hexA(accent, 0.72), 1.25, 0.4);
+      strokeGlow(ctx, rectPath(-bw, shoulder + 3.6, bw * 2, 0.9), hexA(accent, 0.6), 1, 0);
+      strokeGlow(ctx, rectPath(-bw, -h * 0.285, bw * 2, 1.2), hexA(accent, 0.7), 1.15, 0.35);
+      strokeGlow(ctx, rectPath(-bw, -h * 0.268, bw * 2, 0.9), hexA(accent, 0.6), 1, 0);
       dot(ctx, -bw, shoulder, 2.0, hexA(accent, 0.95));
       dot(ctx, bw, shoulder, 2.0, hexA(accent, 0.95));
       // 固体发动机：药柱燃烧内腔（线框椭圆）+ 壳体焊缝 + 尾部桁架
-      cadEllipse(ctx, 0, -h * 0.47, bw * 0.58, h * 0.118, ICE(0.5), 1.05);
-      cadEllipse(ctx, 0, -h * 0.47, bw * 0.26, h * 0.07, hexA(accent, 0.55), 1.0, 'rgba(242,184,75,0.06)');
-      cad(ctx, [[-bw * 0.58, -h * 0.47], [bw * 0.58, -h * 0.47]], hexA(accent, 0.32), 0.85);
+      cadEllipse(ctx, 0, -h * 0.47, bw * 0.56, h * 0.118, hexA(pal.ice, 0.34), 1.05, undefined, [7, 6]);
+      cadEllipse(ctx, 0, -h * 0.47, bw * 0.3, h * 0.072, hexA(accent, 0.62), 1.05, undefined, [5, 6]);
+      cad(ctx, [[-bw * 0.56, -h * 0.47], [bw * 0.56, -h * 0.47]], hexA(pal.ice, 0.24), 0.9, [3, 7]);
       tankSeam(ctx, 0, -h * 0.61, bw * 0.82, ICE(0.46), 1.0);
       tankSeam(ctx, 0, -h * 0.688, bw * 0.82, ICE(0.34), 0.95);
       trussBand(ctx, -bw * 0.98, bw * 0.98, -h * 0.215, -h * 0.105, ICE(0.45), 3, 1.0);
@@ -1022,7 +1056,7 @@ export function drawRocketArt(
       const sepY = -h * 0.575;
       // 尾翼线框
       for (const sx of [-1, 1]) {
-        fin(ctx, [[sx * bw * 0.98, -h * 0.04], [sx * bw * 2.02, -h * 0.004], [sx * bw * 2.02, -h * 0.024], [sx * bw * 0.98, -h * 0.115]], pal, ICE(0.86));
+        fin(ctx, [[sx * bw * 0.98, -h * 0.05], [sx * bw * 1.72, -h * 0.004], [sx * bw * 1.72, -h * 0.03], [sx * bw * 0.98, -h * 0.135]], pal, ICE(0.86));
       }
       nozzle(ctx, 0, -h * 0.075, h * 0.02, bw * 0.52, bw * 1.02, pal);
       nozzle(ctx, -bw * 0.68, -h * 0.068, h * 0.006, bw * 0.4, bw * 0.68, pal);
@@ -1048,7 +1082,7 @@ export function drawRocketArt(
       };
       hull(ctx, fair, pal, h, 1.65, 2.3);
       // 级间段：暗色透底 + 桁架斜撑带
-      shape(ctx, rectPath(-bw * 0.985, sepY, bw * 1.97, h * 0.064), 'rgba(12,30,54,0.8)', HEXL(pal, 0.82), 1.75, 2.0);
+      shape(ctx, rectPath(-bw * 0.985, sepY, bw * 1.97, h * 0.064), 'rgba(12,30,54,0.8)', '#EAF4FF', 1.7, 0.45);
       trussBand(ctx, -bw * 0.96, bw * 0.96, sepY + 1.5, sepY + h * 0.064 - 1.5, ICE(0.55), 6, 1.0);
       strokeGlow(ctx, rectPath(-bw, sepY, bw * 2, 1.8), ICE(0.9), 1.25, 1.4);
       strokeGlow(ctx, rectPath(-bw, sepY + h * 0.064, bw * 2, 1.4), HEXL(pal, 0.75), 1.1, 1.2);
@@ -1058,7 +1092,7 @@ export function drawRocketArt(
       tankSeam(ctx, 0, -h * 0.752, wf * 0.96, ICE(0.45), 1.05);
       for (const sx of [-1, 1]) dot(ctx, sx * wf * 0.62, -h * 0.752, 1.8, ICE(0.9));
       // 点亮缀：青色细环
-      strokeGlow(ctx, rectPath(-wf, -h * 0.738, wf * 2, 1.7), accent, 1.5, 2.2);
+      strokeGlow(ctx, rectPath(-wf, -h * 0.738, wf * 2, 1.7), hexA(accent, 0.72), 1.2, 0.6);
       dot(ctx, 0, -h, 1.45, hexA(pal.hi, 0.98));
       // 推进剂贮箱：双椭圆封头（一级 LOX / RP-1，上面级一枚）
       cadEllipse(ctx, 0, -h * 0.47, bw * 0.86, 4.2, ICE(0.42), 1.0);
@@ -1080,10 +1114,10 @@ export function drawRocketArt(
         const hinge: [number, number] = [sx * bw * 0.9, -h * 0.47];
         const elbow: [number, number] = [sx * bw * 1.42, -h * 0.385];
         const foot: [number, number] = [sx * bw * 1.12, -h * 0.012];
-        strokeGlow(ctx, polyPath([hinge, elbow, foot]), hexA(pal.accent, 0.92), 1.95, 1.8);
-        strokeGlow(ctx, polyPath([[hinge[0] - sx * 2.6, hinge[1] + 2], [elbow[0] - sx * 2.8, elbow[1] + 2], [foot[0] - sx * 2.2, foot[1]]]), ICE(0.75), 1.45, 1.2);
-        cad(ctx, [[sx * bw * 0.98, -h * 0.105], [elbow[0] - sx * 0.6, elbow[1] + 6]], ICE(0.32), 2.8);
-        cad(ctx, [[sx * bw * 0.98, -h * 0.105], [lerp(sx * bw * 0.98, elbow[0], 0.55), lerp(-h * 0.105, elbow[1], 0.55)]], hexA(accent, 0.85), 1.5);
+        strokeGlow(ctx, polyPath([hinge, elbow, foot]), hexA(pal.accent, 0.86), 1.6, 0.6);
+        strokeGlow(ctx, polyPath([[hinge[0] - sx * 2.6, hinge[1] + 2], [elbow[0] - sx * 2.8, elbow[1] + 2], [foot[0] - sx * 2.2, foot[1]]]), ICE(0.75), 1.35, 0.4);
+        cad(ctx, [[sx * bw * 0.98, -h * 0.105], [elbow[0] - sx * 0.6, elbow[1] + 6]], ICE(0.32), 1.4);
+        cad(ctx, [[sx * bw * 0.98, -h * 0.105], [lerp(sx * bw * 0.98, elbow[0], 0.55), lerp(-h * 0.105, elbow[1], 0.55)]], hexA(accent, 0.8), 1.1);
         dot(ctx, hinge[0], hinge[1], 2.9, hexA(pal.hi, 0.95));
         dot(ctx, elbow[0], elbow[1], 2.3, hexA(accent, 0.95));
         dot(ctx, foot[0], foot[1], 1.9, ICE(0.9));
@@ -1122,9 +1156,9 @@ export function drawRocketArt(
         drawGridFin(ctx, sx, sx * (bw + bw * 0.32), -h * 0.568, bw * 0.66, bw * 1.24, pal, pal.accent, true);
         drawGridFin(ctx, sx, sx * (bw + bw * 0.24), -h * 0.59, bw * 0.46, bw * 0.9, pal, pal.accent, true);
       }
-      strokeGlow(ctx, (c) => { c.moveTo(-bw, -h * 0.59); c.lineTo(bw, -h * 0.59); }, hexA(pal.accent, 0.9), 1.5, 1.9);
+      strokeGlow(ctx, (c) => { c.moveTo(-bw, -h * 0.59); c.lineTo(bw, -h * 0.59); }, hexA(pal.accent, 0.72), 1.2, 0.4);
       strokeGlow(ctx, rectPath(-bw, -h * 0.578, bw * 2, 1.2), hexA(pal.accent, 0.55), 0.9, 0);
-      strokeGlow(ctx, rectPath(-wf, -h * 0.742, wf * 2, 1.6), ICE(0.88), 1.25, 1.6);
+      strokeGlow(ctx, rectPath(-wf, -h * 0.742, wf * 2, 1.1), hexA(pal.ice, 0.6), 1.1, 0.4);
       for (const sx of [-1, 1]) dot(ctx, sx * wf * 0.62, -h * 0.756, 1.7, ICE(0.88));
       // 贮箱线框 + 级间桁架
       cadEllipse(ctx, 0, -h * 0.515, bw * 0.86, 4.0, ICE(0.42), 1.0);
@@ -1153,11 +1187,11 @@ export function drawRocketArt(
         cadEllipse(ctx, sx * bc, -h * 0.33, bh * 0.92, 3.2, hexA(pal.ice, 0.42), 1.0);
         cadEllipse(ctx, sx * bc, -h * 0.24, bh * 0.92, 3.2, hexA(pal.ice, 0.42), 1.0);
         cad(ctx, [[sx * bc, -h * 0.53], [sx * bc, -h * 0.03]], hexA(pal.ice, 0.32), 0.95);
-        strokeGlow(ctx, rectPath(sx * bc - bh, -h * 0.46, bh * 2, 1.8), accent, 1.35, 1.9);
-        strokeGlow(ctx, rectPath(sx * bc - bh, -h * 0.44, bh * 2, 1.1), hexA(accent, 0.55), 0.85, 0);
+        strokeGlow(ctx, rectPath(sx * bc - bh, -h * 0.46, bh * 2, 1.8), hexA(accent, 0.72), 1.2, 0.6);
+        strokeGlow(ctx, rectPath(sx * bc - bh, -h * 0.44, bh * 2, 1.1), hexA(accent, 0.58), 0.85, 0);
         rivetLine(ctx, sx * bc - bh * 0.6, -h * 0.42, -h * 0.1, 11, hexA(pal.ice, 0.42), 0.95);
         for (const s2 of [-1, 1]) {
-          fin(ctx, [[sx * bc + s2 * bh * 0.96, -h * 0.032], [sx * bc + s2 * bh * 1.85, -h * 0.004], [sx * bc + s2 * bh * 1.85, -h * 0.028], [sx * bc + s2 * bh * 0.96, -h * 0.105]], pal, ICE(0.78), false);
+          fin(ctx, [[sx * bc + s2 * bh * 0.96, -h * 0.038], [sx * bc + s2 * bh * 1.7, -h * 0.004], [sx * bc + s2 * bh * 1.7, -h * 0.032], [sx * bc + s2 * bh * 0.96, -h * 0.12]], pal, ICE(0.78), false);
         }
       }
       // 芯级发动机：中心大喷管 + 两侧小喷管
@@ -1176,8 +1210,8 @@ export function drawRocketArt(
       trussBand(ctx, -bw * 0.955, bw * 0.955, i1 + 1.5, i1 + h * 0.052 - 1.5, ICE(0.52), 6, 1.0);
       strokeGlow(ctx, rectPath(-bw, i1 + h * 0.052, bw * 2, 1.4), HEXL(pal, 0.75), 1.1, 1.2);
       const i2 = -h * 0.752;
-      strokeGlow(ctx, rectPath(-bw, i2, bw * 2, 2.1), accent, 1.8, 2.6);
-      strokeGlow(ctx, rectPath(-bw, i2 + 4.2, bw * 2, 1.15), hexA(accent, 0.64), 0.95, 0);
+      strokeGlow(ctx, rectPath(-bw, i2, bw * 2, 2.1), hexA(accent, 0.72), 1.35, 0.6);
+      strokeGlow(ctx, rectPath(-bw, i2 + 4.2, bw * 2, 1.15), hexA(accent, 0.64), 0.9, 0);
       for (const sx of [-1, 1]) dot(ctx, sx * bw, i2, 2.0, hexA(accent, 0.95));
       cad(ctx, [[0, -h * 0.995], [0, i2 - 4]], ICE(0.36), 1.0);
       // 贮箱：芯一级两枚 + 芯二级一枚
@@ -1226,8 +1260,8 @@ export function drawRocketArt(
       cad(ctx, [[bw - 3.4, hotY + 5], [bw - 3.4, -h * 0.052]], ICE(0.55), 1.15);
       cad(ctx, [[bw - 6.6, hotY + 8], [bw - 6.6, -h * 0.06]], hexA(pal.ice, 0.34), 0.95);
       // 热分离环（明亮青白双线）
-      strokeGlow(ctx, rectPath(-bw, hotY - 2.2, bw * 2, 2.4), hexA(pal.hi, 0.95), 1.75, 2.4);
-      strokeGlow(ctx, rectPath(-bw, hotY + 2.0, bw * 2, 1.3), ICE(0.65), 1.05, 1.2);
+      strokeGlow(ctx, rectPath(-bw, hotY - 2.2, bw * 2, 1.6), hexA(pal.hi, 0.82), 1.35, 0.5);
+      strokeGlow(ctx, rectPath(-bw, hotY + 2.0, bw * 2, 0.9), ICE(0.65), 1.0, 0.35);
       for (let i = -4; i <= 4; i++) dot(ctx, i * bw * 0.235, hotY + 0.1, 1.35, hexA(pal.hi, 0.85));
       // 飞船段：两侧不锈钢双线 + 尖鼻
       const shipY = -h * 0.695;
@@ -1239,7 +1273,7 @@ export function drawRocketArt(
       ctx.clip();
       // 迎风面（左侧）斜线纹理
       ctx.strokeStyle = hexA(pal.ice, 0.34);
-      ctx.lineWidth = 0.95;
+      ctx.lineWidth = 0.95 * LS;
       for (let d = -h * 0.02; d < h * 0.42; d += 8.5) {
         ctx.beginPath();
         ctx.moveTo(-bw * 1.05, shipY + 4 - d);
@@ -1267,7 +1301,7 @@ export function drawRocketArt(
       }
       // 飞船舷窗（3 个冰青小圆）+ 点缀色细环
       for (let i = 0; i < 3; i++) dot(ctx, -bw * 0.42 + i * bw * 0.42, -h * 0.868, 2.1, hexA(pal.hi, 0.92));
-      strokeGlow(ctx, rectPath(-bw, hotY - 6.2, bw * 2, 1.5), hexA(pal.accent, 0.85), 1.25, 1.8);
+      strokeGlow(ctx, rectPath(-bw, hotY - 6.2, bw * 2, 1.1), hexA(pal.accent, 0.66), 1.1, 0.35);
       dot(ctx, 0, -h * 0.868, 2.9, hexA(pal.ice, 0.95));
       break;
     }
@@ -1279,7 +1313,7 @@ export function drawRocketArt(
       const i2 = -h * 0.672;
       // 线框尾翼
       for (const sx of [-1, 1]) {
-        fin(ctx, [[sx * bw * 0.98, -h * 0.032], [sx * bw * 1.92, -h * 0.002], [sx * bw * 1.92, -h * 0.03], [sx * bw * 0.98, -h * 0.115]], pal, ICE(0.86));
+        fin(ctx, [[sx * bw * 0.98, -h * 0.04], [sx * bw * 1.7, -h * 0.002], [sx * bw * 1.7, -h * 0.032], [sx * bw * 0.98, -h * 0.128]], pal, ICE(0.86));
       }
       nozzle(ctx, 0, -h * 0.07, h * 0.02, bw * 0.6, bw * 1.14, pal);
       nozzle(ctx, -bw * 0.66, -h * 0.064, h * 0.006, bw * 0.36, bw * 0.64, pal);
@@ -1299,7 +1333,7 @@ export function drawRocketArt(
       ctx.rect(-tX, tTop, tX * 2, tBot - tTop);
       ctx.clip();
       ctx.strokeStyle = hexA(accent, 0.3);
-      ctx.lineWidth = 0.95;
+      ctx.lineWidth = 0.95 * LS;
       for (let d = 0; d < (tBot - tTop) + tX * 2; d += 7.5) {
         ctx.beginPath();
         ctx.moveTo(-tX, tTop + d);
@@ -1307,12 +1341,12 @@ export function drawRocketArt(
         ctx.stroke();
       }
       ctx.restore();
-      strokeGlow(ctx, rectPath(-tX, tTop, tX * 2, tBot - tTop), accent, 1.65, 2.4);
+      strokeGlow(ctx, rectPath(-tX, tTop, tX * 2, tBot - tTop), hexA(accent, 0.72), 1.3, 0.6);
       tankSeam(ctx, 0, tTop, tX, hexA(accent, 0.95), 1.45);
       tankSeam(ctx, 0, tBot, tX, hexA(accent, 0.95), 1.45);
-      strokeGlow(ctx, rectPath(-tX, lerp(tTop, tBot, 0.56), tX * 2, 1.6), hexA(accent, 0.8), 1.3, 1.6);
+      strokeGlow(ctx, rectPath(-tX, lerp(tTop, tBot, 0.56), tX * 2, 1.6), hexA(accent, 0.76), 1.15, 0.6);
       for (const k of [-0.45, 0.45]) {
-        strokeGlow(ctx, rectPath(k * tX - 2.2, tTop, 4.4, tBot - tTop), hexA(accent, 0.6), 1.05, 1.0);
+        strokeGlow(ctx, rectPath(k * tX - 2.2, tTop, 4.4, tBot - tTop), hexA(accent, 0.6), 1, 0.6);
       }
       dot(ctx, 0, lerp(tTop, tBot, 0.56), 2.2, hexA(accent, 0.95));
       // 上面级（二级）液氧贮箱：两枚椭圆封头 + 级间桁架
@@ -1323,8 +1357,8 @@ export function drawRocketArt(
       cadEllipse(ctx, 0, -h * 0.625, bw * 0.86, 4.2, ICE(0.44), 1.0);
       cadEllipse(ctx, 0, -h * 0.642, bw * 0.86, 3.0, HEXL(pal, 0.55), 0.95);
       // 整流罩分离面：橙金细环（与贮箱同色系）+ 分缝
-      strokeGlow(ctx, rectPath(-bw, i2, bw * 2, 2.0), accent, 1.75, 2.5);
-      strokeGlow(ctx, rectPath(-bw, i2 + 4.0, bw * 2, 1.1), hexA(accent, 0.62), 0.95, 0);
+      strokeGlow(ctx, rectPath(-bw, i2, bw * 2, 2.0), hexA(accent, 0.72), 1.35, 0.6);
+      strokeGlow(ctx, rectPath(-bw, i2 + 4.0, bw * 2, 1.1), hexA(accent, 0.62), 0.9, 0);
       for (const sx of [-1, 1]) dot(ctx, sx * bw, i2, 2.0, hexA(accent, 0.95));
       cad(ctx, [[0, -h * 0.994], [0, i2 - 4]], ICE(0.36), 1.0);
       cadEllipse(ctx, 0, -h * 0.756, bw * 0.9, 3.4, HEXL(pal, 0.5), 1.0);
@@ -1370,12 +1404,12 @@ export function drawRocketArt(
       for (const f of [0.08, 0.2, 0.36]) {
         cad(ctx, [[-wb + 1.5, -h * f], [wb - 1.5, -h * f]], hexA(pal.ice, 0.3), 0.95);
       }
-      strokeGlow(ctx, rectPath(-wb, -h * 0.395, wb * 2, 1.8), hexA(accent, 0.88), 1.45, 2.0);
-      strokeGlow(ctx, rectPath(-wb, -h * 0.376, wb * 2, 1.0), hexA(accent, 0.55), 0.9, 0);
+      strokeGlow(ctx, rectPath(-wb, -h * 0.395, wb * 2, 1.8), hexA(accent, 0.76), 1.2, 0.6);
+      strokeGlow(ctx, rectPath(-wb, -h * 0.376, wb * 2, 1.0), hexA(accent, 0.58), 0.85, 0);
       // 宽→窄过渡裙段：桁架带
       const skirtY = sepY - h * 0.03;
       const skirt: PathFn = polyPath([[-wb, sepY + 1], [wb, sepY + 1], [wf * 0.98, skirtY - h * 0.035], [-wf * 0.98, skirtY - h * 0.035]]);
-      shape(ctx, skirt, 'rgba(12,30,54,0.82)', HEXL(pal, 0.86), 1.85, 2.2);
+      shape(ctx, skirt, 'rgba(12,30,54,0.82)', HEXL(pal, 0.86), 1.7, 0.6);
       trussBand(ctx, -wf * 1.02, wf * 1.02, skirtY - h * 0.028, sepY - 4, ICE(0.55), 5, 1.0);
       // 行星际飞船舱体（二级）
       const ship: PathFn = (c) => {
@@ -1393,8 +1427,8 @@ export function drawRocketArt(
       // 飞船舱段：热护盾分缝、舷窗带、橙红细环
       cad(ctx, [[0, -h * 0.986], [0, -h * 0.834]], ICE(0.36), 1.0);
       tankSeam(ctx, 0, -h * 0.832, wf * 0.95, ICE(0.45), 1.0);
-      strokeGlow(ctx, rectPath(-wf, -h * 0.822, wf * 2, 1.9), accent, 1.6, 2.2);
-      strokeGlow(ctx, rectPath(-wf, -h * 0.633, wf * 2, 1.9), hexA(accent, 0.88), 1.45, 2.0);
+      strokeGlow(ctx, rectPath(-wf, -h * 0.822, wf * 2, 1.9), hexA(accent, 0.72), 1.25, 0.6);
+      strokeGlow(ctx, rectPath(-wf, -h * 0.633, wf * 2, 1.9), hexA(accent, 0.76), 1.2, 0.6);
       for (let i = -1; i <= 1; i++) dot(ctx, i * wf * 0.42, -h * 0.742, 2.4, hexA(pal.hi, 0.92));
       cadEllipse(ctx, 0, -h * 0.78, wf * 0.86, 3.6, ICE(0.42), 1.0);
       cadEllipse(ctx, 0, -h * 0.69, wf * 0.86, 3.6, ICE(0.42), 1.0);
@@ -1423,7 +1457,7 @@ export function drawRocketArt(
       nozzle(ctx, w1 * 0.82, -h * 0.06, -h * 0.002, bw * 0.34, bw * 0.62, pal);
       // 辐射散热翼（画在二级外壳之前，位于后层）
       for (const sx of [-1, 1]) {
-        fin(ctx, [[sx * w2 * 0.9, -h * 0.545], [sx * (w1 + 2), -h * 0.532], [sx * (w1 + 2), -h * 0.652], [sx * w2 * 0.9, -h * 0.665]], pal, hexA(pal.ice, 0.85), false);
+        fin(ctx, [[sx * w2 * 0.9, -h * 0.545], [sx * w2 * 1.68, -h * 0.532], [sx * w2 * 1.68, -h * 0.652], [sx * w2 * 0.9, -h * 0.665]], pal, hexA(pal.ice, 0.85), false);
         for (let k = 1; k <= 3; k++) {
           cad(ctx, [[sx * w2 * 0.92, lerp(-h * 0.665, -h * 0.545, k / 4)], [sx * (w1 + 0.5), lerp(-h * 0.652, -h * 0.532, k / 4)]], hexA(pal.ice, 0.42), 0.95);
         }
@@ -1447,7 +1481,7 @@ export function drawRocketArt(
       cad(ctx, [[w1 - 3.8, sepY + 6], [w1 - 3.8, -h * 0.045]], ICE(0.55), 1.15);
       cad(ctx, [[w1 - 7.2, sepY + 10], [w1 - 7.2, -h * 0.06]], hexA(pal.ice, 0.36), 0.95);
       // 分离面：明亮紫青细环 + 内凹过渡
-      strokeGlow(ctx, rectPath(-w1, sepY - 1.6, w1 * 2, 2.2), hexA(pal.accent, 0.95), 1.75, 2.6);
+      strokeGlow(ctx, rectPath(-w1, sepY - 1.6, w1 * 2, 2.2), hexA(pal.accent, 0.76), 1.6, 0.6);
       strokeGlow(ctx, rectPath(-w1, sepY + 2.4, w1 * 2, 1.2), hexA(pal.hi, 0.75), 1.05, 1.2);
       for (let i = -3; i <= 3; i++) dot(ctx, i * w1 * 0.27, sepY + 0.2, 1.5, hexA(pal.hi, 0.9));
       // 二级：深空飞船（尖鼻，略窄于一级）
@@ -1457,7 +1491,7 @@ export function drawRocketArt(
       axisDash(ctx, 0, -h * 0.985, sepY + 10, ICE(0.32), 0.95);
       dot(ctx, 0, -h, 1.5, hexA(pal.hi, 0.98));
       cad(ctx, [[0, -h * 0.988], [0, -h * 0.815]], ICE(0.36), 1.0);
-      strokeGlow(ctx, rectPath(-w2, -h * 0.812, w2 * 2, 1.8), hexA(pal.accent, 0.9), 1.55, 2.0);
+      strokeGlow(ctx, rectPath(-w2, -h * 0.812, w2 * 2, 1.8), hexA(pal.accent, 0.76), 1.4, 0.6);
       for (let i = -1; i <= 1; i++) dot(ctx, i * w2 * 0.4, -h * 0.892, 2.2, hexA(pal.hi, 0.9));
       // 能量核心线框：同心环反应堆压力容器 + 六向辐射支撑 + 脉冲光晕
       const cy = -h * 0.612;
@@ -1472,9 +1506,9 @@ export function drawRocketArt(
       ctx.arc(0, cy, w2 * 0.95, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
-      strokeGlow(ctx, (c) => { c.arc(0, cy, w2 * 0.56, 0, Math.PI * 2); }, hexA(pal.accent, 0.95), 1.8, 2.6);
-      strokeGlow(ctx, (c) => { c.arc(0, cy, w2 * 0.42, 0, Math.PI * 2); }, hexA(pal.accent, 0.9 * pulse), 1.55, 2.2);
-      strokeGlow(ctx, (c) => { c.arc(0, cy, w2 * 0.2, 0, Math.PI * 2); }, hexA(pal.hi, 0.95), 1.5, 2.2);
+      strokeGlow(ctx, (c) => { c.arc(0, cy, w2 * 0.56, 0, Math.PI * 2); }, hexA(pal.accent, 0.72), 1.3, 0.55);
+      strokeGlow(ctx, (c) => { c.arc(0, cy, w2 * 0.42, 0, Math.PI * 2); }, hexA(pal.accent, 0.62 * pulse), 1.15, 0.45);
+      strokeGlow(ctx, (c) => { c.arc(0, cy, w2 * 0.2, 0, Math.PI * 2); }, hexA(pal.hi, 0.85), 1.2, 0.4);
       strokeGlow(ctx, polyPath([[0, cy - w2 * 0.085], [w2 * 0.075, cy], [0, cy + w2 * 0.085], [-w2 * 0.075, cy]]), hexA(pal.accent, 0.45 + 0.35 * pulse), 1.35, 2.4);
       for (let i = 0; i < 6; i++) {
         const ang = (Math.PI / 3) * i + Math.PI / 6;
@@ -1496,6 +1530,9 @@ export function drawRocketArt(
     }
   }
   ctx.restore();
+  } finally {
+    LS = prevLS;
+  }
 }
 
 function brow(bw: number): number {
@@ -1516,7 +1553,7 @@ function circle(ctx: Ctx, cx: number, cy: number, r: number, fill?: string, stro
   }
   if (stroke) {
     ctx.strokeStyle = stroke;
-    ctx.lineWidth = lw;
+    ctx.lineWidth = lw * LS;
     ctx.stroke();
   }
   ctx.restore();
