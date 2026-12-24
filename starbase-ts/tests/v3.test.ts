@@ -520,6 +520,9 @@ describe('V3 · accident maintenance recovery branches', () => {
     const sim = richSim();
     const failRoll = () => { sim.state.rngState = rngBefore((r) => r > 0.99); };
     const launchToAccident = (): void => {
+      // V4.2：新档前 2 发常规档静默保底成功，这里是常规档以外的中局场景，
+      // 需要真实可靠率判定，因此把累计发射数推过保底线。
+      sim.state.launchesTotal = Math.max(sim.state.launchesTotal, 2);
       readyT1(sim);
       failRoll();
       expect(sim.firePad('pad1').ok).toBe(true);

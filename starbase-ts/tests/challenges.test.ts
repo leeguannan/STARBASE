@@ -8,6 +8,7 @@ import {
   landingGrade,
   LANDING,
   FLIGHT_WINDOWS,
+  FLIGHT_GOOD_MULT,
   type ChallengeHost,
 } from '../src/challenges/Challenges';
 
@@ -79,7 +80,7 @@ describe('V4 模拟发射 · 一指抛级', () => {
     mgr.start('flight', h.host);
     igniteAndBurn(mgr);
 
-    waitRing(mgr, (r) => r <= 0.5 && r >= FLIGHT_WINDOWS.PERFECT_MIN);
+    waitRing(mgr, (r) => r <= FLIGHT_WINDOWS.PERFECT_MAX && r >= FLIGHT_WINDOWS.PERFECT_MIN);
     const s = mgr.flight!;
     expect(judgeFlightTap(s)).toBe('perfect');
     mgr.pointerDown(540, 1000);
@@ -98,8 +99,8 @@ describe('V4 模拟发射 · 一指抛级', () => {
     expect(s.ring).toBe(ringFrozen); // 顿帧期间燃料环冻结
 
     tick(mgr, 5);
-    // 下一级环从 1 收缩；落在绿区外肩 [0.54, 0.62] → GREAT
-    waitRing(mgr, (r) => r <= 0.60 && r > FLIGHT_WINDOWS.PERFECT_MAX);
+    // 下一级环从 1 收缩；落在绿区 (0.16, 0.30] → GREAT
+    waitRing(mgr, (r) => r <= FLIGHT_WINDOWS.GOOD_MAX && r > FLIGHT_WINDOWS.PERFECT_MAX);
     expect(judgeFlightTap(s)).toBe('great');
     mgr.pointerDown(540, 1000);
     expect(s.stageIndex).toBe(2);
@@ -111,14 +112,43 @@ describe('V4 模拟发射 · 一指抛级', () => {
     expect(h.haptics).toEqual(['light', 'medium']);
   });
 
-  it('③ 太早点按 → 立即 RUD，保底科研 8–15，奖励与 accident/heavy 都只触发一次', () => {
+  it('③ 开局防误触（ring>0.88）→ 忽略不炸；偏早 GOOD（0.30<ring≤0.88）→ 不爆炸、正常进入下一级', () => {
     const h = makeHost('T3');
     const spy = vi.spyOn(h.sim, 'applyFlightResult');
     const mgr = new ChallengeManager();
     mgr.start('flight', h.host);
     igniteAndBurn(mgr);
-    mgr.pointerDown(540, 1000); // ring≈1 青白区，太早
+    mgr.pointerDown(540, 1000); // ring≈1，开局防误触窗口 → 忽略
     const s = mgr.flight!;
+    expect(s.phase).toBe('burn');
+    expect(s.stageIndex).toBe(0);
+    expect(s.tapped).toBe(false);
+    expect(spy).not.toHaveBeenCalled();
+    expect(h.sfx.filter((n) => n === 'accident')).toHaveLength(0);
+
+    // 偏早抛级：GOOD ×1.15，不爆炸，正常推进到下一级
+    waitRing(mgr, (r) => r <= 0.60 && r > FLIGHT_WINDOWS.GOOD_MAX);
+    mgr.pointerDown(540, 1000);
+    expect(s.phase).toBe('burn');
+    expect(s.stageIndex).toBe(1);
+    expect(s.combo).toBe(1);
+    expect(s.mult).toBeCloseTo(FLIGHT_GOOD_MULT, 6);
+    expect(s.popup?.text).toBe('GOOD ×1.15');
+    expect(s.goodCount).toBe(1);
+    expect(spy).not.toHaveBeenCalled();
+    expect(h.haptics.filter((n) => n === 'heavy')).toHaveLength(0);
+  });
+
+  it('③c 燃料烧穿（ring<0.05）点击 → RUD 解体，保底科研 8–15，奖励与 accident/heavy 只触发一次', () => {
+    const h = makeHost('T3');
+    const spy = vi.spyOn(h.sim, 'applyFlightResult');
+    const mgr = new ChallengeManager();
+    mgr.start('flight', h.host);
+    igniteAndBurn(mgr);
+    const s = mgr.flight!;
+    waitRing(mgr, (r) => r < FLIGHT_WINDOWS.PERFECT_MIN);
+    expect(judgeFlightTap(s)).toBe('rud');
+    mgr.pointerDown(540, 1000);
     expect(s.phase).toBe('result');
     expect(s.result?.success).toBe(false);
     expect(s.result?.grade).toBe('F');
@@ -144,7 +174,10 @@ describe('V4 模拟发射 · 一指抛级', () => {
     expect(spy).toHaveBeenCalledTimes(1);
     tick(mgr, 30); // 进入 burn，新的一局
     expect(mgr.flight?.phase).toBe('burn');
-    mgr.pointerDown(540, 1000); // 新一局又太早 → 第二局 RUD
+    mgr.pointerDown(540, 1000); // 新一局开局防误触 → 仍然忽略
+    expect(spy).toHaveBeenCalledTimes(1);
+    waitRing(mgr, (r) => r < FLIGHT_WINDOWS.PERFECT_MIN);
+    mgr.pointerDown(540, 1000); // 新一局烧穿 → 第二局 RUD
     expect(spy).toHaveBeenCalledTimes(2);
   });
 
@@ -179,7 +212,7 @@ describe('V4 模拟发射 · 一指抛级', () => {
     const s = mgr.flight!;
     expect(s.stages).toBe(3);
     for (let stage = 0; stage < 3; stage++) {
-      waitRing(mgr, (r) => r <= 0.5 && r >= FLIGHT_WINDOWS.PERFECT_MIN);
+      waitRing(mgr, (r) => r <= FLIGHT_WINDOWS.PERFECT_MAX && r >= FLIGHT_WINDOWS.PERFECT_MIN);
       expect(s.stageIndex).toBe(stage);
       mgr.pointerDown(500, 900);
       if (stage < 2) {
@@ -220,7 +253,7 @@ describe('V4 模拟发射 · 一指抛级', () => {
     const s = mgr.flight!;
     expect(s.stages).toBe(2);
     for (let stage = 0; stage < 2; stage++) {
-      waitRing(mgr, (r) => r <= 0.60 && r > FLIGHT_WINDOWS.PERFECT_MAX);
+      waitRing(mgr, (r) => r <= FLIGHT_WINDOWS.GOOD_MAX && r > FLIGHT_WINDOWS.PERFECT_MAX);
       mgr.pointerDown(540, 900);
       if (stage === 0) tick(mgr, 3);
     }
@@ -418,7 +451,7 @@ describe('V4 模拟回收 · 一指反推着陆', () => {
     mf.start('flight', hf.host);
     igniteAndBurn(mf);
     for (let stage = 0; stage < 2; stage++) {
-      waitRing(mf, (r) => r <= 0.60 && r > FLIGHT_WINDOWS.PERFECT_MAX);
+      waitRing(mf, (r) => r <= FLIGHT_WINDOWS.GOOD_MAX && r > FLIGHT_WINDOWS.PERFECT_MAX);
       mf.pointerDown(540, 900);
       if (stage === 0) tick(mf, 3);
     }

@@ -177,6 +177,9 @@ async function richSetup(page) {
   await sleep(170); await shot('21-mg-flight-ignition');
   await page.waitForFunction(() => { const f = window.__STARBASE_DEBUG__.app.challenges.flight; return f && f.phase === 'burn' && f.ring < 0.56 && f.ring > 0.42; }, null, { timeout: 6000, polling: 4 }).catch(() => {});
   await shot('22-mg-flight-fuel-ring');
+  // V4.2：黄金区已移至燃料末端（ring 0.05–0.16），等窗口真正打开再点 → 拍到 PERFECT ×2.0! 抛级演出
+  const perfectWindow = await page.waitForFunction(() => { const f = window.__STARBASE_DEBUG__.app.challenges.flight; return !!(f && f.phase === 'burn' && f.ring <= 0.16 && f.ring >= 0.05); }, null, { timeout: 6000, polling: 2 }).then(() => true).catch(() => false);
+  ok('燃料环进入末端黄金区（ring 0.05–0.16）', perfectWindow);
   await page.mouse.click(195, 340);
   await sleep(70); await shot('23-mg-flight-perfect-separation');
   // 第二级：故意不点 → 燃料环归零 → 超时 RUD 烟花解体（验证失败演出 + 保底科研）

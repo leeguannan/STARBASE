@@ -95,6 +95,11 @@ for (const [label, re] of forbidden) {
   check(`静态扫描 game.js: 0 × ${label}`, count === 0, `${count} hits`);
 }
 check('game.js 具备 wx.createCanvas / wx.createInnerAudioContext / wx.vibrateShort 调用', ['createCanvas', 'createInnerAudioContext', 'vibrateShort'].every((k) => js.includes(k)));
+// V4.2：测试经济倍率只允许留在代码配置里，玩家界面上绝不允许出现「测试经济」字样。
+const testEcoLeak = (js.match(/测试经济/g) || []).length;
+check('静态扫描 game.js: 0 × 测试经济 UI 文案泄露', testEcoLeak === 0, `${testEcoLeak} hits`);
+// V4.2：激励视频广告适配层必须真实存在于产物里（广告位 ID 为空 = 开发验收期直接放行）。
+check('game.js 含激励视频广告适配（createRewardedVideoAd / showRewardedAd）', js.includes('createRewardedVideoAd') && js.includes('showRewardedAd'));
 
 // ============ 5. 模拟微信运行时沙箱 ============
 let rafQueue = [];

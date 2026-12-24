@@ -1,12 +1,15 @@
-import { DAILY_CHECKIN_REWARDS, ECONOMY_NOTES, INDUSTRY, STAGE_MILESTONE_CHESTS, TESTING_ECONOMY } from '../config/economy';
+import { DAILY_CHECKIN_REWARDS, ECONOMY_NOTES, INDUSTRY, STAGE_MILESTONE_CHESTS } from '../config/economy';
 import { FACILITIES, FACILITY_ORDER } from '../config/facilities';
 import { COLORS } from '../config/theme';
 import { localDateKey } from '../core/GameSimulation';
-import { autoLaunchForecast, offlineAutoLaunchActive } from '../core/formulas';
+import { autoLaunchForecast, offlineAutoLaunchActive, offlineHourlyCash } from '../core/formulas';
 import { drawText, drawRoundRect, hexA, formatCompact, type Ctx } from '../render/CanvasKit';
 import { drawIcon } from './Icons';
 import type { Ui, UiHost } from './UIKit';
 import { drawChip, drawMiniTabs, cardBg, iconTile, sectionTitle, chipFlow, money, textW } from './Widgets';
+
+/** 加速广告防连点锁：广告播放中忽略重复点击，避免重复发奖。 */
+let boostAdBusy = false;
 
 /** 补给：离线 / 签到 / 宝箱 / 加速。 */
 export function renderSupplies(ui: Ui, host: UiHost, clipTop: number, clipBottom: number, scrollY: number): number {
@@ -57,7 +60,9 @@ export function renderSupplies(ui: Ui, host: UiHost, clipTop: number, clipBottom
   if (sub === 'offline') {
     const autoForecast = autoLaunchForecast(state, stats);
     const offlineAutoOn = offlineAutoLaunchActive(state);
-    const offlineHourly = (stats.stationCashPerMin / 60 + autoForecast.expectedNetCashPerMin * (offlineAutoOn ? 1 : 0)) * 3600 * stats.offlineEfficiency;
+    // 每小时离线收益：与 GameSimulation.applyOfflineRewards 结算 1 小时的入账金额严格一致
+    // （站收与自动发射净产值共用 formulas.offlineCashSplit 口径，绝不再出现 60 倍漂移）。
+    const offlineHourly = offlineHourlyCash(state, stats);
     const autoPerHour = offlineAutoOn ? Math.max(0, Math.floor(3600 / autoForecast.cycleSec)) : 0;
     // 主卡：每小时离线收益
     cardBg(ctx, x, y, cw, 236, { color: COLORS.cyan, active: true });
@@ -73,19 +78,39 @@ export function renderSupplies(ui: Ui, host: UiHost, clipTop: number, clipBottom
     y += 250;
 
     // 离线自动发射
-    const h2 = 150;
+    const h2 = 244;
     cardBg(ctx, x, y, cw, h2, { color: offlineAutoOn ? COLORS.green : '#6E8CA8', active: offlineAutoOn, dim: !offlineAutoOn });
     iconTile(ctx, x + 58, y + 52, 32, 'rocket', offlineAutoOn ? COLORS.green : '#8FA8C0');
     drawText(ctx, '自动发射', x + 106, y + 46, { size: 32, weight: 900, color: offlineAutoOn ? '#F2FAFF' : '#9CB6D1', baseline: 'middle' });
+    // 状态提示与 formulas.offlineAutoLaunchActive 严格对齐：未建航材厂 / 已暂停 / 运行中。
+    const factoryBuilt = state.facilities.factory.built;
+    if (!factoryBuilt) {
+      drawChip(ctx, '建航材厂后开启', x + 106, y + 92, { h: 40, size: 23, color: '#8FA8C0', icon: 'lock' });
+    } else if (!state.autoLaunch) {
+      drawChip(ctx, '自动发射已暂停', x + 106, y + 92, { h: 40, size: 23, color: '#FFD98A', icon: 'rocket' });
+      drawAction(ctx, ui, {
+        id: 'supplies:auto-launch-on', x: x + cw - 26 - 132, y: y + 88, w: 132, h: 48,
+        label: '开启', color: COLORS.green, solid: true,
+        onTap: () => {
+          sim.setAutoLaunch(true);
+          host.sfx('click');
+          host.toast('自动发射已开启', COLORS.green);
+          host.saveSoon();
+        },
+      });
+    } else {
+      drawChip(ctx, '自动发射运行中', x + 106, y + 92, { h: 40, size: 23, color: '#8CFFD2', icon: 'rocket' });
+    }
     const chips2: Array<{ text: string; color?: string }> = offlineAutoOn
       ? [
           { text: `周期 ${Math.round(autoForecast.cycleSec)}s`, color: '#9FE0FF' },
           { text: `成功率 ${Math.round(autoForecast.reliability * 100)}%`, color: '#FFD98A' },
           { text: `净收益 ${money(autoForecast.expectedNetCashPerMin)}/分`, color: '#8CFFD2' },
         ]
-      : [{ text: '总装楼建成后开启', color: '#8FA8C0' }];
-    chipFlow(ctx, chips2, x + 106, y + 70, cw - 130, { h: 40, size: 23, gapX: 8, gapY: 6 });
-    drawChip(ctx, state.daily.offlineDoubleArmed ? '离线翻倍 已装填' : '离线翻倍 未装填', x + 26, y + 98, { h: 36, size: 21, color: state.daily.offlineDoubleArmed ? '#FFD98A' : '#8FA8C0', icon: 'cash' });
+      : [];
+    if (chips2.length) chipFlow(ctx, chips2, x + 106, y + 142, cw - 130, { h: 40, size: 23, gapX: 8, gapY: 6 });
+    // 离线翻倍状态胶囊：与上方状态/信息胶囊至少留 12px 间距，绝不压底边框。
+    drawChip(ctx, state.daily.offlineDoubleArmed ? '离线翻倍 已装填' : '离线翻倍 未装填', x + 26, y + 196, { h: 36, size: 21, color: state.daily.offlineDoubleArmed ? '#FFD98A' : '#8FA8C0', icon: 'cash' });
     y += h2 + 14;
 
     // 待结算离线报告（若存在）
@@ -203,12 +228,27 @@ export function renderSupplies(ui: Ui, host: UiHost, clipTop: number, clipBottom
     chipFlow(ctx, chips, x + 28, y + 126, cw - 56, { h: 40, size: 23, gapX: 8, gapY: 6 });
     y += 250;
     drawAction(ctx, ui, {
-      id: 'supplies:boost', x, y, w: cw, h: 92, label: boostActive ? '延长加速' : '启动加速', sub: `+${ECONOMY_NOTES.boostDurationSec}s`, icon: 'boost', color: COLORS.cyan, solid: true,
+      id: 'supplies:boost', x, y, w: cw, h: 92, label: boostActive ? '延长加速' : '启动加速', sub: `看广告 +${ECONOMY_NOTES.boostDurationSec}s`, icon: 'boost', color: COLORS.cyan, solid: true,
       onTap: () => {
-        sim.activateBoost();
-        host.sfx('boost');
-        host.toast(`全局产出 ×${ECONOMY_NOTES.boostMultiplier}`, COLORS.cyan);
-        host.saveSoon();
+        // 激励视频：看完才发奖；未看完 / 加载失败都不改变游戏状态。
+        if (boostAdBusy) return;
+        boostAdBusy = true;
+        host.platform.showRewardedAd('boost').then((res) => {
+          boostAdBusy = false;
+          if (!res.rewarded) {
+            host.sfx('error');
+            host.toast(res.reason || '未看完广告，加速未启动', COLORS.amber);
+            return;
+          }
+          sim.activateBoost();
+          host.sfx('boost');
+          host.toast(`全局产出 ×${ECONOMY_NOTES.boostMultiplier}`, COLORS.cyan);
+          host.saveSoon();
+        }).catch(() => {
+          boostAdBusy = false;
+          host.sfx('error');
+          host.toast('广告加载失败，请稍后再试', COLORS.amber);
+        });
       },
     });
     y += 108;
@@ -217,17 +257,14 @@ export function renderSupplies(ui: Ui, host: UiHost, clipTop: number, clipBottom
     drawText(ctx, '离线翻倍', x + 102, y + 48, { size: 30, weight: 900, color: '#FFE9B0', baseline: 'middle' });
     drawChip(ctx, state.daily.offlineDoubleArmed ? '已装填 ×2' : '未装填', x + cw - 24 - 140, y + 26, { h: 44, size: 23, color: state.daily.offlineDoubleArmed ? '#8CFFD2' : '#8FA8C0' });
     y += 110;
-    if (TESTING_ECONOMY.enabled) {
-      drawChip(ctx, `测试经济 ×${TESTING_ECONOMY.incomeMultiplier}`, x + 4, y, { h: 42, size: 21, color: '#8FB4D4', icon: 'gear' });
-      y += 56;
-    }
     y += 12;
   }
 
   ctx.restore();
   ui.clipTop = clipTop;
   ui.clipBottom = clipBottom;
-  return Math.max(0, y + scrollY - listTop + 22);
+  // 溢出量 = 内容真实底边（未减 scrollY） - 可视区底边；一屏装下即为 0（右下角不再出现多余下滑箭头）。
+  return Math.max(0, (y + scrollY) - clipBottom);
 }
 
 interface ActOpts2 {

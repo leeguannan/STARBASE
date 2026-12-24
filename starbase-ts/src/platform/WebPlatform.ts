@@ -6,6 +6,12 @@ import type {
   SafeAreaInfo,
   ViewportInfo,
 } from './IPlatform';
+import {
+  WECHAT_AD_UNIT_IDS,
+  type RewardedAdResult,
+  type RewardedAdSlot,
+} from '../config/ads';
+import { runRewardedAd, type RewardedVideoAdFactory } from './RewardedAd';
 
 const LOGICAL_WIDTH = 1080;
 const BASE_BGM_VOLUME = 0.34;
@@ -351,6 +357,32 @@ export class WebPlatform implements IPlatform {
 
   createAudio(): AudioBackend {
     return new WebAudioBackend();
+  }
+
+  /**
+   * Web 端激励视频：浏览器没有微信广告位。
+   * - 未配置广告位时直接放行（开发验收期不阻塞体验）；
+   * - 注入 window.__starbaseRewardedAd 钩子后按钩子结果判奖，便于 Web 端联调与单测；
+   * - 其余情况按「无广告能力」处理，不发奖。
+   */
+  async showRewardedAd(slot: RewardedAdSlot): Promise<RewardedAdResult> {
+    const adUnitId = WECHAT_AD_UNIT_IDS[slot];
+    if (!adUnitId) return { rewarded: true };
+    const hook = (globalThis as unknown as { __starbaseRewardedAd?: (s: RewardedAdSlot) => unknown }).__starbaseRewardedAd;
+    if (typeof hook === 'function') {
+      try {
+        const res = await hook(slot);
+        if (res && typeof res === 'object' && 'rewarded' in res) {
+          const r = res as { rewarded: boolean; reason?: string };
+          return { rewarded: !!r.rewarded, reason: r.reason };
+        }
+        return { rewarded: !!res };
+      } catch (err) {
+        return { rewarded: false, reason: err instanceof Error ? err.message : '广告加载失败，请稍后再试' };
+      }
+    }
+    const factory: RewardedVideoAdFactory | null = null;
+    return runRewardedAd({ adUnitId, factory });
   }
 
   onShow(cb: () => void): void {

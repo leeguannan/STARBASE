@@ -802,6 +802,40 @@ export function offlineAutoLaunchActive(state: GameState): boolean {
   return state.facilities.factory.built && state.autoLaunch;
 }
 
+/** 离线现金结算口径：站收 + 常规自动发射净产值。 */
+export interface OfflineCashSplit {
+  stationCash: number;
+  autoCash: number;
+  total: number;
+  autoLaunches: number;
+}
+
+/**
+ * 离线现金结算的唯一口径（canonical owner）。
+ * 展示用的「每小时离线收益」与 GameSimulation.applyOfflineRewards 的实际入账都走这里，
+ * 因此界面上的时薪与结算 1 小时拿到的钱严格一致，不会再出现 60 倍/小时漂移。
+ * 闭式近似等价于 (stationCashPerMin + (自动开启 ? expectedNetCashPerMin : 0)) * 60 * offlineEfficiency，
+ * 区别只是自动发射按 floor(秒 / 周期) 的整次结算，与真实挂机一致。
+ */
+export function offlineCashSplit(
+  state: GameState,
+  s: DerivedStats,
+  creditedSec: number,
+  forecast?: AutoLaunchForecast,
+): OfflineCashSplit {
+  const efficiency = s.offlineEfficiency;
+  const fc = forecast ?? autoLaunchForecast(state, s);
+  const stationCash = Math.floor((s.stationCashPerMin / 60) * creditedSec * efficiency);
+  const autoLaunches = offlineAutoLaunchActive(state) ? fc.launchesForSec(creditedSec) : 0;
+  const autoCash = autoLaunches > 0 ? Math.round(fc.expectedNetCash * autoLaunches * efficiency) : 0;
+  return { stationCash, autoCash, total: stationCash + autoCash, autoLaunches };
+}
+
+/** 每小时离线收益（展示口径）：与结算 1 小时的入账金额严格一致。 */
+export function offlineHourlyCash(state: GameState, s: DerivedStats): number {
+  return offlineCashSplit(state, s, 3600).total;
+}
+
 export function diagnoseBottleneck(state: GameState, s: DerivedStats): BottleneckInfo {
   const f = state.facilities;
   const p = state.pipeline;

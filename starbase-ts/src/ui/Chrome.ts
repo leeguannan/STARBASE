@@ -381,7 +381,7 @@ function renderOffline(ctx: Ctx, W: number, H: number, host: UiHost, actions: Mo
       shadowY: 6,
     });
     drawIcon(ctx, 'play', bx + 56, by + 52 + (pressed ? 3 : 0), 44, '#0A1626', 2.8);
-    drawText(ctx, '双倍领取', bx + bw / 2 + 16, by + 53 + (pressed ? 3 : 0), { size: 42, weight: 900, color: '#0A1626', align: 'center', baseline: 'middle' });
+    drawText(ctx, '看广告翻倍', bx + bw / 2 + 16, by + 53 + (pressed ? 3 : 0), { size: 42, weight: 900, color: '#0A1626', align: 'center', baseline: 'middle' });
     host.hits.push({ id: 'offline:double', x: bx, y: by, w: bw, h: 104, kind: 'button', onClick: actions.offlineDouble });
 
     drawText(ctx, '收下', cx, y + 772, { size: 30, weight: 700, color: '#9DBEDC', align: 'center', baseline: 'middle' });

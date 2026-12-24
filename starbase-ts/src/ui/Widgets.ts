@@ -12,7 +12,10 @@ export function textW(text: string, size: number): number {
     if (c > 0x2e80) w += size;
     else if (ch === ' ') w += size * 0.34;
     else if (ch === '.' || ch === ',' || ch === ':' || ch === '/' || ch === '%') w += size * 0.34;
-    else if (ch === '×' || ch === '→' || ch === '·' || ch === '+') w += size * 0.62;
+    // 箭头在 UI 字体里接近全角（≈1em），按 0.62em 估算会让末字溢出圆角胶囊。
+    else if (ch === '→') w += size;
+    else if (ch === '×' || ch === '+') w += size * 0.62;
+    else if (ch === '·') w += size * 0.4;
     else if (ch === '¥' || ch === '▲') w += size * 0.78;
     else if (c >= 65 && c <= 90) w += size * 0.68;
     else w += size * 0.58;

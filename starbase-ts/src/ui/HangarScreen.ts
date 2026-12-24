@@ -299,7 +299,8 @@ export function renderHangar(ui: Ui, host: UiHost, clipTop: number, clipBottom: 
   ctx.restore();
   ui.clipTop = clipTop;
   ui.clipBottom = clipBottom;
-  return Math.max(0, y + scrollY - listTop + 26);
+  // 溢出量 = 内容真实底边（未减 scrollY） - 可视区底边；一屏装下即为 0。
+  return Math.max(0, (y + scrollY) - clipBottom);
 }
 
 // ---------------- 可视化科技树 ----------------

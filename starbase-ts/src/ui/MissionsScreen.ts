@@ -1,9 +1,12 @@
 import { ACHIEVEMENTS, RISK_TIERS, RISK_TIER_ORDER } from '../config/v3';
 import { CONTRACT_GRADE_META, MISSION_TAG_LABEL, QUALIFICATION_THRESHOLDS, QUALIFICATION_TITLES } from '../config/contracts';
 import { CREW, CREW_CLASS_META, CREW_ORDER } from '../config/crew';
+import { FACILITY_ORDER } from '../config/facilities';
+import { ROCKET_ORDER, ROCKETS } from '../config/rockets';
+import { STATION_MODULE_ORDER } from '../config/station';
 import { COLORS } from '../config/theme';
-import { crewBonusFor, crewBonusLabel, isSlotUnlocked, slotLabel } from '../core/formulas';
-import type { CrewClass } from '../core/types';
+import { crewBonusFor, crewBonusLabel, isSlotUnlocked, rocketLaunchReliability, slotLabel, type DerivedStats } from '../core/formulas';
+import type { CrewClass, GameState } from '../core/types';
 import { drawText, drawRoundRect, hexA, formatCompact, type Ctx } from '../render/CanvasKit';
 import { drawIcon, type IconName } from './Icons';
 import type { Ui, UiHost } from './UIKit';
@@ -23,6 +26,73 @@ function crewIcon(cls: string): IconName {
 function fmtClock(sec: number): string {
   const s = Math.max(0, Math.ceil(sec));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** 成就进度条目：统一「条件名 当前值/目标值」文本 + 进度条比例。 */
+interface AchProgress {
+  label: string;
+  cur: number;
+  target: number;
+  pct: number;
+  text: string;
+}
+
+/** 计数型进度；gate 为附加解锁条件的完成度（0–1），用于复合条件成就。 */
+function achCount(label: string, cur: number, target: number, gate = 1): AchProgress {
+  const c = Math.max(0, Math.round(cur));
+  const pct = Math.max(0, Math.min(1, Math.min(c / Math.max(1, target), gate)));
+  return { label, cur: c, target, pct, text: `${label} ${c}/${target}` };
+}
+
+/** 百分比型进度（可靠率）。 */
+function achPercent(label: string, curPct: number, targetPct: number, gate = 1): AchProgress {
+  const c = Math.max(0, Math.round(curPct));
+  const pct = Math.max(0, Math.min(1, Math.min(c / Math.max(1, targetPct), gate)));
+  return { label, cur: c, target: targetPct, pct, text: `${label} ${c}%/${targetPct}%` };
+}
+
+/** 24 项成就的真实进度映射：全部取自运行时状态（发射/连胜/事故/可靠性/高危/评价/回收/黑匣子/理赔/设施/火箭/轨道舱/远征/科技）。 */
+function achievementProgress(id: string, state: GameState, stats: DerivedStats): AchProgress {
+  const m = state.management;
+  const builtFacilities = FACILITY_ORDER.filter((fid) => state.facilities[fid]?.built).length;
+  const builtStations = STATION_MODULE_ORDER.filter((sid) => state.station[sid]?.built).length;
+  const grades = new Set<string>(state.flags.challengeGrades ?? []);
+  const gradeHits = ['S', 'A', 'B', 'C'].filter((g) => grades.has(g)).length;
+  // 任意已解锁非 T1 火箭在无风险档下的最高综合可靠性。
+  let bestRel = 0;
+  for (const rid of ROCKET_ORDER) {
+    if (rid === 'T1' || !state.rockets[rid]?.unlocked) continue;
+    const rel = rocketLaunchReliability(state, rid, stats, { ignoreRisk: true });
+    if (rel > bestRel) bestRel = rel;
+  }
+  const facilityGate = Math.min(1, builtFacilities / 4);
+  switch (id) {
+    case 'first_success': return achCount('成功发射', state.launchesSucceeded, 1);
+    case 'first_failure': return achCount('发射失败', state.launchesFailed, 1);
+    case 'streak_5': return achCount('连胜', m.bestSuccessStreak, 5);
+    case 'streak_15': return achCount('连胜', m.bestSuccessStreak, 15);
+    case 'streak_30': return achCount('连胜', m.bestSuccessStreak, 30);
+    case 'accidents_5': return achCount('事故', m.totalFailures, 5);
+    case 'accidents_20': return achCount('事故', m.totalFailures, 20);
+    case 'reliability_90': return achPercent('可靠率', bestRel * 100, 90, Math.min(facilityGate, state.tech.length / 5));
+    case 'phoenix_95': return achPercent('可靠率', bestRel * 100, 95, Math.min(facilityGate, state.tech.length / 8, Math.min(1, m.totalFailures)));
+    case 'reliability_96': return achPercent('可靠率', bestRel * 100, 96, Math.min(facilityGate, state.tech.length / 10, (state.flags.maxSubsystemLevel ?? 0) / 8));
+    case 'risk_1': return achCount(`高危 ${GRADE_ROMAN[0]}`, m.highestRiskCleared, 1);
+    case 'risk_2': return achCount(`高危 ${GRADE_ROMAN[1]}`, m.highestRiskCleared, 2);
+    case 'risk_3': return achCount(`高危 ${GRADE_ROMAN[2]}`, m.highestRiskCleared, 3);
+    case 'risk_4': return achCount(`高危 ${GRADE_ROMAN[3]}`, m.highestRiskCleared, 4);
+    case 'challenge_first': return achCount('试飞评价', grades.has('S') || grades.has('A') ? 1 : 0, 1);
+    case 'challenge_all': return achCount('试飞评价', gradeHits, 4);
+    case 'recoveries_10': return achCount('海上回收', state.flags.recoveriesTotal ?? 0, 10);
+    case 'blackbox_20': return achCount('黑匣子', state.launchesSucceeded, 20);
+    case 'insured_10': return achCount('保险理赔', m.insuredLosses, 10);
+    case 'stage4': return achCount('低温农场', state.facilities.cryo.built ? 1 : 0, 1);
+    case 't8': return achCount('T8 母舰', state.rockets.T8.unlocked ? 1 : 0, 1);
+    case 'station_6': return achCount('轨道舱', builtStations, 6);
+    case 'europa': return achCount('木卫二', state.expeditions.europa_station.completed ? 1 : 0, 1);
+    case 'tech_20': return achCount('科技', state.tech.length, 20);
+    default: return achCount('成就', 0, 1);
+  }
 }
 
 interface ActOpts {
@@ -171,10 +241,21 @@ export function renderMissions(ui: Ui, host: UiHost, clipTop: number, clipBottom
               else { host.sfx('error'); host.toast(r.reason || '', COLORS.amber); }
             },
           });
-        } else {
+        } else if (expired) {
           drawRoundRect(ctx, bx, y + (h - 70) / 2, 224, 70, { radius: 22, fill: 'rgba(12,28,46,0.85)', stroke: hexA(accent, 0.3), lw: 2 });
-          drawIcon(ctx, expired ? 'lock' : 'rocket', bx + 52, y + h / 2, 32, expired ? '#6D89A6' : hexA(accent, 0.9), 2.7);
-          drawText(ctx, expired ? '已过期' : '发射推进', bx + 128, y + h / 2 + 1, { size: 27, weight: 800, color: expired ? '#6D89A6' : hexA(accent, 0.95), align: 'center', baseline: 'middle', maxWidth: 156, minSize: 22 });
+          drawIcon(ctx, 'lock', bx + 52, y + h / 2, 32, '#6D89A6', 2.7);
+          drawText(ctx, '已过期', bx + 128, y + h / 2 + 1, { size: 27, weight: 800, color: '#6D89A6', align: 'center', baseline: 'middle', maxWidth: 156, minSize: 22 });
+        } else {
+          actionBtn(ctx, ui, {
+            id: `contract:launch:${c.id}`, x: bx, y: y + (h - 70) / 2, w: 224, h: 70, label: '发射推进', icon: 'rocket', color: accent, solid: false,
+            onTap: () => {
+              host.sfx('click');
+              const needTier = Math.max(1, c.minTier);
+              const hasRocket = ROCKET_ORDER.some((rid) => state.rockets[rid]?.unlocked && (ROCKETS[rid]?.tier ?? 0) >= needTier);
+              if (!hasRocket) host.toast(`需 T${needTier}+ 火箭`, '#FFD36E');
+              host.switchTab('home');
+            },
+          });
         }
       }
       y += h + 14;
@@ -378,7 +459,7 @@ export function renderMissions(ui: Ui, host: UiHost, clipTop: number, clipBottom
     const x = 24;
     const gap = 12;
     const aw = (W - 48 - gap) / 2;
-    const ah = 158;
+    const ah = 186;
     const unlocked = Object.values(state.achievements).filter((a) => a.unlocked).length;
     const claimed = Object.values(state.achievements).filter((a) => a.claimed).length;
     drawChip(ctx, `已领 ${claimed}/${ACHIEVEMENTS.length}`, x + 4, y, { h: 46, size: 24, icon: 'star', color: '#FFE2A6' });
@@ -399,24 +480,45 @@ export function renderMissions(ui: Ui, host: UiHost, clipTop: number, clipBottom
         radius: 24, fill: on ? hexA(a.color, done ? 0.07 : 0.13) : 'rgba(10,23,42,0.8)',
         stroke: on ? hexA(a.color, done ? 0.3 : 0.72) : 'rgba(70,100,130,0.3)', lw: on && !done ? 2.4 : 1.8,
       });
-      iconTile(ctx, bx + 48, by + 48, 30, on ? 'star' : 'lock', a.color, !on);
-      drawText(ctx, a.title, bx + 92, by + 47, { size: 30, weight: 900, color: on ? '#F2FAFF' : '#6E8CA8', baseline: 'middle', maxWidth: aw - 110, minSize: 23 });
+      iconTile(ctx, bx + 48, by + 46, 30, on ? 'star' : 'lock', a.color, !on);
+      drawText(ctx, a.title, bx + 92, by + 46, { size: 30, weight: 900, color: on ? '#F2FAFF' : '#6E8CA8', baseline: 'middle', maxWidth: aw - 110, minSize: 23 });
       // 奖励胶囊
       const chips: Array<{ text: string; color?: string }> = [];
       if (a.reward.cash) chips.push({ text: `¥${formatCompact(a.reward.cash)}`, color: on ? '#FFD98A' : '#6E8CA8' });
       if (a.reward.science) chips.push({ text: `科${formatCompact(a.reward.science)}`, color: on ? '#9FE0FF' : '#6E8CA8' });
       if (a.reward.rep) chips.push({ text: `誉${formatCompact(a.reward.rep)}`, color: on ? '#FFB3C4' : '#6E8CA8' });
-      chipFlow(ctx, chips, bx + 24, by + 94, aw - 48, { h: 36, size: 21, gapX: 6, gapY: 4 });
+      const canClaim = on && !done;
+      const chipBottom = chipFlow(ctx, chips, bx + 24, by + 84, aw - 48 - (canClaim ? 140 : 0), { h: 34, size: 20, gapX: 6, gapY: 4 });
       if (done) {
         drawIcon(ctx, 'check', bx + aw - 46, by + 46, 30, COLORS.green, 3.2);
       } else if (on) {
         actionBtn(ctx, ui, {
-          id: `achievement:claim:${a.id}`, x: bx + aw - 144, y: by + ah - 58, w: 124, h: 44, label: '领取', color: '#FFD36E',
+          id: `achievement:claim:${a.id}`, x: bx + aw - 148, y: by + 78, w: 124, h: 44, label: '领取', color: '#FFD36E',
           onTap: () => {
             const r = sim.claimAchievement(a.id);
             if (r.ok) { host.sfx('contract'); host.toast('奖励已入账', COLORS.green); host.saveSoon(); }
             else { host.sfx('error'); host.toast(r.reason || '', COLORS.amber); }
           },
+        });
+      }
+      // 极简解锁条件 + 实时进度
+      const prog = achievementProgress(a.id, state, stats);
+      const textY = Math.max(by + 138, chipBottom + 14);
+      drawText(ctx, prog.text, bx + 24, textY, {
+        size: 21, weight: 800, color: done ? '#8CFFD2' : on ? a.color : '#8FAAC4',
+        baseline: 'middle', maxWidth: aw - 48, minSize: 15,
+      });
+      // 4px 极细进度条：满格用成就色 + 辉光，未达成用低饱和灰蓝
+      const barX = bx + 24;
+      const barW = aw - 48;
+      const barY = Math.min(by + ah - 8, textY + 22);
+      drawRoundRect(ctx, barX, barY, barW, 4, { radius: 2, fill: 'rgba(8,18,32,0.9)' });
+      const filled = done ? 1 : prog.pct;
+      if (filled > 0) {
+        const full = filled >= 1;
+        drawRoundRect(ctx, barX, barY, Math.max(4, barW * filled), 4, {
+          radius: 2, fill: full ? a.color : '#42607E',
+          shadowColor: full ? hexA(a.color, 0.55) : undefined, shadowBlur: full ? 10 : 0, shadowY: 0,
         });
       }
     }
@@ -426,7 +528,7 @@ export function renderMissions(ui: Ui, host: UiHost, clipTop: number, clipBottom
   ctx.restore();
   ui.clipTop = clipTop;
   ui.clipBottom = clipBottom;
-  return Math.max(0, y + scrollY - listTop + 22);
+  return Math.max(0, (y + scrollY) - clipBottom);
 }
 
 function priceTextShort(cost: { cash?: number; science?: number; rep?: number }): string {

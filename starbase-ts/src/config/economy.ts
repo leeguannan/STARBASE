@@ -30,11 +30,6 @@ export const NORMAL_ECONOMY: TestingEconomyConfig = {
   costMultiplier: 1,
 };
 
-export function testingEconomyBadge(cfg: TestingEconomyConfig = TESTING_ECONOMY): string {
-  if (!cfg.enabled) return '正式经济 · 长线平衡';
-  return `测试经济 ×${cfg.incomeMultiplier} / ÷${Math.round(1 / cfg.costMultiplier)}`;
-}
-
 export const ECONOMY_NOTES = {
   startingCash: 1600,
   offlineEfficiency: 0.55,

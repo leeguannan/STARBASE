@@ -107,6 +107,10 @@ export class App implements UiHost, ChallengeHost {
   private scroll: Record<TabId, number> = { home: 0, hangar: 0, missions: 0, orbit: 0, supplies: 0 };
   private maxScroll: Record<TabId, number> = { home: 0, hangar: 0, missions: 0, orbit: 0, supplies: 0 };
   private scrollVel: Record<TabId, number> = { home: 0, hangar: 0, missions: 0, orbit: 0, supplies: 0 };
+  /** 下滑箭头触发的平滑滚动动画（null = 无动画）。 */
+  private scrollAnim: { tab: TabId; from: number; to: number; t: number } | null = null;
+  /** 激励视频防连点锁。 */
+  private adBusy = false;
   private toastState: ToastState | null = null;
   private saveTimer = 0;
   private pointer: ActivePointer | null = null;
@@ -281,6 +285,19 @@ export class App implements UiHost, ChallengeHost {
     this.subtabs[tab] = sub;
     this.scroll[tab] = 0;
     this.scrollVel[tab] = 0;
+  }
+
+  /** 右下角下滑箭头：平滑滚动一屏。 */
+  private scrollByPage(dir: 1 | -1): void {
+    const tab = this.activeTab;
+    const tabBar = this.activeTab === 'home' ? ACTION_H : TAB_H;
+    const viewH = Math.max(160, this.screenHeight - this.safeTop - TOP_H - tabBar);
+    const max = this.maxScroll[tab];
+    const to = Math.max(0, Math.min(max, this.scroll[tab] + dir * viewH));
+    if (Math.abs(to - this.scroll[tab]) < 1) return;
+    this.scrollAnim = { tab, from: this.scroll[tab], to, t: 0 };
+    this.scrollVel[tab] = 0;
+    this.sfx('click');
   }
 
   setBatch(batch: BatchCount): void {
@@ -490,6 +507,14 @@ export class App implements UiHost, ChallengeHost {
       this.scrollVel[tab] *= Math.exp(-4.6 * dt);
       if (this.scroll[tab] === before && Math.abs(vel) > 60) this.scrollVel[tab] = 0;
     }
+    // 下滑箭头：平滑滚到下一屏（easeOutCubic）。
+    if (this.scrollAnim && !inChallenge && !this.modal) {
+      const anim = this.scrollAnim;
+      anim.t = Math.min(1, anim.t + dt / 0.28);
+      const k = 1 - Math.pow(1 - anim.t, 3);
+      this.scroll[anim.tab] = Math.max(0, Math.min(this.maxScroll[anim.tab], anim.from + (anim.to - anim.from) * k));
+      if (anim.t >= 1) this.scrollAnim = null;
+    }
     if (this.saveTimer > 0) {
       this.saveTimer -= dt;
       if (this.saveTimer <= 0) this.saveNow();
@@ -622,6 +647,7 @@ export class App implements UiHost, ChallengeHost {
       };
       this.pressedId = hit?.id ?? null;
       this.scrollVel[this.activeTab] = 0;
+      this.scrollAnim = null;
     } else if (ev.type === 'move') {
       const p = this.pointer;
       if (!p) return;
@@ -754,6 +780,8 @@ export class App implements UiHost, ChallengeHost {
       const hintY = tabY - 46;
       drawRoundRect(ctx, W - 108, hintY, 76, 44, { radius: 22, fill: 'rgba(8,22,40,0.9)', stroke: 'rgba(71,209,255,0.5)', lw: 1.8 });
       drawText(ctx, '↓', W - 70, hintY + 24, { size: 30, weight: 800, color: '#9DE7FF', align: 'center', baseline: 'middle' });
+      // 箭头是可点的：点击后平滑下滚一屏，不再只是摆设。
+      this.ui.hit('app:scroll-down', W - 108, hintY, 76, 44, () => this.scrollByPage(1), 'button');
     }
 
     // 弹窗（设置 / 离线收益 / 新纪元）
@@ -762,9 +790,24 @@ export class App implements UiHost, ChallengeHost {
       renderModal(ctx, W, H, this, this.modal, {
         close: () => this.closeModal(),
         offlineDouble: () => {
-          const res = this.sim.claimOfflineDouble();
-          if (res.ok) { this.sfx('cash'); this.toast(res.message || '双倍领取成功', COLORS.green); } else { this.sfx('error'); this.toast(res.reason || '已领取', COLORS.amber); }
-          this.saveSoon();
+          // 激励视频：完整看完才发奖；未看完 / 加载失败都不改变游戏状态。
+          if (this.adBusy) return;
+          this.adBusy = true;
+          this.platform.showRewardedAd('offline_double').then((r) => {
+            this.adBusy = false;
+            if (!r.rewarded) {
+              this.sfx('error');
+              this.toast(r.reason || '未看完广告，本次不加倍', COLORS.amber);
+              return;
+            }
+            const res = this.sim.claimOfflineDouble();
+            if (res.ok) { this.sfx('cash'); this.toast(res.message || '双倍领取成功', COLORS.green); } else { this.sfx('error'); this.toast(res.reason || '已领取', COLORS.amber); }
+            this.saveSoon();
+          }).catch(() => {
+            this.adBusy = false;
+            this.sfx('error');
+            this.toast('广告加载失败，请稍后再试', COLORS.amber);
+          });
         },
         offlineClaim: () => {
           this.sim.dismissOfflineReport();

@@ -16,6 +16,7 @@ import {
   landingRemainingTime,
   FLIGHT_BASE_DURATION,
   FLIGHT_FAST_DURATION,
+  FLIGHT_GOOD_MULT,
   FLIGHT_IGNITE_SEC,
   FLIGHT_WINDOWS,
   LANDING,
@@ -156,32 +157,32 @@ describe('V4 发射 · 世代阶梯与纯判定', () => {
     expect(seen.get(4)).toEqual(expect.arrayContaining(['T6', 'T7', 'T8']));
   });
 
-  it('越往后单环收缩越快：1.90s → 1.45s 线性收紧，末环最快', () => {
+  it('越往后单环收缩越快：2.35s → 1.75s 线性收紧，末环最快', () => {
     expect(flightStageDuration(2, 0)).toBeCloseTo(FLIGHT_BASE_DURATION, 9);
     expect(flightStageDuration(2, 1)).toBeCloseTo(FLIGHT_FAST_DURATION, 9);
-    expect(flightStageDuration(3, 0)).toBeCloseTo(1.9, 9);
-    expect(flightStageDuration(3, 1)).toBeCloseTo(1.675, 9);
-    expect(flightStageDuration(3, 2)).toBeCloseTo(1.45, 9);
+    expect(flightStageDuration(3, 0)).toBeCloseTo(2.35, 9);
+    expect(flightStageDuration(3, 1)).toBeCloseTo(2.05, 9);
+    expect(flightStageDuration(3, 2)).toBeCloseTo(1.75, 9);
     const d4 = [0, 1, 2, 3].map((i) => flightStageDuration(4, i));
-    expect(d4[0]).toBeCloseTo(1.9, 9);
-    expect(d4[3]).toBeCloseTo(1.45, 9);
+    expect(d4[0]).toBeCloseTo(2.35, 9);
+    expect(d4[3]).toBeCloseTo(1.75, 9);
     for (let i = 1; i < d4.length; i++) expect(d4[i]).toBeLessThan(d4[i - 1]);
     // 四次抛级的序列更密（同索引处时长/进度不同），但末环都收敛到同一基础快时长
-    expect(flightStageDuration(4, 1)).toBeCloseTo(1.75, 9);
+    expect(flightStageDuration(4, 1)).toBeCloseTo(2.15, 9);
     expect(flightStageDuration(2, 1)).toBeCloseTo(FLIGHT_FAST_DURATION, 9);
     expect(flightStageDuration(4, 3)).toBeCloseTo(flightStageDuration(2, 1), 9);
   });
 
-  it('窗口阈值：PERFECT 金区 [0.42,0.54]，GREAT 绿区 [0.34,0.62]，其余太早/太晚', () => {
+  it('窗口阈值：PERFECT 金区 [0.05,0.16]，GREAT 绿区 (0.16,0.30]，GOOD 偏早 (0.30,0.88]，其余忽略/烧穿', () => {
     const s = createFlightState('T3');
     s.phase = 'ignite';
     s.ring = 0.5;
     expect(judgeFlightTap(s)).toBe('ignored');
     s.phase = 'burn';
     const cases: Array<[number, string]> = [
-      [1, 'early'], [0.99, 'early'], [0.6201, 'early'], [0.62, 'great'], [0.61, 'great'],
-      [0.5401, 'great'], [0.54, 'perfect'], [0.53, 'perfect'], [0.48, 'perfect'], [0.42, 'perfect'],
-      [0.4199, 'great'], [0.40, 'great'], [0.34, 'great'], [0.3399, 'late'], [0.2, 'late'], [0.0001, 'late'],
+      [1, 'ignored'], [0.99, 'ignored'], [0.8801, 'ignored'], [0.88, 'good'], [0.87, 'good'],
+      [0.3001, 'good'], [0.30, 'great'], [0.29, 'great'], [0.1601, 'great'], [0.16, 'perfect'],
+      [0.10, 'perfect'], [0.05, 'perfect'], [0.0499, 'rud'], [0.02, 'rud'], [0.0001, 'rud'],
     ];
     for (const [ring, expected] of cases) {
       s.ring = ring;
@@ -190,15 +191,15 @@ describe('V4 发射 · 世代阶梯与纯判定', () => {
     s.ring = 0.5;
     s.hitStop = 0.04;
     expect(judgeFlightTap(s)).toBe('ignored');
-    expect(FLIGHT_WINDOWS.GREAT_MIN).toBe(0.34);
-    expect(FLIGHT_WINDOWS.PERFECT_MIN).toBe(0.42);
-    expect(FLIGHT_WINDOWS.PERFECT_MAX).toBe(0.54);
-    expect(FLIGHT_WINDOWS.GREAT_MAX).toBe(0.62);
+    expect(FLIGHT_WINDOWS.IGNORE_MAX).toBe(0.88);
+    expect(FLIGHT_WINDOWS.GOOD_MAX).toBe(0.30);
+    expect(FLIGHT_WINDOWS.PERFECT_MAX).toBe(0.16);
+    expect(FLIGHT_WINDOWS.PERFECT_MIN).toBe(0.05);
   });
 
   it('stepFlight：0.6s 点火倒计时、环从 1 线性收缩到 0、hit-stop 冻结收缩', () => {
     const s = createFlightState('T3');
-    expect(s.stageDuration).toBeCloseTo(1.9, 9);
+    expect(s.stageDuration).toBeCloseTo(2.35, 9);
     stepFlight(s, 0.59);
     expect(s.phase).toBe('ignite');
     expect(s.ring).toBe(1);
@@ -207,7 +208,7 @@ describe('V4 发射 · 世代阶梯与纯判定', () => {
     expect(s.time).toBeCloseTo(0.61, 9);
     expect(s.ring).toBe(1);
     stepFlight(s, 0.4);
-    expect(s.ring).toBeCloseTo(1 - 0.4 / 1.9, 9);
+    expect(s.ring).toBeCloseTo(1 - 0.4 / 2.35, 9);
     s.hitStop = 0.04;
     const frozen = s.ring;
     stepFlight(s, 0.02);
@@ -233,7 +234,7 @@ describe('V4 发射 · 世代阶梯与纯判定', () => {
     expect(s.debris).toHaveLength(1);
     expect(s.popup?.text).toBe('GREAT ×1.5!');
     expect(s.hitStop).toBe(0);
-    expect(s.stageDuration).toBeCloseTo(1.45, 9);
+    expect(s.stageDuration).toBeCloseTo(FLIGHT_FAST_DURATION, 9);
     s.phase = 'burn';
     expect(applyFlightHit(s, 'perfect')).toBe('complete');
     expect(s.combo).toBe(2);
@@ -267,12 +268,13 @@ describe('V4 发射 · 管理器流程', () => {
     expect(s.rocketId).toBe('T6');
     igniteAndBurn(mgr);
     for (let stage = 0; stage < 4; stage++) {
-      waitRing(mgr, (r) => r <= 0.5 && r >= FLIGHT_WINDOWS.PERFECT_MIN);
+      waitRing(mgr, (r) => r <= FLIGHT_WINDOWS.PERFECT_MAX && r >= FLIGHT_WINDOWS.PERFECT_MIN);
       expect(s.stageIndex).toBe(stage);
       mgr.pointerDown(540, 1000);
       if (stage < 3) {
         expect(s.phase).toBe('burn');
-        expect(s.debris).toHaveLength(stage + 1);
+        // 每次抛级都会产生一段翻滚残骸（残骸寿命 2.6s，旧级可能已翻滚出画面）
+        expect(s.debris.length).toBeGreaterThanOrEqual(1);
         tick(mgr, 3);
       }
     }
@@ -311,13 +313,13 @@ describe('V4 发射 · 管理器流程', () => {
     const s = mgr.flight!;
     expect(s.stages).toBe(3);
     igniteAndBurn(mgr);
-    waitRing(mgr, (r) => r <= 0.5 && r >= 0.42);
+    waitRing(mgr, (r) => r <= FLIGHT_WINDOWS.PERFECT_MAX && r >= FLIGHT_WINDOWS.PERFECT_MIN);
     mgr.pointerDown(540, 1000); // perfect #1
     tick(mgr, 3);
-    waitRing(mgr, (r) => r <= 0.60 && r > 0.54);
+    waitRing(mgr, (r) => r <= FLIGHT_WINDOWS.GOOD_MAX && r > FLIGHT_WINDOWS.PERFECT_MAX);
     mgr.pointerDown(540, 1000); // great #1
     tick(mgr, 1);
-    waitRing(mgr, (r) => r <= 0.50 && r >= 0.42);
+    waitRing(mgr, (r) => r <= FLIGHT_WINDOWS.PERFECT_MAX && r >= FLIGHT_WINDOWS.PERFECT_MIN);
     mgr.pointerDown(540, 1000); // perfect #2 → 完成
     expect(s.phase).toBe('result');
     expect(s.perfectCount).toBe(2);
@@ -332,29 +334,30 @@ describe('V4 发射 · 管理器流程', () => {
     expect(h.sfx).toContain('contract');
   });
 
-  it('偏晚命中（绿区下肩 0.34–0.42）→ GREAT，不震 medium；晚于 0.34 点按 → RUD', () => {
+  it('偏早 GOOD（0.30<ring≤0.88）→ 不爆炸、倍率 ×1.15；燃料烧穿（ring<0.05）→ RUD', () => {
     const h = makeHost('T3');
     const spy = vi.spyOn(h.sim, 'applyFlightResult');
     const mgr = new ChallengeManager();
     mgr.start('flight', h.host);
     const s = mgr.flight!;
     igniteAndBurn(mgr);
-    waitRing(mgr, (r) => r < FLIGHT_WINDOWS.PERFECT_MIN && r >= FLIGHT_WINDOWS.GREAT_MIN);
-    expect(judgeFlightTap(s)).toBe('great');
+    waitRing(mgr, (r) => r <= 0.60 && r > FLIGHT_WINDOWS.GOOD_MAX);
+    expect(judgeFlightTap(s)).toBe('good');
     mgr.pointerDown(540, 1000);
     expect(s.combo).toBe(1);
-    expect(s.greatCount).toBe(1);
+    expect(s.goodCount).toBe(1);
     expect(s.stageIndex).toBe(1);
     expect(s.phase).toBe('burn');
+    expect(s.mult).toBeCloseTo(FLIGHT_GOOD_MULT, 6);
+    expect(spy).not.toHaveBeenCalled();
     expect(h.haptics).toEqual(['light']);
     expect(h.sfx).toContain('separation');
-    // 第二级等到环跌破绿区再点 → late RUD；第 1 级已抛 → 保底 8 + min(7, 1*2 + 1) = 11
+    // 第二级等到燃料烧穿再点 → RUD；第 1 级已抛 → 保底 8 + min(7, 1*2 + 1) = 11
     tick(mgr, 1);
-    let guard = 0;
-    while (s.phase === 'burn' && s.ring >= 0.34 && guard++ < 900) mgr.update(DT);
+    waitRing(mgr, (r) => r < FLIGHT_WINDOWS.PERFECT_MIN);
     expect(s.phase).toBe('burn');
-    expect(s.ring).toBeLessThan(0.34);
-    expect(judgeFlightTap(s)).toBe('late');
+    expect(s.ring).toBeLessThan(FLIGHT_WINDOWS.PERFECT_MIN);
+    expect(judgeFlightTap(s)).toBe('rud');
     mgr.pointerDown(540, 1000);
     expect(s.phase).toBe('result');
     expect(s.result?.success).toBe(false);
@@ -870,22 +873,22 @@ describe('V4 渲染冒烟（Canvas 2D mock）', () => {
     expect(s.phase).toBe('burn');
     expect(hitsOf(mgr).map((x) => x.id)).toEqual(['challenge:exit']);
 
-    // 第一次 PERFECT
-    waitRing(mgr, (r) => r <= 0.5 && r >= 0.42);
+    // 第一次 PERFECT（末端金区）
+    waitRing(mgr, (r) => r <= FLIGHT_WINDOWS.PERFECT_MAX && r >= FLIGHT_WINDOWS.PERFECT_MIN);
     mgr.pointerDown(540, 1100);
     mgr.pointerUp();
     expect(s.popup?.kind).toBe('perfect');
     expect(s.hitStop).toBeGreaterThan(0);
     expect(s.popup?.text).toBe('PERFECT ×2.0!');
     for (let i = 0; i < 20; i++) stepAndRender(); // 顿帧 + 激波 + 脱落级翻滚
-    // 第二次 GREAT
-    waitRing(mgr, (r) => r <= 0.60 && r > 0.54);
+    // 第二次 GREAT（绿区）
+    waitRing(mgr, (r) => r <= FLIGHT_WINDOWS.GOOD_MAX && r > FLIGHT_WINDOWS.PERFECT_MAX);
     mgr.pointerDown(540, 1100);
     mgr.pointerUp();
     expect(s.popup?.kind).toBe('great');
     for (let i = 0; i < 20; i++) stepAndRender();
     // 第三次 PERFECT → result
-    waitRing(mgr, (r) => r <= 0.5 && r >= 0.42);
+    waitRing(mgr, (r) => r <= FLIGHT_WINDOWS.PERFECT_MAX && r >= FLIGHT_WINDOWS.PERFECT_MIN);
     mgr.pointerDown(540, 1100);
     mgr.pointerUp();
     expect(s.phase).toBe('result');

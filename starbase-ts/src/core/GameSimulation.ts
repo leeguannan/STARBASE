@@ -52,6 +52,7 @@ import {
   crewRecruitCost,
   crewUpgradeCost,
   expeditionUnlockReason,
+  offlineCashSplit,
   type DerivedStats,
   type LaunchQuote,
 } from './formulas';
@@ -609,7 +610,11 @@ export class GameSimulation {
     const quote = quoteLaunch(state, rid, s);
     const risk = RISK_TIERS[quote.riskTier as RiskTier] ?? RISK_TIERS[0];
     const roll = nextRandom(state);
-    const success = roll < quote.reliability;
+    // 新档前两发静默保底：常规档（riskTier 0）必成，让新玩家 60 秒内跑通
+    // 「点火 → 升空赚钱 → 建造航材厂」。掷骰照常推进，随机序列与长线曲线不变，
+    // 界面上也不显示任何保底字样。
+    const firstLaunchGrace = state.launchesTotal < 2 && quote.riskTier === 0;
+    const success = firstLaunchGrace ? true : roll < quote.reliability;
     const reasons = [
       '一级发动机涡轮泵压力异常，推力不足',
       '跨声速段姿控漂移，触发自主终止',
@@ -1568,16 +1573,18 @@ export class GameSimulation {
     const creditedSec = Math.min(elapsedSec, capHours * 3600);
     if (creditedSec < 15) return null;
     const efficiency = s.offlineEfficiency;
-    const stationCash = Math.floor((s.stationCashPerMin / 60) * creditedSec * efficiency);
     const stationScience = Math.floor((s.stationSciencePerMin / 60) * creditedSec * efficiency);
     const stationRep = Math.floor((s.stationRepPerMin / 60) * creditedSec * efficiency);
     // V3.1：下线沿用常规自动发射。采用逐次发射的期望净产值（成功到账与失败保费/赔付/
     // 押金/违约金同时计入），而非把在线毛收入直接乘时长。天气四相等权，结果可复现。
     const autoLaunchEnabled = offlineAutoLaunchActive(state);
     const forecast = autoLaunchForecast(state, s);
-    const autoLaunches = autoLaunchEnabled ? forecast.launchesForSec(creditedSec) : 0;
+    // 现金口径与界面「每小时离线收益」共用 offlineCashSplit，展示与入账严格一致。
+    const cashSplit = offlineCashSplit(state, s, creditedSec, forecast);
+    const stationCash = cashSplit.stationCash;
+    const autoCash = cashSplit.autoCash;
+    const autoLaunches = cashSplit.autoLaunches;
     const autoOutcomes = forecast.outcomesFor(autoLaunches);
-    const autoCash = autoLaunches > 0 ? Math.round(forecast.expectedNetCash * autoLaunches * efficiency) : 0;
     const autoScience = autoLaunches > 0 ? Math.max(0, Math.round(forecast.expectedScience * autoLaunches * efficiency)) : 0;
     const autoRepRaw = autoLaunches > 0 ? Math.round(forecast.expectedRep * autoLaunches * efficiency) : 0;
     const cash = stationCash + autoCash;

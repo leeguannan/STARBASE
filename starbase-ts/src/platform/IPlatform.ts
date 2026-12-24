@@ -1,3 +1,5 @@
+import type { RewardedAdResult, RewardedAdSlot } from '../config/ads';
+
 export type PlatformKind = 'web' | 'wechat';
 export type HapticLevel = 'light' | 'medium' | 'heavy';
 
@@ -89,4 +91,9 @@ export interface IPlatform {
   onPointer(cb: (ev: PointerInput) => void): void;
   /** 仅 Web 模拟用：标记灵动岛/胶囊覆盖层由 UI 绘制 */
   readonly showWeChatChrome: boolean;
+  /**
+   * 激励视频广告：完整看完才发奖（rewarded=true）。
+   * 提前关闭 / 加载失败 / 不支持时返回 rewarded=false 与原因，绝不抛出给调用方。
+ */
+ showRewardedAd(slot: RewardedAdSlot): Promise<RewardedAdResult>;
 }

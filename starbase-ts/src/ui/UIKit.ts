@@ -1,7 +1,7 @@
 import type { GameSimulation } from '../core/GameSimulation';
 import type { GameState } from '../core/types';
 import type { DerivedStats } from '../core/formulas';
-import type { SafeAreaInfo } from '../platform/IPlatform';
+import type { IPlatform, SafeAreaInfo } from '../platform/IPlatform';
 import { COLORS } from '../config/theme';
 import { drawRoundRect, drawText, drawLine, hexA, fitText, formatCompact, type Ctx } from '../render/CanvasKit';
 import { drawIcon, type IconName } from './Icons';
@@ -23,6 +23,8 @@ export type BatchCount = 1 | 5 | 10 | 'max';
 
 export interface UiHost {
   sim: GameSimulation;
+  /** 平台能力（激励视频等），供各页面直接调用。 */
+  platform: IPlatform;
   batch: BatchCount;
   setBatch(batch: BatchCount): void;
   state: GameState;

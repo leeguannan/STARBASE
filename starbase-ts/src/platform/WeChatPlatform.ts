@@ -6,6 +6,13 @@ import type {
   SafeAreaInfo,
   ViewportInfo,
 } from './IPlatform';
+import {
+  AD_BUSY_REASON,
+  WECHAT_AD_UNIT_IDS,
+  type RewardedAdResult,
+  type RewardedAdSlot,
+} from '../config/ads';
+import { runRewardedAd, type RewardedVideoAdFactory } from './RewardedAd';
 
 declare const wx: any;
 
@@ -212,6 +219,10 @@ export class WeChatPlatform implements IPlatform {
   private showCbs: Array<() => void> = [];
   private hideCbs: Array<() => void> = [];
   private memoryStorage: Record<string, string> = {};
+  /** 激励视频播放锁：防连点（同一时刻只允许一个广告）。 */
+  private adShowing = false;
+  /** 平台创建的音频后端：广告播放前后由平台统一暂停 / 恢复 BGM。 */
+  private audioBackend: WeChatAudioBackend | null = null;
 
   /** 逻辑坐标(1080 宽) → 物理像素的缩放系数。 */
   get scale(): number {
@@ -375,7 +386,36 @@ export class WeChatPlatform implements IPlatform {
   }
 
   createAudio(): AudioBackend {
-    return new WeChatAudioBackend();
+    this.audioBackend = new WeChatAudioBackend();
+    return this.audioBackend;
+  }
+
+  /**
+   * 微信激励视频：
+   * - 未配置 adUnitId（开发验收期）直接放行，不阻塞体验；
+   * - 有真实广告位时走标准 wx.createRewardedVideoAd 封装：拉取 → 展示 → 暂停 BGM
+   *   → onClose(res.isEnded) 严谨判奖 → 恢复 BGM → 释放实例；
+   * - 播放中再次点击直接拒绝（防连点锁），加载失败给友好提示。
+   */
+  async showRewardedAd(slot: RewardedAdSlot): Promise<RewardedAdResult> {
+    const adUnitId = WECHAT_AD_UNIT_IDS[slot];
+    if (!adUnitId) return { rewarded: true };
+    if (this.adShowing) return { rewarded: false, reason: AD_BUSY_REASON };
+    const factory: RewardedVideoAdFactory | null =
+      typeof wx !== 'undefined' && typeof wx.createRewardedVideoAd === 'function'
+        ? { createRewardedVideoAd: (opts: { adUnitId: string }) => wx.createRewardedVideoAd(opts) }
+        : null;
+    this.adShowing = true;
+    try {
+      return await runRewardedAd({
+        adUnitId,
+        factory,
+        pauseBgm: () => this.audioBackend?.pauseBgm(),
+        resumeBgm: () => this.audioBackend?.resumeBgm(),
+      });
+    } finally {
+      this.adShowing = false;
+    }
   }
 
   onShow(cb: () => void): void {

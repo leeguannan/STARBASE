@@ -15,12 +15,22 @@ import { drawIcon } from '../ui/Icons';
 export type ChallengeMode = 'flight' | 'landing';
 
 /** 发射抛级判定窗口（ring 为剩余燃料环比例，从 1 收缩到 0）。 */
+/**
+ * V4.2 终极封版：判定窗口整体移到燃料末端（Space Frontier 式极爽递增倍率）。
+ *   ring > 0.88          → ignored（开局前约 0.25s 防误触，点了不炸也不算数）
+ *   0.30 < ring <= 0.88  → good（×1.15，偏早抛级，不爆炸，正常进入下一级）
+ *   0.16 < ring <= 0.30  → great（×1.5，亮绿 + 激波）
+ *   0.05 <= ring <= 0.16 → perfect（×2.0，亮金 + 40ms 顿帧 + 激波 + medium 震动）
+ *   ring < 0.05 / 超时   → RUD（燃料烧穿过载，烟花解体 + 保底科研点）
+ */
 export const FLIGHT_WINDOWS = {
-  GREAT_MIN: 0.34, PERFECT_MIN: 0.42, PERFECT_MAX: 0.54, GREAT_MAX: 0.62,
+  IGNORE_MAX: 0.88, GOOD_MAX: 0.30, PERFECT_MAX: 0.16, PERFECT_MIN: 0.05,
 } as const;
-export const FLIGHT_BASE_DURATION = 1.9;
-export const FLIGHT_FAST_DURATION = 1.45;
+export const FLIGHT_BASE_DURATION = 2.35;
+export const FLIGHT_FAST_DURATION = 1.75;
 export const FLIGHT_IGNITE_SEC = 0.6;
+/** GOOD（偏早抛级）倍率。 */
+export const FLIGHT_GOOD_MULT = 1.15;
 
 /**
  * 回收物理与判定参数（m / s）。
@@ -88,6 +98,7 @@ export interface FlightState {
   stageDuration: number;
   perfectCount: number;
   greatCount: number;
+  goodCount: number;
   score: number;
   hitStop: number;
   flashT: number;
@@ -95,7 +106,7 @@ export interface FlightState {
   explodeT: number;
   /** 爆炸特写停留：>0 时结果卡延后揭晓，让玩家先看清火球/烟花。 */
   resultDelay: number;
-  popup: { text: string; kind: 'perfect' | 'great' | 'rud'; t: number } | null;
+  popup: { text: string; kind: 'perfect' | 'great' | 'good' | 'rud'; t: number } | null;
   shock: FlightShock[];
   debris: FlightDebris[];
   tapped: boolean;
@@ -119,22 +130,28 @@ export function createFlightState(rocketId: RocketId): FlightState {
   return {
     rocketId, phase: 'ignite', stageIndex: 0, stages, ring: 1, combo: 0, mult: 1, altitudeKm: 0, result: null,
     maxAltKm: Math.max(1, rocket.maxAltitudeKm), time: 0, phaseTime: 0, stageTime: 0,
-    stageDuration: flightStageDuration(stages, 0), perfectCount: 0, greatCount: 0, score: 0,
+    stageDuration: flightStageDuration(stages, 0), perfectCount: 0, greatCount: 0, goodCount: 0, score: 0,
     hitStop: 0, flashT: 0, shakeT: 0, explodeT: -1, resultDelay: 0, popup: null, shock: [], debris: [],
     tapped: false, rewarded: false, ignitionFired: false,
   };
 }
 
-export type FlightTap = 'perfect' | 'great' | 'early' | 'late' | 'ignored';
+export type FlightTap = 'perfect' | 'great' | 'good' | 'ignored' | 'rud';
 
 /** 纯判定：当前 ring 处于哪个区。 */
 export function judgeFlightTap(s: FlightState): FlightTap {
   if (s.phase !== 'burn' || s.hitStop > 0) return 'ignored';
   const r = s.ring;
-  if (r >= FLIGHT_WINDOWS.PERFECT_MIN && r <= FLIGHT_WINDOWS.PERFECT_MAX) return 'perfect';
-  if (r >= FLIGHT_WINDOWS.GREAT_MIN && r <= FLIGHT_WINDOWS.GREAT_MAX) return 'great';
-  if (r > FLIGHT_WINDOWS.GREAT_MAX) return 'early';
-  return 'late';
+  // 开局防误触：燃料还剩很多时（开局约 0.25s）点了不算，也不炸。
+  if (r > FLIGHT_WINDOWS.IGNORE_MAX) return 'ignored';
+  // 偏早抛级：不爆炸，判 GOOD（×1.15），新手第一把就能顺利过关。
+  if (r > FLIGHT_WINDOWS.GOOD_MAX) return 'good';
+  // 绿区：GREAT（×1.5）。
+  if (r > FLIGHT_WINDOWS.PERFECT_MAX) return 'great';
+  // 末端极限金区：PERFECT（×2.0）。
+  if (r >= FLIGHT_WINDOWS.PERFECT_MIN) return 'perfect';
+  // 燃料烧穿过载：RUD。
+  return 'rud';
 }
 
 /** 纯推进：点火倒计时 → 燃料环收缩 → 超时 ring 归零（由管理器判 RUD）。 */
@@ -183,24 +200,30 @@ export function stepFlight(s: FlightState, dt: number): void {
 }
 
 /** 纯命中处理：累加倍率/连击、生成特效状态、切到下一子级；返回是否全部抛完。 */
-export function applyFlightHit(s: FlightState, kind: 'perfect' | 'great'): 'next' | 'complete' {
+export function applyFlightHit(s: FlightState, kind: 'perfect' | 'great' | 'good'): 'next' | 'complete' {
   s.tapped = true;
-  const factor = kind === 'perfect' ? 2 : 1.5;
+  const factor = kind === 'perfect' ? 2 : kind === 'great' ? 1.5 : FLIGHT_GOOD_MULT;
   if (kind === 'perfect') {
     s.perfectCount += 1;
     s.hitStop = 0.04;
     s.flashT = 0.22;
     s.shakeT = 0.34;
     s.popup = { text: 'PERFECT ×2.0!', kind: 'perfect', t: 0 };
-  } else {
+  } else if (kind === 'great') {
     s.greatCount += 1;
     s.shakeT = 0.24;
     s.popup = { text: 'GREAT ×1.5!', kind: 'great', t: 0 };
+  } else {
+    // GOOD：偏早抛级，不炸、不掉链子，青白色提示 + 轻抖动。
+    s.goodCount += 1;
+    s.shakeT = 0.14;
+    s.popup = { text: `GOOD ×${FLIGHT_GOOD_MULT.toFixed(2)}`, kind: 'good', t: 0 };
   }
   s.combo += 1;
   s.mult *= factor;
   s.score += Math.round(1000 * factor * s.mult);
-  s.shock.push({ kind, t: 0 });
+  // 激波只给 GREAT / PERFECT；GOOD 走轻提示，不喧宾夺主。
+  if (kind !== 'good') s.shock.push({ kind, t: 0 });
   s.stageIndex += 1;
   if (s.stageIndex >= s.stages) return 'complete';
   s.ring = 1;
@@ -503,7 +526,7 @@ export class ChallengeManager {
       const tap = judgeFlightTap(s);
       if (tap === 'ignored') return;
       s.tapped = true;
-      if (tap === 'early' || tap === 'late') { this.rudFlight(s, tap); return; }
+      if (tap === 'rud') { this.rudFlight(s, 'overload'); return; }
       const res = applyFlightHit(s, tap);
       host.sfx('separation');
       if (tap === 'perfect') host.haptic('medium');
@@ -569,7 +592,7 @@ export class ChallengeManager {
 
   // ---------------------------- 结算（每局仅一次） ----------------------------
 
-  private rudFlight(s: FlightState, reason: 'early' | 'late' | 'timeout'): void {
+  private rudFlight(s: FlightState, reason: 'overload' | 'timeout'): void {
     const host = this.host;
     if (!host || s.result) return;
     s.tapped = true;
@@ -582,7 +605,7 @@ export class ChallengeManager {
     s.popup = { text: 'RUD', kind: 'rud', t: 0 };
     s.shock.push({ kind: 'rud', t: 0 });
     const altitudeKm = +Math.max(0, Math.min(s.maxAltKm, s.altitudeKm)).toFixed(2);
-    const science = 8 + Math.min(7, s.stageIndex * 2 + (reason === 'late' ? 1 : 0));
+    const science = 8 + Math.min(7, s.stageIndex * 2 + (reason === 'overload' ? 1 : 0));
     const r = host.sim.applyFlightResult({ altitudeKm, science, cash: 0, rep: 0 });
     const rewards = r.rewards ?? { cash: 0, science, rep: 0 };
     s.result = { success: false, grade: 'F', altitudeKm, science: rewards.science, cash: rewards.cash, rep: rewards.rep };
@@ -596,7 +619,7 @@ export class ChallengeManager {
     const host = this.host;
     if (!host || s.result) return;
     const r = ROCKETS[s.rocketId];
-    const avgW = (2 * s.perfectCount + 1.5 * s.greatCount) / (2 * s.stages);
+    const avgW = (2 * s.perfectCount + 1.5 * s.greatCount + FLIGHT_GOOD_MULT * s.goodCount) / (2 * s.stages);
     const grade: 'S' | 'A' | 'B' = s.perfectCount === s.stages ? 'S' : s.perfectCount >= Math.ceil(s.stages / 2) ? 'A' : 'B';
     const gradeMult = grade === 'S' ? 1.25 : grade === 'A' ? 1.05 : 0.85;
     const altitudeKm = +Math.max(0.2, s.maxAltKm * (0.7 + 0.3 * avgW)).toFixed(1);
@@ -766,19 +789,28 @@ export class ChallengeManager {
 
     // 燃料能量环（仅飞行中）
     if (s.phase !== 'result') {
-      const inPerfect = s.phase === 'burn' && s.ring >= FLIGHT_WINDOWS.PERFECT_MIN && s.ring <= FLIGHT_WINDOWS.PERFECT_MAX;
-      const inGreat = s.phase === 'burn' && s.ring >= FLIGHT_WINDOWS.GREAT_MIN && s.ring <= FLIGHT_WINDOWS.GREAT_MAX;
-      const R = ringR + (inPerfect ? Math.sin(time * 15) * 3.5 : inGreat ? Math.sin(time * 10) * 4.5 : 0);
+      const burning = s.phase === 'burn';
+      const inPerfect = burning && s.ring >= FLIGHT_WINDOWS.PERFECT_MIN && s.ring <= FLIGHT_WINDOWS.PERFECT_MAX;
+      const inGreat = burning && s.ring > FLIGHT_WINDOWS.PERFECT_MAX && s.ring <= FLIGHT_WINDOWS.GOOD_MAX;
+      const inGood = burning && s.ring > FLIGHT_WINDOWS.GOOD_MAX && s.ring <= FLIGHT_WINDOWS.IGNORE_MAX;
+      const inDanger = burning && s.ring < FLIGHT_WINDOWS.PERFECT_MIN;
+      // 末端加速脉动：越接近归零，脉动越快、越红（不看字也能读懂“越晚越爽”）。
+      const endK = burning ? clamp((FLIGHT_WINDOWS.GOOD_MAX - s.ring) / FLIGHT_WINDOWS.GOOD_MAX, 0, 1) : 0;
+      const pulseHz = lerp(7, 26, endK * endK);
+      const pulse = Math.sin(time * pulseHz);
+      const R = ringR + (inPerfect ? pulse * 4.5 : inGreat ? pulse * 4 : inDanger ? pulse * 5.5 : 0);
       const cx = centerX;
       const cy = ringCy;
-      const a = (v: number): number => -Math.PI / 2 + v * Math.PI * 2;
+      // 环面角度：ring=1 → 12 点（满环）；燃烧前沿顺时针扫过；ring=0 → 回到 12 点（烧穿归零）。
+      const END_A = -Math.PI / 2 + Math.PI * 2;
+      const a = (v: number): number => -Math.PI / 2 + (1 - v) * Math.PI * 2;
       const RZ = R * 0.8;
 
       // 外圈光晕
       const halo = ctx.createRadialGradient(cx, cy, R * 0.62, cx, cy, R * 1.32);
-      const haloCol = inPerfect ? '255,214,102' : inGreat ? '60,227,154' : '120,205,255';
+      const haloCol = inPerfect ? '255,214,102' : inGreat ? '60,227,154' : inDanger ? '255,90,80' : inGood ? '150,225,255' : '120,205,255';
       halo.addColorStop(0, `rgba(${haloCol},0)`);
-      halo.addColorStop(0.55, `rgba(${haloCol},${inPerfect ? 0.2 : inGreat ? 0.15 : 0.07})`);
+      halo.addColorStop(0.55, `rgba(${haloCol},${inPerfect ? 0.2 : inGreat ? 0.15 : inDanger ? 0.22 : inGood ? 0.09 : 0.07})`);
       halo.addColorStop(1, `rgba(${haloCol},0)`);
       ctx.fillStyle = halo;
       ctx.fillRect(cx - R * 1.35, cy - R * 1.35, R * 2.7, R * 2.7);
@@ -786,51 +818,62 @@ export class ChallengeManager {
       // 轨道底环
       drawArc(ctx, cx, cy, R, 0, Math.PI * 2, 'rgba(140,190,235,0.16)', 4);
 
-      // 黄金区弧段（内圈）：绿 GREAT / 金 PERFECT
-      ctx.save();
-      ctx.lineCap = 'butt';
+     // 黄金区弧段（内圈）：绿 GREAT / 金 PERFECT
+     ctx.save();
+     ctx.lineCap = 'butt';
+      // GOOD 区（偏早抛级）：极淡青白，暗示“也能过”，不抢黄金区。
+      drawArc(ctx, cx, cy, RZ, a(FLIGHT_WINDOWS.IGNORE_MAX), a(FLIGHT_WINDOWS.GOOD_MAX), 'rgba(150,225,255,0.18)', 16);
+      // 绿区 GREAT（×1.5）
       ctx.shadowColor = 'rgba(60,227,154,0.75)';
       ctx.shadowBlur = 18;
-      drawArc(ctx, cx, cy, RZ, a(FLIGHT_WINDOWS.GREAT_MIN), a(FLIGHT_WINDOWS.GREAT_MAX), 'rgba(60,227,154,0.62)', 18);
+      drawArc(ctx, cx, cy, RZ, a(FLIGHT_WINDOWS.GOOD_MAX), a(FLIGHT_WINDOWS.PERFECT_MAX), 'rgba(60,227,154,0.66)', 18);
+      // 金区 PERFECT（×2.0）
       ctx.shadowColor = 'rgba(255,206,64,0.95)';
       ctx.shadowBlur = 26;
-      drawArc(ctx, cx, cy, RZ, a(FLIGHT_WINDOWS.PERFECT_MIN), a(FLIGHT_WINDOWS.PERFECT_MAX), '#FFD54A', 22);
+      drawArc(ctx, cx, cy, RZ, a(FLIGHT_WINDOWS.PERFECT_MAX), a(FLIGHT_WINDOWS.PERFECT_MIN), '#FFD54A', 22);
       ctx.shadowBlur = 0;
-      drawArc(ctx, cx, cy, RZ, a(FLIGHT_WINDOWS.PERFECT_MIN), a(FLIGHT_WINDOWS.PERFECT_MAX), 'rgba(255,250,220,0.85)', 5);
+      drawArc(ctx, cx, cy, RZ, a(FLIGHT_WINDOWS.PERFECT_MAX), a(FLIGHT_WINDOWS.PERFECT_MIN), 'rgba(255,250,220,0.85)', 5);
+      // 末端小红危线：再晚一点就烧穿过载（燃尽归零位）。
+      ctx.shadowColor = 'rgba(255,90,80,0.9)';
+      ctx.shadowBlur = inDanger ? 16 + Math.abs(pulse) * 18 : 14;
+      drawArc(ctx, cx, cy, RZ, a(FLIGHT_WINDOWS.PERFECT_MIN), END_A, inDanger ? 'rgba(255,104,94,0.98)' : 'rgba(255,104,94,0.6)', 20);
       ctx.restore();
       // 区域刻度
-      for (const v of [FLIGHT_WINDOWS.GREAT_MIN, FLIGHT_WINDOWS.PERFECT_MIN, FLIGHT_WINDOWS.PERFECT_MAX, FLIGHT_WINDOWS.GREAT_MAX]) {
+      for (const v of [FLIGHT_WINDOWS.IGNORE_MAX, FLIGHT_WINDOWS.GOOD_MAX, FLIGHT_WINDOWS.PERFECT_MAX, FLIGHT_WINDOWS.PERFECT_MIN]) {
         const ang = a(v);
         drawLine(ctx, cx + Math.cos(ang) * (RZ - 15), cy + Math.sin(ang) * (RZ - 15), cx + Math.cos(ang) * (RZ + 15), cy + Math.sin(ang) * (RZ + 15), 'rgba(230,246,255,0.75)', 3);
       }
 
       // 剩余燃料主弧
       const ring = clamp(s.ring, 0, 1);
-      const startA = -Math.PI / 2;
-      const endA = a(ring);
+      const headA = a(ring);
       let col = '#EAF7FF';
       let glow = '#6FD4FF';
       if (inPerfect) { col = '#FFE066'; glow = '#FFC233'; }
       else if (inGreat) { col = '#6CFFB0'; glow = '#2BE08A'; }
+      else if (inGood) { col = '#D6F4FF'; glow = '#79DCFF'; }
+      else if (inDanger) { col = '#FF9A90'; glow = '#FF4D4D'; }
       ctx.save();
       ctx.lineCap = 'round';
       ctx.strokeStyle = col;
-      ctx.lineWidth = inPerfect ? 40 : inGreat ? 36 : 32;
+      ctx.lineWidth = inPerfect ? 40 : inGreat ? 36 : inDanger ? 34 : 32;
       ctx.shadowColor = glow;
-      ctx.shadowBlur = inPerfect ? 60 : inGreat ? 46 : 30;
+      ctx.shadowBlur = inPerfect ? 60 : inGreat ? 46 : inDanger ? 44 + Math.abs(pulse) * 26 : 30;
       ctx.beginPath();
-      ctx.arc(cx, cy, R, startA, endA);
+      ctx.arc(cx, cy, R, headA, END_A);
       ctx.stroke();
       ctx.shadowBlur = 0;
       ctx.strokeStyle = 'rgba(255,255,255,0.92)';
       ctx.lineWidth = 9;
       ctx.beginPath();
-      ctx.arc(cx, cy, R, startA, endA);
+      ctx.arc(cx, cy, R, headA, END_A);
       ctx.stroke();
-      const ex = cx + Math.cos(endA) * R;
-      const ey = cy + Math.sin(endA) * R;
-      drawCircle(ctx, ex, ey, inPerfect ? 17 : 13, '#FFFFFF', glow, 5);
-      drawCircle(ctx, cx + Math.cos(startA) * R, cy + Math.sin(startA) * R, 11, col, null);
+      // 燃烧前沿亮点：末端脉动加粗，越晚点越醒目。
+      const ex = cx + Math.cos(headA) * R;
+      const ey = cy + Math.sin(headA) * R;
+      const headR = (inPerfect ? 17 : inGreat ? 15 : inDanger ? 16 : 13) + (endK > 0.2 ? Math.abs(pulse) * 4 : 0);
+      drawCircle(ctx, ex, ey, headR, '#FFFFFF', glow, 5);
+      drawCircle(ctx, cx + Math.cos(END_A) * R, cy + Math.sin(END_A) * R, 11, col, null);
       ctx.restore();
 
     }
@@ -869,10 +912,13 @@ export class ChallengeManager {
       if (k < 1) {
         const alpha = clamp((1 - k) * 1.4, 0, 1);
         const rise = easeOut(k) * 46;
-        const size = p.kind === 'rud' ? 180 : p.kind === 'perfect' ? 86 : 74;
-        const color = p.kind === 'rud' ? '#FF5C5C' : p.kind === 'perfect' ? '#FFE066' : '#7CFFC0';
+        const size = p.kind === 'rud' ? 180 : p.kind === 'perfect' ? 86 : p.kind === 'great' ? 74 : 64;
+        const color = p.kind === 'rud' ? '#FF5C5C' : p.kind === 'perfect' ? '#FFE066' : p.kind === 'great' ? '#7CFFC0' : '#BFF0FF';
         ctx.save();
-        ctx.shadowColor = p.kind === 'rud' ? 'rgba(255,40,40,0.85)' : p.kind === 'perfect' ? 'rgba(255,190,50,0.85)' : 'rgba(50,227,154,0.8)';
+        ctx.shadowColor = p.kind === 'rud' ? 'rgba(255,40,40,0.85)'
+          : p.kind === 'perfect' ? 'rgba(255,190,50,0.85)'
+          : p.kind === 'great' ? 'rgba(50,227,154,0.8)'
+          : 'rgba(120,220,255,0.8)';
         ctx.shadowBlur = 34;
         // 命中大字放在激波扩散环之外（环外上方，不压住发光燃料环）
         const popY = p.kind === 'rud' ? H * 0.305 : ringCy - ringR * 1.34 - 128 - rise * 0.45;
