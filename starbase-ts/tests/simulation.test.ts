@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameSimulation } from '../src/core/GameSimulation';
-import { TESTING_ECONOMY } from '../src/config/economy';
+import { QA_ECONOMY } from '../src/config/economy';
 import { FACILITIES, FACILITY_ORDER } from '../src/config/facilities';
 import { ROCKETS, ROCKET_ORDER } from '../src/config/rockets';
 import { TECHS, TECH_MAP } from '../src/config/tech';
@@ -16,7 +16,7 @@ const NOW = 1735000000000;
 const SEED = 20250308;
 
 function richSim(): GameSimulation {
-  const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+  const sim = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
   sim.debugGrant({ cash: 1e13, science: 1e9, rep: 1e7 });
   return sim;
 }
@@ -39,7 +39,7 @@ function researchAll(sim: GameSimulation): void {
 
 describe('GameSimulation · core loop and manual launch', () => {
   it('fresh save runs the Stage 0 auto launch loop and advances contracts', () => {
-    const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+    const sim = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
     expect(sim.state.autoLaunch).toBe(true);
     expect(sim.state.launchesTotal).toBe(0);
     sim.advance(40, 0.25);
@@ -55,7 +55,7 @@ describe('GameSimulation · core loop and manual launch', () => {
   });
 
   it('supports tap-to-prep, stage separation hold and manual ignition without autoLaunch', () => {
-    const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+    const sim = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
     sim.setAutoLaunch(false);
     const slot = sim.state.pipeline.pads.pad1;
     let guard = 0;
@@ -95,7 +95,7 @@ describe('GameSimulation · core loop and manual launch', () => {
 
 describe('GameSimulation · industrial chain', () => {
   it('gates facilities by stage order and illuminates the whole 7-stage port in order', () => {
-    const fresh = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+    const fresh = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
     const blocked = fresh.buildFacility('transport');
     expect(blocked.ok).toBe(false);
     expect(blocked.reason).toContain('航材制造工厂');
@@ -259,7 +259,7 @@ describe('GameSimulation · tech, crew, contracts', () => {
   });
 
   it('raises agency qualification as total reputation grows', () => {
-    const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+    const sim = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
     expect(sim.state.qualificationLevel).toBe(1);
     sim.debugGrant({ rep: 700 });
     expect(sim.state.qualificationLevel).toBeGreaterThanOrEqual(4);
@@ -286,7 +286,7 @@ describe('GameSimulation · station, expeditions, prestige, offline', () => {
   });
 
   it('completes expeditions, then prestiges keeping blueprints/expert stars and granting medals', () => {
-    const fresh = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+    const fresh = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
     expect(fresh.prestige().ok).toBe(false);
     const sim = richSim();
     researchAll(sim);
@@ -309,7 +309,7 @@ describe('GameSimulation · station, expeditions, prestige, offline', () => {
   });
 
   it('settles offline station earnings with V3 4h base cap, double claim and dismissal', () => {
-    const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+    const sim = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
     sim.state.station.core.built = true;
     sim.state.station.core.level = 5;
     sim.advance(30);
@@ -332,7 +332,7 @@ describe('GameSimulation · station, expeditions, prestige, offline', () => {
     expect(sim.state.pendingOfflineReport).toBeNull();
 
     // 通过 lastSavedAt 时间戳结算
-    const sim2 = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+    const sim2 = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
     sim2.advance(10);
     const savedAt = NOW - 3600 * 1000;
     sim2.state.lastSavedAt = savedAt;
@@ -344,7 +344,7 @@ describe('GameSimulation · station, expeditions, prestige, offline', () => {
   });
 
   it('daily check-in, stage chests and boost hooks mutate state once per day/stage', () => {
-    const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+    const sim = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
     const c1 = sim.checkIn('2026-12-22');
     expect(c1.ok).toBe(true);
     expect(sim.checkIn('2026-12-22').ok).toBe(false);

@@ -1,3 +1,6 @@
+import type { CrewPostId, CrewSpecialtyId } from '../config/crewPosts';
+import type { RotationState } from '../config/rotation';
+
 export type FacilityId =
   | 'pad1'
   | 'factory'
@@ -333,6 +336,12 @@ export interface CrewState {
   recruited: boolean;
   level: number;
   assignedSlot: CrewSlot | null;
+  /** R4：控制中心岗位（6 大核心岗位槽）。旧档由 `assignedSlot` 迁移推导。 */
+  post: CrewPostId | null;
+  /** R4：船员专精方向。 */
+  specialty: CrewSpecialtyId | null;
+  /** R4：船员专精等级（0 = 未培养）。 */
+  specialtyLevel: number;
 }
 
 export interface StationModuleState {
@@ -679,6 +688,8 @@ export interface GameState {
   burstCash: number;
   /** R2：研发队列（槽位制）。 */
   research: ResearchState;
+  /** R4：常驻轮换状态（签到 / 累计档位 / 每日天气 / 现金竞速）。 */
+  rotation: RotationState;
   flags: {
     firstFactoryBuilt: boolean;
     manualRecoveries: number;
@@ -707,7 +718,84 @@ export interface GameState {
     claimedOfflineUntil?: number;
     /** R3：新手引导进度（缺失时按 createDefaultFtueProgress() 补齐）。 */
     ftue?: FtueProgress;
+    /** R4：乘员图鉴（已招募乘员 id 列表，跨纪元保留）。 */
+    crewCodex?: string[];
+    /** R4：图鉴永久全局收益倍率（落盘，避免重复推导漂移）。 */
+    crewCodexMult?: number;
+    /** R4：培训点余额（用于船员专精培养）。 */
+    trainingPoints?: number;
+    /** R4：培训点发放日（UTC+8 日序号），用于每日发放且防刷。 */
+    trainingPointsDay?: number;
+    /** R4：累计发放的培训点（只增不减，用于审计防刷）。 */
+    trainingPointsIssued?: number;
+    /** R4：每周增益窗口激活截止时间戳（毫秒）；0/过期表示未激活。 */
+    rotationBoostUntil?: number;
+    /** R4：当前轮换 epoch 日序号（每日天气/签到的对齐依据）。 */
+    rotationDay?: number;
+    /** R4：当前发射窗口天气 id（每日轮换）。 */
+    rotationWeather?: string;
   };
+}
+
+/** R4：控制中心岗位槽位视图。 */
+export interface PostSlotView {
+  post: CrewPostId;
+  name: string;
+  en: string;
+  desc: string;
+  icon: string;
+  effectKeys: string[];
+  unlockHint: string;
+  unlocked: boolean;
+  crewIds: string[];
+  bonus: number;
+  bestCandidate: string | null;
+}
+
+/** R4：船员专精视图。 */
+export interface CrewSpecialtyView {
+  crewId: string;
+  crewName: string;
+  specialty: CrewSpecialtyId | null;
+  level: number;
+  maxLevel: number;
+  gain: number;
+  nextCash: number;
+  nextPoints: number;
+  maxed: boolean;
+  canUpgrade: boolean;
+  reason: string | null;
+  trainingPoints: number;
+}
+
+/** R4：乘员图鉴视图。 */
+export interface CrewCodexView {
+  collected: string[];
+  count: number;
+  tier: number;
+  next: number | null;
+  mult: number;
+}
+
+/** R4：招募开包反馈。 */
+export interface CrewRecruitPack {
+  crewId: string;
+  crewName: string;
+  cash: number;
+  science: number;
+  rep: number;
+  trainingPoints: number;
+  codexTierUp: boolean;
+}
+
+/** R4：太空计划周目蓝图面板。 */
+export interface EraPanelView {
+  era: number;
+  medals: number;
+  gain: number;
+  eligible: boolean;
+  resetItems: string[];
+  keepItems: string[];
 }
 
 export interface BannerEvent {

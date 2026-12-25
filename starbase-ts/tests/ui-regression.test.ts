@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { priceText } from '../src/ui/UIKit';
 import { TOP_H, ACTION_H, TAB_H, SWITCH_W, SWITCH_H, switchKnobCenter } from '../src/ui/Chrome';
 import { GameSimulation } from '../src/core/GameSimulation';
-import { TESTING_ECONOMY } from '../src/config/economy';
+import { QA_ECONOMY } from '../src/config/economy';
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -78,7 +78,7 @@ describe('V4 UI 回归护栏：去句子化、零引导、零全局震动', () =
         expect(source, file).not.toContain('tutorialMask');
       }
     }
-    const sim = GameSimulation.fresh(Date.now(), TESTING_ECONOMY, 7);
+    const sim = GameSimulation.fresh(Date.now(), QA_ECONOMY, 7);
     expect(sim.state.tutorialDone).toBe(true);
     expect(sim.state.tutorialStep).toBe(3);
     const pad = sim.state.pipeline.pads.pad1;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROCKETS } from '../src/config/rockets';
-import { TESTING_ECONOMY } from '../src/config/economy';
+import { QA_ECONOMY } from '../src/config/economy';
 import { GameSimulation } from '../src/core/GameSimulation';
 import type { RocketId } from '../src/core/types';
 import type { Ctx } from '../src/render/CanvasKit';
@@ -224,7 +224,7 @@ describe('V5.0 R1.6 火箭线稿与整屏 CAD 同一套视觉语言', () => {
     expect(src).not.toContain('const touchX = cx - rocketHalfWidthAt(rid, frac) * scale;');
 
     // 待机：holdSec 已预热满格但未排队/未自动发射时，摆臂保持伸出
-    const sim = GameSimulation.fresh(1735000000000, TESTING_ECONOMY, 21);
+    const sim = GameSimulation.fresh(1735000000000, QA_ECONOMY, 21);
     const pad = sim.state.pipeline.pads.pad1;
     pad.holdSec = 1.6;
     pad.launchQueued = false;

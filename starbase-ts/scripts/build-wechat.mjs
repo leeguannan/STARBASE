@@ -2,6 +2,7 @@ import { build } from 'esbuild';
 import { appendFile, cp, mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readTestingEconomyEnabled, releaseGateError } from './release-gate.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.join(root, 'dist-wechat');
@@ -11,14 +12,10 @@ const minify = !process.argv.includes('--no-minify');
 const release = process.argv.includes('--release');
 
 const economySrc = await readFile(path.join(root, 'src/config/economy.ts'), 'utf8');
-const ecoMatch = /TESTING_ECONOMY[\s\S]*?enabled:\s*(true|false)/.exec(economySrc);
-const testingEconomyEnabled = ecoMatch ? ecoMatch[1] === 'true' : true;
-if (release && testingEconomyEnabled) {
-  console.error(
-    '[build:wechat] 发布构建被阻断：src/config/economy.ts 中 TESTING_ECONOMY.enabled = true。\n' +
-    '                 提审前必须改为 false（正式经济倍率见 NORMAL_ECONOMY），否则线上按 10 倍收入 / 0.1 倍成本运行。\n' +
-    '                 确需调试请用不带 --release 的构建。',
-  );
+const testingEconomyEnabled = readTestingEconomyEnabled(economySrc);
+const gateError = releaseGateError(economySrc, release);
+if (gateError) {
+  console.error(gateError);
   process.exit(1);
 }
 

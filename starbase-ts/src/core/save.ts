@@ -1,4 +1,12 @@
 import { CREW, CREW_ORDER } from '../config/crew';
+import {
+  CREW_POST_IDS,
+  CREW_SPECIALTY_IDS,
+  postForEffectKey,
+  type CrewPostId,
+  type CrewSpecialtyId,
+} from '../config/crewPosts';
+import { normalizeRotationState } from '../config/rotation';
 import { FACILITIES, FACILITY_ORDER } from '../config/facilities';
 import { ROCKETS, ROCKET_ORDER } from '../config/rockets';
 import { STATION_MODULES, STATION_MODULE_ORDER } from '../config/station';
@@ -402,6 +410,7 @@ export function normalizeState(raw: unknown, now = Date.now()): GameState | null
 
   const rCrew = isRecord(raw.crew) ? raw.crew : {};
   const usedSlots = new Set<CrewSlot>();
+  const usedPosts = new Set<CrewPostId>();
   for (const id of CREW_ORDER) {
     const r = isRecord(rCrew[id]) ? (rCrew[id] as Dict) : {};
     const def = CREW[id];
@@ -416,7 +425,30 @@ export function normalizeState(raw: unknown, now = Date.now()): GameState | null
         usedSlots.add(slot);
       }
     }
-    out.crew[id] = { recruited, level, assignedSlot } satisfies CrewState;
+    // R4：岗位（6 大核心岗位槽）。老档没有 post 字段时，由旧派驻位 + 技能归属推导，
+    // 保证「已派驻即有加成」的既有进度 100% 无损。
+    let post: CrewPostId | null = null;
+    if (recruited) {
+      if (typeof r.post === 'string' && CREW_POST_IDS.includes(r.post as CrewPostId)) {
+        const p = r.post as CrewPostId;
+        if (!usedPosts.has(p)) {
+          post = p;
+          usedPosts.add(p);
+        }
+      } else if (assignedSlot && assignedSlot === def.preferredSlot) {
+        const derived = postForEffectKey(def.effectKey);
+        if (derived && !usedPosts.has(derived)) {
+          post = derived;
+          usedPosts.add(derived);
+        }
+      }
+    }
+    let specialty: CrewSpecialtyId | null = null;
+    if (recruited && typeof r.specialty === 'string' && CREW_SPECIALTY_IDS.includes(r.specialty as CrewSpecialtyId)) {
+      specialty = r.specialty as CrewSpecialtyId;
+    }
+    const specialtyLevel = specialty ? int(r.specialtyLevel, 0, 0, 12) : 0;
+    out.crew[id] = { recruited, level, assignedSlot, post, specialty, specialtyLevel } satisfies CrewState;
   }
 
   const rStation = isRecord(raw.station) ? raw.station : {};
@@ -566,8 +598,22 @@ export function normalizeState(raw: unknown, now = Date.now()): GameState | null
       claimedOfflineUntil: int(rf.claimedOfflineUntil, 0, 0, 1e15),
       // R3：新手引导进度。
       ftue: normalizeFtue(rf.ftue),
+      // R4：乘员图鉴与培训点。
+      crewCodex: Array.isArray(rf.crewCodex)
+        ? Array.from(new Set(rf.crewCodex.filter((x): x is string => typeof x === 'string' && CREW_ORDER.includes(x)))).slice(0, 24)
+        : [],
+      crewCodexMult: num(rf.crewCodexMult, 0, 0, 10),
+      trainingPoints: int(rf.trainingPoints, 0, 0, 1e6),
+      trainingPointsDay: int(rf.trainingPointsDay, -1, -1, 1e9),
+      trainingPointsIssued: int(rf.trainingPointsIssued, 0, 0, 1e7),
+      // R4：轮换增益窗口与每日发射窗口天气。
+      rotationBoostUntil: int(rf.rotationBoostUntil, 0, 0, 1e15),
+      rotationDay: int(rf.rotationDay, -1, -1, 1e9),
+      rotationWeather: typeof rf.rotationWeather === 'string' && ['clear', 'jet', 'storm', 'alignment'].includes(rf.rotationWeather) ? rf.rotationWeather : '',
     };
   }
+  // R4：常驻轮换状态（签到 / 累计档位 / 每日天气 / 现金竞速）。
+  out.rotation = normalizeRotationState(isRecord(raw.rotation) ? raw.rotation : null);
   if (out.lastLaunch) out.lastTickAt = Math.max(out.lastTickAt, 0);
   return out;
 }

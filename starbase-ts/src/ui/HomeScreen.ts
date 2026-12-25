@@ -1,5 +1,5 @@
 import { FACILITIES } from '../config/facilities';
-import { MANAGEMENT_EVENTS, RISK_TIERS, WEATHERS, weatherAt } from '../config/v3';
+import { MANAGEMENT_EVENTS, RISK_TIERS, WEATHERS } from '../config/v3';
 import { HOME_TABS, MORE_FACILITY_LABEL, homeTabFacilities, type HomeTabId } from '../config/facilityTabs';
 import {
   ALTITUDE_MILESTONES,
@@ -11,13 +11,13 @@ import { MILESTONE_KM_DIGITS } from '../config/fieldOps';
 import { GOAL_SEQUENCE, currentGoal } from '../core/goals';
 import { isBottleneckFacility } from '../core/bottleneck';
 import { trackPreview } from '../core/upgradePreview';
-import { effectiveRangeKm } from '../core/formulas';
+import { effectiveRangeKm, rotationWeatherAt } from '../core/formulas';
 import { nextUnclaimedMilestone } from '../core/flight/mission';
 import type { FacilityId, ProtocolId, RiskTier, WeatherId } from '../core/types';
 
 type EventOptionDef = (typeof MANAGEMENT_EVENTS)[number]['options'][number];
 import type { SceneRenderer } from '../render/SceneRenderer';
-import { drawRoundRect, drawText, drawLine, formatCompact, hexA, clamp } from '../render/CanvasKit';
+import { drawRoundRect, drawText, drawLine, formatCompact, hexA, clamp, measureText } from '../render/CanvasKit';
 import { drawIcon, facilityIcon, type IconName } from './Icons';
 import { drawSwitch, TAB_H } from './Chrome';
 import { DS, R } from './design';
@@ -43,6 +43,8 @@ export interface HomeHost extends UiHost {
   toggleConfig(): void;
   toggleEventPanel(): void;
   toggleMilestoneList(): void;
+  /** R4：主界面轻入口 → 控制中心 · 纪元（每日签到 / 现金竞速）。 */
+  openRotation(): void;
   tapScene(id: string): void;
 }
 
@@ -239,6 +241,9 @@ export function renderHome(
 
   // ---------- 舞台左上角 3 枚 44px 细线圆标（天气 / 协议·风险 / 保险） ----------
   drawStageBadges(ctx, ui, host, bandTop + 34, time);
+
+  // ---------- 舞台右上角：每日轮换轻入口（签到 / 现金竞速） ----------
+  drawRotationEntry(ctx, ui, host, W, bandTop + 34);
 
   // ---------- ④ 下半屏常驻升级坞 ----------
   drawDock(ctx, ui, host, W, dockTop, time);
@@ -470,7 +475,7 @@ function drawStageBadges(ctx: Ui['ctx'], ui: Ui, host: HomeHost, cy: number, tim
   };
 
   // 1) 动态天气（点击展开配置）
-  const weather = weatherAt(state.gameTimeSec);
+  const weather = rotationWeatherAt(state);
   const wid = weather.id as WeatherId;
   const wcol = WEATHERS[wid]?.color ?? DS.cyan;
   let cx = 44;
@@ -499,6 +504,20 @@ function drawStageBadges(ctx: Ui['ctx'], ui: Ui, host: HomeHost, cy: number, tim
     drawText(ctx, '!', cx, cyc + 1, { size: 26, weight: 900, color: DS.amber, align: 'center', baseline: 'middle' });
     ui.hit('home:event', cx - 30, cyc - 30, 60, 60, () => host.toggleEventPanel(), 'chip');
   }
+}
+
+// ---------------------------------------------------------------------------
+// 舞台右上角：每日轮换轻入口（签到 / 现金竞速 → 控制中心 · 纪元）
+// ---------------------------------------------------------------------------
+function drawRotationEntry(ctx: Ui['ctx'], ui: Ui, host: HomeHost, W: number, cy: number): void {
+  const label = '每日轮换 · 签到 / 竞速 ›';
+  const tw = measureText(ctx, label, 21, 700);
+  const x1 = W - 24;
+  const x0 = x1 - tw;
+  // 极细底线 + 科技青文字：安静、贴靠舞台右上，不压舞台中央的倒计时与箭体。
+  drawLine(ctx, x0, cy + 16, x1, cy + 16, 'rgba(41,199,232,0.34)', 1);
+  drawText(ctx, label, x1, cy, { size: 21, weight: 700, color: DS.cyanSoft, align: 'right', baseline: 'middle' });
+  ui.hit('home:rotation', x0 - 14, cy - 28, tw + 28, 56, () => host.openRotation(), 'chip');
 }
 
 // ---------------------------------------------------------------------------

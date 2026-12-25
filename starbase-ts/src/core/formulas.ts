@@ -10,6 +10,9 @@ import { FACILITIES, FACILITY_ORDER } from '../config/facilities';
 import { ROCKETS } from '../config/rockets';
 import { TECHS, TECH_MAP } from '../config/tech';
 import { CREW } from '../config/crew';
+import { crewPostDef, crewSpecialtyDef } from '../config/crewPosts';
+import { codexBonus, postUnlocked, specialtyLevelGain, type PostUnlockFlags } from './crewCore';
+import { ROTATION_WEEKLY_BOOST_INCOME_MULT, ROTATION_WEEKLY_BOOST_SPEED_MULT, dailyWeatherOrder } from '../config/rotation';
 import { STATION_MODULES, STATION_MODULE_ORDER } from '../config/station';
 import { EXPEDITIONS, EXPEDITION_ORDER } from '../config/expeditions';
 import { QUALIFICATION_THRESHOLDS } from '../config/contracts';
@@ -34,7 +37,7 @@ import {
   milestoneFactor,
   weatherAt,
 } from '../config/v3';
-import type { EventModifier } from './types';
+import type { EventModifier, WeatherId } from './types';
 import type {
   CrewEffectKey,
   CrewSlot,
@@ -169,13 +172,97 @@ export function isSlotUnlocked(state: GameState, slot: CrewSlot): boolean {
   return state.facilities[slot].built;
 }
 
+/**
+ * R4：岗位解锁旗标（由当前设施状态推导，供纯函数 `postUnlocked` 使用）。
+ */
+export function postUnlockFlags(state: GameState): PostUnlockFlags {
+  const f = state.facilities;
+  return {
+    factoryBuilt: f.factory.built,
+    pad1Built: f.pad1.built,
+    pad2Built: f.pad2_deep.built,
+    asdsBuilt: f.asds.built,
+    vabBuilt: f.vab.built,
+    cryoBuilt: f.cryo.built,
+    transportBuilt: f.transport.built,
+    stationCoreBuilt: state.station.core.built,
+  };
+}
+
+/**
+ * R4：单个船员的加成系数（专精增量）。
+ * 专精收益按 `baseGain / n^decayExp` 递减收敛，并有等级硬上限，无法无限刷点。
+ */
+export function crewSpecialtyGain(state: GameState, crewId: string): number {
+  const st = state.crew[crewId];
+  if (!st || !st.specialty || st.specialtyLevel <= 0) return 0;
+  const def = crewSpecialtyDef(st.specialty);
+  let gain = 0;
+  for (let lv = 1; lv <= Math.min(st.specialtyLevel, def.maxLevel); lv++) {
+    gain += specialtyLevelGain(def, lv);
+  }
+  return gain;
+}
+
+/**
+ * R4：乘员图鉴永久全局收益倍率（加法：1 + Σ 档位加成）。
+ * 跨纪元保留于 `flags.crewCodex`。
+ */
+export function crewCodexMultiplier(state: GameState): number {
+  return 1 + codexBonus((state.flags.crewCodex ?? []).length);
+}
+
+/**
+ * R4：每周增益窗口倍率。
+ * 增益窗口由玩家在窗口期内签到主动激活（`flags.rotationBoostUntil`），
+ * 因此默认恒为 1 —— 经济曲线在任何时刻都是可复现的。
+ */
+export function rotationBoostMult(state: GameState, nowMs: number = Date.now()): number {
+  const until = state.flags.rotationBoostUntil ?? 0;
+  return until > nowMs ? ROTATION_WEEKLY_BOOST_INCOME_MULT : 1;
+}
+
+/**
+ * R4：每周增益窗口的速度倍率（全局节拍）。
+ */
+export function rotationSpeedMult(state: GameState, nowMs: number = Date.now()): number {
+  const until = state.flags.rotationBoostUntil ?? 0;
+  return until > nowMs ? ROTATION_WEEKLY_BOOST_SPEED_MULT : 1;
+}
+
+/**
+ * R4：当前发射窗口天气。
+ * 每日轮换一次（由轮换引擎按 epoch 日序号分配），状态存于 `flags.rotationWeather`，
+ * 保证派生统计不依赖墙上时钟（离线补算与蒙特卡洛都保持可复现）。
+ */
+export function rotationWeatherAt(state: GameState): ReturnType<typeof weatherAt> {
+  const t = Math.max(0, state.gameTimeSec);
+  // 每日轮换事件选出的「当日主天气」排在窗口序列首位，其余三种依次补齐；
+  // 四种天气在一个循环内等量出现 → 长期经济口径不被单一天气偏置。
+  const order = dailyWeatherOrder(state.flags.rotationWeather ?? '');
+  const id = order[Math.floor(t / WEATHER_PERIOD_SEC) % order.length];
+  const index = WEATHER_CYCLE.indexOf(id);
+  return { ...WEATHERS[id], index: index < 0 ? 0 : index, remainingSec: WEATHER_PERIOD_SEC - (t % WEATHER_PERIOD_SEC) };
+}
+
 export function crewBonus(state: GameState, key: CrewEffectKey): number {
   let sum = 0;
   for (const id of Object.keys(CREW)) {
     const def = CREW[id];
     const st = state.crew[id];
-    if (!st || !st.recruited || !st.assignedSlot) continue;
+    if (!st || !st.recruited) continue;
     if (def.effectKey !== key) continue;
+    if (st.post) {
+      // R4 岗位路径：岗位承接该技能，且岗位解锁（或旧派驻位已解锁）时生效。
+      const postDef = crewPostDef(st.post);
+      if (!postDef.effectKeys.includes(def.effectKey)) continue;
+      const unlocked =
+        postUnlocked(st.post, postUnlockFlags(state)) || isSlotUnlocked(state, def.preferredSlot);
+      if (!unlocked) continue;
+      sum += def.baseBonus * st.level * (1 + crewSpecialtyGain(state, id));
+      continue;
+    }
+    if (!st.assignedSlot) continue;
     if (st.assignedSlot !== def.preferredSlot) continue;
     if (!isSlotUnlocked(state, def.preferredSlot)) continue;
     sum += def.baseBonus * st.level;
@@ -186,7 +273,15 @@ export function crewBonus(state: GameState, key: CrewEffectKey): number {
 export function crewBonusFor(state: GameState, crewId: string): number {
   const def = CREW[crewId];
   const st = state.crew[crewId];
-  if (!def || !st || !st.recruited || !st.assignedSlot) return 0;
+  if (!def || !st || !st.recruited) return 0;
+  if (st.post) {
+    const postDef = crewPostDef(st.post);
+    if (!postDef.effectKeys.includes(def.effectKey)) return 0;
+    const unlocked = postUnlocked(st.post, postUnlockFlags(state)) || isSlotUnlocked(state, def.preferredSlot);
+    if (!unlocked) return 0;
+    return def.baseBonus * st.level * (1 + crewSpecialtyGain(state, crewId));
+  }
+  if (!st.assignedSlot) return 0;
   if (st.assignedSlot !== def.preferredSlot || !isSlotUnlocked(state, def.preferredSlot)) return 0;
   return def.baseBonus * st.level;
 }
@@ -269,7 +364,12 @@ export function monthlyStationRaw(state: GameState, id: StationModuleId, level: 
 
 export function deriveStats(state: GameState, economy: TestingEconomyConfig = TESTING_ECONOMY): DerivedStats {
   // R2：高度里程碑突破后按加法永久叠加全局收益倍率（1 + Σ bonus）。
-  const incomeMult = getIncomeMultiplier(economy) * milestoneBonusMult(state.flags.claimedMilestones ?? []);
+  // R4：叠加乘员图鉴永久倍率与已激活的每周增益窗口倍率。
+  const incomeMult =
+    getIncomeMultiplier(economy) *
+    milestoneBonusMult(state.flags.claimedMilestones ?? []) *
+    crewCodexMultiplier(state) *
+    rotationBoostMult(state);
   const costMult = getCostMultiplier(economy);
   const f = state.facilities;
 
@@ -278,7 +378,8 @@ export function deriveStats(state: GameState, economy: TestingEconomyConfig = TE
 
   const lv = (id: FacilityId, track: string): number => (f[id].built ? f[id].tracks[track] ?? 0 : 0);
   const tm = (level: number): number => milestoneFactor(level, MILESTONE_STEP, TRACK_MILESTONE_MULT);
-  const weather = weatherAt(state.gameTimeSec);
+  // R4：发射窗口天气改为每日轮换（状态化，保持派生统计可复现）。
+  const weather = rotationWeatherAt(state);
   const protocol = PROTOCOLS[state.protocol] ?? PROTOCOLS.standard;
   const eventPrepMult = (state.management?.modifiers ?? [])
     .filter((m) => (m.untilSec === null || m.untilSec > state.gameTimeSec) && (m.launchesLeft === null || m.launchesLeft > 0))

@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { GameSimulation } from '../src/core/GameSimulation';
-import { TESTING_ECONOMY } from '../src/config/economy';
+import { QA_ECONOMY } from '../src/config/economy';
 import { ROCKETS } from '../src/config/rockets';
 import { ALTITUDE_MILESTONES, milestoneBonusMult, maxMilestoneBonusMult } from '../src/config/milestones';
 import { nextUnclaimedMilestone } from '../src/core/flight/mission';
@@ -25,7 +25,7 @@ const ROOT = path.resolve(__dirname, '..');
 const read = (rel: string): string => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 function freshSim(): GameSimulation {
-  const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+  const sim = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
   sim.completeTutorial();
   sim.debugGrant({ cash: 1e12, science: 1e9, rep: 1e7 });
   return sim;

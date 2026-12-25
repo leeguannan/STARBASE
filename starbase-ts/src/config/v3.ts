@@ -242,12 +242,12 @@ export interface AchievementDef {
   id: string;
   title: string;
   desc: string;
-  category: '成长' | '可靠' | '挑战' | '经济';
+  category: '成长' | '可靠' | '挑战' | '经济' | '设施' | '火箭' | '航程' | '试飞' | '乘员' | '深空';
   color: string;
   reward: { cash: number; science: number; rep: number };
 }
 
-/** 24 项成就图鉴。每领取一项：奖励资源 + 全局永久收益 +0.25%。 */
+/** 48 项成就图鉴（前 24 项为初版，R4 追加 24 项覆盖设施/火箭/航程/试飞/乘员/深空）。每领取一项：奖励资源 + 全局永久收益 +0.25%。 */
 export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'first_success', title: '初啼入轨', desc: '首次发射成功结算', category: '成长', color: '#3CE39A', reward: { cash: 600, science: 6, rep: 3 } },
   { id: 'first_failure', title: '失败是第一课', desc: '首次经历发射失败并完成检修', category: '成长', color: '#FF8B5C', reward: { cash: 300, science: 8, rep: 1 } },
@@ -273,6 +273,36 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'station_6', title: '六舱齐备', desc: '建成全部 6 个轨道站模块', category: '经济', color: '#C99BFF', reward: { cash: 900000, science: 1800, rep: 260 } },
   { id: 'europa', title: '木卫二前哨', desc: '完成木卫二深空站远征工程', category: '经济', color: '#3CE39A', reward: { cash: 3000000, science: 3600, rep: 500 } },
   { id: 'tech_20', title: '科技全景', desc: '研发全部 20 项科技节点', category: '成长', color: '#47D1FF', reward: { cash: 1800000, science: 2200, rep: 360 } },
+  // ── R4：设施维度（建造数 / 产线等级 / 满级矩阵） ───────────────────────────
+  { id: 'facility_built_5', title: '厂区成形', desc: '建成 5 座核心设施', category: '设施', color: '#3CE39A', reward: { cash: 13000, science: 60, rep: 15 } },
+  { id: 'facility_all_7', title: '全港落成', desc: '7 座设施全部建成', category: '设施', color: '#47D1FF', reward: { cash: 900000, science: 1500, rep: 260 } },
+  { id: 'facility_track_30', title: '产线精进', desc: '任一产线升级至 30 级', category: '设施', color: '#F2B84B', reward: { cash: 60000, science: 260, rep: 55 } },
+  { id: 'facility_track_sum_300', title: '工坊百级', desc: '全部产线累计等级达 300', category: '设施', color: '#E5A93B', reward: { cash: 400000, science: 1100, rep: 180 } },
+  { id: 'facility_all_max', title: '满级矩阵', desc: '21 条产线全部达到满级', category: '设施', color: '#C99BFF', reward: { cash: 2600000, science: 3200, rep: 480 } },
+  // ── R4：火箭维度（解锁层级 / 部件等级 / 发射次数） ─────────────────────────
+  { id: 'rocket_t5', title: '洲际箭成', desc: '解锁 T5 重型运载火箭', category: '火箭', color: '#47D1FF', reward: { cash: 149000, science: 500, rep: 91 } },
+  { id: 'rocket_t7', title: '深空巨箭', desc: '解锁 T7 深空运载火箭', category: '火箭', color: '#F2B84B', reward: { cash: 1100000, science: 2200, rep: 300 } },
+  { id: 'rocket_parts_15', title: '四件齐配', desc: '同一火箭四部件均达 15 级', category: '火箭', color: '#C99BFF', reward: { cash: 260000, science: 700, rep: 120 } },
+  { id: 'rocket_launch_50', title: '五十连发', desc: '同一型号累计发射 50 次', category: '火箭', color: '#FF8B5C', reward: { cash: 700000, science: 1500, rep: 240 } },
+  // ── R4：航程维度（里程碑领取数 / 轨道门槛 / 加法倍率） ─────────────────────
+  { id: 'ms_claimed_8', title: '阶梯初成', desc: '领取 8 个高度里程碑', category: '航程', color: '#47D1FF', reward: { cash: 29000, science: 149, rep: 35 } },
+  { id: 'ms_claimed_18', title: '全程阶梯', desc: '领取全部 18 个高度里程碑', category: '航程', color: '#F2B84B', reward: { cash: 2200000, science: 3400, rep: 520 } },
+  { id: 'ms_geo', title: '同步轨道', desc: '达成地球同步轨道里程碑', category: '航程', color: '#C99BFF', reward: { cash: 800000, science: 1700, rep: 260 } },
+  { id: 'ms_bonus_150', title: '加法红利', desc: '里程碑加法倍率累计达 150%', category: '航程', color: '#E5A93B', reward: { cash: 1400000, science: 2400, rep: 340 } },
+  // ── R4：试飞维度（最佳高度 / 手动试飞 / 评价等级） ─────────────────────────
+  { id: 'trial_alt_100', title: '破百公里', desc: '单次飞行有效航程突破 100 公里', category: '试飞', color: '#3CE39A', reward: { cash: 20000, science: 91, rep: 25 } },
+  { id: 'trial_alt_360', title: '近地巡航', desc: '单次飞行有效航程达到 360 公里', category: '试飞', color: '#47D1FF', reward: { cash: 180000, science: 560, rep: 105 } },
+  { id: 'trial_grade_s', title: 'S 级试飞', desc: '试飞与回收评价达成 S 级', category: '试飞', color: '#FF8B5C', reward: { cash: 120000, science: 420, rep: 91 } },
+  { id: 'trial_manual_5', title: '手动五连', desc: '累计完成 5 次手动试飞或回收', category: '试飞', color: '#F2B84B', reward: { cash: 95000, science: 320, rep: 75 } },
+  // ── R4：乘员维度（招募数 / 等级合计 / 岗位分配） ───────────────────────────
+  { id: 'crew_all_12', title: '全员到齐', desc: '招募全部 12 名航天员', category: '乘员', color: '#3CE39A', reward: { cash: 480000, science: 1300, rep: 211 } },
+  { id: 'crew_level_30', title: '精英成团', desc: '航天员等级合计达到 30', category: '乘员', color: '#47D1FF', reward: { cash: 240000, science: 700, rep: 131 } },
+  { id: 'crew_posted_6', title: '六岗在册', desc: '6 名航天员派驻到岗', category: '乘员', color: '#C99BFF', reward: { cash: 320000, science: 900, rep: 160 } },
+  // ── R4：深空维度（轨道舱 / 深空远征） ─────────────────────────────────────
+  { id: 'ds_station_3', title: '三舱对接', desc: '建成 3 个轨道站模块', category: '深空', color: '#47D1FF', reward: { cash: 360000, science: 900, rep: 171 } },
+  { id: 'ds_station_deep', title: '深空双舱', desc: '建成加注坞与深空测控阵', category: '深空', color: '#C99BFF', reward: { cash: 1900000, science: 2800, rep: 400 } },
+  { id: 'ds_expedition_3', title: '三程远征', desc: '完成 3 条深空远征工程', category: '深空', color: '#F2B84B', reward: { cash: 1500000, science: 2600, rep: 380 } },
+  { id: 'ds_mars', title: '红色前哨', desc: '完成火星先遣前哨远征', category: '深空', color: '#FF8B5C', reward: { cash: 2400000, science: 3400, rep: 500 } },
 ];
 
 export const ACHIEVEMENT_MAP: Record<string, AchievementDef> = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));

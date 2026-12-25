@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { QA_ECONOMY } from '../src/config/economy';
 import { GameSimulation } from '../src/core/GameSimulation';
 import { ROCKETS } from '../src/config/rockets';
 import {
@@ -37,7 +38,7 @@ const SAFE_BOTTOM = 34;
 // ---------------------------------------------------------------------------
 
 function makeHost(rocketId: FlightState['rocketId'] = 'T3', withAsds = true) {
-  const sim = GameSimulation.fresh(1700000000000, undefined, 7);
+  const sim = GameSimulation.fresh(1700000000000, QA_ECONOMY, 7);
   sim.state.activeRocket = rocketId;
   if (withAsds) sim.state.facilities.asds.built = true;
   const sfx: string[] = [];

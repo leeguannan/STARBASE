@@ -456,6 +456,7 @@ function fmtDuration(sec: number): string {
 
 function renderOffline(ctx: Ctx, W: number, H: number, host: UiHost, actions: ModalActions): void {
   const r = host.state.pendingOfflineReport;
+  const doubled = Boolean(r?.doubled);
   const w = 900;
   const h = 880;
   const x = (W - w) / 2;
@@ -465,7 +466,7 @@ function renderOffline(ctx: Ctx, W: number, H: number, host: UiHost, actions: Mo
   // 标题行
   drawIcon(ctx, 'offline', x + 62, y + 62, 34, DS.cyan, 2.2);
   drawText(ctx, '欢迎回来', x + 96, y + 54, { size: 40, weight: 800, color: DS.ice, baseline: 'middle' });
-  drawText(ctx, '离线结算 · 收益已按 50% 效率折算', x + 96, y + 92, { size: 20, weight: 600, color: DS.muted, baseline: 'middle' });
+  drawText(ctx, doubled ? '离线结算 · 激励视频双倍已入账 · 等效 100% 效率' : '离线结算 · 收益已按 50% 效率折算', x + 96, y + 92, { size: 20, weight: 600, color: doubled ? DS.green : DS.muted, baseline: 'middle' });
   drawLine(ctx, x + 40, y + 124, x + w - 40, y + 124, DS.hair, 1);
   if (!r) {
     drawText(ctx, '离线期间没有可结算的收益。', cx, y + h / 2, {
@@ -521,14 +522,13 @@ function renderOffline(ctx: Ctx, W: number, H: number, host: UiHost, actions: Mo
 
   // ---- 离线发射统计 ----
   const autoN = Math.round(r.autoLaunches ?? 0);
-  drawText(ctx, `离线自动发射 ${autoN} 次 · 效率 ${Math.round((host.stats.offlineEfficiency ?? 0.5) * 100)}%`, cx, y + 532, {
+  drawText(ctx, doubled ? `离线自动发射 ${autoN} 次 · 已双倍入账 · 等效 100% 效率` : `离线自动发射 ${autoN} 次 · 效率 ${Math.round((host.stats.offlineEfficiency ?? 0.5) * 100)}%`, cx, y + 532, {
     size: 22, weight: 600, color: DS.iceSoft, align: 'center', baseline: 'middle',
   });
 
   // ---- 按钮：扁平翠绿主按钮 + 次级文本 ----
   const bw = w - 160;
   const bx = x + 80;
-  const doubled = Boolean(r.doubled);
   if (!doubled) {
     const by = y + 592;
     const bh = 92;

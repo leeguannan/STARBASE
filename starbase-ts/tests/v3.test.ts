@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameSimulation } from '../src/core/GameSimulation';
-import { TESTING_ECONOMY } from '../src/config/economy';
+import { QA_ECONOMY } from '../src/config/economy';
 import { ROCKETS } from '../src/config/rockets';
 import { MANAGEMENT_EVENTS, ACHIEVEMENTS, WEATHER_PERIOD_SEC, INSURANCE_PAYOUT_RATE, INSURANCE_PREMIUM_RATE } from '../src/config/v3';
 import { quoteLaunch, reliabilityBreakdown, rocketPayloadTons } from '../src/core/formulas';
@@ -12,7 +12,7 @@ const NOW = 1735000000000;
 const SEED = 20250308;
 
 function richSim(): GameSimulation {
-  const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+  const sim = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
   sim.completeTutorial();
   sim.setAutoLaunch(false);
   sim.debugGrant({ cash: 2e13, science: 1e9, rep: 1e7 });
@@ -161,7 +161,7 @@ describe('V3 · three-phase launch settlement', () => {
     sim.tick(70);
 
     // 新一局：清空可用现金但保留已整备工位，过桥金垫付差额。
-    const poor = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED + 9);
+    const poor = GameSimulation.fresh(NOW, QA_ECONOMY, SEED + 9);
     poor.completeTutorial();
     poor.setAutoLaunch(false);
     readyT1(poor);
@@ -207,7 +207,7 @@ describe('V3 · three-phase launch settlement', () => {
 });
 
 describe('V3 · risk, weather, protocols and insurance transparency', () => {
-  it('14 个经营事件每个都有两个真实效果选项；24 个成就奖励均为正', () => {
+  it('14 个经营事件每个都有两个真实效果选项；48 个成就奖励均为正', () => {
     expect(MANAGEMENT_EVENTS).toHaveLength(14);
     expect(new Set(MANAGEMENT_EVENTS.map((e) => e.id)).size).toBe(14);
     for (const ev of MANAGEMENT_EVENTS) {
@@ -218,8 +218,8 @@ describe('V3 · risk, weather, protocols and insurance transparency', () => {
         expect(o.result.length).toBeGreaterThan(3);
       }
     }
-    expect(ACHIEVEMENTS).toHaveLength(24);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(24);
+    expect(ACHIEVEMENTS).toHaveLength(48);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(48);
     for (const a of ACHIEVEMENTS) expect(a.reward.cash > 0 && a.reward.science > 0 && a.reward.rep > 0).toBe(true);
   });
 

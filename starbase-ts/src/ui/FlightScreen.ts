@@ -626,60 +626,74 @@ export class FlightScreen {
       markFtueFlightTipSeen(st, 'fuel');
     }
 
-    // 高温提示：贴温度条右侧，自动淡出
+    // R4：所有飞行内微提示统一收进**左侧 HUD 带**（温度条右侧 x=84，宽 330），
+    // 纵向堆叠、互不重叠；绝不进入中轴（箭体中心 x≈508 / 一级分离演出区），
+    // 避免长按点火升空后遮挡箭体与分离演出。
+    const bandX = 84;
+    const bandW = 330;
+    let stackY = this.topY() + 30;
+
+    // 高温提示：左侧 HUD 带，自动淡出
     if (this.tipAt.heat > -1e8) {
       const age = time - this.tipAt.heat;
       const alpha = age < 0.18 ? age / 0.18 : age > 4.2 ? Math.max(0, 1 - (age - 4.2) / 0.4) : 1;
       if (alpha > 0.02) {
-        this.drawTipCard(ctx, 84, this.topY() + 36, 330, FTUE_FLIGHT_TIP_TEXT.heat, alpha, DS.red);
+        const h = this.drawTipCard(ctx, bandX, stackY, bandW, FTUE_FLIGHT_TIP_TEXT.heat, alpha, DS.red);
+        stackY += h + 14;
       }
     }
 
-    // 低燃料提示：贴燃料条左侧，自动淡出
+    // 低燃料提示：同样收进左侧 HUD 带（不再压燃料条与中轴）
     if (this.tipAt.fuel > -1e8) {
       const age = time - this.tipAt.fuel;
       const alpha = age < 0.18 ? age / 0.18 : age > 4.2 ? Math.max(0, 1 - (age - 4.2) / 0.4) : 1;
       if (alpha > 0.02) {
-        this.drawTipCard(ctx, W - 296 - 20 - 330 - 16, this.topY() + 36, 330, FTUE_FLIGHT_TIP_TEXT.fuel, alpha, DS.cyan);
+        const h = this.drawTipCard(ctx, bandX, stackY, bandW, FTUE_FLIGHT_TIP_TEXT.fuel, alpha, DS.cyan);
+        stackY += h + 14;
       }
     }
 
-    // 级间分离提示：顶部居中，一次轻量点击确认
+    // 级间分离提示：左侧 HUD 带，一次轻量点击确认（6.5s 后自动淡出，不阻塞飞行）
     if (this.tipUsed.separation && !this.sepTipDone && this.tipAt.separation > -1e8) {
-      const w = 430;
-      const x = Math.round((W - w) / 2);
-      const y = safeTop + 150;
-      const h = this.drawTipCard(ctx, x, y, w, FTUE_FLIGHT_TIP_TEXT.separation, 1, DS.cyan, 66);
-      const bw = 168;
-      const bh = 50;
-      const bx = x + w - 22 - bw;
-      const by = y + h - 20 - bh;
-      const pressed = host.pressedId === 'ftue:tip-separation';
-      drawRoundRect(ctx, bx, by + (pressed ? 1 : 0), bw, bh, {
-        radius: R.md,
-        fill: pressed ? hexA(DS.cyan, 0.16) : 'transparent',
-        stroke: DS.cyan,
-        lw: 1,
-      });
-      drawText(ctx, '知道了', bx + bw / 2, by + (pressed ? 1 : 0) + bh / 2, {
-        size: 22, weight: 800, color: DS.cyan, align: 'center', baseline: 'middle',
-      });
-      host.hits.push({
-        id: 'ftue:tip-separation',
-        x: bx,
-        y: by,
-        w: bw,
-        h: bh,
-        kind: 'button',
-        onClick: () => {
-          this.sepTipDone = true;
-          markFtueFlightTipSeen(st, 'separation');
-          host.sfx('click');
-        },
-      });
+      const age = time - this.tipAt.separation;
+      const alpha = age > 6.5 ? Math.max(0, 1 - (age - 6.5) / 0.5) : 1;
+      if (alpha > 0.02) {
+        const x = bandX;
+        const y = stackY;
+        const h = this.drawTipCard(ctx, x, y, bandW, FTUE_FLIGHT_TIP_TEXT.separation, alpha, DS.cyan, 66);
+        const bw = 150;
+        const bh = 48;
+        const bx = x + bandW - 22 - bw;
+        const by = y + h - 20 - bh;
+        const pressed = host.pressedId === 'ftue:tip-separation';
+        drawRoundRect(ctx, bx, by + (pressed ? 1 : 0), bw, bh, {
+          radius: R.md,
+          fill: pressed ? hexA(DS.cyan, 0.16) : 'transparent',
+          stroke: DS.cyan,
+          lw: 1,
+        });
+        drawText(ctx, '知道了', bx + bw / 2, by + (pressed ? 1 : 0) + bh / 2, {
+          size: 21, weight: 800, color: DS.cyan, align: 'center', baseline: 'middle',
+        });
+        host.hits.push({
+          id: 'ftue:tip-separation',
+          x: bx,
+          y: by,
+          w: bw,
+          h: bh,
+          kind: 'button',
+          onClick: () => {
+            this.sepTipDone = true;
+            markFtueFlightTipSeen(st, 'separation');
+            host.sfx('click');
+          },
+        });
+        stackY += h + 14;
+      }
     }
     void H;
     void safeBottom;
+    void W;
   }
 
   /** 蓝图风微提示卡（返回卡片高度）。 */

@@ -16,8 +16,8 @@ import {
 } from './Chrome';
 import { renderHome, HOME_DOCK_H } from './HomeScreen';
 import { renderHangar } from './HangarScreen';
-import { renderMissions } from './MissionsScreen';
-import { renderOrbit } from './OrbitScreen';
+import { renderPlanets, planetDragging, planetPointerDown, planetPointerMove, planetPointerUp } from './PlanetsScreen';
+import { renderControlCenter } from './ControlCenterScreen';
 import { renderSupplies } from './SuppliesScreen';
 import { FlightScreen } from './FlightScreen';
 import { DS } from './design';
@@ -150,6 +150,8 @@ export class App implements UiHost, ChallengeHost {
   private toastState: ToastState | null = null;
   private saveTimer = 0;
   private pointer: ActivePointer | null = null;
+  /** R4 星球页：本次按压落在 3D 线框球体热区内 → 走拖拽旋转，不触发页面滚动。 */
+  private planetDrag = false;
   private modalHitStart = 0;
   private lastEventKey = '';
   private running = false;
@@ -333,6 +335,13 @@ export class App implements UiHost, ChallengeHost {
   }
 
   switchTab(tab: TabId, sub?: string): void {
+    // 星球页：再点底栏「星球」回到地球视图；离开时收起球体拖拽态。
+    if (tab === 'missions' && !sub && this.activeTab === 'missions') sub = 'earth';
+    if (this.planetDrag || planetDragging()) {
+      planetPointerUp();
+      this.planetDrag = false;
+      this.pointer = null;
+    }
     if (sub) this.subtabs[tab] = sub;
     if (this.activeTab !== tab) {
       this.activeTab = tab;
@@ -341,6 +350,11 @@ export class App implements UiHost, ChallengeHost {
     this.scroll[tab] = 0;
     this.modal = null;
     this.closeDrawers();
+  }
+
+  /** R4：主界面「每日轮换」轻入口 → 控制中心 · 纪元并定位到轮换面板。 */
+  openRotation(): void {
+    this.switchTab('orbit', 'rotation');
   }
 
   setSubtab(tab: TabId, sub: string): void {
@@ -867,9 +881,20 @@ export class App implements UiHost, ChallengeHost {
       this.pressedId = hit?.id ?? null;
       this.scrollVel[this.activeTab] = 0;
       this.scrollAnim = null;
+      // R4 星球页：按在球体热区内 → 进入拖拽候选（无位移的抬手仍按点击处理）。
+      this.planetDrag = this.activeTab === 'missions' && !this.modal && planetPointerDown(ev.x, ev.y);
     } else if (ev.type === 'move') {
       const p = this.pointer;
       if (!p) return;
+      if (this.planetDrag) {
+        // 球体拖拽：旋转地球仪，不滚动列表。
+        p.moved = true;
+        this.pressedId = null;
+        planetPointerMove(ev.x, ev.y);
+        p.lastY = ev.y;
+        p.lastT = this.time;
+        return;
+      }
       const dy = ev.y - p.y0;
       if (!p.moved && Math.abs(dy) > 12 && !this.modal) {
         p.moved = true;
@@ -889,6 +914,17 @@ export class App implements UiHost, ChallengeHost {
       const p = this.pointer;
       this.pointer = null;
       this.pressedId = null;
+      if (this.planetDrag) {
+        this.planetDrag = false;
+        planetPointerUp();
+        if (!p) return;
+        // 拖拽结束：不给列表惯性；未位移的抬手仍按点击命中处理。
+        if (p.moved) return;
+        if (ev.type === 'cancel') return;
+        const dHit = this.hitAt(p.x0, p.y0) ?? p.hit;
+        if (dHit) this.invokeHit(dHit);
+        return;
+      }
       if (!p) return;
       if (p.moved) {
         if (!this.modal) this.scrollVel[this.activeTab] = Math.max(-3200, Math.min(3200, p.vel));
@@ -963,9 +999,10 @@ export class App implements UiHost, ChallengeHost {
         boostRetry: () => this.boostFlight(),
         exit: () => this.exitFlight(),
       });
-      // R3：飞行内也画引导气泡（「飞行提示」步骤的 screen = 'flight'）；
-      // 结算面板出现后收起，避免气泡压住重试 / 增程重试等主动作。
-      if (!this.modal && this.flight.session.phase !== 'settled') {
+      // R4 微调：飞行引导气泡只在起飞前（preflight）显示；长按点火升空后自动隐藏，
+      // 绝不遮挡中轴线的升空箭体与一级分离演出。升空后的首次高温 / 低燃料 / 分离提示
+      // 由 FlightScreen 内的贴边微提示卡片（温度条右侧 / 燃料条左侧 / 一次性分离确认）承担。
+      if (!this.modal && this.flight.session.phase === 'preflight') {
         this.renderFtueOverlay(ctx, W, H, 'flight');
       }
       return;
@@ -996,9 +1033,9 @@ export class App implements UiHost, ChallengeHost {
     } else if (this.activeTab === 'hangar') {
       overflow = renderHangar(this.ui, this, clipTop, clipBottom, scrollY);
     } else if (this.activeTab === 'missions') {
-      overflow = renderMissions(this.ui, this, clipTop, clipBottom, scrollY);
+      overflow = renderPlanets(this.ui, this, clipTop, clipBottom, scrollY);
     } else if (this.activeTab === 'orbit') {
-      overflow = renderOrbit(this.ui, this, clipTop, clipBottom, scrollY);
+      overflow = renderControlCenter(this.ui, this, clipTop, clipBottom, scrollY);
     } else if (this.activeTab === 'supplies') {
       overflow = renderSupplies(this.ui, this, clipTop, clipBottom, scrollY);
     }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { TESTING_ECONOMY } from '../src/config/economy';
+import { QA_ECONOMY } from '../src/config/economy';
 import { GameSimulation } from '../src/core/GameSimulation';
 import { SceneRenderer } from '../src/render/SceneRenderer';
 import type { Ctx } from '../src/render/CanvasKit';
@@ -125,7 +125,7 @@ describe('V5.0 R1.5 极简工程蓝图界面契约', () => {
   });
 
   it('场景命中区：工厂 / 发射台 / 回收台在带内模式全部注册', () => {
-    const sim = GameSimulation.fresh(1735000000000, TESTING_ECONOMY, 21);
+    const sim = GameSimulation.fresh(1735000000000, QA_ECONOMY, 21);
     const scene = new SceneRenderer();
     const ids: string[] = [];
     scene.draw(fakeCtx(), sim, {

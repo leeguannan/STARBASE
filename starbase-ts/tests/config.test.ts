@@ -6,7 +6,7 @@ import { CREW, CREW_ORDER } from '../src/config/crew';
 import { STATION_MODULES, STATION_MODULE_ORDER } from '../src/config/station';
 import { EXPEDITIONS, EXPEDITION_ORDER } from '../src/config/expeditions';
 import { CONTRACT_GRADES, CONTRACT_TEMPLATES } from '../src/config/contracts';
-import { TESTING_ECONOMY, NORMAL_ECONOMY } from '../src/config/economy';
+import { QA_ECONOMY, NORMAL_ECONOMY, TESTING_ECONOMY } from '../src/config/economy';
 import { createFreshState } from '../src/core/state';
 
 describe('content catalogue integrity', () => {
@@ -109,11 +109,16 @@ describe('content catalogue integrity', () => {
     expect(CONTRACT_TEMPLATES.length).toBeGreaterThanOrEqual(10);
   });
 
-  it('ships testing economy on by default with a single-switch normal mode', () => {
-    expect(TESTING_ECONOMY.enabled).toBe(true);
+  it('R4 封版：正式经济默认生效，QA 快速通道独立开关', () => {
+    expect(TESTING_ECONOMY.enabled).toBe(false);
     expect(TESTING_ECONOMY.incomeMultiplier).toBe(10);
     expect(TESTING_ECONOMY.costMultiplier).toBe(0.1);
     expect(NORMAL_ECONOMY.enabled).toBe(false);
+    expect(NORMAL_ECONOMY.incomeMultiplier).toBe(0.4);
+    expect(NORMAL_ECONOMY.costMultiplier).toBe(1);
+    expect(QA_ECONOMY.enabled).toBe(true);
+    expect(QA_ECONOMY.incomeMultiplier).toBe(10);
+    expect(QA_ECONOMY.costMultiplier).toBe(0.1);
   });
 
   it('fresh state starts with only pad1 built and three ready contract slots', () => {

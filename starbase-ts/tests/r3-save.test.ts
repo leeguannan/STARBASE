@@ -12,7 +12,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { GameSimulation } from '../src/core/GameSimulation';
-import { TESTING_ECONOMY } from '../src/config/economy';
+import { QA_ECONOMY } from '../src/config/economy';
 import {
   SAVE_BACKUP_KEY,
   SAVE_KEY,
@@ -43,7 +43,7 @@ function memStorage(): SaveStorage & { data: Map<string, string> } {
 }
 
 function freshState() {
-  const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+  const sim = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
   sim.completeTutorial();
   return sim.state;
 }

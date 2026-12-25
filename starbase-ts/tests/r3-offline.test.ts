@@ -10,7 +10,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { GameSimulation } from '../src/core/GameSimulation';
-import { TESTING_ECONOMY } from '../src/config/economy';
+import { QA_ECONOMY } from '../src/config/economy';
 import { offlineCapHours, offlineCapGrowth, offlineWindow } from '../src/core/offline';
 
 const NOW = 1735000000000;
@@ -18,7 +18,7 @@ const SEED = 20250308;
 
 /** 有空间站被动产出、且关闭自动发射（保证离线到账口径可精确断言）。 */
 function offlineSim(): GameSimulation {
-  const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+  const sim = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
   sim.completeTutorial();
   sim.setAutoLaunch(false);
   sim.debugGrant({ cash: 2e13, science: 1e9, rep: 1e7 });
@@ -155,7 +155,7 @@ describe('R3 · 离线结算最终口径', () => {
     vi.useFakeTimers();
     try {
       vi.setSystemTime(NOW);
-      const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+      const sim = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
       sim.completeTutorial();
       sim.setAutoLaunch(false);
       sim.debugGrant({ cash: 2e13, science: 1e9, rep: 1e7 });

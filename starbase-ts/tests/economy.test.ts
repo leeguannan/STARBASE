@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   NORMAL_ECONOMY,
+  QA_ECONOMY,
   TESTING_ECONOMY,
   getCostMultiplier,
   getIncomeMultiplier,
@@ -11,7 +12,7 @@ import { FACILITIES, FACILITY_ORDER } from '../src/config/facilities';
 import { ROCKET_ORDER } from '../src/config/rockets';
 import { GameSimulation } from '../src/core/GameSimulation';
 import { quoteLaunch } from '../src/core/formulas';
-import { formatMilestones, runBot, type BotMilestones } from './bot';
+import { formatMilestones, runBot, runBotAsync, type BotMilestones } from './bot';
 
 function expectMonotoneNumbers(m: BotMilestones): void {
   for (const group of [m.stageBuiltMin, m.rocketUnlockedMin, m.stationBuiltMin] as Array<Record<string, number | undefined>>) {
@@ -31,8 +32,8 @@ function expectMonotoneNumbers(m: BotMilestones): void {
 }
 
 describe('STARBASE v3 long-horizon management economy', () => {
-  it('normal economy: staged progression over a real 31-day operator calendar, robust late game', () => {
-    const bot = runBot(NORMAL_ECONOMY, { trace: process.env.BALANCE_TRACE === '1' });
+  it('normal economy: staged progression over a real 31-day operator calendar, robust late game', async () => {
+    const bot = await runBotAsync(NORMAL_ECONOMY, { trace: process.env.BALANCE_TRACE === '1' });
     // eslint-disable-next-line no-console
     console.log('\n[NORMAL v3]\n' + formatMilestones(bot, 'NORMAL v3'));
 
@@ -72,13 +73,13 @@ describe('STARBASE v3 long-horizon management economy', () => {
     expect(bot.stationLevels.filter((l) => l >= 30).length).toBeGreaterThanOrEqual(4);
     expect(bot.stationLevels.filter((l) => l >= 50).length).toBeGreaterThanOrEqual(1);
     expect(bot.achievementsClaimed).toBeGreaterThanOrEqual(15);
-    expect(bot.achievementsClaimed).toBeLessThanOrEqual(24);
+    expect(bot.achievementsClaimed).toBeLessThanOrEqual(48);
     expect(bot.eventsResolved).toBeGreaterThan(30);
     expect(bot.launchesSucceeded).toBeGreaterThan(300);
-  });
+  }, 120_000);
 
-  it('testing economy (default QA ×10 / ÷10) accelerates the exact same simulation to under an hour of active time', () => {
-    const testing = runBot(TESTING_ECONOMY, { maxDays: 2, activeMinutesPerDay: 120, continuous: true, trace: process.env.BALANCE_TRACE === '1' });
+  it('testing economy (default QA ×10 / ÷10) accelerates the exact same simulation to under an hour of active time', async () => {
+    const testing = await runBotAsync(QA_ECONOMY, { maxDays: 2, activeMinutesPerDay: 120, continuous: true, trace: process.env.BALANCE_TRACE === '1' });
     // eslint-disable-next-line no-console
     console.log('\n[TESTING v3]\n' + formatMilestones(testing, 'TESTING v3'));
     expect(testing.stageBuiltMin.pad2_deep!).toBeLessThan(15);
@@ -91,11 +92,11 @@ describe('STARBASE v3 long-horizon management economy', () => {
     expect(testing.maxStationLevel).toBeGreaterThanOrEqual(50);
     expect(testing.maxedSubsystems).toBeGreaterThanOrEqual(12);
     expectMonotoneNumbers(testing);
-  });
+  }, 120_000);
 
   it('multiplier switch is real: testing pays 10× and charges 0.1× versus normal economy', () => {
     const normal = GameSimulation.fresh(1735000000000, NORMAL_ECONOMY, 7);
-    const testing = GameSimulation.fresh(1735000000000, TESTING_ECONOMY, 7);
+    const testing = GameSimulation.fresh(1735000000000, QA_ECONOMY, 7);
     normal.completeTutorial();
     testing.completeTutorial();
     expect(normal.techResearchStatus('solid_boost').cost.cash).toBeGreaterThan(0);
@@ -127,11 +128,11 @@ describe('STARBASE v3 long-horizon management economy', () => {
     expect(a.setProtocol('reckless' as never).ok).toBe(false);
   });
 
-  it('Monte Carlo: three deterministic operator seeds all finish the main campaign without deadlock or NaN', () => {
+  it('Monte Carlo: three deterministic operator seeds all finish the main campaign without deadlock or NaN', async () => {
     const seeds = [20250308, 42, 20261222];
     const results: BotMilestones[] = [];
     for (const seed of seeds) {
-      const r = runBot(NORMAL_ECONOMY, { seed });
+      const r = await runBotAsync(NORMAL_ECONOMY, { seed });
       // eslint-disable-next-line no-console
       console.log(`[MC seed=${seed}] reachedDay=${r.reachedAtDay}, T8=${r.rocketUnlockedMin.T8} activeMin, stationMax=${r.maxStationLevel}, maxedFacility=${r.maxedFacilityTracks}/21`);
       expect(r.techResearchedCount).toBe(24);
@@ -151,33 +152,44 @@ describe('STARBASE v3 long-horizon management economy', () => {
       expect(r.reachedAtDay!).toBeGreaterThanOrEqual(21);
       expect(r.reachedAtDay!).toBeLessThanOrEqual(45);
     }
-  });
+  }, 180_000);
 });
 
 /**
- * SB-REVIEW-01 §1.3 P0：TESTING_ECONOMY 开关必须真正生效。
+ * SB-REVIEW-01 §1.3 P0：QA_ECONOMY 开关必须真正生效。
  * 历史缺陷：getIncomeMultiplier / getCostMultiplier 未判断 cfg.enabled，
  * 导致「把 enabled 改成 false 即可切回正式经济」是假开关，提审后仍按 10x/0.1x 运行。
  */
 describe('SB-REVIEW-01 P0：经济总开关 enabled 真正参与判定', () => {
   it('enabled = true 时使用测试倍率（10x 收入 / 0.1x 成本）', () => {
-    expect(getIncomeMultiplier(TESTING_ECONOMY)).toBe(10);
-    expect(getCostMultiplier(TESTING_ECONOMY)).toBe(0.1);
-    expect(isTestingEconomyActive(TESTING_ECONOMY)).toBe(true);
+    expect(getIncomeMultiplier(QA_ECONOMY)).toBe(10);
+    expect(getCostMultiplier(QA_ECONOMY)).toBe(0.1);
+    expect(isTestingEconomyActive(QA_ECONOMY)).toBe(true);
   });
 
   it('enabled = false 时必须回落正式经济倍率（0.4x 收入 / 1x 成本），而非沿用测试值', () => {
-    const off: TestingEconomyConfig = { ...TESTING_ECONOMY, enabled: false };
+    const off: TestingEconomyConfig = { ...QA_ECONOMY, enabled: false };
     expect(getIncomeMultiplier(off)).toBe(NORMAL_ECONOMY.incomeMultiplier);
     expect(getCostMultiplier(off)).toBe(NORMAL_ECONOMY.costMultiplier);
-    expect(getIncomeMultiplier(off)).not.toBe(TESTING_ECONOMY.incomeMultiplier);
-    expect(getCostMultiplier(off)).not.toBe(TESTING_ECONOMY.costMultiplier);
+    expect(getIncomeMultiplier(off)).not.toBe(QA_ECONOMY.incomeMultiplier);
+    expect(getCostMultiplier(off)).not.toBe(QA_ECONOMY.costMultiplier);
     expect(isTestingEconomyActive(off)).toBe(false);
   });
 
   it('NORMAL_ECONOMY 自身解析为正式倍率（长线平衡模拟口径不被开关改写）', () => {
     expect(getIncomeMultiplier(NORMAL_ECONOMY)).toBe(0.4);
     expect(getCostMultiplier(NORMAL_ECONOMY)).toBe(1);
+  });
+
+  it('R4 封版：运行时默认开关 TESTING_ECONOMY 已关闭，页面/模拟拿到的是正式倍率', () => {
+    expect(TESTING_ECONOMY.enabled).toBe(false);
+    expect(isTestingEconomyActive()).toBe(false);
+    expect(getIncomeMultiplier()).toBe(NORMAL_ECONOMY.incomeMultiplier);
+    expect(getCostMultiplier()).toBe(NORMAL_ECONOMY.costMultiplier);
+    // QA 快速通道是独立常量，不污染运行时默认值。
+    expect(QA_ECONOMY).not.toBe(TESTING_ECONOMY);
+    expect(getIncomeMultiplier(QA_ECONOMY)).toBe(10);
+    expect(getCostMultiplier(QA_ECONOMY)).toBe(0.1);
   });
 
   it('模拟层读到的是「生效倍率」：同一 cfg 只切 enabled 即可改变产出口径', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameSimulation } from '../src/core/GameSimulation';
-import { TESTING_ECONOMY } from '../src/config/economy';
+import { QA_ECONOMY } from '../src/config/economy';
 import { parseSave, serializeSave } from '../src/core/save';
 import { SAVE_VERSION, createFreshState } from '../src/core/state';
 
@@ -9,7 +9,7 @@ const SEED = 987654321;
 
 describe('save format, checksum, corruption protection and migration', () => {
   it('round-trips a full game state without losing progression', () => {
-    const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+    const sim = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
     sim.debugGrant({ cash: 250000, science: 4200, rep: 1200 });
     expect(sim.buildFacility('factory').ok).toBe(true);
     expect(sim.researchTech('solid_boost').ok).toBe(true);
@@ -51,7 +51,7 @@ describe('save format, checksum, corruption protection and migration', () => {
     expect(['recovered', 'migrated']).toContain(emptyObject.status);
     expect(emptyObject.state.cash).toBe(1600);
 
-    const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+    const sim = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
     sim.state.cash = 77777;
     const raw = serializeSave(sim.state);
     const tampered = raw.replace('77777', '99999');
@@ -87,7 +87,7 @@ describe('save format, checksum, corruption protection and migration', () => {
   });
 
   it('clamps invalid and malicious numbers while normalizing', () => {
-    const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+    const sim = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
     const raw = JSON.parse(serializeSave(sim.state));
     raw.state.cash = -999999;
     raw.state.science = 'not-a-number';
@@ -111,7 +111,7 @@ describe('save format, checksum, corruption protection and migration', () => {
   });
 
   it('settles offline income from lastSavedAt when a save is loaded', () => {
-    const sim = GameSimulation.fresh(NOW - 3600 * 1000, TESTING_ECONOMY, SEED);
+    const sim = GameSimulation.fresh(NOW - 3600 * 1000, QA_ECONOMY, SEED);
     sim.state.cash = 5000;
     sim.state.station.core.built = true;
     sim.state.station.core.level = 5;
@@ -119,7 +119,7 @@ describe('save format, checksum, corruption protection and migration', () => {
     const raw = serializeSave(sim.state);
     const parsed = parseSave(raw, NOW);
     expect(parsed.status).toBe('loaded');
-    const reloaded = new GameSimulation(parsed.state, TESTING_ECONOMY);
+    const reloaded = new GameSimulation(parsed.state, QA_ECONOMY);
     const report = reloaded.applyLoadOffline(NOW);
     expect(report).not.toBeNull();
     expect(report!.elapsedSec).toBeCloseTo(3600, 0);

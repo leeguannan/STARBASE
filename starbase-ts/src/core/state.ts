@@ -6,6 +6,7 @@ import { CONTRACT_TEMPLATES, CONTRACT_GRADES, QUALIFICATION_THRESHOLDS } from '.
 import { STATION_MODULES, STATION_MODULE_ORDER } from '../config/station';
 import { EXPEDITION_ORDER, EXPEDITIONS } from '../config/expeditions';
 import { DROPOFF_FIRST_AT } from '../config/fieldOps';
+import { DEFAULT_ROTATION_STATE } from '../config/rotation';
 import { qualificationLevelFor } from './formulas';
 import { createDefaultFtueProgress } from './types';
 import type {
@@ -143,7 +144,9 @@ export function createFreshState(now: number = Date.now(), seed?: number): GameS
   for (const id of ROCKET_ORDER) rockets[id] = createEmptyRocket(id);
 
   const crew: GameState['crew'] = {};
-  for (const id of CREW_ORDER) crew[id] = { recruited: false, level: 1, assignedSlot: null };
+  for (const id of CREW_ORDER) {
+    crew[id] = { recruited: false, level: 1, assignedSlot: null, post: null, specialty: null, specialtyLevel: 0 };
+  }
 
   const station = {} as GameState['station'];
   for (const id of STATION_MODULE_ORDER) station[id] = { built: false, level: 0 };
@@ -228,6 +231,11 @@ export function createFreshState(now: number = Date.now(), seed?: number): GameS
     launchesFailed: 0,
     burstCash: 0,
     research: { slots: 1, jobs: [] },
+    rotation: {
+      ...DEFAULT_ROTATION_STATE,
+      dailyWeather: {},
+      race: { ...DEFAULT_ROTATION_STATE.race },
+    },
     rngState: (seed ?? (now ^ 0x5bd1e995)) >>> 0,
     pendingOfflineReport: null,
     flags: {
@@ -244,6 +252,16 @@ export function createFreshState(now: number = Date.now(), seed?: number): GameS
       claimedOfflineUntil: 0,
       // R3：新手引导进度。
       ftue: createDefaultFtueProgress(),
+      // R4：乘员图鉴与培训点。
+      crewCodex: [],
+      crewCodexMult: 0,
+      trainingPoints: 0,
+      trainingPointsDay: -1,
+      trainingPointsIssued: 0,
+      // R4：轮换增益窗口与每日发射窗口天气。
+      rotationBoostUntil: 0,
+      rotationDay: -1,
+      rotationWeather: '',
     },
   };
   // 开局三槽合同：D 级探空标定 + 1 个紧急窗口订单 + 随机 D 级

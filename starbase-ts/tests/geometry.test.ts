@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TESTING_ECONOMY } from '../src/config/economy';
+import { QA_ECONOMY } from '../src/config/economy';
 import { FACILITIES, FACILITY_ORDER } from '../src/config/facilities';
 import { ROCKETS, ROCKET_ORDER } from '../src/config/rockets';
 import { GameSimulation } from '../src/core/GameSimulation';
@@ -103,7 +103,7 @@ describe('发射姿态纯垂直锁', () => {
 
 describe('场景模型：Stage 0 蓝图纪律', () => {
   it('开局仅 1 号坪激活，其余 6 座设施只有蓝图态，无任何浮空进度条', () => {
-    const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, 7);
+    const sim = GameSimulation.fresh(NOW, QA_ECONOMY, 7);
     const model = buildSceneModel(sim.state, sim.stats().facilityLevel);
     const pad1 = model.facilities.find((f) => f.id === 'pad1');
     expect(pad1?.built).toBe(true);
@@ -125,7 +125,7 @@ describe('场景模型：Stage 0 蓝图纪律', () => {
   });
 
   it('Stage 0 与全设施点亮两种极端状态均可完整渲染，绘制调用无异常', () => {
-    const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, 11);
+    const sim = GameSimulation.fresh(NOW, QA_ECONOMY, 11);
     const scene = new SceneRenderer();
     const { ctx, calls } = fakeCtx();
     scene.update(0.016, sim);
@@ -149,7 +149,7 @@ describe('场景模型：Stage 0 蓝图纪律', () => {
   });
 
   it('发射动画驱动 update 后摆臂在点火保持前收回、发射结束后回位', () => {
-    const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, 13);
+    const sim = GameSimulation.fresh(NOW, QA_ECONOMY, 13);
     sim.debugGrant({ cash: 1e9, science: 1e9, rep: 1e6 });
     sim.state.facilities.cryo.built = true;
     sim.state.facilities.factory.built = true;

@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { GameSimulation } from '../src/core/GameSimulation';
-import { TESTING_ECONOMY } from '../src/config/economy';
+import { QA_ECONOMY } from '../src/config/economy';
 import { ROCKETS } from '../src/config/rockets';
 import { offlineCashSplit, offlineHourlyCash } from '../src/core/formulas';
 import { nextRandom } from '../src/core/state';
@@ -125,7 +125,7 @@ function makeHost(sub: string, sim: GameSimulation): FakeHost {
 }
 
 function richSim(): GameSimulation {
-  const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+  const sim = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
   sim.completeTutorial();
   sim.setAutoLaunch(false);
   sim.debugGrant({ cash: 1e9, science: 1e6, rep: 1e5 });

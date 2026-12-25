@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { QA_ECONOMY } from '../src/config/economy';
 import { GameSimulation } from '../src/core/GameSimulation';
 import {
   ChallengeManager,
@@ -15,7 +16,7 @@ import {
 const DT = 1 / 60;
 
 function makeHost(rocketId: 'T1' | 'T3' | 'T6' = 'T3', withAsds = true) {
-  const sim = GameSimulation.fresh(1700000000000, undefined, 7);
+  const sim = GameSimulation.fresh(1700000000000, QA_ECONOMY, 7);
   sim.state.activeRocket = rocketId;
   if (withAsds) sim.state.facilities.asds.built = true;
   const sfx: string[] = [];

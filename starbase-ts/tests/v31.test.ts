@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TESTING_ECONOMY, NORMAL_ECONOMY } from '../src/config/economy';
+import { QA_ECONOMY, NORMAL_ECONOMY } from '../src/config/economy';
 import { GameSimulation } from '../src/core/GameSimulation';
 import { autoLaunchForecast, quoteLaunch } from '../src/core/formulas';
 import { parseSave, serializeSave } from '../src/core/save';
@@ -9,7 +9,7 @@ const NOW = 1735000000000;
 const SEED = 20250308;
 
 function rich(): GameSimulation {
-  const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+  const sim = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
   sim.completeTutorial();
   sim.setAutoLaunch(false);
   sim.debugGrant({ cash: 2e13, science: 1e9, rep: 1e7 });
@@ -150,7 +150,7 @@ describe('V3.1 offline operations ledger — expected net output, compound relia
 
   it('正式与测试经济都可复算自动净期望；开局正式经济下线为正，两种经济共享同一周期', () => {
     const normal = GameSimulation.fresh(NOW, NORMAL_ECONOMY, SEED);
-    const testing = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+    const testing = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
     normal.completeTutorial(); testing.completeTutorial();
     normal.setAutoLaunch(true); testing.setAutoLaunch(true);
     normal.debugGrant({ cash: 1e8, science: 1e6, rep: 1e5 });

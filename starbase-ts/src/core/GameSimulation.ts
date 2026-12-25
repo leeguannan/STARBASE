@@ -18,6 +18,46 @@ import { goalById, goalViews } from './goals';
 import { ROCKETS, ROCKET_ORDER } from '../config/rockets';
 import { TECH_MAP, TECHS } from '../config/tech';
 import { CREW, CREW_ORDER } from '../config/crew';
+import {
+  CREW_POST_IDS,
+  CREW_SPECIALTIES,
+  CREW_SPECIALTY_IDS,
+  crewPostDef,
+  crewSpecialtyDef,
+  postForEffectKey,
+  type CrewPostId,
+  type CrewSpecialtyId,
+} from '../config/crewPosts';
+import {
+  ROTATION_CUMULATIVE_DAYS,
+  ROTATION_SIGNIN_CYCLE_DAYS,
+  ROTATION_TRAINING_POINTS_PER_DAY,
+  dailyWeatherId,
+  rotationDayIndex,
+  weeklyBoostActive,
+} from '../config/rotation';
+import {
+  autoAssignPosts as autoAssignPostsPure,
+  canTrainSpecialty,
+  codexBonus,
+  codexTier,
+  postUnlocked,
+  specialtyProgress,
+  specialtyUpgradeCost,
+} from './crewCore';
+import {
+  catchUpRotation,
+  claimSignIn as claimSignInPure,
+  raceStatus as raceStatusPure,
+  rotationMultipliers,
+  settleRace as settleRacePure,
+  signInStatus,
+  startRace as startRacePure,
+  type RaceStatus,
+  type RotationStatusView,
+  type SignInStatus,
+} from './rotation';
+import { NEW_ACHIEVEMENT_IDS, achievementProgress } from './achievementProgress';
 import { CONTRACT_GRADES, QUALIFICATION_THRESHOLDS, QUALIFICATION_TITLES } from '../config/contracts';
 import { STATION_MODULES, STATION_MODULE_ORDER } from '../config/station';
 import { EXPEDITIONS, EXPEDITION_ORDER, getSkin, SKINS } from '../config/expeditions';
@@ -30,6 +70,9 @@ import {
   offlineAutoLaunchActive,
   completedExpeditions,
   crewBonus,
+  crewBonusFor,
+  crewCodexMultiplier,
+  postUnlockFlags,
   deriveStats,
   estimateLaunchOutputsPerMin,
   expeditionStatus,
@@ -60,6 +103,7 @@ import {
   offlineCashSplit,
   type DerivedStats,
   type LaunchQuote,
+  rotationWeatherAt,
 } from './formulas';
 import {
   SAVE_VERSION,
@@ -80,7 +124,12 @@ import type {
   BannerEvent,
   ContractState,
   CouponResult,
+  CrewRecruitPack,
   CrewSlot,
+  CrewCodexView,
+  CrewSpecialtyView,
+  EraPanelView,
+  PostSlotView,
   DailyState,
   ExpeditionId,
   FacilityId,
@@ -189,6 +238,8 @@ export class GameSimulation {
   private launchSeq = 0;
   /** R3：是否已建立墙钟基准（首次 tick 只建基准，不做时钟跳变判定）。 */
   private clockBaselineReady = false;
+  /** R4：最近一次招募的开包反馈（UI 读取后由 takeCrewRecruitPack 取走）。 */
+  lastCrewPack: CrewRecruitPack | null = null;
 
   constructor(state: GameState, economy: TestingEconomyConfig = TESTING_ECONOMY) {
     this.state = state;
@@ -242,6 +293,8 @@ export class GameSimulation {
   // =========================================================================
 
   tick(dt: number): void {
+    // R4：每日轮换心跳（发射窗口天气 + 培训点发放）。
+    this.pumpRotationDay(Date.now());
     if (!(dt > 0)) return;
     const now = Date.now();
     // R3：系统时钟前跳保护。首次 tick 只建立墙钟基准（跨会话的离线由 applyLoadOffline 负责）；
@@ -1011,7 +1064,12 @@ export class GameSimulation {
       tech_20: state.tech.length >= 20,
     };
     for (const def of ACHIEVEMENTS) {
-      if (!cond[def.id]) continue;
+      // R4：48 项成就 —— 旧 24 项沿用原判定，新增 24 项由 achievementProgress 统一判定。
+      if (!cond[def.id]) {
+        if (!NEW_ACHIEVEMENT_IDS.includes(def.id)) continue;
+        const p = achievementProgress(def.id, state, s);
+        if (!(p.cur >= p.target && p.target > 0)) continue;
+      }
       const cur = state.achievements[def.id];
       if (cur?.unlocked) continue;
       state.achievements[def.id] = { unlocked: true, claimed: false, at: state.gameTimeSec };
@@ -1520,11 +1578,32 @@ export class GameSimulation {
     if (!status.canRecruit) return { ok: false, reason: status.reason ?? '暂时无法招募' };
     state.cash -= status.cost.cash;
     state.science -= status.cost.science;
-    state.crew[id] = { recruited: true, level: 1, assignedSlot: null };
+    state.crew[id] = { recruited: true, level: 1, assignedSlot: null, post: null, specialty: null, specialtyLevel: 0 };
+    // R4：招募即入册图鉴（永久全局加成），并发放开包资源。
+    const codex = state.flags.crewCodex ?? [];
+    const tierBefore = codexTier(codex.length).tier;
+    if (!codex.includes(id)) codex.push(id);
+    state.flags.crewCodex = codex;
+    state.flags.crewCodexMult = codexBonus(codex.length);
+    const tierAfter = codexTier(codex.length).tier;
+    const pack: CrewRecruitPack = {
+      crewId: id,
+      crewName: CREW[id].name,
+      cash: Math.round(status.cost.cash * 0.18),
+      science: Math.round(status.cost.science * 0.2) + 4,
+      rep: 3,
+      trainingPoints: 1,
+      codexTierUp: tierAfter > tierBefore,
+    };
+    state.cash += pack.cash;
+    state.science += pack.science;
+    this.addReputation(pack.rep, false);
+    state.flags.trainingPoints = (state.flags.trainingPoints ?? 0) + pack.trainingPoints;
+    this.lastCrewPack = pack;
     this.fx.upgradeAt = state.gameTimeSec;
     this.emit('crew', `专家加入星港：${CREW[id].name} · ${CREW[id].title}`, '#F2B84B');
     this.invalidate();
-    return { ok: true };
+    return { ok: true, message: `${CREW[id].name} 加入星港` };
   }
 
   crewUpgradeStatus(id: string): { canUpgrade: boolean; reason: string | null; cost: number; level: number; maxLevel: number } {
@@ -1672,8 +1751,21 @@ export class GameSimulation {
     fresh.prestigeCount = old.prestigeCount + 1;
     fresh.tech = [...old.tech];
     for (const id of CREW_ORDER) {
-      fresh.crew[id] = { recruited: old.crew[id].recruited, level: old.crew[id].level, assignedSlot: null };
+      // R4：船员、岗位与专精属于永久保留项（跨纪元不清空），只有派驻位需要重新指派。
+      fresh.crew[id] = {
+        recruited: old.crew[id].recruited,
+        level: old.crew[id].level,
+        assignedSlot: null,
+        post: old.crew[id].post ?? null,
+        specialty: old.crew[id].specialty ?? null,
+        specialtyLevel: old.crew[id].specialtyLevel ?? 0,
+      };
     }
+    // R4：乘员图鉴与培训点跨纪元保留（永久全局收益）。
+    fresh.flags.crewCodex = [...(old.flags.crewCodex ?? [])];
+    fresh.flags.crewCodexMult = old.flags.crewCodexMult ?? 0;
+    fresh.flags.trainingPoints = old.flags.trainingPoints ?? 0;
+    fresh.flags.trainingPointsIssued = old.flags.trainingPointsIssued ?? 0;
     for (const id of ROCKET_ORDER) {
       fresh.rockets[id].unlocked = old.rockets[id].unlocked;
     }
@@ -1829,6 +1921,11 @@ export class GameSimulation {
       return null;
     }
     const report = this.grantOffline((nowMs - start) / 1000, nowMs);
+    // R4：离线期间的每日签到按幂等方式补算（宽限期内），时钟回拨时拒绝补发。
+    const catchUp = this.applyRotationCatchUp(nowMs);
+    if (catchUp.claimedDays > 0) {
+      this.emit('daily', `离线补算 · ${catchUp.claimedDays} 天签到奖励已入账`, '#F2B84B');
+    }
     this.invalidate();
     return report;
   }
@@ -2150,6 +2247,350 @@ export class GameSimulation {
     }
     this.updateQualification();
     this.invalidate();
+  }
+
+
+  // =========================================================================
+  // R4 · 控制中心：6 大核心岗位 / 船员专精 / 图鉴
+  // =========================================================================
+
+  /** 岗位槽位视图（控制中心首屏渲染用）。 */
+  postStatus(): PostSlotView[] {
+    const state = this.state;
+    const flags = postUnlockFlags(state);
+    const out: PostSlotView[] = [];
+    for (const post of CREW_POST_IDS) {
+      const def = crewPostDef(post);
+      const crewIds = CREW_ORDER.filter((id) => state.crew[id]?.recruited && state.crew[id].post === post);
+      let bonus = 0;
+      for (const id of crewIds) bonus += crewBonusFor(state, id);
+      const candidates = CREW_ORDER.filter((id) => {
+        const c = state.crew[id];
+        if (!c?.recruited || c.post) return false;
+        if (!def.effectKeys.includes(CREW[id].effectKey)) return false;
+        return true;
+      });
+      candidates.sort((a, b) => state.crew[b].level - state.crew[a].level || a.localeCompare(b));
+      out.push({
+        post,
+        name: def.name,
+        en: def.en,
+        desc: def.desc,
+        icon: def.icon,
+        effectKeys: [...def.effectKeys],
+        unlockHint: def.unlockHint,
+        unlocked: postUnlocked(post, flags),
+        crewIds,
+        bonus,
+        bestCandidate: candidates[0] ?? null,
+      });
+    }
+    return out;
+  }
+
+  /** 自动上岗：只填补空岗位，不动已上岗的乘员（增量式，不降低既有配置）。 */
+  autoAssignPosts(): ActionResult {
+    const state = this.state;
+    const flags = postUnlockFlags(state);
+    let assigned = 0;
+    for (const post of CREW_POST_IDS) {
+      if (!postUnlocked(post, flags)) continue;
+      const occupied = CREW_ORDER.some((id) => state.crew[id]?.recruited && state.crew[id].post === post);
+      if (occupied) continue;
+      const def = crewPostDef(post);
+      const candidates = CREW_ORDER.filter((id) => {
+        const c = state.crew[id];
+        if (!c?.recruited || c.post) return false;
+        return def.effectKeys.includes(CREW[id].effectKey);
+      });
+      candidates.sort((a, b) => state.crew[b].level - state.crew[a].level || a.localeCompare(b));
+      const pick = candidates[0];
+      if (!pick) continue;
+      state.crew[pick].post = post;
+      assigned += 1;
+    }
+    if (assigned === 0) {
+      const anyFree = CREW_ORDER.some((id) => state.crew[id]?.recruited && !state.crew[id].post);
+      if (!anyFree) return { ok: false, reason: '所有岗位均已有人值守' };
+      return { ok: false, reason: '暂无适配空缺岗位的乘员' };
+    }
+    this.emit('crew', `自动上岗完成 · ${assigned} 个岗位已补位`, '#3CE39A');
+    this.invalidate();
+    return { ok: true, message: `自动上岗：${assigned} 个岗位已补位` };
+  }
+
+  /** 手动上岗/撤岗（同一岗位可容纳多名乘员，加成各自叠加）。 */
+  assignCrewPost(crewId: string, post: CrewPostId | null): ActionResult {
+    const state = this.state;
+    const def = CREW[crewId];
+    const st = state.crew[crewId];
+    if (!def || !st || !st.recruited) return { ok: false, reason: '专家尚未招募' };
+    if (post === null) {
+      st.post = null;
+      this.emit('info', `${def.name} 已撤下岗位`, '#7A9AB8');
+      this.invalidate();
+      return { ok: true };
+    }
+    const postDef = crewPostDef(post);
+    if (!postDef.effectKeys.includes(def.effectKey)) {
+      return { ok: false, reason: `${def.name} 的专长不适用于「${postDef.name}」岗位` };
+    }
+    if (!postUnlocked(post, postUnlockFlags(state))) {
+      return { ok: false, reason: `岗位未解锁：${postDef.unlockHint}` };
+    }
+    st.post = post;
+    this.emit('crew', `${def.name} 上岗「${postDef.name}」· ${postDef.en}`, '#3CE39A');
+    this.invalidate();
+    return { ok: true };
+  }
+
+  /** 船员专精视图。 */
+  crewSpecialtyStatus(crewId: string): CrewSpecialtyView {
+    const state = this.state;
+    const def = CREW[crewId];
+    const st = state.crew[crewId];
+    const points = state.flags.trainingPoints ?? 0;
+    if (!def || !st || !st.recruited) {
+      return {
+        crewId, crewName: def?.name ?? '未知专家', specialty: null, level: 0, maxLevel: 0,
+        gain: 0, nextCash: 0, nextPoints: 0, maxed: false, canUpgrade: false,
+        reason: '专家尚未招募', trainingPoints: points,
+      };
+    }
+    const spec = st.specialty ? crewSpecialtyDef(st.specialty) : null;
+    const level = st.specialtyLevel ?? 0;
+    const prog = spec ? specialtyProgress(st.specialty!, level) : null;
+    const cost = spec ? specialtyUpgradeCost(st.specialty!, level) : { cash: 0, points: 0 };
+    const maxed = spec ? level >= spec.maxLevel : false;
+    let canUpgrade = false;
+    let reason: string | null = null;
+    if (!spec) reason = '尚未确定专精方向';
+    else if (maxed) reason = '专精已满级';
+    else if (state.cash < cost.cash) reason = `资金不足（需 ${fmtNum(cost.cash)}）`;
+    else if (points < cost.points) reason = `培训点不足（需 ${cost.points}）`;
+    else canUpgrade = true;
+    return {
+      crewId,
+      crewName: def.name,
+      specialty: st.specialty,
+      level,
+      maxLevel: spec?.maxLevel ?? 0,
+      gain: prog?.gain ?? 0,
+      nextCash: cost.cash,
+      nextPoints: cost.points,
+      maxed,
+      canUpgrade,
+      reason,
+      trainingPoints: points,
+    };
+  }
+
+  /** 培养船员专精（消耗现金 + 培训点，收益平滑递减、无无限刷点）。 */
+  trainSpecialty(crewId: string, specialty: CrewSpecialtyId): ActionResult {
+    const state = this.state;
+    const def = CREW[crewId];
+    const st = state.crew[crewId];
+    if (!def || !st || !st.recruited) return { ok: false, reason: '专家尚未招募' };
+    if (!CREW_SPECIALTY_IDS.includes(specialty)) return { ok: false, reason: '未知专精方向' };
+    const spec = crewSpecialtyDef(specialty);
+    const level = st.specialtyLevel ?? 0;
+    if (st.specialty && st.specialty !== specialty) return { ok: false, reason: '专精方向一经确定不可更改' };
+    if (level >= spec.maxLevel) return { ok: false, reason: '专精已满级' };
+    const cost = specialtyUpgradeCost(specialty, level);
+    if (state.cash < cost.cash) return { ok: false, reason: `资金不足（需 ${fmtNum(cost.cash)}）` };
+    if ((state.flags.trainingPoints ?? 0) < cost.points) return { ok: false, reason: `培训点不足（需 ${cost.points}）` };
+    state.cash -= cost.cash;
+    state.flags.trainingPoints = (state.flags.trainingPoints ?? 0) - cost.points;
+    st.specialty = specialty;
+    st.specialtyLevel = level + 1;
+    const gain = specialtyProgress(specialty, level + 1).gain;
+    this.emit('crew', `${def.name} 专精「${spec.name}」提升至 ${st.specialtyLevel} 级 · 专精加成 ${(gain * 100).toFixed(1)}%`, '#47D1FF');
+    this.invalidate();
+    return { ok: true, message: `${spec.name} Lv.${st.specialtyLevel}` };
+  }
+
+  /** 乘员图鉴（招募即入册，跨纪元永久保留，提供加法全局收益）。 */
+  crewCodexStatus(): CrewCodexView {
+    const state = this.state;
+    const collected = CREW_ORDER.filter((id) => state.crew[id]?.recruited);
+    const tier = codexTier(collected.length);
+    return {
+      collected,
+      count: collected.length,
+      tier: tier.tier,
+      next: tier.next,
+      mult: codexBonus(collected.length),
+    };
+  }
+
+  /** 最近一次招募的开包反馈（UI 播放开包动画时读取）。 */
+  takeCrewRecruitPack(): CrewRecruitPack | null {
+    const pack = this.lastCrewPack;
+    this.lastCrewPack = null;
+    return pack;
+  }
+
+  // =========================================================================
+  // R4 · 常驻轮换：签到 / 累计档位 / 每日天气 / 现金竞速 / 培训点
+  // =========================================================================
+
+  rotationStatus(nowMs: number = Date.now()): RotationStatusView {
+    const state = this.state;
+    const signIn: SignInStatus = signInStatus(nowMs, state.rotation);
+    const race: RaceStatus = raceStatusPure(nowMs, state.rotation, state.cash);
+    const mult = rotationMultipliers(nowMs, state.rotation);
+    const boostUntil = state.flags.rotationBoostUntil ?? 0;
+    const activeWeather = rotationWeatherAt(state);
+    return {
+      signIn,
+      race,
+      dayIndex: rotationDayIndex(nowMs),
+      weatherId: activeWeather.id,
+      weatherLabel: activeWeather.name,
+      boostWindowActive: signIn.boostActive,
+      boostActive: boostUntil > nowMs,
+      boostUntil,
+      incomeMult: mult.incomeMult,
+      speedMult: mult.speedMult,
+      trainingPoints: state.flags.trainingPoints ?? 0,
+    };
+  }
+
+  /** 每日签到（幂等：同一天只能领一次）。 */
+  claimDailySignIn(nowMs: number = Date.now()): ActionResult {
+    const state = this.state;
+    const res = claimSignInPure(nowMs, state.rotation);
+    if (!res.ok) return { ok: false, reason: res.reason ?? '今日签到已完成' };
+    state.rotation = res.state;
+    const reward = res.reward;
+    if (reward) {
+      state.cash += reward.cash;
+      state.science += reward.science;
+      if (reward.rep) this.addReputation(reward.rep, false);
+      state.flags.trainingPoints = (state.flags.trainingPoints ?? 0) + reward.trainingPoints;
+    }
+    if (res.cumulativeReward) {
+      state.cash += res.cumulativeReward.cash;
+      state.science += res.cumulativeReward.science;
+      if (res.cumulativeReward.rep) this.addReputation(res.cumulativeReward.rep, false);
+      state.flags.trainingPoints = (state.flags.trainingPoints ?? 0) + res.cumulativeReward.trainingPoints;
+    }
+    // 签到落在每周增益窗口内 → 主动激活 48 小时增益（经济曲线因此保持可复现）。
+    if (weeklyBoostActive(rotationDayIndex(nowMs))) {
+      state.flags.rotationBoostUntil = nowMs + 48 * 3600 * 1000;
+    }
+    this.emit('daily', `每日签到 · 连续 ${state.rotation.streak} 天 · +${fmtNum(reward?.cash ?? 0)} 资金`, '#F2B84B');
+    this.invalidate();
+    return { ok: true, rewards: reward, message: '签到成功' };
+  }
+
+  /** 开始 30 分钟本地模拟现金竞速（零联网）。 */
+  startCashRace(nowMs: number = Date.now()): ActionResult {
+    const state = this.state;
+    const res = startRacePure(nowMs, state.rotation, state.cash);
+    if (!res.ok) return { ok: false, reason: res.reason ?? '无法开始竞速' };
+    state.rotation = res.state;
+    this.emit('challenge', '现金竞速开始 · 30 分钟内把收益跑赢模拟对手', '#47D1FF');
+    this.invalidate();
+    return { ok: true, message: '现金竞速开始' };
+  }
+
+  /** 结算现金竞速（幂等：已结算不再重复发奖）。 */
+  settleCashRace(nowMs: number = Date.now()): ActionResult {
+    const state = this.state;
+    const res = settleRacePure(nowMs, state.rotation, state.cash);
+    if (!res.ok) return { ok: false, reason: res.reason ?? '竞速未结束' };
+    state.rotation = res.state;
+    if (res.reward) {
+      state.cash += res.reward.cash;
+      state.science += res.reward.science;
+      if (res.reward.rep) this.addReputation(res.reward.rep, false);
+      state.flags.trainingPoints = (state.flags.trainingPoints ?? 0) + res.reward.trainingPoints;
+    }
+    this.emit('challenge', res.result === 'win' ? '现金竞速胜利 · 奖励已入账' : '现金竞速惜败 · 下次再战', res.result === 'win' ? '#3CE39A' : '#7A9AB8');
+    this.invalidate();
+    return { ok: true, message: res.result === 'win' ? '竞速胜利' : '竞速结束' };
+  }
+
+  /**
+   * 离线补算：把离开期间的每日签到按幂等方式补发（最多补到宽限期内），
+   * 并同步每日发射窗口天气与培训点。时钟回拨时拒绝补算，绝不白送。
+   */
+  applyRotationCatchUp(nowMs: number = Date.now()): { claimedDays: number; rewards: RewardBundle | null; rejected: boolean; reason?: string } {
+    const state = this.state;
+    const res = catchUpRotation(nowMs, state.rotation);
+    if (res.rejected) {
+      return { claimedDays: 0, rewards: null, rejected: true, reason: res.reason };
+    }
+    state.rotation = res.state;
+    const r = res.rewards;
+    if (res.claimedDays > 0) {
+      state.cash += r.cash;
+      state.science += r.science;
+      if (r.rep) this.addReputation(r.rep, false);
+      state.flags.trainingPoints = (state.flags.trainingPoints ?? 0) + r.trainingPoints;
+    }
+    if (res.cumulativeRewards) {
+      state.cash += res.cumulativeRewards.cash;
+      state.science += res.cumulativeRewards.science;
+      if (res.cumulativeRewards.rep) this.addReputation(res.cumulativeRewards.rep, false);
+      state.flags.trainingPoints = (state.flags.trainingPoints ?? 0) + res.cumulativeRewards.trainingPoints;
+    }
+    return {
+      claimedDays: res.claimedDays,
+      rewards: res.claimedDays > 0 ? { cash: r.cash, science: r.science, rep: r.rep } : null,
+      rejected: false,
+    };
+  }
+
+  /**
+   * 每日轮换心跳：切换发射窗口天气、按日发放培训点（每天固定额度，不可刷）。
+   */
+  private pumpRotationDay(nowMs: number = Date.now()): void {
+    const state = this.state;
+    const day = rotationDayIndex(nowMs);
+    const last = state.flags.rotationDay ?? -1;
+    if (last === day) return;
+    if (last >= 0 && day < last) {
+      // 系统时钟回拨：只更新天气，不发放任何资源（绝不白送）。
+      state.flags.rotationDay = day;
+      state.flags.rotationWeather = dailyWeatherId(day);
+      return;
+    }
+    state.flags.rotationDay = day;
+    const weather = dailyWeatherId(day);
+    state.flags.rotationWeather = weather;
+    state.rotation.dailyWeather[String(day)] = weather;
+    const grant = ROTATION_TRAINING_POINTS_PER_DAY;
+    state.flags.trainingPoints = (state.flags.trainingPoints ?? 0) + grant;
+    state.flags.trainingPointsIssued = (state.flags.trainingPointsIssued ?? 0) + grant;
+    this.emit('info', `今日发射窗口：${weather === 'clear' ? '晴空' : weather === 'jet' ? '急流' : weather === 'storm' ? '雷暴' : '冲日'} · 培训点 +${grant}`, '#47D1FF');
+  }
+
+  /** 太空计划周目（航天新纪元）蓝图面板：明确列出重置项与永久保留项。 */
+  eraPanel(): EraPanelView {
+    const state = this.state;
+    const gain = prestigeGain(state);
+    return {
+      era: state.era,
+      medals: state.medals,
+      gain,
+      eligible: prestigeEligible(state),
+      resetItems: [
+        '现金与科研点（重新积累）',
+        '全部设施与发射场升级',
+        '在建的部件研发队列',
+        '当前合同与在途订单',
+      ],
+      keepItems: [
+        '火箭部件等级与有效航程',
+        '基础设施科技树',
+        '12 名船员、岗位与专精',
+        '乘员图鉴永久全局加成',
+        '个人最高高度纪录',
+        '声誉永久倍率与成就',
+      ],
+    };
   }
 
   debugCompleteExpeditions(ids: ExpeditionId[] = EXPEDITION_ORDER): void {

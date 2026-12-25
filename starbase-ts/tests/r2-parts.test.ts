@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { GameSimulation } from '../src/core/GameSimulation';
-import { TESTING_ECONOMY } from '../src/config/economy';
+import { QA_ECONOMY } from '../src/config/economy';
 import { ROCKETS, ROCKET_ORDER } from '../src/config/rockets';
 import { ALTITUDE_MILESTONES } from '../src/config/milestones';
 import { fnv1a, parseSave, serializeSave } from '../src/core/save';
@@ -23,7 +23,7 @@ const NOW = 1735000000000;
 const SEED = 20250308;
 
 function freshSim(): GameSimulation {
-  const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+  const sim = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
   sim.completeTutorial();
   sim.debugGrant({ cash: 1e12, science: 1e9, rep: 1e7 });
   return sim;
@@ -138,7 +138,7 @@ describe('R2 · 4 部件单一数据源', () => {
 
 describe('R2 · 老存档平滑迁移', () => {
   function legacySave(): string {
-    const sim = GameSimulation.fresh(NOW, TESTING_ECONOMY, SEED);
+    const sim = GameSimulation.fresh(NOW, QA_ECONOMY, SEED);
     const envelope = JSON.parse(serializeSave(sim.state)) as { state: Record<string, unknown> };
     const legacyState = envelope.state;
     legacyState.version = 3;

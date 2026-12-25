@@ -1,6 +1,8 @@
 /**
  * 经济模式总开关。
- * 正式提审前仅需将 TESTING_ECONOMY.enabled 改为 false，即可切换回完整长线平衡曲线。
+ * R4 封版：`TESTING_ECONOMY.enabled` 已置为 false —— 正式构建、正式试玩默认走
+ * `NORMAL_ECONOMY`（0.4× 收入 / 1× 成本）的完整长线平衡曲线；
+ * 需要速通验证的单元测试与 QA 探针改用下方显式声明的 `QA_ECONOMY`（同一份数值，独立开关）。
  */
 export interface TestingEconomyConfig {
   enabled: boolean;
@@ -9,6 +11,17 @@ export interface TestingEconomyConfig {
 }
 
 export const TESTING_ECONOMY: TestingEconomyConfig = {
+  enabled: false,
+  incomeMultiplier: 10,
+  costMultiplier: 0.1,
+};
+
+/**
+ * QA / 单元测试专用快速经济（×10 收入、÷10 成本）。
+ * 仅被 `tests/**` 与本地探针引用，不参与运行时默认值：正式页面拿到的永远是
+ * `TESTING_ECONOMY`（enabled=false → 正式倍率），因此不存在「提审仍按测试经济跑」。
+ */
+export const QA_ECONOMY: TestingEconomyConfig = {
   enabled: true,
   incomeMultiplier: 10,
   costMultiplier: 0.1,
