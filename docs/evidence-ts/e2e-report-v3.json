@@ -1,0 +1,615 @@
+{
+  "at": "2026-12-23T06:53:11.704Z",
+  "version": "V3",
+  "checks": [
+    {
+      "name": "390 boot: 微信模拟视口与安全区",
+      "ok": true,
+      "detail": "{\"x\":778.1538461538462,\"y\":149.53846153846155,\"width\":240.9230769230769,\"height\":88.61538461538461}"
+    },
+    {
+      "name": "390 boot: 新手引导卡片与下一步/跳过可点",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390 首屏：3 快捷卡 + 双挑战均真实可点且在页签之上",
+      "ok": true,
+      "detail": "quick:hangar@1812 quick:missions@1812 quick:orbit@1812 challenge:flight@1998 challenge:landing@1998"
+    },
+    {
+      "name": "390 顶栏挂机只来自在轨被动（不估主动发射）",
+      "ok": true,
+      "detail": "{\"publicCashPerSec\":0,\"station\":0}"
+    },
+    {
+      "name": "390 天气轮换到 jet",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390 天气轮换到 storm",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390 天气轮换到 alignment",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390 晴空窗口回归（重设时间后派生统计刷新）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390 经营管理：3 规程 + 5 风险档 + 保险 + 可靠性构成呈现",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390 经营抉择事件已到达且双选项可点（14事件池）",
+      "ok": true,
+      "detail": "event=array_calibration hit=mgmt:event:calibrate"
+    },
+    {
+      "name": "390 真实点击抉择 → eventsResolved/history 增长，事件关闭",
+      "ok": true,
+      "detail": "{\"events\":1,\"history\":1,\"active\":null}"
+    },
+    {
+      "name": "390 真实点击切换到 严苛质检 + 高危Ⅱ + 投保",
+      "ok": true,
+      "detail": "{\"protocol\":\"strict\",\"risk\":2,\"insurance\":true}"
+    },
+    {
+      "name": "390 实点发射坪完成整备，主操作变为可点火",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390 点火后处于在飞遥测：已实扣 upfront、尚无收入/结算",
+      "ok": true,
+      "detail": "{\"rollOk\":0.011704753153026104,\"beforeOk\":{\"cash\":799049050,\"quote\":{\"total\":15,\"premium\":1,\"deposit\":5,\"reliability\":0.725,\"flightSec\":4.5}},\"active\":{\"flight\":{\"rocketId\":\"T1\",\"elapsed\":0.18500000000000005,\"duration\":4.5,\"reliability\":0.725,\"deposit\":5},\"cash\":799049035,\"last\":null}}"
+    },
+    {
+      "name": "390 终局成功：营收/押金入账、manual 标记、峰值可靠度记录",
+      "ok": true,
+      "detail": "{\"outcome\":\"success\",\"gross\":13630,\"net\":13620,\"cash\":799062670,\"maxRel\":0.725}"
+    },
+    {
+      "name": "390 成功后再次整备可点火（失败投保场景）",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390 终局失败：0收入、黑匣子科研、失败原因、检修 25–60s",
+      "ok": true,
+      "detail": "{\"reason\":\"二级推进剂管路泄漏，轨道注入失败\",\"maint\":35,\"blackbox\":3}"
+    },
+    {
+      "name": "390 投保 75% 赔付免违约金；实扣保费+押金不退，现金按公式变动",
+      "ok": true,
+      "detail": "{\"before\":{\"cash\":799062670,\"totalRep\":10010,\"rep\":10010,\"quote\":{\"cost\":9,\"total\":15,\"premium\":1,\"payout\":7,\"penalty\":0,\"repLoss\":6}},\"afterCash\":799062662,\"payout\":7,\"penalty\":0}"
+    },
+    {
+      "name": "390 声誉损失只扣可支配声誉，totalReputation 历史资格受保护",
+      "ok": true,
+      "detail": "{\"beforeRep\":10010,\"afterRep\":10004,\"totalBefore\":10010,\"totalAfter\":10010,\"payout\":7,\"penalty\":0}"
+    },
+    {
+      "name": "390 事故检修三路可恢复：自然倒计时之外，首页提供资金抢修与激励清理",
+      "ok": true,
+      "detail": "home:maintenance:rush,home:maintenance:ad"
+    },
+    {
+      "name": "390 资金抢修：扣款等于实时报价、检修立即清零",
+      "ok": true,
+      "detail": "{\"before\":{\"cash\":799062662,\"cost\":8,\"remaining\":28.483000000000015},\"after\":{\"cash\":799062654,\"maint\":null}}"
+    },
+    {
+      "name": "390 资金抢修后无需等待检修即可再次整备点火",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390 激励立即清理：不扣现金、不增加历史声誉、检修立即解除",
+      "ok": true,
+      "detail": "{\"before\":{\"cash\":799062646,\"maint\":{\"totalSec\":35,\"remainingSec\":29.39999999999993,\"reason\":\"二级推进剂管路泄漏，轨道注入失败\",\"rocketId\":\"T1\",\"startedAt\":79.24600000000115},\"totalRep\":10010},\"after\":{\"cash\":799062646,\"maint\":null}}"
+    },
+    {
+      "name": "390 滚动至永久成就图鉴，解锁成就出现真实领取按钮",
+      "ok": true,
+      "detail": "hit={\"x\":399,\"y\":2078.2,\"w\":118,\"h\":20.9}"
+    },
+    {
+      "name": "390 真实领取初啼入轨：claimed/claimedAt 落状态，解锁保持",
+      "ok": true,
+      "detail": "{\"first\":{\"unlocked\":true,\"claimed\":true,\"at\":48.19900000000041,\"claimedAt\":153.94600000000057},\"claimed\":1,\"unlocked\":3}"
+    },
+    {
+      "name": "390 机库设施：批量档位 1/5/10/MAX 全部注册",
+      "ok": true,
+      "detail": "batch:1,batch:5,batch:10,batch:max"
+    },
+    {
+      "name": "390 批量档位真实切换为 ×10",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390 ×10 一次真实点击原子升 10 级",
+      "ok": true,
+      "detail": "0 → 10"
+    },
+    {
+      "name": "390 MAX 批量档一次升至等级上限 100",
+      "ok": true,
+      "detail": "level=100"
+    },
+    {
+      "name": "390 机库火箭：子系统升级按钮 + 批量条可见",
+      "ok": true,
+      "detail": "rocket:sub:T1:0"
+    },
+    {
+      "name": "390 MAX 批量把火箭子系统升到上限 50",
+      "ok": true,
+      "detail": "0 → 50"
+    },
+    {
+      "name": "390 轨道站：模块升级按钮与批量条在首屏可见",
+      "ok": true,
+      "detail": "station:upgrade:core"
+    },
+    {
+      "name": "390 MAX 批量把核心舱升至上限 60，并保留高阶场景几何",
+      "ok": true,
+      "detail": "core.level=60"
+    },
+    {
+      "name": "390 跃迁页：满足条件时开放跃迁入口",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "390 跃迁：纪元/勋章推进，保留科技/乘员/成就，皮肤跨代自动切换",
+      "ok": true,
+      "detail": "{\"before\":{\"era\":1,\"skin\":\"classic\",\"tech\":0,\"crew\":0,\"medals\":0},\"after\":{\"era\":2,\"skin\":\"ember\",\"expected\":null,\"tech\":0,\"crew\":0,\"medals\":96,\"ach\":4}}"
+    },
+    {
+      "name": "390 轨道站页可点击已解锁皮肤卡",
+      "ok": true,
+      "detail": "orbit:skin:aurora"
+    },
+    {
+      "name": "390 真实点击皮肤 → activeSkinId=aurora 实时切换",
+      "ok": true,
+      "detail": "aurora"
+    },
+    {
+      "name": "390 刷新读档：跨代皮肤/纪元/已领成就持久化，新纪元策略回到默认值",
+      "ok": true,
+      "detail": "{\"skin\":\"aurora\",\"era\":2,\"firstClaimed\":true,\"protocol\":\"standard\",\"insurance\":false}"
+    },
+    {
+      "name": "360 boot: 逻辑 1080×1920，安全区/胶囊避让",
+      "ok": true,
+      "detail": "safeTop=272"
+    },
+    {
+      "name": "360 首屏：内容超出可滚动，隐藏快捷卡/挑战未注册命中区",
+      "ok": true,
+      "detail": "{\"scroll\":0,\"max\":443.79844961240315}"
+    },
+    {
+      "name": "360 真实上滑到底：快捷卡与双挑战完整进入视口并注册命中",
+      "ok": true,
+      "detail": "{\"scroll\":443.79844961240315,\"max\":443.79844961240315,\"flight\":{\"y\":1574,\"h\":92},\"quick\":{\"id\":\"quick:hangar\",\"x\":20,\"y\":1388,\"w\":338.7,\"h\":176,\"kind\":\"card\"}}"
+    },
+    {
+      "name": "360 风险管理控件真实可点：极速整备 + 高危Ⅲ + 投保",
+      "ok": true,
+      "detail": "{\"p\":\"fast\",\"r\":3,\"i\":true}"
+    },
+    {
+      "name": "360 机库火箭：批量条与大按钮可见",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "360 轨道站真实批量 ×5 升级成功",
+      "ok": true,
+      "detail": "core.level=6"
+    }
+  ],
+  "shots": [
+    {
+      "name": "v3-390-01-boot-tutorial",
+      "file": "docs/evidence-ts/v3-390-01-boot-tutorial.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 768963,
+      "sha256": "92bb1f64fe37e03a1b8320280de362282aa54978d45d9e6dc1c7ab3494535e18"
+    },
+    {
+      "name": "v3-390-02-home-full-hud-clear",
+      "file": "docs/evidence-ts/v3-390-02-home-full-hud-clear.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 883014,
+      "sha256": "aa5ab91c06ce7a2ff5504bc82164cd42ebc9e5d1c57f26edcb750511549bb142"
+    },
+    {
+      "name": "v3-390-03-home-weather-jet",
+      "file": "docs/evidence-ts/v3-390-03-home-weather-jet.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 1195909,
+      "sha256": "d5b2da29afd2ccdb4125ae987c4f42415ed698e17cc6f9d64605e21123f2bc0a"
+    },
+    {
+      "name": "v3-390-04-home-weather-storm",
+      "file": "docs/evidence-ts/v3-390-04-home-weather-storm.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 868881,
+      "sha256": "cb6557a7d8245cd698d33dfa0d1fa2582d8c96314ba7d23bbb4d0e010738e61a"
+    },
+    {
+      "name": "v3-390-05-home-weather-alignment",
+      "file": "docs/evidence-ts/v3-390-05-home-weather-alignment.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 1411237,
+      "sha256": "69472e7111932d723cbd3bd4f0f804de814f438a1faba03d27dd2f2b54c30bdf"
+    },
+    {
+      "name": "v3-390-06-management-protocols-weather",
+      "file": "docs/evidence-ts/v3-390-06-management-protocols-weather.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 499493,
+      "sha256": "aeba43fab421a5104e9f5736583bd8d1834a9a6587224cd163a00df675bb383d"
+    },
+    {
+      "name": "v3-390-07-management-event-choice",
+      "file": "docs/evidence-ts/v3-390-07-management-event-choice.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 552421,
+      "sha256": "85f58837cccd1ca88b963f5d9c8a0f6ff1b42fc7ad3fb7fa6ad48b2ffb99c4ee"
+    },
+    {
+      "name": "v3-390-08-management-after-event",
+      "file": "docs/evidence-ts/v3-390-08-management-after-event.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 507401,
+      "sha256": "b2bd70381d20d35f38a400d738199e314fac42c774b046b37c11ef8f1e6f669f"
+    },
+    {
+      "name": "v3-390-09-management-strict-risk2-insured",
+      "file": "docs/evidence-ts/v3-390-09-management-strict-risk2-insured.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 521930,
+      "sha256": "1a5a70cbecc3d7cab9d6ce6f8765b78a0fb725d376c28b638f0ba501a550b280"
+    },
+    {
+      "name": "v3-390-10-flight-telemetry-active",
+      "file": "docs/evidence-ts/v3-390-10-flight-telemetry-active.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 534386,
+      "sha256": "12c69dc256f61f724184dd4cb800b308bc262141c12a8f0dd3c06497dd0c051d"
+    },
+    {
+      "name": "v3-390-11-flight-success-settlement",
+      "file": "docs/evidence-ts/v3-390-11-flight-success-settlement.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 519819,
+      "sha256": "39e7c21476e1d9bf11c28075f4d8eab8023ec95cef8bed852a4809a74e06f573"
+    },
+    {
+      "name": "v3-390-12-flight-failure-insured-settlement",
+      "file": "docs/evidence-ts/v3-390-12-flight-failure-insured-settlement.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 541264,
+      "sha256": "cda6033146c5c19468e5f6551b6edb31da87f2e5ce0742f89b0eaf20feec6cae"
+    },
+    {
+      "name": "v3-390-13-home-maintenance-active",
+      "file": "docs/evidence-ts/v3-390-13-home-maintenance-active.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 852554,
+      "sha256": "445f360dc19b16d4d58ca04acd501da259e11b7e320b5317af61c4ec58b8dff1"
+    },
+    {
+      "name": "v3-390-13a-home-after-cash-rush",
+      "file": "docs/evidence-ts/v3-390-13a-home-after-cash-rush.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 817937,
+      "sha256": "f5fd42cce3d7be91dc06ce3ea2f360ea7eec8a8f9ee72d4a113303296c47545a"
+    },
+    {
+      "name": "v3-390-13b-home-after-incentive-clear",
+      "file": "docs/evidence-ts/v3-390-13b-home-after-incentive-clear.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 819462,
+      "sha256": "2f0718102a5b86c92d312db8c1d7131da4b4598ad54ed87c936a817863e39b7c"
+    },
+    {
+      "name": "v3-390-14-achievements-unlocked-claimable",
+      "file": "docs/evidence-ts/v3-390-14-achievements-unlocked-claimable.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 541580,
+      "sha256": "1231411aace73ec180f2f97b7af98587e2d4cf98b0b887622158bd3f1603435f"
+    },
+    {
+      "name": "v3-390-15-achievements-claimed",
+      "file": "docs/evidence-ts/v3-390-15-achievements-claimed.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 540428,
+      "sha256": "778cb404ea4aa743c578d6585e212bb5a62b40c649619f17908d6c34114f545f"
+    },
+    {
+      "name": "v3-390-16-facilities-batch10-upgraded",
+      "file": "docs/evidence-ts/v3-390-16-facilities-batch10-upgraded.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 636335,
+      "sha256": "0d3185aa994a748959289d65ca99910d5032bf5b79d83bc695b4996f358479d6"
+    },
+    {
+      "name": "v3-390-17-facilities-batch-max-level100",
+      "file": "docs/evidence-ts/v3-390-17-facilities-batch-max-level100.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 641583,
+      "sha256": "1e04e9258ddeb403d33f77e412caa13326146e3410525302ff5c06a3b611d720"
+    },
+    {
+      "name": "v3-390-18-facilities-all-tracks-high-level",
+      "file": "docs/evidence-ts/v3-390-18-facilities-all-tracks-high-level.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 642129,
+      "sha256": "47dc5125b0d33c3f795a779647e82a0453119c8a50601917a9b982b616dc1934"
+    },
+    {
+      "name": "v3-390-19-home-high-level-scene",
+      "file": "docs/evidence-ts/v3-390-19-home-high-level-scene.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 919670,
+      "sha256": "ff3615ef3b07580e73018f2c9c09c896db8184126a8990c0ef3069ee0359146a"
+    },
+    {
+      "name": "v3-390-20-rockets-subsystem-max50",
+      "file": "docs/evidence-ts/v3-390-20-rockets-subsystem-max50.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 699720,
+      "sha256": "0060afa19adbe56c9c784b1534f3942527049cad4290f54e0f741fff12d780d6"
+    },
+    {
+      "name": "v3-390-21-orbit-station-batch-bar",
+      "file": "docs/evidence-ts/v3-390-21-orbit-station-batch-bar.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 732106,
+      "sha256": "7028029c4d76e43af6b2391b459593ad22fa75d3ac8630973d7e549b4ad53d4f"
+    },
+    {
+      "name": "v3-390-22-orbit-station-max60",
+      "file": "docs/evidence-ts/v3-390-22-orbit-station-max60.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 725175,
+      "sha256": "755a9dc4cf4373a9ea8fe2860f0f639fc71029be340ab5ddd407615b3c8129f5"
+    },
+    {
+      "name": "v3-390-23-prestige-confirm-modal",
+      "file": "docs/evidence-ts/v3-390-23-prestige-confirm-modal.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 425452,
+      "sha256": "923c421820233ac9792f89bb951141d1ca0e0989f44d0aa4d3a6cf2d64f048f9"
+    },
+    {
+      "name": "v3-390-24-orbit-skin-aurora",
+      "file": "docs/evidence-ts/v3-390-24-orbit-skin-aurora.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 484868,
+      "sha256": "83c8eb9b09786d02ad6fdcc4c21cf1ae033ae36440b6c454a8eef52f7d50233b"
+    },
+    {
+      "name": "v3-390-25-home-skin-aurora",
+      "file": "docs/evidence-ts/v3-390-25-home-skin-aurora.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 856681,
+      "sha256": "a72a58e4ee6cb17297fcde5d2989137f4365c04bd96cfef67c8f63688941466a"
+    },
+    {
+      "name": "v3-390-26-home-after-reload-persisted",
+      "file": "docs/evidence-ts/v3-390-26-home-after-reload-persisted.png",
+      "width": 1170,
+      "height": 2532,
+      "bytes": 788894,
+      "sha256": "b3e016e40ce1744125178a918d00e6cb718a2b8ecc9f198ace0efc3a92af8abe"
+    },
+    {
+      "name": "v3-360-01-boot-tutorial-narrow",
+      "file": "docs/evidence-ts/v3-360-01-boot-tutorial-narrow.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 511849,
+      "sha256": "7ab6ee026e9852c652b61dfc42f2857454e816d2dfa07022492e1984ce594f83"
+    },
+    {
+      "name": "v3-360-02-home-scroll-hint",
+      "file": "docs/evidence-ts/v3-360-02-home-scroll-hint.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 612184,
+      "sha256": "bb358e95ec5c4093f996b364ce9254f90c1be1c487692082f321d2ab155bc456"
+    },
+    {
+      "name": "v3-360-03-home-scrolled-quick-challenges",
+      "file": "docs/evidence-ts/v3-360-03-home-scrolled-quick-challenges.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 598665,
+      "sha256": "3391e89caaca3c784c070491773a6605d25835d3d27c2dda139f636fae5ef4b3"
+    },
+    {
+      "name": "v3-360-04-management-top",
+      "file": "docs/evidence-ts/v3-360-04-management-top.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 369712,
+      "sha256": "0164d606b034c2422d0a19e16f8f73c2d29f98b1906cff1f0e8eaf18ebd0bdb3"
+    },
+    {
+      "name": "v3-360-05-management-event-choice",
+      "file": "docs/evidence-ts/v3-360-05-management-event-choice.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 387315,
+      "sha256": "49a95129eafbd4103f2fb0a848d6fbcc92270fe05dd70eb2d791c4f5d0ad6009"
+    },
+    {
+      "name": "v3-360-06-management-fast-risk3-insured",
+      "file": "docs/evidence-ts/v3-360-06-management-fast-risk3-insured.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 388272,
+      "sha256": "525a45c755b68095da4cd2ef5e86268b9c6ceb53d532101fb0429fcbfbcdff0d"
+    },
+    {
+      "name": "v3-360-07-management-achievements-grid",
+      "file": "docs/evidence-ts/v3-360-07-management-achievements-grid.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 337811,
+      "sha256": "066bb4c49036bbb9fd6704258986ce283102c272268b4bb50de2a38c9e74bff6"
+    },
+    {
+      "name": "v3-360-08-hangar-rockets-batch",
+      "file": "docs/evidence-ts/v3-360-08-hangar-rockets-batch.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 470016,
+      "sha256": "33cd2ea8a1657a855f02f8e5f4903e0396d1d2a21271f1c1241cf448905192c7"
+    },
+    {
+      "name": "v3-360-09-hangar-facilities-batch",
+      "file": "docs/evidence-ts/v3-360-09-hangar-facilities-batch.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 452074,
+      "sha256": "9e077d98ae2bb4c2787972d8b09d6c13db54f1ea7e59b12ff0c70a847b3c1162"
+    },
+    {
+      "name": "v3-360-10-hangar-tech-narrow",
+      "file": "docs/evidence-ts/v3-360-10-hangar-tech-narrow.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 481823,
+      "sha256": "f14d81811995bc8970c5ddf53c96e1cf94c383510d153efaf6f71800b9b77d5b"
+    },
+    {
+      "name": "v3-360-11-orbit-station-batch",
+      "file": "docs/evidence-ts/v3-360-11-orbit-station-batch.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 528804,
+      "sha256": "fb58e0818d97950379f1908b2a3312069cda1c86103a0cb3f4f9ac59427e71b4"
+    },
+    {
+      "name": "v3-360-12-orbit-station-upgraded",
+      "file": "docs/evidence-ts/v3-360-12-orbit-station-upgraded.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 527179,
+      "sha256": "79a5a4d00d807a25ca0423c7747b91cba02d10e918f01c39ea15a19bfd592d9a"
+    },
+    {
+      "name": "v3-360-13-supplies-narrow",
+      "file": "docs/evidence-ts/v3-360-13-supplies-narrow.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 492857,
+      "sha256": "9353be098cf292d5f1c11a890934a67907e368334a24fdcc87193e0ef816eb93"
+    },
+    {
+      "name": "v3-360-14-home-storm-first-screen",
+      "file": "docs/evidence-ts/v3-360-14-home-storm-first-screen.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 600963,
+      "sha256": "6e1d3fc005618fc2890be0e88c913110ac6f88926c1aeb2244cd497f061a2f9c"
+    },
+    {
+      "name": "v3-360-15-home-storm-actions-narrow",
+      "file": "docs/evidence-ts/v3-360-15-home-storm-actions-narrow.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 590066,
+      "sha256": "c6c0e3bb09bc9275f528a67c7c4d47ab4e8788228d3164fa35ad0db6fe6c9b33"
+    },
+    {
+      "name": "v3-360-16-settings-narrow",
+      "file": "docs/evidence-ts/v3-360-16-settings-narrow.png",
+      "width": 1080,
+      "height": 1920,
+      "bytes": 444024,
+      "sha256": "69ae61d5b470f480d6de3d157c0c18908846d16094e3a8de2eaee7ab77f81759"
+    }
+  ],
+  "metrics": {
+    "successFlight": {
+      "roll": 0.011704753153026104,
+      "rocketId": "T1",
+      "elapsed": 0.18500000000000005,
+      "duration": 4.5,
+      "reliability": 0.725,
+      "outcome": "success",
+      "grossRevenue": 13630,
+      "netCash": 13620
+    },
+    "failedFlight": {
+      "roll": 0.9236361971125007,
+      "reason": "二级推进剂管路泄漏，轨道注入失败",
+      "insurancePayout": 7,
+      "penalty": 0,
+      "premium": 1,
+      "repLoss": 6,
+      "blackBoxScience": 3,
+      "maintenanceSec": 35
+    },
+    "maintenanceRecovery": {
+      "rushCost": 8,
+      "rushCharged": 8,
+      "remainingAtRush": 28.483000000000015,
+      "incentiveCashDelta": 0,
+      "maintenanceAfterIncentive": null,
+      "naturalCountdownVerifiedBy": "engine tests + accelerated wait path below"
+    }
+  },
+  "runtimeErrors": [],
+  "failed": 0,
+  "totalChecks": 44,
+  "passedChecks": 44,
+  "summary": "PASS · 44/44 checks · 44 screenshots"
+}

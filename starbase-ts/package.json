@@ -1,0 +1,34 @@
+{
+  "name": "starbase-ts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "星港轨道计划 / Project STARBASE —— 纯 TypeScript + 原生 Canvas 2D 双端（Web + 微信小游戏）",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "build:web": "node scripts/build-web.mjs",
+    "build:web:prod": "node scripts/build-web.mjs --minify",
+    "build:wechat": "node scripts/build-wechat.mjs",
+    "build": "npm run build:web && npm run build:wechat",
+    "dev:web": "node scripts/build-web.mjs && node scripts/dev-web.mjs",
+    "audio": "python3 scripts/generate-audio.py",
+    "audit:audio": "python3 scripts/audit-audio.py",
+    "audit:origin": "node scripts/audit-origin-traces.mjs",
+    "audit:wechat": "node scripts/audit-wechat-build.mjs",
+    "e2e": "node scripts/e2e-visual-audit.mjs",
+    "e2e:visual": "node scripts/e2e-visual-audit.mjs",
+    "e2e:v3": "node scripts/e2e-v3-audit.mjs",
+    "e2e:v31": "node scripts/e2e-v31-audit.mjs",
+    "e2e:v4": "node scripts/e2e-v4-evidence.mjs",
+    "check": "npm run typecheck && npm run test && npm run build && npm run audit:origin && npm run audit:wechat"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.57.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+}

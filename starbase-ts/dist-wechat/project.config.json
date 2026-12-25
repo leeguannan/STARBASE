@@ -1,0 +1,60 @@
+{
+  "description": "星港轨道计划 / Project STARBASE —— 纯 TypeScript + 原生 Canvas 2D 微信小游戏",
+  "appid": "wxd0a7f1598f38eeaf",
+  "projectname": "starbase-ts",
+  "compileType": "game",
+  "miniprogramRoot": "./",
+  "libVersion": "3.5.5",
+  "setting": {
+    "es6": true,
+    "enhance": false,
+    "postcss": false,
+    "minified": true,
+    "urlCheck": false,
+    "coverView": true,
+    "autoAudits": false,
+    "showShadowRootInWxmlPanel": false,
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    },
+    "ignoreUploadUnusedFiles": true,
+    "compileWorklet": false,
+    "uglifyFileName": false,
+    "uploadWithSourceMap": false,
+    "packNpmManually": false,
+    "packNpmRelationList": [],
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "localPlugins": false,
+    "disableUseStrict": false,
+    "useCompilerPlugins": false,
+    "condition": false
+  },
+  "packOptions": {
+    "ignore": [
+      { "value": "node_modules", "type": "folder" },
+      { "value": ".git", "type": "folder" },
+      { "value": "src", "type": "folder" },
+      { "value": "tests", "type": "folder" },
+      { "value": "scripts", "type": "folder" },
+      { "value": "docs", "type": "folder" },
+      { "value": ".github", "type": "folder" },
+      { "value": ".vscode", "type": "folder" },
+      { "value": ".ts", "type": "suffix" },
+      { "value": ".md", "type": "suffix" },
+      { "value": "dist-web", "type": "folder" },
+      { "value": "web", "type": "folder" }
+    ],
+    "include": []
+  },
+  "condition": {
+    "game": {
+      "list": []
+    }
+  },
+  "simulatorPluginLibVersion": {},
+  "isGameTourist": false,
+  "editorSetting": {}
+}
