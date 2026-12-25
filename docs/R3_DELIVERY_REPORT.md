@@ -404,6 +404,6 @@ R3 新增 5 个测试文件共 **50 例**：`r3-visual` 8 + `r3-ftue` 11 + `r3-o
 ## 11. 提交与推送
 
 - 分支：`feat/ts-canvas-minigame`
-- 提交：`feat(r3): 审图微瑕精修 + 事件驱动引导 + 离线结算 + 激励视频正式化 + 存档 v4`
-- 推送：`origin/feat/ts-canvas-minigame` → 待评审
+- 提交：`0b052a8` — `V5.0 R3：审图微瑕精修 + 事件驱动无打断引导 + 50%/4h 离线结算 + 激励视频正式化 + 存档 v4`
+- 推送：`b1d4871..0b052a8  feat/ts-canvas-minigame -> feat/ts-canvas-minigame`（origin 同名分支）→ 待评审
 - 本轮不提交 Unity 残留目录（`Assets/` `Bundles/` `Library/` `Temp/` `TestResults/` `TextToolDatas/` `UserSettings/` `tools/`）
