@@ -111,5 +111,27 @@ export interface IPlatform {
    * 激励视频广告：完整看完才发奖（rewarded=true）。
    * 提前关闭 / 加载失败 / 不支持时返回 rewarded=false 与原因，绝不抛出给调用方。
  */
- showRewardedAd(slot: RewardedAdSlot): Promise<RewardedAdResult>;
+  showRewardedAd(slot: RewardedAdSlot): Promise<RewardedAdResult>;
+
+  /* ------------------------------------------------------------------ *
+   * Phase 2 云接口预留：当前**不实现**任何方法体。
+   * 这些方法全部是可选的（带 `?`），平台层在获得明确授权前不得提供实现，
+   * 也不得在任何地方发起网络请求；调用方必须自行判断能力是否存在。
+   * 任何实现都必须显式征得用户同意后方可添加。
+   * ------------------------------------------------------------------ */
+
+  /** Phase 2 云接口预留，当前不实现；任何实现都必须显式征得用户同意。 */
+  saveToCloud?(payload: string): Promise<{ ok: boolean; reason?: string }>;
+  /** Phase 2 云接口预留，当前不实现；任何实现都必须显式征得用户同意。 */
+  loadFromCloud?(): Promise<{ ok: boolean; payload?: string; reason?: string }>;
+  /** Phase 2 云接口预留，当前不实现；任何实现都必须显式征得用户同意。 */
+  submitScore?(payload: { score: number; tag?: string }): Promise<{ ok: boolean; reason?: string }>;
+  /** Phase 2 云接口预留，当前不实现；任何实现都必须显式征得用户同意。 */
+  fetchLeaderboard?(opts?: {
+    limit?: number;
+  }): Promise<{ ok: boolean; rows?: { rank: number; name: string; score: number }[]; reason?: string }>;
+  /** Phase 2 云接口预留，当前不实现；任何实现都必须显式征得用户同意。 */
+  track?(event: string, params?: Record<string, string | number | boolean>): void;
+  /** Phase 2 云接口预留，当前不实现；任何实现都必须显式征得用户同意。 */
+  shareApp?(payload: { title: string; desc?: string; imageUrl?: string; query?: string }): void;
 }

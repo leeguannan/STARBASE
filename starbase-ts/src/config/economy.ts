@@ -45,9 +45,13 @@ export function isTestingEconomyActive(cfg: TestingEconomyConfig = TESTING_ECONO
 
 export const ECONOMY_NOTES = {
   startingCash: 1600,
-  offlineEfficiency: 0.55,
+  /** R3：离线结算基础效率定稿为 50%（激励视频双领 = 100%）。 */
+  offlineEfficiency: 0.5,
   baseOfflineCapHours: 4,
-  maxOfflineCapHours: 16,
+  /** R3：离线上限最高 12 小时（成长区间 8–12h）。 */
+  maxOfflineCapHours: 12,
+  /** R3：系统时钟前跳超过该秒数时，整段按离线公式结算。 */
+  offlineClockJumpSec: 120,
   manualBoost: 0.18,
   manualBoostEnergyCost: 0,
   boostDurationSec: 120,

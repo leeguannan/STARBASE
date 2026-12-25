@@ -45,8 +45,8 @@ export interface UiHost {
   subOf(tab: TabId): string;
   openModal(kind: ModalKind): void;
   closeModal(): void;
-  settings: { bgm: boolean; sfx: boolean; haptics: boolean };
-  setSetting(key: 'bgm' | 'sfx' | 'haptics', v: boolean): void;
+  settings: { bgm: boolean; sfx: boolean; haptics: boolean; ftue: boolean };
+  setSetting(key: 'bgm' | 'sfx' | 'haptics' | 'ftue', v: boolean): void;
   startChallenge(kind: 'flight' | 'landing'): void;
   requestPrestige(): void;
 }

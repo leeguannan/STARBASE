@@ -412,7 +412,7 @@ describe('V3 · 100/50/60 progression, atomic batches and offline', () => {
     sim.state.cash = cash;
   });
 
-  it('离线基础 4h，科技依次提升到 8 / 12 / 16h；只结算站被动产出，广告翻倍', () => {
+  it('离线基础 4h，科技依次提升到 8 / 12h（R3 封顶 12h）；只结算站被动产出，广告翻倍', () => {
     const sim = richSim();
     expect(sim.buildStationModule('core').ok).toBe(true);
     const s = sim.stats();
@@ -446,13 +446,14 @@ describe('V3 · 100/50/60 progression, atomic batches and offline', () => {
     for (const id of ['dual_pad_ops', 'autonomous_lighthouse']) expect(sim.researchTech(id).ok, id).toBe(true);
     expect(sim.stats().offlineCapHours).toBe(12);
     for (const id of ['rideshare', 'orbital_cryo_depot', 'lunar_isru', 'mars_supply_line', 'deep_energy_array']) expect(sim.researchTech(id).ok, id).toBe(true);
-    expect(sim.stats().offlineCapHours).toBe(16);
-    const r16 = sim.applyOfflineRewards(100 * 3600)!;
-    expect(r16.capHours).toBe(16);
-    expect(r16.creditedSec).toBe(16 * 3600);
+    // R3 口径变更：离线上限成长区间收敛到 8–12 小时，封顶 12 小时（不再随科技无限增长）。
+    expect(sim.stats().offlineCapHours).toBe(12);
+    const r12 = sim.applyOfflineRewards(100 * 3600)!;
+    expect(r12.capHours).toBe(12);
+    expect(r12.creditedSec).toBe(12 * 3600);
     // 离线不产生新的主动发射，也不会凭空估算主动发射收入
     expect(sim.state.launchesTotal).toBe(0);
-    expect(r16.cash).toBe(Math.floor((sim.stats().stationCashPerMin / 60) * 16 * 3600 * sim.stats().offlineEfficiency));
+    expect(r12.cash).toBe(Math.floor((sim.stats().stationCashPerMin / 60) * 12 * 3600 * sim.stats().offlineEfficiency));
   });
 
   it('离线期间到站的在飞任务按真实终局结算；随后被动收益不再乘发射成功率', () => {

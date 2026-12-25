@@ -7,7 +7,7 @@ import { TECHS } from '../config/tech';
 import { PROTOCOL_ORDER, RISK_TIER_ORDER, WEATHER_CYCLE, ACHIEVEMENT_MAP, MANAGEMENT_EVENT_MAP } from '../config/v3';
 import { SKINS } from '../config/expeditions';
 import { DROPOFF_FIRST_AT } from '../config/fieldOps';
-import { SAVE_VERSION, createFreshState, fillContractSlots } from './state';
+import { SAVE_VERSION, createDeviceId, createFreshState, fillContractSlots } from './state';
 import type {
   ActiveFlight,
   ContractState,
@@ -32,8 +32,15 @@ import type {
   StationModuleId,
   StationModuleState,
 } from './types';
+import { createDefaultFtueProgress, type FtueProgress } from './types';
 
 export const SAVE_KEY = 'project_starbase_save_v2';
+/** 坏档备份键的后缀：固定为 SAVE_KEY + '.bad'（即 project_starbase_save_v2.bad）。 */
+export const SAVE_BACKUP_SUFFIX = '.bad';
+/** 坏档备份键：损坏的原始存档字符串会被写到这里，便于事后排查。 */
+export const SAVE_BACKUP_KEY = `${SAVE_KEY}${SAVE_BACKUP_SUFFIX}`;
+/** 设备标识格式：`sb-<base36 时间戳>-<base36 随机串>`。 */
+const DEVICE_ID_RE = /^sb-[a-z0-9]{1,16}-[a-z0-9]{4,32}$/;
 const CREW_SLOTS: CrewSlot[] = ['factory', 'transport', 'vab', 'cryo', 'asds', 'pad1', 'pad2_deep', 'station', 'launch'];
 const ROCKET_IDS = ROCKET_ORDER as string[];
 const FACILITY_IDS = FACILITY_ORDER as string[];
@@ -271,6 +278,21 @@ function normalizeOffline(raw: unknown): OfflineReport | null {
   };
 }
 
+/** 归一化新手引导进度（旧档缺失时用默认值补齐）。 */
+function normalizeFtue(raw: unknown): FtueProgress {
+  const def = createDefaultFtueProgress();
+  if (!isRecord(raw)) return def;
+  const done = Array.isArray(raw.done)
+    ? Array.from(new Set(raw.done.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 48))).slice(0, 64)
+    : def.done;
+  return {
+    enabled: bool(raw.enabled, def.enabled),
+    step: str(raw.step, def.step, 48),
+    done,
+    seenSeparationTip: bool(raw.seenSeparationTip, def.seenSeparationTip),
+  };
+}
+
 /**
  * 将任意来源（旧版本 / 被篡改 / 部分缺失）的存档归一化为当前版本。
  * 返回 null 代表根本不是可用存档对象。
@@ -282,6 +304,9 @@ export function normalizeState(raw: unknown, now = Date.now()): GameState | null
   const rawVersion = int(raw.version, 1, 0, 999);
 
   out.version = SAVE_VERSION;
+  // R3：设备标识首发即持久化。旧档没有该字段时生成一个并写回（此后稳定不变）。
+  const rawDeviceId = typeof raw.deviceId === 'string' ? raw.deviceId.trim() : '';
+  out.deviceId = DEVICE_ID_RE.test(rawDeviceId) ? rawDeviceId : createDeviceId(now);
   out.createdAt = num(raw.createdAt, now, 0);
   out.lastTickAt = num(raw.lastTickAt, now, 0);
   out.lastSavedAt = Math.min(now + 60000, num(raw.lastSavedAt, now, 0));
@@ -531,8 +556,16 @@ export function normalizeState(raw: unknown, now = Date.now()): GameState | null
       claimedMilestones: Array.isArray(rf.claimedMilestones) ? Array.from(new Set(rf.claimedMilestones.filter((x): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0 && x <= 1e6))).slice(0, 16) : [],
       bestFlightTrace: Array.isArray(rf.bestFlightTrace) ? rf.bestFlightTrace.filter((x): x is number => typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= 1).slice(0, 480) : [],
       maxPartLevel: int(rf.maxPartLevel ?? rf.maxSubsystemLevel, 0, 0, 200),
+      // R3：这几个历史峰值同样属于「既有进度」，迁移时必须无损带过。
+      maxFacilityLevel: int(rf.maxFacilityLevel, out.flags.maxFacilityLevel ?? 0, 0, 200),
+      maxStationLevel: int(rf.maxStationLevel, out.flags.maxStationLevel ?? 0, 0, 200),
+      totalProductionCash: num(rf.totalProductionCash, out.flags.totalProductionCash ?? 0, 0, 1e18),
       dropoffReadyAt: num(rf.dropoffReadyAt, 0, 0, 1e9),
       dropoffNextAt: num(rf.dropoffNextAt, DROPOFF_FIRST_AT, 0, 1e9),
+      // R3：已领取离线的截止时间戳（毫秒）。离线结算幂等的唯一依据。
+      claimedOfflineUntil: int(rf.claimedOfflineUntil, 0, 0, 1e15),
+      // R3：新手引导进度。
+      ftue: normalizeFtue(rf.ftue),
     };
   }
   if (out.lastLaunch) out.lastTickAt = Math.max(out.lastTickAt, 0);
@@ -545,39 +578,201 @@ export interface LoadResult {
   state: GameState;
   status: LoadStatus;
   notice?: string;
+  /** 归一化后的存档版本（恒为 SAVE_VERSION）。 */
+  version?: number;
+  /** 读到的原始存档版本（v2 / v3 / v4；完全没有版本号时按 1 处理）。 */
+  sourceVersion?: number;
+  /** 原始信封中的校验和（裸 state 存档没有校验和）。 */
+  checksum?: string;
+  /** 是否已把损坏内容备份到 <SAVE_KEY>.bad。 */
+  backedUp?: boolean;
+  /** 坏档备份键名（backedUp 为 true 时有效）。 */
+  backupKey?: string;
 }
 
 /** 解析存档字符串；任何坏档、截断、校验和不匹配都安全回退到全新存档。 */
 export function parseSave(raw: string | null | undefined, now = Date.now()): LoadResult {
   const fallback = () => createFreshState(now, Math.floor(now % 0x7fffffff) + 1);
-  if (!raw) return { state: fallback(), status: 'empty' };
+  if (!raw) return { state: fallback(), status: 'empty', version: SAVE_VERSION, sourceVersion: 0 };
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return { state: fallback(), status: 'recovered', notice: '存档文件损坏，已启用坏档保护并创建全新星港' };
+    return { state: fallback(), status: 'recovered', version: SAVE_VERSION, sourceVersion: 0, notice: '存档文件损坏，已启用坏档保护并创建全新星港' };
   }
   if (!isRecord(parsed)) {
-    return { state: fallback(), status: 'recovered', notice: '存档结构异常，已启用坏档保护并创建全新星港' };
+    return { state: fallback(), status: 'recovered', version: SAVE_VERSION, sourceVersion: 0, notice: '存档结构异常，已启用坏档保护并创建全新星港' };
   }
   let payload: unknown = parsed;
   let legacyVersion = 1;
+  let checksum: string | undefined;
   if (isRecord(parsed.state)) {
     payload = parsed.state;
     legacyVersion = int((parsed.state as Dict).version, 1, 1, 999);
     if (typeof parsed.checksum === 'string') {
+      checksum = parsed.checksum;
       const body = JSON.stringify(parsed.state);
       if (fnv1a(body) !== parsed.checksum) {
-        return { state: fallback(), status: 'recovered', notice: '存档校验和不匹配（疑似数据损坏），已启用坏档保护' };
+        return { state: fallback(), status: 'recovered', version: SAVE_VERSION, sourceVersion: legacyVersion, checksum, notice: '存档校验和不匹配（疑似数据损坏），已启用坏档保护' };
       }
     }
+  } else {
+    // 裸 state 存档（v1 / v2 / v3 早期版本）：没有信封，版本号直接读自 state 顶层。
+    legacyVersion = int(parsed.version, 1, 1, 999);
   }
   const normalized = normalizeState(payload, now);
   if (!normalized) {
-    return { state: fallback(), status: 'recovered', notice: '存档内容无法识别，已启用坏档保护并创建全新星港' };
+    return { state: fallback(), status: 'recovered', version: SAVE_VERSION, sourceVersion: legacyVersion, checksum, notice: '存档内容无法识别，已启用坏档保护并创建全新星港' };
   }
   if (legacyVersion < SAVE_VERSION) {
-    return { state: normalized, status: 'migrated', notice: `旧版存档 v${legacyVersion} 已迁移至 v${SAVE_VERSION}` };
+    return { state: normalized, status: 'migrated', version: SAVE_VERSION, sourceVersion: legacyVersion, checksum, notice: `旧版存档 v${legacyVersion} 已迁移至 v${SAVE_VERSION}` };
   }
-  return { state: normalized, status: 'loaded' };
+  return { state: normalized, status: 'loaded', version: SAVE_VERSION, sourceVersion: legacyVersion, checksum };
+}
+
+// =========================================================================
+// R3：存档加固（写入后回读校验 + 坏档备份 + 读写一体 API）
+// =========================================================================
+
+/** 存档存储接口：微信小游戏 wx.getStorageSync / wx.setStorageSync 的最小抽象。 */
+export interface SaveStorage {
+  get(key: string): string | null;
+  set(key: string, value: string): void;
+}
+
+/** 写入结果：ok=false 表示写入后回读校验仍然失败（已备份坏档，调用方应回退到全新存档）。 */
+export interface SaveWriteResult {
+  /** 是否写入并回读校验成功。 */
+  ok: boolean;
+  /** verified = 写入成功且回读校验通过；recovered = 回读失败但坏档已备份；failed = 存储层写入异常。 */
+  status: 'verified' | 'recovered' | 'failed';
+  /** 回读校验是否通过。 */
+  verified: boolean;
+  /** 实际尝试写入的次数（1 = 一次成功，2 = 重试后仍失败）。 */
+  attempts: number;
+  /** 是否已把损坏内容备份到 <SAVE_KEY>.bad。 */
+  backedUp: boolean;
+  /** 坏档备份键名（backedUp 为 true 时有效）。 */
+  backupKey?: string;
+  /** 面向玩家的中文提示。 */
+  notice?: string;
+  /** 实际写入的存档字符串。 */
+  raw: string;
+}
+
+/**
+ * 校验一个存档字符串是否为结构完整且校验和一致的信封。
+ * 纯函数，便于单测：截断 JSON、缺 state、校验和不匹配都返回 false。
+ */
+export function verifySaveEnvelope(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return false;
+  }
+  if (!isRecord(parsed)) return false;
+  if (!isRecord(parsed.state)) return false;
+  if (typeof parsed.checksum !== 'string') return false;
+  return fnv1a(JSON.stringify(parsed.state)) === parsed.checksum;
+}
+
+/**
+ * 把损坏的原始存档字符串备份到 <SAVE_KEY>.bad。
+ * 默认不覆盖已存在的 .bad（保留首次捕获的坏档现场）；传 overwrite=true 时才用最新坏档覆盖。
+ * 永不抛错：存储层异常一律返回 false。
+ */
+export function backupBadSave(raw: string | null | undefined, storage: SaveStorage, overwrite = false): boolean {
+  if (!raw) return false;
+  try {
+    if (!overwrite) {
+      const existing = storage.get(SAVE_BACKUP_KEY);
+      if (existing) return false;
+    }
+    storage.set(SAVE_BACKUP_KEY, raw);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 写入存档并回读验证：序列化 → 写入 → 回读 → 重新校验 checksum。
+ * 回读失败时重试一次；仍失败则把损坏内容备份为 <SAVE_KEY>.bad 并返回失败状态（永不崩、永不白屏）。
+ *
+ * 副作用：会把 state.lastSavedAt 推进到 now（不早于原值），保证下次离线窗口从本次存档时刻起算。
+ */
+export function saveStateToStorage(state: GameState, storage: SaveStorage, now = Date.now()): SaveWriteResult {
+  if (Number.isFinite(now) && now > 0) state.lastSavedAt = Math.max(state.lastSavedAt, now);
+  const raw = serializeSave(state);
+  const maxAttempts = 2;
+  let attempts = 0;
+  let lastRead: string | null = null;
+  while (attempts < maxAttempts) {
+    attempts += 1;
+    try {
+      storage.set(SAVE_KEY, raw);
+    } catch {
+      // 存储层写入异常：再试一次；仍失败按 failed 返回（不抛错）。
+      if (attempts >= maxAttempts) {
+        const backedUp = backupBadSave(raw, storage);
+        return {
+          ok: false,
+          status: 'failed',
+          verified: false,
+          attempts,
+          backedUp,
+          backupKey: backedUp ? SAVE_BACKUP_KEY : undefined,
+          notice: `存档写入失败，原始内容已备份为 ${SAVE_BACKUP_KEY}`,
+          raw,
+        };
+      }
+      continue;
+    }
+    try {
+      lastRead = storage.get(SAVE_KEY);
+    } catch {
+      lastRead = null;
+    }
+    if (verifySaveEnvelope(lastRead)) {
+      return { ok: true, status: 'verified', verified: true, attempts, backedUp: false, raw };
+    }
+  }
+  const backedUp = backupBadSave(lastRead ?? raw, storage);
+  return {
+    ok: false,
+    status: 'recovered',
+    verified: false,
+    attempts,
+    backedUp,
+    backupKey: backedUp ? SAVE_BACKUP_KEY : undefined,
+    notice: `存档写入后回读校验失败，原始内容已备份为 ${SAVE_BACKUP_KEY}`,
+    raw,
+  };
+}
+
+/**
+ * 从存储读取存档：读主键 → 解析。
+ * 解析失败 / 校验和不匹配 / 归一化失败时，把原始坏档备份到 <SAVE_KEY>.bad 并回退到全新存档（status 'recovered'）。
+ * 正常存档 status 'loaded'；旧版本 status 'migrated'。
+ */
+export function loadStateFromStorage(storage: SaveStorage, now = Date.now()): LoadResult {
+  let raw: string | null = null;
+  try {
+    raw = storage.get(SAVE_KEY);
+  } catch {
+    raw = null;
+  }
+  const res = parseSave(raw, now);
+  if (res.status === 'recovered' && raw) {
+    const backedUp = backupBadSave(raw, storage);
+    return {
+      ...res,
+      backedUp,
+      backupKey: backedUp ? SAVE_BACKUP_KEY : undefined,
+      notice: `${res.notice ?? '存档损坏'}；损坏内容已备份为 ${SAVE_BACKUP_KEY}`,
+    };
+  }
+  return { ...res, backedUp: false };
 }

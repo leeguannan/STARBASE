@@ -9,6 +9,8 @@ import { branchIcon, drawIcon } from './Icons';
 import { DS, R } from './design';
 import { priceText, type Ui, type UiHost } from './UIKit';
 import { drawPartBlueprint } from './PartsArt';
+import { runGuardedRewardedAd } from '../platform/RewardedAd';
+import { adButtonView } from './AdUi';
 
 /** 页头高度。 */
 const HEAD_H = 78;
@@ -141,10 +143,22 @@ function drawHead(ctx: Ctx, host: UiHost, x: number, y: number, W: number): void
   drawIcon(ctx, 'hangar', x + 26, cy, 34, DS.cyan, 2.2);
   drawText(ctx, '研发', x + 62, cy - 8, { size: 40, weight: 900, color: DS.ice, baseline: 'middle' });
   drawText(ctx, '部件等级 · 基础设施科技', x + 62, cy + 20, { size: 20, weight: 600, color: DS.muted, baseline: 'middle' });
-  drawIcon(ctx, 'science', W - x - 108, cy, 26, DS.cyan, 2.0);
-  drawText(ctx, formatCompact(host.state.science), W - x, cy + 1, {
+  // R3：科研图标与数值按实际文本宽度留出固定间距（不再出现图标压住数字）。
+  const sciText = formatCompact(host.state.science);
+  const sciW = measureText(ctx, sciText, 30, 800, true);
+  const sciRight = W - x;
+  drawIcon(ctx, 'science', scienceIconX(sciW, sciRight), cy, 24, DS.cyan, 2.0);
+  drawText(ctx, sciText, sciRight, cy + 1, {
     size: 30, weight: 800, color: DS.ice, align: 'right', baseline: 'middle', mono: true,
   });
+}
+
+/**
+ * R3 微瑕⑤：研发页右上角科研图标的横坐标（纯函数，可单测）。
+ * 图标中心必须与数值文本左边缘保持至少 `gap - iconHalf` 的可见间距。
+ */
+export function scienceIconX(textWidth: number, rightEdge: number, gap = 26): number {
+  return rightEdge - textWidth - gap;
 }
 
 /**
@@ -183,20 +197,24 @@ function drawQueueBar(ctx: Ctx, ui: Ui, host: UiHost, x: number, y: number, w: n
   const adY = y + (h - adH) / 2;
   const job = q.jobs[0];
   const adOn = Boolean(job);
+  // R3 激励视频频控：冷却 / 每日上限时按钮置灰并显示剩余时间。
+  const adView = adButtonView('research_speedup');
+  const adReady = adOn && adView.enabled;
   const adPressed = host.pressedId === 'hangar:ad-skip';
   drawRoundRect(ctx, adX, adY + (adPressed ? 1 : 0), adW, adH, {
     radius: R.sm,
-    fill: adOn ? 'rgba(41,199,232,0.10)' : 'rgba(11,20,32,0.85)',
-    stroke: adOn ? DS.cyan : DS.hair,
+    fill: adReady ? 'rgba(41,199,232,0.10)' : 'rgba(11,20,32,0.85)',
+    stroke: adReady ? DS.cyan : DS.hair,
     lw: 1,
   });
-  drawIcon(ctx, 'play', adX + 34, adY + adH / 2 + (adPressed ? 1 : 0), 22, adOn ? DS.cyan : DS.dim, 2.0);
-  drawText(ctx, '看广告减时', adX + 58, adY + adH / 2 + 1 + (adPressed ? 1 : 0), {
-    size: 23, weight: 800, color: adOn ? DS.cyan : DS.dim, baseline: 'middle', maxWidth: adW - 74, minSize: 16,
+  drawIcon(ctx, 'play', adX + 34, adY + adH / 2 + (adPressed ? 1 : 0), 22, adReady ? DS.cyan : DS.dim, 2.0);
+  const adLabel = adOn && !adView.enabled ? adView.hint : '看广告减时';
+  drawText(ctx, adLabel, adX + 58, adY + adH / 2 + 1 + (adPressed ? 1 : 0), {
+    size: 23, weight: 800, color: adReady ? DS.cyan : DS.dim, baseline: 'middle', maxWidth: adW - 74, minSize: 15,
   });
   if (adOn) {
     ui.hit('hangar:ad-skip', adX, adY, adW, adH, () => {
-      host.platform.showRewardedAd('research_speed').then((res) => {
+      runGuardedRewardedAd({ slot: 'research_speedup', play: () => host.platform.showRewardedAd('research_speedup') }).then((res) => {
         if (!res.rewarded) {
           host.sfx('error');
           host.toast(res.reason || '未看完广告，减时未生效', DS.amber);

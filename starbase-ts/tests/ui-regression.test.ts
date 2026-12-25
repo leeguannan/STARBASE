@@ -136,16 +136,19 @@ describe('V4 UI 回归护栏：去句子化、零引导、零全局震动', () =
     expect(sw).not.toContain('fillText');
     expect(sw).not.toContain('开启');
     expect(sw).not.toContain('关闭');
-    // 状态文字位于轨道左侧外缘、右对齐。
-    expect(chrome).toContain("on ? '开启' : '关闭', swX - 26, ry + rowH / 2 + 2");
+    // R3 蓝图风设置面板：扁平开关（flatToggle）+ 状态文字位于轨道左侧外缘、右对齐。
+    const settings = functionBody(chrome, 'function renderSettings');
+    expect(settings).toContain('flatToggle');
+    expect(chrome).toContain("on ? '开启' : '关闭', swX - 18, ry + rowH / 2 + 1");
   });
 
-  it('设置面板仅保留标题、关闭按钮与三行开关', () => {
+  it('设置面板仅保留标题、关闭按钮与四行开关（含操作引导）', () => {
     const chrome = read('ui/Chrome.ts');
     expect(chrome).toContain("modal === 'settings'");
     expect(chrome).toContain('背景音乐');
     expect(chrome).toContain('游戏音效');
     expect(chrome).toContain('触感震动');
+    expect(chrome).toContain('操作引导');
     expect(chrome).not.toContain('关闭后严格');
     expect(chrome).not.toContain('SETTINGS');
     expect(chrome).not.toContain('版本 v');

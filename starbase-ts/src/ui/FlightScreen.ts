@@ -6,18 +6,24 @@
  * 火箭与坠落一级复用 R1.6 的 drawRocketArt（invScale 极细 CAD 线宽管线）。
  */
 import type { Ctx } from '../render/CanvasKit';
-import { clamp, drawCircle, drawLine, drawRoundRect, drawText, formatCompact, hexA, measureText } from '../render/CanvasKit';
+import { clamp, drawCircle, drawLine, drawRoundRect, drawText, formatCompact, hexA, measureText, wrapText } from '../render/CanvasKit';
 import { drawRocketArt } from '../render/RocketArt';
 import { FLIGHT_CORRIDOR_UNITS, corridorKm, type FlightPlan } from '../core/flight/mission';
 import { FlightSession } from '../core/flight/session';
 import { ALTITUDE_MILESTONES } from '../config/milestones';
+import { FTUE_FLIGHT_TIP_TEXT, type FtueFlightTipId } from '../config/ftue';
+import { ftueFlightTipNeeded, markFtueFlightTipSeen } from '../core/ftue';
+import type { GameState } from '../core/types';
 import { DS, R } from './design';
 import type { HitRegion } from './UIKit';
+import { adButtonView } from './AdUi';
 
 /** 飞行界面需要的宿主能力（App 实现）。 */
 export interface FlightScreenHost {
   hits: HitRegion[];
   pressedId: string | null;
+  /** 当前游戏状态（新手引导一次性微提示读取进度）。 */
+  state: GameState;
   sfx(name: string): void;
   haptic(level: 'light' | 'medium' | 'heavy'): void;
   toast(text: string, color?: string): void;
@@ -76,6 +82,15 @@ const TEMP_AMBER = 0.78;
 /** 起飞前画面在点火后的停留时长（秒），之后自然淡出。 */
 const PREFLIGHT_HOLD_SEC = 2;
 
+/** R3：飞行界面火箭尺寸放大倍率（相对 R2 的 210px 基准）。 */
+const ROCKET_SCALE_R3 = 1.6;
+/** R3：火箭基准高度（设计坐标 px）。 */
+const ROCKET_HEIGHT_R3 = Math.round(210 * ROCKET_SCALE_R3);
+/** R3：镜头跟随时，火箭底部保持在走廊高度的比例位置（0–1）。 */
+const CAMERA_KEEP_RATIO = 0.42;
+/** R3：镜头跟随的平滑时间常数（越大越黏）。 */
+const CAMERA_SMOOTH = 5;
+
 export class FlightScreen {
   readonly session: FlightSession;
   /** 本次结果（结算面板数据）。 */
@@ -83,7 +98,15 @@ export class FlightScreen {
   private smokes: SmokePuff[] = [];
   private falling: FallingStage[] = [];
   private settleAt = 0;
-  private trail: Array<{ x: number; y: number }> = [];
+  private trail: Array<{ x: number; km: number }> = [];
+  /** R3：镜头跟随位移（像素，正值表示画面整体下移，火箭保持在可视走廊内）。 */
+  private camShift = 0;
+  /** R3：一次性微提示（高温 / 低燃料 / 级间分离）已触发状态。 */
+  private tipAt: Record<FtueFlightTipId, number> = { heat: -1e9, fuel: -1e9, separation: -1e9 };
+  /** R3：微提示是否已被本局消费过（避免同一局反复弹出）。 */
+  private tipUsed: Record<FtueFlightTipId, boolean> = { heat: false, fuel: false, separation: false };
+  /** R3：级间分离提示是否已被玩家确认。 */
+  private sepTipDone = false;
 
   constructor(plan: FlightPlan, ghost: readonly number[] = []) {
     this.session = new FlightSession(plan, ghost);
@@ -94,12 +117,20 @@ export class FlightScreen {
     const s = this.session;
     s.update(dt);
 
+    // R3：镜头平滑跟随——火箭爬升越过走廊的可视上限后，镜头逐步下移把它留在画面里。
+    const altPx = Math.max(0, this.groundY() - this.rocketBaseY());
+    const corridor = Math.max(1, this.groundY() - this.topY());
+    const want = Math.max(0, altPx - corridor * CAMERA_KEEP_RATIO);
+    this.camShift += (want - this.camShift) * (1 - Math.exp(-dt * CAMERA_SMOOTH));
+
     // 事件 → 演出
     for (const ev of s.drainEvents()) {
       if (ev.kind === 'ignition') {
         this.spawnSmoke(this.rocketX(), this.groundY(), 16, 1);
       } else if (ev.kind === 'separation') {
         this.spawnSmoke(this.rocketX(), this.rocketBaseY(), 26, 1.5);
+        // R3：首次抵达分离窗口 → 触发一次性「级间分离」微提示。
+        if (!this.tipUsed.separation) this.tipAt.separation = time;
         this.falling.push({
           x: this.rocketX(),
           y: this.rocketBaseY(),
@@ -139,9 +170,8 @@ export class FlightScreen {
     // 本次飞行轨迹（用于界面上的实线航迹）
     if (s.phase === 'flying' || s.phase === 'settled') {
       const last = this.trail[this.trail.length - 1];
-      const y = this.altitudeY(s.currentKm);
-      if (!last || Math.abs(last.y - y) > 3) {
-        this.trail.push({ x: this.rocketX() + Math.sin(s.elapsed * 0.7) * 10, y });
+      if (!last || Math.abs(last.km - s.currentKm) > 0.02) {
+        this.trail.push({ x: this.rocketX() + Math.sin(s.elapsed * 0.7) * 10, km: s.currentKm });
         if (this.trail.length > 240) this.trail.shift();
       }
     }
@@ -189,6 +219,12 @@ export class FlightScreen {
     return this.altitudeY(this.session.currentKm);
   }
 
+  /** 是否已进入燃料耗尽的惯性滑行（尾焰必须熄灭）。 */
+  private get coasting(): boolean {
+    const s = this.session;
+    return s.ascent.coasting === true || s.fuel <= 1e-4;
+  }
+
   // ==========================================================================
   // 渲染
   // ==========================================================================
@@ -228,13 +264,18 @@ export class FlightScreen {
     }
     ctx.restore();
 
-    // ---------- 目标里程碑抬头 ----------
-    drawText(ctx, plan.targetTitle, W / 2, safeTop + 52, {
-      size: 30, weight: 800, color: DS.ice, align: 'center', baseline: 'middle', maxWidth: 620, minSize: 20,
-    });
-    drawText(ctx, `目标 ${formatKm(plan.targetKm)} KM`, W / 2, safeTop + 92, {
-      size: 24, weight: 700, color: DS.cyan, align: 'center', baseline: 'middle',
-    });
+    // ---------- 目标里程碑抬头（R3：起飞前画面自带标题与当前高度，抬头让位，避免叠字） ----------
+    const preflightAlpha =
+      s.phase === 'preflight' ? 1 : clamp(1 - (s.preflightFade - PREFLIGHT_HOLD_SEC) / 0.6, 0, 1);
+    const preflightVisible = !flightHeaderVisible(s.phase, s.preflightFade);
+    if (!preflightVisible) {
+      drawText(ctx, plan.targetTitle, W / 2, safeTop + 52, {
+        size: 30, weight: 800, color: DS.ice, align: 'center', baseline: 'middle', maxWidth: 620, minSize: 20,
+      });
+      drawText(ctx, `目标 ${formatKm(plan.targetKm)} KM`, W / 2, safeTop + 92, {
+        size: 24, weight: 700, color: DS.cyan, align: 'center', baseline: 'middle',
+      });
+    }
 
     // ---------- 高度标尺（最右缘，通天） ----------
     this.drawRuler(ctx, W, safeTop, host);
@@ -242,8 +283,21 @@ export class FlightScreen {
     // ---------- 温度条（左） ----------
     this.drawTempBar(ctx, safeTop);
 
+    // ---------- R3：FTUE「飞行提示」步骤锚点（气泡贴靠温度条所在的 HUD 左侧带） ----------
+    host.hits.push({
+      id: 'flight:tips',
+      x: 44,
+      y: this.topY() - 46,
+      w: 20,
+      h: Math.max(120, this.groundY() - this.topY() - 20),
+      kind: 'anchor',
+    });
+
     // ---------- 燃料条（右） ----------
     this.drawFuelBar(ctx, W, safeTop);
+
+    // ---------- R3：飞行内一次性微提示（高温 / 低燃料 / 级间分离） ----------
+    this.drawFlightTips(ctx, W, H, safeTop, safeBottom, time, host);
 
     // ---------- 幽灵轨迹（个人历史最佳，淡色虚影） ----------
     this.drawGhost(ctx);
@@ -254,7 +308,11 @@ export class FlightScreen {
       ctx.strokeStyle = hexA(DS.cyan, 0.55);
       ctx.lineWidth = 2;
       ctx.beginPath();
-      this.trail.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      this.trail.forEach((p, i) => {
+        const y = this.altitudeY(p.km) + this.camShift;
+        if (i === 0) ctx.moveTo(p.x, y);
+        else ctx.lineTo(p.x, y);
+      });
       ctx.stroke();
       ctx.restore();
     }
@@ -271,27 +329,27 @@ export class FlightScreen {
 
     // ---------- 底部提示 ----------
     if (s.phase === 'flying') {
-      const hint = s.thrusting ? '点火中 · 松手降温' : '长按点火 · 松开降温';
-      drawText(ctx, hint, W / 2, H - safeBottom - 62, {
-        size: 24, weight: 700, color: s.thrusting ? DS.amber : DS.iceSoft, align: 'center', baseline: 'middle',
-      });
-      // 燃料耗尽提示
-      if (s.ascent.coasting) {
-        drawText(ctx, '燃料耗尽 · 惯性滑行', W / 2, H - safeBottom - 100, {
-          size: 26, weight: 800, color: DS.amber, align: 'center', baseline: 'middle',
-        });
-      }
-      if (s.ascent.overheatGrace > 0) {
-        drawText(ctx, '过热迫停倒计时', W / 2, H - safeBottom - 100, {
-          size: 26, weight: 800, color: DS.red, align: 'center', baseline: 'middle',
+      // R3：底部提示的互斥规则收敛到纯函数 flightBottomHints（可单测）。
+      for (const h of flightBottomHints({
+        phase: s.phase,
+        thrusting: s.thrusting,
+        coasting: this.coasting,
+        overheatGrace: s.ascent.overheatGrace,
+      })) {
+        const status = h.slot === 'status';
+        drawText(ctx, h.text, W / 2, H - safeBottom - (status ? 100 : 62), {
+          size: status ? 26 : 24,
+          weight: status ? 800 : 700,
+          color: status ? (h.text.startsWith('过热') ? DS.red : DS.amber) : s.thrusting ? DS.amber : DS.iceSoft,
+          align: 'center',
+          baseline: 'middle',
         });
       }
     }
 
     // ---------- 起飞前极简画面（点火 2 秒后自然淡出） ----------
-    if (s.phase === 'preflight' || s.preflightFade < PREFLIGHT_HOLD_SEC + 0.6) {
-      const alpha = s.phase === 'preflight' ? 1 : clamp(1 - (s.preflightFade - PREFLIGHT_HOLD_SEC) / 0.6, 0, 1);
-      if (alpha > 0.002) this.drawPreflight(ctx, W, H, safeTop, safeBottom, alpha, time);
+    if (preflightVisible) {
+      this.drawPreflight(ctx, W, H, safeTop, safeBottom, preflightAlpha, time);
     }
 
     // ---------- 结算面板 ----------
@@ -324,13 +382,13 @@ export class FlightScreen {
       size: 28, weight: 800, color: DS.cyanSoft, align: 'center', baseline: 'middle',
     });
 
-    // 底部：4 个部件 MK 蓝图徽章
+    // 底部：4 个部件 MK 蓝图徽章（R3：整体下移，给「长按点火」提示留出不压箭体的空白带）
     const badges = this.session.plan.badges;
     const bw = 190;
     const gap = 18;
     const total = badges.length * bw + (badges.length - 1) * gap;
     let bx = (W - total) / 2;
-    const by = H - safeBottom - 190;
+    const by = preflightLayout(H, safeBottom).badgeTop;
     for (const b of badges) {
       drawRoundRect(ctx, bx, by, bw, 104, { radius: R.md, fill: hexA(DS.card, 0.92), stroke: DS.stroke, lw: 1 });
       drawPartGlyph(ctx, bx + bw / 2, by + 40, 26, b.id);
@@ -343,8 +401,8 @@ export class FlightScreen {
       bx += bw + gap;
     }
 
-    // 微字提示
-    drawText(ctx, '长按点火 · 松开降温', W / 2, by - 26, {
+    // 微字提示：位于箭体底部与部件徽章之间的空白区（R3）
+    drawText(ctx, '长按点火 · 松开降温', W / 2, preflightLayout(H, safeBottom).hintY, {
       size: 22, weight: 700, color: DS.muted, align: 'center', baseline: 'middle',
     });
 
@@ -537,6 +595,126 @@ export class FlightScreen {
     void safeTop;
   }
 
+  /**
+   * R3：飞行内一次性微提示。
+   * - 高温 / 低燃料：非阻塞，短暂浮现后自动淡出；
+   * - 级间分离：首次抵达分离窗口时允许 1 次轻量可点击确认（不打断飞行）。
+   */
+  private drawFlightTips(
+    ctx: Ctx,
+    W: number,
+    H: number,
+    safeTop: number,
+    safeBottom: number,
+    time: number,
+    host: FlightScreenHost,
+  ): void {
+    const s = this.session;
+    const st = host.state;
+    if (!st) return;
+    if (s.phase !== 'flying' && s.phase !== 'preflight') return;
+
+    // 触发判定
+    if (!this.tipUsed.heat && s.temp >= TEMP_AMBER && ftueFlightTipNeeded(st, 'heat')) {
+      this.tipUsed.heat = true;
+      this.tipAt.heat = time;
+      markFtueFlightTipSeen(st, 'heat');
+    }
+    if (!this.tipUsed.fuel && s.fuel <= 0.25 && ftueFlightTipNeeded(st, 'fuel')) {
+      this.tipUsed.fuel = true;
+      this.tipAt.fuel = time;
+      markFtueFlightTipSeen(st, 'fuel');
+    }
+
+    // 高温提示：贴温度条右侧，自动淡出
+    if (this.tipAt.heat > -1e8) {
+      const age = time - this.tipAt.heat;
+      const alpha = age < 0.18 ? age / 0.18 : age > 4.2 ? Math.max(0, 1 - (age - 4.2) / 0.4) : 1;
+      if (alpha > 0.02) {
+        this.drawTipCard(ctx, 84, this.topY() + 36, 330, FTUE_FLIGHT_TIP_TEXT.heat, alpha, DS.red);
+      }
+    }
+
+    // 低燃料提示：贴燃料条左侧，自动淡出
+    if (this.tipAt.fuel > -1e8) {
+      const age = time - this.tipAt.fuel;
+      const alpha = age < 0.18 ? age / 0.18 : age > 4.2 ? Math.max(0, 1 - (age - 4.2) / 0.4) : 1;
+      if (alpha > 0.02) {
+        this.drawTipCard(ctx, W - 296 - 20 - 330 - 16, this.topY() + 36, 330, FTUE_FLIGHT_TIP_TEXT.fuel, alpha, DS.cyan);
+      }
+    }
+
+    // 级间分离提示：顶部居中，一次轻量点击确认
+    if (this.tipUsed.separation && !this.sepTipDone && this.tipAt.separation > -1e8) {
+      const w = 430;
+      const x = Math.round((W - w) / 2);
+      const y = safeTop + 150;
+      const h = this.drawTipCard(ctx, x, y, w, FTUE_FLIGHT_TIP_TEXT.separation, 1, DS.cyan, 66);
+      const bw = 168;
+      const bh = 50;
+      const bx = x + w - 22 - bw;
+      const by = y + h - 20 - bh;
+      const pressed = host.pressedId === 'ftue:tip-separation';
+      drawRoundRect(ctx, bx, by + (pressed ? 1 : 0), bw, bh, {
+        radius: R.md,
+        fill: pressed ? hexA(DS.cyan, 0.16) : 'transparent',
+        stroke: DS.cyan,
+        lw: 1,
+      });
+      drawText(ctx, '知道了', bx + bw / 2, by + (pressed ? 1 : 0) + bh / 2, {
+        size: 22, weight: 800, color: DS.cyan, align: 'center', baseline: 'middle',
+      });
+      host.hits.push({
+        id: 'ftue:tip-separation',
+        x: bx,
+        y: by,
+        w: bw,
+        h: bh,
+        kind: 'button',
+        onClick: () => {
+          this.sepTipDone = true;
+          markFtueFlightTipSeen(st, 'separation');
+          host.sfx('click');
+        },
+      });
+    }
+    void H;
+    void safeBottom;
+  }
+
+  /** 蓝图风微提示卡（返回卡片高度）。 */
+  private drawTipCard(
+    ctx: Ctx,
+    x: number,
+    y: number,
+    w: number,
+    tip: { title: string; body: string },
+    alpha: number,
+    accent: string,
+    ackH = 0,
+  ): number {
+    const lines = wrapText(ctx, tip.body, w - 44, 19, 600, 2);
+    const h = 24 + 32 + lines.length * 26 + 18 + ackH;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    drawRoundRect(ctx, x, y, w, h, {
+      radius: R.md,
+      fill: 'rgba(9,17,27,0.94)',
+      stroke: hexA(accent, 0.55),
+      lw: 1,
+    });
+    drawText(ctx, tip.title, x + 22, y + 24 + 14, {
+      size: 25, weight: 800, color: accent, baseline: 'middle',
+    });
+    let ty = y + 24 + 32 + 13;
+    for (const line of lines) {
+      drawText(ctx, line, x + 22, ty, { size: 19, weight: 600, color: DS.iceSoft, baseline: 'middle' });
+      ty += 26;
+    }
+    ctx.restore();
+    return h;
+  }
+
   // --------------------------------------------------------------------------
   // 幽灵轨迹（个人历史最佳）
   // --------------------------------------------------------------------------
@@ -556,7 +734,7 @@ export class FlightScreen {
     ctx.beginPath();
     for (let i = 0; i < ghost.length; i++) {
       const km = corridorKm(plan, ghost[i] * FLIGHT_CORRIDOR_UNITS);
-      const y = bottom - clamp(km / target, 0, 1) * h;
+      const y = bottom - clamp(km / target, 0, 1) * h + this.camShift;
       const x = this.rocketX() - 78 + Math.sin(i * 0.22) * 16;
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
@@ -600,9 +778,12 @@ export class FlightScreen {
   private drawRocket(ctx: Ctx, time: number): void {
     const s = this.session;
     const plan = s.plan;
-    const lift = this.groundY() - this.rocketBaseY();
-    const flame = s.thrusting ? 1 : s.phase === 'preflight' ? 0.12 : 0.18;
-    const h = 210;
+    const altPx = Math.max(0, this.groundY() - this.rocketBaseY());
+    // 镜头跟随：抬升量扣除镜头位移，火箭始终留在可视走廊内。
+    const lift = Math.max(0, altPx - this.camShift);
+    // R3：燃料耗尽立刻熄火（尾焰归零），只剩惯性滑行。
+    const flame = flightFlame({ phase: s.phase, thrusting: s.thrusting, coasting: this.coasting });
+    const h = ROCKET_HEIGHT_R3;
     drawRocketArt(ctx, plan.rocketId, this.rocketX(), this.groundY(), h, time, {
       flame,
       lift,
@@ -616,7 +797,7 @@ export class FlightScreen {
       if (alpha <= 0.01) continue;
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.translate(f.x, f.y);
+      ctx.translate(f.x, f.y + this.camShift);
       ctx.rotate(f.rot);
       drawRocketArt(ctx, this.session.plan.rocketId, 0, 0, 150, time + f.life * 2.4, {
         boosterOnly: true,
@@ -631,7 +812,8 @@ export class FlightScreen {
       const k = p.life / p.max;
       const alpha = Math.sin(k * Math.PI) * 0.4;
       if (alpha <= 0.01) continue;
-      const g = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, Math.max(2, p.r));
+      const py = p.y + this.camShift;
+      const g = ctx.createRadialGradient(p.x, py, 1, p.x, py, Math.max(2, p.r));
       g.addColorStop(0, hexA('#B8D4EE', alpha));
       g.addColorStop(0.6, hexA('#7FA8CC', alpha * 0.35));
       g.addColorStop(1, hexA('#7FA8CC', 0));
@@ -745,14 +927,16 @@ export class FlightScreen {
 
     // 增程重试（激励视频，次级）
     const boostPressed = host.pressedId === 'flight:boost';
+    // R3 激励视频频控：冷却 / 每日上限时置灰并显示剩余时间。
+    const adView = adButtonView('flight_range');
     drawRoundRect(ctx, bx, by, bw, 84, {
       radius: R.md,
-      fill: boostPressed ? DS.cardPressed : 'rgba(41,199,232,0.08)',
-      stroke: hexA(DS.cyan, 0.55),
+      fill: adView.enabled ? (boostPressed ? DS.cardPressed : 'rgba(41,199,232,0.08)') : 'rgba(11,20,32,0.85)',
+      stroke: adView.enabled ? hexA(DS.cyan, 0.55) : DS.hair,
       lw: 1,
     });
-    drawText(ctx, '增程重试  ▶  激励视频', bx + bw / 2, by + 42, {
-      size: 26, weight: 800, color: DS.cyan, align: 'center', baseline: 'middle',
+    drawText(ctx, adView.enabled ? '增程重试  ▶  激励视频' : `增程重试  ·  ${adView.hint}`, bx + bw / 2, by + 42, {
+      size: 26, weight: 800, color: adView.enabled ? DS.cyan : DS.dim, align: 'center', baseline: 'middle',
     });
     host.hits.push({ id: 'flight:boost', x: bx, y: by, w: bw, h: 84, kind: 'button', onClick: actions.boostRetry });
     by += 100;
@@ -794,6 +978,84 @@ export function formatKm(km: number): string {
   if (v >= 10000) return formatCompact(v);
   if (v >= 1000) return String(Math.round(v));
   return v.toFixed(1);
+}
+
+/**
+ * R3 微瑕②：起飞前画面的纵向布局（纯函数，可单测）。
+ *
+ * 约束（来自 R2 审图）：
+ *   - 提示微字必须落在「箭体底座线」与「部件徽章顶边」之间的空白带内，
+ *     绝不允许压住箭体；
+ *   - 徽章整体下移，保证底部安全区不被侵占。
+ */
+export function preflightLayout(H: number, safeBottom: number): {
+  groundY: number;
+  badgeTop: number;
+  hintY: number;
+  hintHalfHeight: number;
+  rocketHeight: number;
+} {
+  const groundY = H - safeBottom - 190;
+  const badgeTop = H - safeBottom - 140;
+  const hintY = badgeTop - 26;
+  return { groundY, badgeTop, hintY, hintHalfHeight: 12, rocketHeight: ROCKET_HEIGHT_R3 };
+}
+
+/**
+ * R3 微瑕①：抬头标题是否让位给起飞前画面（避免标题叠字）。
+ * 起飞前画面可见期间（含淡出窗口）隐藏抬头标题。
+ */
+export function flightHeaderVisible(phase: string, preflightFade: number): boolean {
+  const alpha =
+    phase === 'preflight' ? 1 : clamp(1 - (preflightFade - PREFLIGHT_HOLD_SEC) / 0.6, 0, 1);
+  const visible = (phase === 'preflight' || preflightFade < PREFLIGHT_HOLD_SEC + 0.6) && alpha > 0.02;
+  return !visible;
+}
+
+/** R3 微瑕③：飞行中底部提示的输入。 */
+export interface FlightHintInput {
+  /** 当前阶段（仅 'flying' 会产生底部提示）。 */
+  phase: string;
+  /** 是否正在点火（长按中）。 */
+  thrusting: boolean;
+  /** 是否已进入燃料耗尽的惯性滑行。 */
+  coasting: boolean;
+  /** 过热宽限累计（>0 表示正在过热倒计时）。 */
+  overheatGrace: number;
+}
+
+/** R3 微瑕③：底部提示条目（slot 决定纵向位置）。 */
+export interface FlightHint {
+  text: string;
+  slot: 'primary' | 'status';
+}
+
+/**
+ * R3 微瑕③：底部提示互斥规则（纯函数，可单测）。
+ *
+ * 规则：
+   1. 燃料耗尽（coasting）时**只**显示「燃料耗尽 · 惯性滑行」，
+ *      不再出现「长按点火 / 点火中」提示，也不与「过热迫停倒计时」并存；
+ *   2. 正常飞行时显示点火提示；过热宽限累计 >0 时追加「过热迫停倒计时」。
+ */
+export function flightBottomHints(o: FlightHintInput): FlightHint[] {
+  if (o.phase !== 'flying') return [];
+  if (o.coasting) return [{ text: '燃料耗尽 · 惯性滑行', slot: 'status' }];
+  const hints: FlightHint[] = [
+    { text: o.thrusting ? '点火中 · 松手降温' : '长按点火 · 松开降温', slot: 'primary' },
+  ];
+  if (o.overheatGrace > 0) hints.push({ text: '过热迫停倒计时', slot: 'status' });
+  return hints;
+}
+
+/**
+ * R3 微瑕③：尾焰强度（纯函数，可单测）。
+ * 燃料耗尽必须立刻熄火（返回 0），只剩惯性滑行。
+ */
+export function flightFlame(o: { phase: string; thrusting: boolean; coasting: boolean }): number {
+  if (o.coasting) return 0;
+  if (o.thrusting) return 1;
+  return o.phase === 'preflight' ? 0.12 : 0.18;
 }
 
 /** 4 部件的极简线框图标（飞行界面用，与研发页同风格）。 */

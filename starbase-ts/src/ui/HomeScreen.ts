@@ -267,6 +267,34 @@ export function renderHome(
 // ---------------------------------------------------------------------------
 // 单行极简里程碑条（高 68px）
 // ---------------------------------------------------------------------------
+
+/**
+ * R3 微瑕④：里程碑条的横向几何（纯函数，可单测）。
+ *
+ * 约束：进度条游标（移动小火箭标，宽 22px）最右可达 `barR + 11`，
+ * 必须严格小于右侧 KM 读数的最小左边界，否则游标会压住数字。
+ */
+export function milestoneRibbonGeometry(W: number): {
+  barX: number;
+  barR: number;
+  markerMaxRight: number;
+  kmTextRight: number;
+  kmTextMinLeft: number;
+} {
+  const barX = 322;
+  // R3：进度条右端提前收口，游标永远不会压住右侧的 KM 读数。
+  const barR = 640;
+  const kmTextRight = W - 170;
+  const kmTextWidth = 220;
+  return {
+    barX,
+    barR,
+    markerMaxRight: barR + 11,
+    kmTextRight,
+    kmTextMinLeft: kmTextRight - kmTextWidth,
+  };
+}
+
 function drawMilestoneRibbon(
   ctx: Ui['ctx'],
   ui: Ui,
@@ -288,8 +316,10 @@ function drawMilestoneRibbon(
   // 中间：4px 轨道进度条 + 4 个微发光节点 + 移动小火箭标
   const targetKm = nextMile ? nextMile.km : ALTITUDE_MILESTONES[ALTITUDE_MILESTONES.length - 1].km;
   const ratio = clamp(rangeKm / Math.max(1, targetKm), 0, 1);
-  const barX = 322;
-  const barR = 726;
+  // R3：进度条右端提前收口，游标（移动小火箭）永远不会压住右侧的 KM 读数。
+  const geo = milestoneRibbonGeometry(W);
+  const barX = geo.barX;
+  const barR = geo.barR;
   const barW = barR - barX;
   const barY = cy - 2;
   drawRoundRect(ctx, barX, barY, barW, 4, { radius: 2, fill: 'rgba(130,185,225,0.16)' });
@@ -320,7 +350,7 @@ function drawMilestoneRibbon(
 
   // 右侧：当前/目标 KM + 里程碑 ›
   const rangeText = rangeKm >= 1000 ? String(Math.round(rangeKm)) : rangeKm.toFixed(MILESTONE_KM_DIGITS);
-  drawText(ctx, `${rangeText} / ${targetKm} KM`, W - 170, cy + 1, {
+  drawText(ctx, `${rangeText} / ${targetKm} KM`, geo.kmTextRight, cy + 1, {
     size: 26, weight: 800, color: DS.ice, align: 'right', baseline: 'middle', maxWidth: 220, minSize: 19,
   });
   drawText(ctx, '里程碑 ›', W - 36, cy + 2, {

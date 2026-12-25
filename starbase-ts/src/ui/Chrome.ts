@@ -1,11 +1,11 @@
 import type { Ctx } from '../render/CanvasKit';
-import { drawRoundRect, drawText, drawLine, formatCompact, hexA, clamp } from '../render/CanvasKit';
+import { drawRoundRect, drawText, drawLine, formatCompact, hexA, measureText, wrapText, clamp } from '../render/CanvasKit';
 import { drawIcon, type IconName } from './Icons';
 import type { ModalKind, TabId, UiHost } from './UIKit';
 import { prestigeEligible, prestigeGain, effectiveRangeKm } from '../core/formulas';
-import { ALTITUDE_MILESTONES } from '../config/milestones';
 import { nextUnclaimedMilestone } from '../core/flight/mission';
 import { DS, R } from './design';
+import { adButtonView } from './AdUi';
 
 /** 顶栏高度（安全区下方）。R2 保持 R1.5 的极简双行排布：≤104 为视觉护栏。 */
 export const TOP_H = 104;
@@ -110,29 +110,8 @@ export function renderTopBar(
     size: 21, weight: 900, color: DS.green, baseline: 'middle', maxWidth: 120, minSize: 16,
   });
 
-  // ---------------- 第二行：有效航程 → 下一里程碑进度条 ----------------
-  drawText(ctx, `${kmText} / ${nextMile.km}`, lx + 482, y + 68, {
-    size: 19, weight: 800, color: DS.cyan, baseline: 'middle', maxWidth: 120, minSize: 15,
-  });
-  const barX = lx + 596;
-  const barW = Math.max(120, W - 34 - 190 - barX);
-  const barY = y + 66;
-  drawRoundRect(ctx, barX, barY - 2, barW, 4, { radius: 2, fill: 'rgba(130,185,225,0.16)' });
-  const ratio = clamp(rangeKm / Math.max(1, nextMile.km), 0, 1);
-  if (ratio > 0.002) {
-    ctx.save();
-    ctx.shadowColor = 'rgba(41,199,232,0.55)';
-    ctx.shadowBlur = 8;
-    drawRoundRect(ctx, barX, barY - 2, Math.max(4, barW * ratio), 4, { radius: 2, fill: DS.cyan });
-    ctx.restore();
-  }
-  // 已达成里程碑刻度
-  for (const m of ALTITUDE_MILESTONES) {
-    if (m.km > nextMile.km) break;
-    const px = barX + barW * clamp(m.km / Math.max(1, nextMile.km), 0, 1);
-    ctx.fillStyle = 'rgba(130,185,225,0.45)';
-    ctx.fillRect(px - 1, barY - 6, 2, 12);
-  }
+  // R3：顶栏第二行不再重复主屏里程碑条的迷你进度条（两处同款进度条会互相干扰阅读），
+  // 里程碑进度只在主屏里程碑条上呈现，顶栏保留标题级的「下一里程碑 · xxx」。
   // ---------------- 右侧：「飞行领取」升空入口 ----------------
   const fbW = 176;
   const fbH = 42;
@@ -216,19 +195,35 @@ export function renderTabBar(ctx: Ctx, W: number, H: number, safeBottom: number,
   return tabY;
 }
 
+/**
+ * R3 底部浮条（toast）：文案**不再截断**——超长文案自动折成 2 行完整显示；
+ * 浮条高度随行数向上生长，始终锚在底部导航之上，不会向下压住底部卡片。
+ */
 export function renderToast(ctx: Ctx, W: number, baseY: number, text: string, color: string, alpha: number): void {
   if (alpha <= 0.01) return;
   ctx.save();
   ctx.globalAlpha = Math.min(1, alpha);
-  ctx.font = `600 26px "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif`;
-  const tw = Math.min(W - 120, ctx.measureText(text).width + 88);
+  const size = 26;
+  const weight = 600;
+  const maxTextW = W - 128;
+  const lines = wrapText(ctx, text, maxTextW, size, weight, 2);
+  let lineW = 0;
+  for (const ln of lines) lineW = Math.max(lineW, measureText(ctx, ln, size, weight, false));
+  const tw = Math.min(W - 40, Math.max(280, lineW + 60));
+  const lh = 36;
+  const boxH = Math.max(52, lines.length * lh + 16);
   const x = (W - tw) / 2;
-  const y = baseY - 62;
+  // 锚点：底边固定在 baseY - 10 之上，多行时向上生长。
+  const y = baseY - 62 - (boxH - 52);
   // 扁平深底 + 1px 细边（无大圆角、无光晕）
-  drawRoundRect(ctx, x, y, tw, 52, { radius: 8, fill: 'rgba(8,17,28,0.96)', stroke: color, lw: 1.2 });
+  drawRoundRect(ctx, x, y, tw, boxH, { radius: 8, fill: 'rgba(8,17,28,0.96)', stroke: color, lw: 1.2 });
   ctx.fillStyle = color;
-  ctx.fillRect(x + 18, y + 21, 4, 11);
-  drawText(ctx, text, W / 2 + 4, y + 27, { size: 26, weight: 600, color, align: 'center', baseline: 'middle', maxWidth: tw - 60, minSize: 20 });
+  ctx.fillRect(x + 18, y + boxH / 2 - 6, 4, 12);
+  lines.forEach((ln, i) => {
+    drawText(ctx, ln, W / 2 + 4, y + 8 + lh * i + lh / 2, {
+      size, weight, color, align: 'center', baseline: 'middle',
+    });
+  });
   ctx.restore();
 }
 
@@ -320,6 +315,66 @@ function card(ctx: Ctx, x: number, y: number, w: number, h: number): void {
   });
 }
 
+/**
+ * R3 蓝图风弹窗外壳：深午夜蓝黑底 + 1px 细描边 + 四角工程角标 + 极细标题分隔线。
+ * 严禁亮黄渐变大药丸 / 粗白边贴纸风。
+ */
+function blueprintModal(ctx: Ctx, x: number, y: number, w: number, h: number): void {
+  drawRoundRect(ctx, x, y, w, h, {
+    radius: R.lg,
+    fill: 'rgba(9,17,27,0.985)',
+    stroke: DS.strokeStrong,
+    lw: 1,
+  });
+  // 四角工程角标（1px 极细）
+  const c = 20;
+  ctx.save();
+  ctx.strokeStyle = hexA(DS.cyan, 0.45);
+  ctx.lineWidth = 1;
+  const corner = (px: number, py: number, sx: number, sy: number) => {
+    ctx.beginPath();
+    ctx.moveTo(px + sx * c, py);
+    ctx.lineTo(px, py);
+    ctx.lineTo(px, py + sy * c);
+    ctx.stroke();
+  };
+  corner(x, y, 1, 1);
+  corner(x + w, y, -1, 1);
+  corner(x, y + h, 1, -1);
+  corner(x + w, y + h, -1, -1);
+  ctx.restore();
+}
+
+/** R3 扁平开关（1px 描边轨道 + 扁平冰白钮，无渐变无光晕）。 */
+function flatToggle(ctx: Ctx, x: number, y: number, on: boolean): void {
+  const w = 104;
+  const h = 56;
+  drawRoundRect(ctx, x, y, w, h, {
+    radius: h / 2,
+    fill: on ? 'rgba(23,201,131,0.14)' : 'rgba(11,20,32,0.9)',
+    stroke: on ? hexA(DS.green, 0.75) : DS.hair,
+    lw: 1,
+  });
+  const kx = on ? x + w - h / 2 : x + h / 2;
+  ctx.save();
+  ctx.fillStyle = on ? DS.green : DS.dim;
+  ctx.beginPath();
+  ctx.arc(kx, y + h / 2, 19, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** R3 扁平图标徽章（1px 细描边方框，无渐变）。 */
+function flatBadge(ctx: Ctx, cx: number, cy: number, r: number, icon: IconName, color: string): void {
+  drawRoundRect(ctx, cx - r, cy - r, r * 2, r * 2, {
+    radius: R.sm,
+    fill: 'rgba(6,14,24,0.75)',
+    stroke: DS.strokeStrong,
+    lw: 1,
+  });
+  drawIcon(ctx, icon, cx, cy, Math.round(r * 1.05), color, 2.2);
+}
+
 function closeButton(ctx: Ctx, host: UiHost, x: number, y: number, actions: ModalActions): void {
   const pressed = host.pressedId === 'modal:close';
   drawRoundRect(ctx, x, y + (pressed ? 2 : 0), 72, 72, {
@@ -333,46 +388,48 @@ function closeButton(ctx: Ctx, host: UiHost, x: number, y: number, actions: Moda
 }
 
 function renderSettings(ctx: Ctx, W: number, H: number, host: UiHost, actions: ModalActions): void {
-  const w = 864;
-  const h = 704;
+  const w = 888;
+  const h = 880;
   const x = (W - w) / 2;
   const y = (H - h) / 2;
-  card(ctx, x, y, w, h);
-  drawText(ctx, '设置', x + 56, y + 84, { size: 46, weight: 800, color: '#F2FAFF', baseline: 'middle' });
-  closeButton(ctx, host, x + w - 56 - 72, y + 48, actions);
-  drawLine(ctx, x + 44, y + 136, x + w - 44, y + 136, 'rgba(110,190,240,0.18)', 2);
+  blueprintModal(ctx, x, y, w, h);
+  drawText(ctx, '设置', x + 40, y + 56, { size: 40, weight: 800, color: DS.ice, baseline: 'middle' });
+  drawText(ctx, '运行参数 · 操作引导', x + 40, y + 92, { size: 21, weight: 600, color: DS.muted, baseline: 'middle' });
+  // 极简 × 关闭（无药丸底）
+  const closeX = x + w - 52;
+  const closeY = y + 52;
+  const closePressed = host.pressedId === 'modal:close';
+  drawIcon(ctx, 'close', closeX, closeY + (closePressed ? 1 : 0), 30, closePressed ? DS.ice : DS.iceSoft, 2.2);
+  host.hits.push({ id: 'modal:close', x: closeX - 32, y: closeY - 32, w: 64, h: 64, kind: 'close', onClick: actions.close });
+  drawLine(ctx, x + 40, y + 120, x + w - 40, y + 120, DS.hair, 1);
 
-  const rows: Array<{ key: 'bgm' | 'sfx' | 'haptics'; label: string; icon: IconName; color: string }> = [
-    { key: 'bgm', label: '背景音乐', icon: 'boost', color: '#47D1FF' },
-    { key: 'sfx', label: '游戏音效', icon: 'radar', color: '#F2B84B' },
-    { key: 'haptics', label: '触感震动', icon: 'core', color: '#3CE39A' },
+  const rows: Array<{ key: 'bgm' | 'sfx' | 'haptics' | 'ftue'; label: string; sub: string; icon: IconName; color: string }> = [
+    { key: 'bgm', label: '背景音乐', sub: 'BGM', icon: 'boost', color: DS.cyan },
+    { key: 'sfx', label: '游戏音效', sub: 'SFX', icon: 'radar', color: DS.amber },
+    { key: 'haptics', label: '触感震动', sub: 'HAPTIC', icon: 'core', color: DS.green },
+    { key: 'ftue', label: '操作引导', sub: 'GUIDE', icon: 'hangar', color: DS.cyanSoft },
   ];
-  const rowH = 152;
+  const rowH = 150;
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
-    const ry = y + 164 + i * (rowH + 16);
-    const rx = x + 40;
-    const rw = w - 80;
+    const ry = y + 152 + i * (rowH + 14);
+    const rx = x + 32;
+    const rw = w - 64;
     const on = host.settings[r.key];
     drawRoundRect(ctx, rx, ry, rw, rowH, {
-      radius: 30,
-      fill: 'rgba(16,38,62,0.78)',
-      stroke: on ? 'rgba(110,200,245,0.32)' : 'rgba(90,120,150,0.22)',
-      lw: 2,
+      radius: R.md,
+      fill: DS.card,
+      stroke: on ? DS.strokeStrong : DS.hair,
+      lw: 1,
     });
-    // 图标徽章
-    drawRoundRect(ctx, rx + 26, ry + rowH / 2 - 38, 76, 76, {
-      radius: 22,
-      fill: 'rgba(10,24,42,0.9)',
-      stroke: on ? r.color : 'rgba(110,140,170,0.4)',
-      lw: 2,
+    flatBadge(ctx, rx + 56, ry + rowH / 2, 34, r.icon, on ? r.color : DS.dim);
+    drawText(ctx, r.label, rx + 108, ry + rowH / 2 - 14, { size: 32, weight: 700, color: DS.ice, baseline: 'middle' });
+    drawText(ctx, r.sub, rx + 108, ry + rowH / 2 + 24, { size: 18, weight: 600, color: DS.dim, baseline: 'middle' });
+    const swX = rx + rw - 40 - 104;
+    drawText(ctx, on ? '开启' : '关闭', swX - 18, ry + rowH / 2 + 1, {
+      size: 24, weight: 700, color: on ? DS.green : DS.muted, align: 'right', baseline: 'middle',
     });
-    drawIcon(ctx, r.icon, rx + 64, ry + rowH / 2, 42, on ? r.color : '#7E97B0', 2.5);
-    drawText(ctx, r.label, rx + 126, ry + rowH / 2 + 2, { size: 40, weight: 700, color: on ? '#F2FAFF' : '#B7C8DA', baseline: 'middle' });
-    // 状态字：开关轨道左侧外缘右对齐
-    const swX = rx + rw - 44 - 132;
-    drawText(ctx, on ? '开启' : '关闭', swX - 26, ry + rowH / 2 + 2, { size: 30, weight: 700, color: on ? '#8CFFD2' : '#8FA3B8', align: 'right', baseline: 'middle' });
-    drawSwitch(ctx, swX, ry + rowH / 2 - 34, on);
+    flatToggle(ctx, swX, ry + rowH / 2 - 28, on);
     host.hits.push({
       id: `setting:${r.key}`,
       x: rx,
@@ -383,6 +440,10 @@ function renderSettings(ctx: Ctx, W: number, H: number, host: UiHost, actions: M
       onClick: () => host.setSetting(r.key, !host.settings[r.key]),
     });
   }
+  // 引导开关说明
+  drawText(ctx, '关闭后不再出现任何操作引导气泡，已完成步骤不会重复。', x + 40, y + h - 40, {
+    size: 19, weight: 600, color: DS.dim, baseline: 'middle', maxWidth: w - 80, minSize: 15,
+  });
 }
 
 function fmtDuration(sec: number): string {
@@ -395,86 +456,118 @@ function fmtDuration(sec: number): string {
 
 function renderOffline(ctx: Ctx, W: number, H: number, host: UiHost, actions: ModalActions): void {
   const r = host.state.pendingOfflineReport;
-  const w = 856;
-  const h = 820;
+  const w = 900;
+  const h = 880;
   const x = (W - w) / 2;
   const y = (H - h) / 2;
-  card(ctx, x, y, w, h);
+  blueprintModal(ctx, x, y, w, h);
   const cx = W / 2;
-  // 图标
-  const glow = ctx.createRadialGradient(cx, y + 128, 4, cx, y + 128, 110);
-  glow.addColorStop(0, 'rgba(71,209,255,0.35)');
-  glow.addColorStop(1, 'rgba(71,209,255,0)');
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(cx, y + 128, 110, 0, Math.PI * 2);
-  ctx.fill();
-  drawRoundRect(ctx, cx - 58, y + 70, 116, 116, {
-    radius: 34,
-    fill: 'rgba(12,34,56,0.95)',
-    stroke: 'rgba(110,220,255,0.75)',
-    lw: 2.6,
-  });
-  drawIcon(ctx, 'offline', cx, y + 128, 66, '#6FDCFF', 2.8);
-  drawText(ctx, '离线收益', cx, y + 240, { size: 46, weight: 800, color: '#F2FAFF', align: 'center', baseline: 'middle' });
+  // 标题行
+  drawIcon(ctx, 'offline', x + 62, y + 62, 34, DS.cyan, 2.2);
+  drawText(ctx, '欢迎回来', x + 96, y + 54, { size: 40, weight: 800, color: DS.ice, baseline: 'middle' });
+  drawText(ctx, '离线结算 · 收益已按 50% 效率折算', x + 96, y + 92, { size: 20, weight: 600, color: DS.muted, baseline: 'middle' });
+  drawLine(ctx, x + 40, y + 124, x + w - 40, y + 124, DS.hair, 1);
   if (!r) {
-    closeButton(ctx, host, x + w - 56 - 72, y + 48, actions);
+    drawText(ctx, '离线期间没有可结算的收益。', cx, y + h / 2, {
+      size: 26, weight: 600, color: DS.muted, align: 'center', baseline: 'middle',
+    });
     return;
   }
-  drawText(ctx, fmtDuration(r.elapsedSec), cx, y + 298, { size: 28, weight: 600, color: '#8FB4D4', align: 'center', baseline: 'middle' });
 
-  // 大数字
-  drawText(ctx, `+¥${shortNum(r.cash)}`, cx, y + 410, { size: 104, weight: 900, color: '#7CFFC4', align: 'center', baseline: 'middle' });
-  // 科研 / 声誉胶囊
-  const pill = (px: number, icon: IconName, text: string, color: string) => {
-    drawRoundRect(ctx, px, y + 482, 240, 62, { radius: 31, fill: 'rgba(10,26,44,0.9)', stroke: 'rgba(110,190,240,0.3)', lw: 2 });
-    drawIcon(ctx, icon, px + 38, y + 513, 32, color, 2.6);
-    drawText(ctx, text, px + 68, y + 514, { size: 34, weight: 800, color: '#EAF7FF', baseline: 'middle' });
-  };
-  pill(cx - 252, 'science', `+${shortNum(r.science)}`, '#47D1FF');
-  pill(cx + 12, 'rep', `+${shortNum(r.rep)}`, '#FF9BB0');
-
-  const autoN = Math.round(r.autoLaunches ?? 0);
-  if (autoN > 0) {
-    drawText(ctx, `自动发射 ${autoN} 次`, cx, y + 588, { size: 28, weight: 600, color: '#9DBEDC', align: 'center', baseline: 'middle' });
+  // ---- 离线时长 + 上限进度条 ----
+  const capHours = Math.max(1, host.stats.offlineCapHours ?? 4);
+  const capSec = capHours * 3600;
+  const elapsed = Math.max(0, r.elapsedSec);
+  const capped = elapsed >= capSec - 1;
+  drawText(ctx, `离线 ${fmtDuration(elapsed)}`, cx, y + 168, {
+    size: 30, weight: 700, color: DS.iceSoft, align: 'center', baseline: 'middle',
+  });
+  const barW = w - 160;
+  const barX = x + 80;
+  const barY = y + 208;
+  drawRoundRect(ctx, barX, barY, barW, 6, { radius: 3, fill: 'rgba(130,185,225,0.16)' });
+  const ratio = clamp(elapsed / capSec, 0, 1);
+  if (ratio > 0.002) {
+    drawRoundRect(ctx, barX, barY, Math.max(6, barW * ratio), 6, { radius: 3, fill: capped ? DS.green : DS.cyan });
   }
+  drawText(ctx, `离线上限 ${capHours} 小时`, barX, barY + 26, {
+    size: 19, weight: 600, color: DS.dim, baseline: 'middle',
+  });
+  drawText(ctx, capped ? '已达上限' : `已达 ${Math.round(ratio * 100)}%`, barX + barW, barY + 26, {
+    size: 19, weight: 700, color: capped ? DS.green : DS.cyanSoft, align: 'right', baseline: 'middle',
+  });
 
-  // 按钮
-  const bw = w - 128;
-  const bx = x + 64;
+  // ---- 醒目翠绿主收益 ----
+  drawText(ctx, `+¥${shortNum(r.cash)}`, cx, y + 336, {
+    size: 96, weight: 900, color: DS.green, align: 'center', baseline: 'middle',
+  });
+  drawText(ctx, '离线现金收益', cx, y + 396, {
+    size: 20, weight: 600, color: DS.muted, align: 'center', baseline: 'middle',
+  });
+
+  // ---- 科研 / 声誉（扁平细边） ----
+  const chip = (px: number, icon: IconName, text: string, color: string) => {
+    drawRoundRect(ctx, px, y + 432, 236, 62, {
+      radius: R.sm,
+      fill: 'rgba(6,14,24,0.75)',
+      stroke: DS.stroke,
+      lw: 1,
+    });
+    drawIcon(ctx, icon, px + 36, y + 463, 28, color, 2.2);
+    drawText(ctx, text, px + 64, y + 464, { size: 30, weight: 800, color: DS.ice, baseline: 'middle' });
+  };
+  chip(cx - 248, 'science', `+${shortNum(r.science)}`, DS.cyan);
+  chip(cx + 12, 'rep', `+${shortNum(r.rep)}`, DS.amber);
+
+  // ---- 离线发射统计 ----
+  const autoN = Math.round(r.autoLaunches ?? 0);
+  drawText(ctx, `离线自动发射 ${autoN} 次 · 效率 ${Math.round((host.stats.offlineEfficiency ?? 0.5) * 100)}%`, cx, y + 532, {
+    size: 22, weight: 600, color: DS.iceSoft, align: 'center', baseline: 'middle',
+  });
+
+  // ---- 按钮：扁平翠绿主按钮 + 次级文本 ----
+  const bw = w - 160;
+  const bx = x + 80;
   const doubled = Boolean(r.doubled);
   if (!doubled) {
-    const by = y + 630;
+    const by = y + 592;
+    const bh = 92;
     const pressed = host.pressedId === 'offline:double';
-    const g = ctx.createLinearGradient(0, by, 0, by + 104);
-    g.addColorStop(0, pressed ? '#E5A93A' : '#FFD36E');
-    g.addColorStop(1, pressed ? '#C18728' : '#DB9B32');
-    drawRoundRect(ctx, bx, by + (pressed ? 3 : 0), bw, 104, {
-      radius: 30,
-      fill: g,
-      stroke: '#FFE9B8',
-      lw: 2.4,
-      shadowColor: 'rgba(242,184,75,0.4)',
-      shadowBlur: 22,
-      shadowY: 6,
+    // R3 激励视频频控：冷却 / 达到每日上限时按钮置灰，并显示剩余时间。
+    const ad = adButtonView('offline_double');
+    const oy = pressed && ad.enabled ? 2 : 0;
+    const ink = ad.enabled ? DS.greenInk : DS.dim;
+    drawRoundRect(ctx, bx, by + (pressed ? 2 : 0), bw, bh, {
+      radius: R.md,
+      fill: ad.enabled ? (pressed ? DS.greenPressed : DS.green) : 'rgba(16,30,45,0.92)',
+      stroke: ad.enabled ? 'rgba(255,255,255,0.08)' : DS.hair,
+      lw: 1,
     });
-    drawIcon(ctx, 'play', bx + 56, by + 52 + (pressed ? 3 : 0), 44, '#0A1626', 2.8);
-    drawText(ctx, '看广告翻倍', bx + bw / 2 + 16, by + 53 + (pressed ? 3 : 0), { size: 42, weight: 900, color: '#0A1626', align: 'center', baseline: 'middle' });
-    host.hits.push({ id: 'offline:double', x: bx, y: by, w: bw, h: 104, kind: 'button', onClick: actions.offlineDouble });
+    drawIcon(ctx, 'play', bx + 56, by + bh / 2 + oy, 32, ink, 2.4);
+    drawText(ctx, '领取双倍', bx + bw / 2 + 18, by + bh / 2 + 1 + oy, {
+      size: 38, weight: 900, color: ink, align: 'center', baseline: 'middle',
+    });
+    host.hits.push({ id: 'offline:double', x: bx, y: by, w: bw, h: bh, kind: 'button', onClick: actions.offlineDouble });
 
-    drawText(ctx, '收下', cx, y + 772, { size: 30, weight: 700, color: '#9DBEDC', align: 'center', baseline: 'middle' });
-    host.hits.push({ id: 'offline:claim', x: cx - 160, y: y + 742, w: 320, h: 60, kind: 'button', onClick: actions.offlineClaim });
-  } else {
-    const by = y + 680;
-    const pressed = host.pressedId === 'offline:claim';
-    drawRoundRect(ctx, bx, by + (pressed ? 3 : 0), bw, 104, {
-      radius: 30,
-      fill: '#1A5E86',
-      stroke: 'rgba(120,225,255,0.8)',
-      lw: 2.4,
+    drawText(ctx, ad.hint, cx, by + bh + 22, {
+      size: 20, weight: 700, color: ad.hintColor, align: 'center', baseline: 'middle',
     });
-    drawText(ctx, '收下', cx, by + 53 + (pressed ? 3 : 0), { size: 42, weight: 800, color: '#F2FAFF', align: 'center', baseline: 'middle' });
-    host.hits.push({ id: 'offline:claim', x: bx, y: by, w: bw, h: 104, kind: 'button', onClick: actions.offlineClaim });
+    drawText(ctx, '普通领取', cx, y + 762, { size: 26, weight: 700, color: DS.muted, align: 'center', baseline: 'middle' });
+    host.hits.push({ id: 'offline:claim', x: cx - 160, y: y + 732, w: 320, h: 60, kind: 'button', onClick: actions.offlineClaim });
+  } else {
+    const by = y + 620;
+    const bh = 92;
+    const pressed = host.pressedId === 'offline:claim';
+    drawRoundRect(ctx, bx, by + (pressed ? 2 : 0), bw, bh, {
+      radius: R.md,
+      fill: 'rgba(23,201,131,0.12)',
+      stroke: DS.green,
+      lw: 1,
+    });
+    drawText(ctx, '收下', cx, by + bh / 2 + 1 + (pressed ? 2 : 0), {
+      size: 38, weight: 900, color: DS.green, align: 'center', baseline: 'middle',
+    });
+    host.hits.push({ id: 'offline:claim', x: bx, y: by, w: bw, h: bh, kind: 'button', onClick: actions.offlineClaim });
   }
 }
 

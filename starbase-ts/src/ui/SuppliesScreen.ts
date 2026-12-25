@@ -7,6 +7,8 @@ import { drawText, drawRoundRect, hexA, formatCompact, type Ctx } from '../rende
 import { drawIcon } from './Icons';
 import type { Ui, UiHost } from './UIKit';
 import { drawChip, drawMiniTabs, cardBg, iconTile, sectionTitle, chipFlow, money, textW } from './Widgets';
+import { runGuardedRewardedAd } from '../platform/RewardedAd';
+import { adButtonView } from './AdUi';
 
 /** 加速广告防连点锁：广告播放中忽略重复点击，避免重复发奖。 */
 let boostAdBusy = false;
@@ -227,13 +229,17 @@ export function renderSupplies(ui: Ui, host: UiHost, clipTop: number, clipBottom
     ];
     chipFlow(ctx, chips, x + 28, y + 126, cw - 56, { h: 40, size: 23, gapX: 8, gapY: 6 });
     y += 250;
+    // R3 激励视频频控：冷却 / 每日上限时置灰并显示剩余时间。
+    const adView = adButtonView('boost');
     drawAction(ctx, ui, {
-      id: 'supplies:boost', x, y, w: cw, h: 92, label: boostActive ? '延长加速' : '启动加速', sub: `看广告 +${ECONOMY_NOTES.boostDurationSec}s`, icon: 'boost', color: COLORS.cyan, solid: true,
+      id: 'supplies:boost', x, y, w: cw, h: 92, label: boostActive ? '延长加速' : '启动加速',
+      sub: adView.enabled ? `看广告 +${ECONOMY_NOTES.boostDurationSec}s · ${adView.hint}` : adView.hint,
+      icon: 'boost', color: COLORS.cyan, solid: true, enabled: adView.enabled,
       onTap: () => {
         // 激励视频：看完才发奖；未看完 / 加载失败都不改变游戏状态。
         if (boostAdBusy) return;
         boostAdBusy = true;
-        host.platform.showRewardedAd('boost').then((res) => {
+        runGuardedRewardedAd({ slot: 'boost', play: () => host.platform.showRewardedAd('boost') }).then((res) => {
           boostAdBusy = false;
           if (!res.rewarded) {
             host.sfx('error');
@@ -251,6 +257,12 @@ export function renderSupplies(ui: Ui, host: UiHost, clipTop: number, clipBottom
         });
       },
     });
+    if (!adView.enabled) {
+      ui.hit('supplies:boost-blocked', x, y, cw, 92, () => {
+        host.sfx('error');
+        host.toast(adView.hint, COLORS.amber);
+      }, 'button');
+    }
     y += 108;
     cardBg(ctx, x, y, cw, 96, { color: COLORS.amber, active: state.daily.offlineDoubleArmed });
     iconTile(ctx, x + 56, y + 48, 30, 'cash', COLORS.amberBright);
@@ -281,7 +293,12 @@ function drawAction(ctx: Ctx, ui: Ui, o: ActOpts2): void {
   if (!enabled) {
     drawRoundRect(ctx, o.x, o.y, o.w, o.h, { radius: 24, fill: 'rgba(16,34,54,0.9)', stroke: 'rgba(90,125,160,0.32)', lw: 2 });
     if (o.icon) drawIcon(ctx, o.icon, o.x + o.w / 2 - textW(o.label, 30) / 2 - 14, o.y + o.h / 2, 32, '#7E9AB6', 2.8);
-    drawText(ctx, o.label, o.x + o.w / 2 + (o.icon ? 14 : 0), o.y + o.h / 2 + 1, { size: 30, weight: 800, color: '#7E9AB6', align: 'center', baseline: 'middle', maxWidth: o.w - 80, minSize: 22 });
+    if (o.sub) {
+      drawText(ctx, o.label, o.x + o.w / 2, o.y + o.h * 0.36, { size: 30, weight: 800, color: '#7E9AB6', align: 'center', baseline: 'middle', maxWidth: o.w - 80, minSize: 22 });
+      drawText(ctx, o.sub, o.x + o.w / 2, o.y + o.h * 0.72, { size: 21, weight: 700, color: '#5E7A94', align: 'center', baseline: 'middle', maxWidth: o.w - 60, minSize: 16 });
+    } else {
+      drawText(ctx, o.label, o.x + o.w / 2 + (o.icon ? 14 : 0), o.y + o.h / 2 + 1, { size: 30, weight: 800, color: '#7E9AB6', align: 'center', baseline: 'middle', maxWidth: o.w - 80, minSize: 22 });
+    }
     return;
   }
   if (solid) {

@@ -10,6 +10,7 @@ import type {
 import {
   AD_BUSY_REASON,
   WECHAT_AD_UNIT_IDS,
+  recordLocalEvent,
   type RewardedAdResult,
   type RewardedAdSlot,
 } from '../config/ads';
@@ -21,6 +22,7 @@ import {
   sfxVolume,
 } from '../config/audio';
 import { runRewardedAd, type RewardedVideoAdFactory } from './RewardedAd';
+import { noteAdPlayed } from './AdFrequency';
 
 declare const wx: any;
 
@@ -423,10 +425,18 @@ export class WeChatPlatform implements IPlatform {
    * - 有真实广告位时走标准 wx.createRewardedVideoAd 封装：拉取 → 展示 → 暂停 BGM
    *   → onClose(res.isEnded) 严谨判奖 → 恢复 BGM → 释放实例；
    * - 播放中再次点击直接拒绝（防连点锁），加载失败给友好提示。
+   * - R3：实例按 adUnitId 单例复用（不再每次 create/destroy）；
+   *   只有「完整看完」才计频控次数（冷却 / 每日上限 / 会话上限由 UI 层用
+   *   `canPlayAd` 判定并置灰入口）。
    */
   async showRewardedAd(slot: RewardedAdSlot): Promise<RewardedAdResult> {
     const adUnitId = WECHAT_AD_UNIT_IDS[slot];
-    if (!adUnitId) return { rewarded: true };
+    if (!adUnitId) {
+      // 开发/验收期：广告位 ID 未配置，直放行判奖。
+      // 口径与线上保持一致（成功判奖即计频控次数），便于在开发期验收冷却 / 每日上限表现。
+      noteAdPlayed(slot, this.now());
+      return { rewarded: true };
+    }
     if (this.adShowing) return { rewarded: false, reason: AD_BUSY_REASON };
     const factory: RewardedVideoAdFactory | null =
       typeof wx !== 'undefined' && typeof wx.createRewardedVideoAd === 'function'
@@ -439,10 +449,51 @@ export class WeChatPlatform implements IPlatform {
         factory,
         pauseBgm: () => this.audioBackend?.pauseBgm(),
         resumeBgm: () => this.audioBackend?.resumeBgm(),
+        slot,
+        recorder: { notePlayed: (s, t) => noteAdPlayed(s, t) },
+        now: () => this.now(),
       });
     } finally {
       this.adShowing = false;
     }
+  }
+
+  /**
+   * 炫耀式战绩分享（R3）。
+   *
+   * - 只调用 `wx.shareAppMessage({ title, imageUrl?, query? })`，不分享任何「得利」信息，
+   *   文案不得出现「分享得奖励」「邀请好友得…」等诱导分享表述；
+   * - 分享**不发放任何奖励**，也不改变任何游戏数值；
+   * - `wx.shareAppMessage` 不存在（低版本 / 模拟器）时安全降级为 no-op，不抛错。
+   */
+  shareApp(payload: { title: string; desc?: string; imageUrl?: string; query?: string }): void {
+    try {
+      if (typeof wx === 'undefined' || typeof wx.shareAppMessage !== 'function') return;
+      const opts: { title: string; imageUrl?: string; query?: string } = { title: payload.title };
+      if (payload.imageUrl) opts.imageUrl = payload.imageUrl;
+      if (payload.query) opts.query = payload.query;
+      wx.shareAppMessage(opts);
+    } catch {
+      // 分享失败静默降级：绝不影响主流程，也绝不因此发奖。
+    }
+  }
+
+  /**
+   * 本地埋点（R3）：事件名与次数落盘到本地存储，**不发起任何网络请求**。
+   * - 只累加次数与参数名，不落参数值，避免敏感信息进盘；
+   * - 严禁调用 `wx.request` / `wx.uploadFile` 等任何网络 API；
+   * - 失败静默降级，不抛错、不打印敏感信息到控制台。
+   */
+  track(event: string, params?: Record<string, string | number | boolean>): void {
+    recordLocalEvent(
+      {
+        get: (key: string) => this.storageGet(key),
+        set: (key: string, value: string) => this.storageSet(key, value),
+      },
+      event,
+      params,
+      this.now(),
+    );
   }
 
   onShow(cb: () => void): void {

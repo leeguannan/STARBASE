@@ -2,6 +2,7 @@ import { EXPEDITIONS, EXPEDITION_ORDER, SKINS } from '../config/expeditions';
 import { STATION_MODULES, STATION_MODULE_ORDER } from '../config/station';
 import { COLORS } from '../config/theme';
 import { prestigeEligible, prestigeGain } from '../core/formulas';
+import { OFFLINE_MAX_CAP_HOURS } from '../core/offline';
 import type { ExpeditionId, StationModuleId } from '../core/types';
 import { drawText, drawRoundRect, hexA, formatCompact, type Ctx } from '../render/CanvasKit';
 import { drawIcon, type IconName } from './Icons';
@@ -16,8 +17,12 @@ const PASSIVE_SHORT: Record<string, string> = {
   allRevenue: '全港收益', scienceGain: '科研产出', repGain: '声誉获取', stationIncome: '空间站收益', offlineCapHours: '离线上限',
 };
 
-function passiveLabel(bonus: { key: string; value: number }): string {
-  if (bonus.key === 'offlineCapHours') return `${PASSIVE_SHORT[bonus.key]} +${bonus.value}h`;
+function passiveLabel(bonus: { key: string; value: number }, capNow = 0): string {
+  if (bonus.key === 'offlineCapHours') {
+    // R3：离线上限有 12h 硬上限，封顶后不再显示「+Xh」以免误导。
+    if (capNow >= OFFLINE_MAX_CAP_HOURS) return `${PASSIVE_SHORT[bonus.key]} 封顶 ${capNow}h`;
+    return `${PASSIVE_SHORT[bonus.key]} +${bonus.value}h`;
+  }
   return `${PASSIVE_SHORT[bonus.key]} +${Math.round(bonus.value * 100)}%`;
 }
 
@@ -590,7 +595,7 @@ export function renderOrbit(ui: Ui, host: UiHost, clipTop: number, clipBottom: n
             chips.push({ text: `段 ${segs}/3`, color: st.completed ? '#8CFFD2' : '#9FE0FF' });
             chips.push({ text: `¥${formatCompact(def.rewardCash)}`, color: '#FFD98A' });
             chips.push({ text: `科研 ${formatCompact(def.rewardScience)}`, color: '#9FE0FF' });
-            chips.push({ text: passiveLabel(def.permanentBonus), color: '#8CFFD2' });
+            chips.push({ text: passiveLabel(def.permanentBonus, stats.offlineCapHours), color: '#8CFFD2' });
           } else {
             chips.push({ text: st.reason || '未解锁', color: '#8FA8C0' });
           }

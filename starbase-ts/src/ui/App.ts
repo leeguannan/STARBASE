@@ -2,7 +2,7 @@ import { TESTING_ECONOMY } from '../config/economy';
 import { ROCKETS } from '../config/rockets';
 import { COLORS } from '../config/theme';
 import { GameSimulation } from '../core/GameSimulation';
-import { parseSave, serializeSave, SAVE_KEY } from '../core/save';
+import { loadStateFromStorage, saveStateToStorage, type SaveStorage } from '../core/save';
 import type { BannerEvent, FacilityId, GameState , PadId } from '../core/types';
 import type { DerivedStats } from '../core/formulas';
 import type { IPlatform, HapticLevel, PointerInput } from '../platform/IPlatform';
@@ -26,6 +26,24 @@ import { canFireHaptic, settingFeedback } from './feedback';
 import { SFX_EVENT_GAIN, UPGRADE_PITCH_STEPS, upgradePitchFile, sfxGainFor } from '../config/audio';
 import { homeTabFacilities, homeTabOfFacility, type HomeTabId } from '../config/facilityTabs';
 import { flightPlan } from '../core/flight/mission';
+import { runGuardedRewardedAd } from '../platform/RewardedAd';
+import { advanceFtue, completeFtueStep, currentFtueStep, ftueEnabled, setFtueEnabled, syncFtueProgress } from '../core/ftue';
+import { FTUE_STEPS, type FtueScreen } from '../config/ftue';
+import { drawFtueBubble, ftueStepIndex, layoutFtueBubble, resolveFtueAnchor } from './FtueOverlay';
+
+/**
+ * R3 微瑕⑥：底部浮条（toast）文案格式化（纯函数，可单测）。
+ *
+ * 规则：
+   - 去句子化：只保留事件的核心短语（冒号后的说明不再堆在画面底部）；
+   - **不再粗暴截断成 15 字**：浮条已支持两行完整显示，
+     只有超过两行容量（约 34 字）时才做省略号收尾。
+ */
+export function formatToastText(text: string): string {
+  let short = text.split(/[：｜]/)[0].trim();
+  if (short.length > 34) short = short.slice(0, 33) + '…';
+  return short;
+}
 
 const SETTINGS_KEY = 'project_starbase_settings_v1';
 export const BGM_TRACK = 'bgm_orbital_dawn';
@@ -53,7 +71,7 @@ const UPGRADE_COMBO_WINDOW_MS = 900;
 const AUTO_LAUNCH_SFX_MIN_MS = 110;
 
 interface ToastState { text: string; color: string; at: number; }
-interface SettingsState { bgm: boolean; sfx: boolean; haptics: boolean; }
+interface SettingsState { bgm: boolean; sfx: boolean; haptics: boolean; ftue: boolean; }
 
 interface ActivePointer {
   x0: number; y0: number; startScroll: number; moved: boolean; hit: HitRegion | null; time0: number;
@@ -86,7 +104,7 @@ export class App implements UiHost, ChallengeHost {
   get safe() { return this.platform.safe; }
   scene: SceneRenderer;
   audio: ReturnType<IPlatform['createAudio']>;
-  settings: SettingsState = { bgm: true, sfx: true, haptics: true };
+  settings: SettingsState = { bgm: true, sfx: true, haptics: true, ftue: true };
   activeTab: TabId = 'home';
   modal: ModalKind = null;
   hits: HitRegion[] = [];
@@ -156,13 +174,15 @@ export class App implements UiHost, ChallengeHost {
     this.safeTop = platform.safe.top;
     this.safeBottom = platform.safe.bottom;
     this.loadSettings();
-    const loaded = parseSave(platform.storageGet(SAVE_KEY), Date.now());
+    const loaded = loadStateFromStorage(this.storage, Date.now());
     this.sim = new GameSimulation(loaded.state, TESTING_ECONOMY);
     if (loaded.status === 'empty') {
       this.firstLaunchPending = true;
       this.sim.state.autoLaunch = false;
     }
     this.state = this.sim.state;
+    // R3 新手引导：老存档自动跳过已达成步骤（幂等，不写脏）。
+    syncFtueProgress(this.sim.state);
     this.stats = this.sim.stats();
     this.scene = new SceneRenderer();
     this.audio = platform.createAudio();
@@ -239,6 +259,7 @@ export class App implements UiHost, ChallengeHost {
           bgm: typeof parsed.bgm === 'boolean' ? parsed.bgm : true,
           sfx: typeof parsed.sfx === 'boolean' ? parsed.sfx : true,
           haptics: typeof parsed.haptics === 'boolean' ? parsed.haptics : true,
+          ftue: typeof parsed.ftue === 'boolean' ? parsed.ftue : true,
         };
       }
     } catch {
@@ -256,10 +277,7 @@ export class App implements UiHost, ChallengeHost {
 
   // ============================ UiHost ============================
   toast(text: string, color: string = COLORS.cyan): void {
-    // 去句子化：只保留事件的核心短语（冒号后的说明不再堆在画面底部）。
-    let short = text.split(/[：｜]/)[0].trim();
-    if (short.length > 16) short = short.slice(0, 15) + '…';
-    this.toastState = { text: short, color, at: this.time };
+    this.toastState = { text: formatToastText(text), color, at: this.time };
   }
 
   sfx(name: string): void {
@@ -295,11 +313,23 @@ export class App implements UiHost, ChallengeHost {
   saveNow(): void {
     try {
       this.sim.state.lastSavedAt = Date.now();
-      this.platform.storageSet(SAVE_KEY, serializeSave(this.sim.state));
+      const res = saveStateToStorage(this.sim.state, this.storage, Date.now());
       this.saveTimer = 0;
+      if (!res.ok) {
+        // R3：写入回读校验失败时，损坏原文已备份到 <SAVE_KEY>.bad，提示玩家但绝不白屏。
+        this.toast(res.notice ?? '存档写入异常，已备份损坏存档', COLORS.amber);
+      }
     } catch {
       // 存储不可用时保持内存运行
     }
+  }
+
+  /** 平台存储适配成存档层 SaveStorage（platform.storageGet/storageSet 签名一致）。 */
+  private get storage(): SaveStorage {
+    return {
+      get: (key: string) => this.platform.storageGet(key),
+      set: (key: string, value: string) => this.platform.storageSet(key, value),
+    };
   }
 
   switchTab(tab: TabId, sub?: string): void {
@@ -381,6 +411,9 @@ export class App implements UiHost, ChallengeHost {
         this.hapticCalls += 1;
         this.platform.vibrate('light');
       }
+    } else if (key === 'ftue') {
+      // 引导总开关：关闭后立即清空当前气泡，重新开启立即恢复当前步骤。
+      setFtueEnabled(this.sim.state, v);
     }
     this.saveSoon();
   }
@@ -572,7 +605,10 @@ export class App implements UiHost, ChallengeHost {
   private boostFlight(): void {
     if (this.adBusy) return;
     this.adBusy = true;
-    this.platform.showRewardedAd('flight_range').then((r) => {
+    runGuardedRewardedAd({
+      slot: 'flight_range',
+      play: () => this.platform.showRewardedAd('flight_range'),
+    }).then((r) => {
       this.adBusy = false;
       if (!r.rewarded) {
         this.sfx('error');
@@ -770,6 +806,8 @@ export class App implements UiHost, ChallengeHost {
     } else if (t === 'weather') {
       // 天气靠天空画面表达，不弹文字条。
     }
+    // R3 新手引导：事件即行为证据，推进对应步骤（引擎内部幂等）。
+    advanceFtue(this.sim.state, [ev]);
   }
 
   // ============================ 输入 ============================
@@ -925,6 +963,11 @@ export class App implements UiHost, ChallengeHost {
         boostRetry: () => this.boostFlight(),
         exit: () => this.exitFlight(),
       });
+      // R3：飞行内也画引导气泡（「飞行提示」步骤的 screen = 'flight'）；
+      // 结算面板出现后收起，避免气泡压住重试 / 增程重试等主动作。
+      if (!this.modal && this.flight.session.phase !== 'settled') {
+        this.renderFtueOverlay(ctx, W, H, 'flight');
+      }
       return;
     }
 
@@ -965,6 +1008,9 @@ export class App implements UiHost, ChallengeHost {
     renderTopBar(ctx, W, this.safeTop, this, () => this.openModal('settings'), () => this.startFlight(1));
     renderTabBar(ctx, W, H, this.safeBottom, this, this.activeTab, (t) => this.switchTab(t));
 
+    // R3 新手引导气泡：贴靠目标控件的蓝图引线标注（不拦截其它点击）。
+    if (!this.modal) this.renderFtueOverlay(ctx, W, H);
+
     // 紧凑视口：深度页内容超过一屏时，用极简箭头提示可上滑。
     if (!this.modal && this.activeTab !== 'home' && this.maxScroll[this.activeTab] > this.scroll[this.activeTab] + 24) {
       const hintY = tabY - 46;
@@ -983,7 +1029,10 @@ export class App implements UiHost, ChallengeHost {
           // 激励视频：完整看完才发奖；未看完 / 加载失败都不改变游戏状态。
           if (this.adBusy) return;
           this.adBusy = true;
-          this.platform.showRewardedAd('offline_double').then((r) => {
+          runGuardedRewardedAd({
+            slot: 'offline_double',
+            play: () => this.platform.showRewardedAd('offline_double'),
+          }).then((r) => {
             this.adBusy = false;
             if (!r.rewarded) {
               this.sfx('error');
@@ -1018,6 +1067,50 @@ export class App implements UiHost, ChallengeHost {
     const drawerOpen = Boolean(this.drawer || this.configOpen || this.eventOpen);
     // 抽屉/浮层打开时，Toast 居中浮在抽屉顶边正上方（约 0.54H 处）的上层天空带，既不碰左上天气微章，也不遮挡抽屉内容。
     this.renderToastAndChrome(ctx, W, H, this.activeTab === 'home' ? (drawerOpen ? Math.round(H * 0.54) - 18 : tabY - ACTION_H - HOME_DOCK_H - 14) : tabY);
+  }
+
+  /**
+   * R3 新手引导气泡：仅在引导步骤所属页签绘制，贴靠 anchorId 对应的控件。
+   * 手动步骤渲染「知道了」按钮；状态达成型步骤在玩家达成后由引擎自动推进。
+   */
+  private renderFtueOverlay(ctx: Ctx, W: number, H: number, screenOverride?: FtueScreen): void {
+    const state = this.sim.state;
+    if (!ftueEnabled(state)) return;
+    const step = currentFtueStep(state);
+    if (!step) return;
+    if (step.screen !== (screenOverride ?? this.activeTab)) return;
+
+    const anchor = resolveFtueAnchor(this.hits, step.anchorId);
+    const showAck = step.manual === true;
+    const stepIndex = ftueStepIndex(step, FTUE_STEPS);
+    const layout = layoutFtueBubble(ctx, W, H, anchor, step, {
+      safeTop: this.safeTop + TOP_H,
+      safeBottom: this.safeBottom,
+      showAck,
+      stepIndex,
+      stepTotal: FTUE_STEPS.length,
+    });
+    drawFtueBubble(ctx, layout, step, anchor, {
+      pressed: showAck && this.pressedId === 'ftue:ack',
+      stepIndex,
+      stepTotal: FTUE_STEPS.length,
+    });
+    if (showAck && layout.ack) {
+      const a = layout.ack;
+      this.hits.push({
+        id: 'ftue:ack',
+        x: a.x,
+        y: a.y,
+        w: a.w,
+        h: a.h,
+        kind: 'button',
+        onClick: () => {
+          completeFtueStep(this.sim.state, step.id);
+          this.sfx('click');
+          this.saveSoon();
+        },
+      });
+    }
   }
 
   private renderToastAndChrome(ctx: Ctx, W: number, H: number, baseY: number, allowToast = true): void {

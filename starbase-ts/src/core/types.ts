@@ -614,8 +614,27 @@ export interface PrestigeReport {
   at: number;
 }
 
+/** 新手引导进度（R3）。 */
+export interface FtueProgress {
+  /** 引导总开关（设置弹窗「操作引导」）。 */
+  enabled: boolean;
+  /** 当前待完成的步骤 id（'' 表示无）。 */
+  step: string;
+  /** 已完成的步骤 id 列表。 */
+  done: string[];
+  /** 是否已看过飞行内「级间分离」的一次性提示。 */
+  seenSeparationTip: boolean;
+}
+
+/** 新手引导进度的默认值（R3）。旧档缺失时用它补齐。 */
+export function createDefaultFtueProgress(): FtueProgress {
+  return { enabled: true, step: '', done: [], seenSeparationTip: false };
+}
+
 export interface GameState {
   version: number;
+  /** R3：设备唯一标识（本地生成，首发即持久化；读档/跨纪元保持不变）。 */
+  deviceId: string;
   createdAt: number;
   lastTickAt: number;
   lastSavedAt: number;
@@ -684,6 +703,10 @@ export interface GameState {
     dropoffReadyAt?: number;
     /** V5：下一次海上委托空投出现时刻（游戏内秒）。 */
     dropoffNextAt?: number;
+    /** R3：已领取离线的截止时间戳（毫秒）。离线结算幂等的唯一依据：now <= 该值即不再发奖。 */
+    claimedOfflineUntil?: number;
+    /** R3：新手引导进度（缺失时按 createDefaultFtueProgress() 补齐）。 */
+    ftue?: FtueProgress;
   };
 }
 

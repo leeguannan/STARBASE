@@ -7,6 +7,7 @@ import { STATION_MODULES, STATION_MODULE_ORDER } from '../config/station';
 import { EXPEDITION_ORDER, EXPEDITIONS } from '../config/expeditions';
 import { DROPOFF_FIRST_AT } from '../config/fieldOps';
 import { qualificationLevelFor } from './formulas';
+import { createDefaultFtueProgress } from './types';
 import type {
   ContractState,
   ContractTemplateDef,
@@ -17,8 +18,18 @@ import type {
   RocketState,
 } from './types';
 
-/** R2：四部件 + 研发队列结构落盘，版本号 3 → 4（老存档自动迁移）。 */
+/** 存档版本：R2 起为 4（四部件 + 研发队列结构落盘）。R3 在 v4 内追加存档加固字段（deviceId / claimedOfflineUntil / flags.ftue），老存档自动迁移。 */
 export const SAVE_VERSION = 4;
+
+/** R3：设备唯一标识（自研格式 `sb-<base36 时间戳>-<base36 随机串>`），首发即写入存档并保持稳定。 */
+export function createDeviceId(now: number = Date.now()): string {
+  const ts = Math.max(0, Math.floor(Number.isFinite(now) ? now : Date.now())).toString(36);
+  let rand = '';
+  for (let i = 0; i < 8; i++) rand += Math.floor(Math.random() * 36).toString(36);
+  return `sb-${ts}-${rand}`;
+}
+
+export { createDefaultFtueProgress };
 
 export function nextRandom(state: GameState): number {
   // mulberry32, state 存在存档中保证同档合同轮转可复现
@@ -149,6 +160,7 @@ export function createFreshState(now: number = Date.now(), seed?: number): GameS
 
   const state: GameState = {
     version: SAVE_VERSION,
+    deviceId: createDeviceId(now),
     createdAt: now,
     lastTickAt: now,
     lastSavedAt: now,
@@ -228,6 +240,10 @@ export function createFreshState(now: number = Date.now(), seed?: number): GameS
       claimedMilestones: [],
       dropoffReadyAt: 0,
       dropoffNextAt: DROPOFF_FIRST_AT,
+      // R3：已领取离线的截止时间戳（毫秒）。离线结算幂等的唯一依据。
+      claimedOfflineUntil: 0,
+      // R3：新手引导进度。
+      ftue: createDefaultFtueProgress(),
     },
   };
   // 开局三槽合同：D 级探空标定 + 1 个紧急窗口订单 + 随机 D 级

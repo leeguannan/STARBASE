@@ -1,7 +1,7 @@
 import type { HapticLevel } from '../platform/IPlatform';
 
 /** 设置项切换的反馈策略：只由 setSetting 调用，保证关→开最多一次确认、开→关严格为零。 */
-export type SettingKey = 'bgm' | 'sfx' | 'haptics';
+export type SettingKey = 'bgm' | 'sfx' | 'haptics' | 'ftue';
 export interface SettingFeedback {
   /** 是否播放一次确认音效。 */
   playSfx: boolean;
@@ -13,6 +13,7 @@ export function settingFeedback(key: SettingKey, prev: boolean, next: boolean): 
   if (prev === next) return { playSfx: false, vibrate: false };
   if (key === 'sfx') return { playSfx: next, vibrate: false };
   if (key === 'haptics') return { playSfx: false, vibrate: next };
+  if (key === 'ftue') return { playSfx: next, vibrate: false };
   return { playSfx: false, vibrate: false };
 }
 

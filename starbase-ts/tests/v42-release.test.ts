@@ -412,7 +412,7 @@ describe('V4.2 · 微信激励视频适配层状态机', () => {
     delete (globalThis as unknown as { wx?: unknown }).wx;
   });
 
-  it('完整看完广告（isEnded=true）→ 发奖，BGM 暂停/恢复各一次，实例销毁', async () => {
+  it('完整看完广告（isEnded=true）→ 发奖，BGM 暂停/恢复各一次，实例单例复用不销毁', async () => {
     const { platform, bgm } = makeWechatPlatform();
     const { ad, destroyed } = makeFakeAd({ isEnded: true });
     let opts: { adUnitId: string } | null = null;
@@ -426,14 +426,15 @@ describe('V4.2 · 微信激励视频适配层状态机', () => {
       expect(res).toEqual({ rewarded: true });
       expect(opts!.adUnitId).toBe('adunit-test-001');
       expect(bgm).toEqual(['pause', 'resume']);
-      expect(destroyed()).toBe(1);
+      // R3：同一广告位实例只创建一次、跑完不销毁（destroy 仅在 resetRewardedAdCache 时发生）。
+      expect(destroyed()).toBe(0);
     } finally {
       WECHAT_AD_UNIT_IDS.offline_double = prev;
       delete (globalThis as unknown as { wx?: unknown }).wx;
     }
   });
 
-  it('中途退出（isEnded=false）→ 不发奖，但实例照常销毁并恢复 BGM', async () => {
+  it('中途退出（isEnded=false）→ 不发奖，实例单例复用不销毁并恢复 BGM', async () => {
     const { platform, bgm } = makeWechatPlatform();
     const { ad, destroyed } = makeFakeAd({ isEnded: false });
     (globalThis as unknown as { wx: unknown }).wx = { createRewardedVideoAd: () => ad };
@@ -444,7 +445,7 @@ describe('V4.2 · 微信激励视频适配层状态机', () => {
       expect(res.rewarded).toBe(false);
       expect(res.reason).toBe(AD_NOT_FINISHED_REASON);
       expect(bgm).toEqual(['pause', 'resume']);
-      expect(destroyed()).toBe(1);
+      expect(destroyed()).toBe(0);
     } finally {
       WECHAT_AD_UNIT_IDS.boost = prev;
       delete (globalThis as unknown as { wx?: unknown }).wx;

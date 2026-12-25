@@ -69,6 +69,12 @@ import {
   rocketStageRequirement,
   rollContract,
 } from './state';
+import {
+  OFFLINE_CLOCK_JUMP_SEC,
+  offlineCapHours,
+  offlineWindow,
+  offlineWindowStart,
+} from './offline';
 import type {
   ActiveFlight,
   BannerEvent,
@@ -181,6 +187,8 @@ export class GameSimulation {
   private cachedStats: DerivedStats | null = null;
   private lastFailAt: Record<string, number> = {};
   private launchSeq = 0;
+  /** R3：是否已建立墙钟基准（首次 tick 只建基准，不做时钟跳变判定）。 */
+  private clockBaselineReady = false;
 
   constructor(state: GameState, economy: TestingEconomyConfig = TESTING_ECONOMY) {
     this.state = state;
@@ -193,7 +201,12 @@ export class GameSimulation {
   }
 
   stats(): DerivedStats {
-    if (!this.cachedStats) this.cachedStats = deriveStats(this.state, this.economy);
+    if (!this.cachedStats) {
+      this.cachedStats = deriveStats(this.state, this.economy);
+      // R3：离线上限只有一个口径（core/offline.ts）。UI 展示与离线结算读同一个值，
+      // 不会出现「界面显示 8 小时、实际只结算 4 小时」这类两套口径漂移。
+      this.cachedStats.offlineCapHours = offlineCapHours(this.state);
+    }
     return this.cachedStats;
   }
 
@@ -230,15 +243,53 @@ export class GameSimulation {
 
   tick(dt: number): void {
     if (!(dt > 0)) return;
+    const now = Date.now();
+    // R3：系统时钟前跳保护。首次 tick 只建立墙钟基准（跨会话的离线由 applyLoadOffline 负责）；
+    // 之后每帧与上次可信时间戳比对，跳变超过阈值时整段按离线公式结算，绝不当实时产出白送。
+    if (this.clockBaselineReady) {
+      const trusted = this.trustedTimeMs();
+      const gapSec = (now - trusted) / 1000;
+      if (Number.isFinite(gapSec) && gapSec > OFFLINE_CLOCK_JUMP_SEC) {
+        this.settleClockJump(gapSec, now);
+        this.fx.time = this.state.gameTimeSec;
+        this.cachedStats = null;
+        return;
+      }
+    } else {
+      this.clockBaselineReady = true;
+    }
     let remaining = Math.min(dt, 5);
     while (remaining > 1e-9) {
       const step = Math.min(0.25, remaining);
       this.tickSmall(step);
       remaining -= step;
     }
-    this.state.lastTickAt = Date.now();
+    this.state.lastTickAt = now;
     this.fx.time = this.state.gameTimeSec;
     this.cachedStats = null;
+  }
+
+  /** 上一次可信时间戳（毫秒）：取 lastTickAt / lastSavedAt / 已领取离线截止时间戳的最大值。 */
+  private trustedTimeMs(): number {
+    const state = this.state;
+    return Math.max(
+      Number.isFinite(state.lastTickAt) ? state.lastTickAt : 0,
+      Number.isFinite(state.lastSavedAt) ? state.lastSavedAt : 0,
+      Number.isFinite(state.flags?.claimedOfflineUntil) ? (state.flags.claimedOfflineUntil as number) : 0,
+    );
+  }
+
+  /**
+   * R3：时钟跳变结算。整段按离线公式（50% 效率、受离线上限约束）结算，
+   * 并把 lastSavedAt / lastTickAt 校准到当前时间，随后 emit 一条说明事件。
+   */
+  private settleClockJump(gapSec: number, nowMs: number): void {
+    const state = this.state;
+    this.grantOffline(gapSec, nowMs);
+    state.lastSavedAt = nowMs;
+    state.lastTickAt = nowMs;
+    this.emit('info', `检测到系统时钟跳变（+${Math.round(gapSec)} 秒），已按离线公式结算离线收益`, '#F2B84B');
+    this.invalidate();
   }
 
   advance(seconds: number, step = 0.25): void {
@@ -1628,6 +1679,8 @@ export class GameSimulation {
     }
     fresh.tutorialDone = true;
     fresh.tutorialStep = 3;
+    // R3：设备标识跨纪元保持不变（同机同档）。
+    fresh.deviceId = old.deviceId;
     // 跨入新纪元时自动应用该纪元解锁的新涂装；玩家可随时在轨道站切换已解锁主题。
     fresh.activeSkinId = getSkin(fresh.era).id;
     fresh.achievements = JSON.parse(JSON.stringify(old.achievements));
@@ -1666,10 +1719,14 @@ export class GameSimulation {
   // Offline, daily, supplies
   // =========================================================================
 
-  /** 基于保存时间戳结算离线收益，返回战报并写入 pendingOfflineReport。 */
-  applyOfflineRewards(elapsedSec: number): OfflineReport | null {
-    if (!(elapsedSec > 0)) return null;
+  /**
+   * 离线结算核心（唯一发奖口）。
+   * @param elapsedSec 本次计入的离线时长（秒）
+   * @param windowEndMs 本次离线窗口的结束时间戳（毫秒）；结算后写入 flags.claimedOfflineUntil / lastSavedAt / lastTickAt
+   */
+  private grantOffline(elapsedSec: number, windowEndMs: number): OfflineReport | null {
     const state = this.state;
+    if (!Number.isFinite(elapsedSec) || elapsedSec <= 0) return null;
     // 离线期间正在飞行的任务继续按真实时序推进，抵达终局后结算成败；不会凭空生成发射收入。
     for (const pad of PAD_IDS) {
       const fl = state.pipeline.pads[padKey(pad)].flight;
@@ -1678,10 +1735,18 @@ export class GameSimulation {
       fl.elapsedSec += add;
       if (fl.elapsedSec >= fl.durationSec - 1e-9) this.settleFlight(pad, fl);
     }
-    const s = this.stats();
-    const capHours = s.offlineCapHours;
-    const creditedSec = Math.min(elapsedSec, capHours * 3600);
+    // R3：离线上限与计入窗口统一走 core/offline.ts（与 UI 展示同一口径）。
+    const win = offlineWindow(state, elapsedSec);
+    const capHours = win.capHours;
+    const creditedSec = win.creditedSec;
+    // 幂等：无论本次是否发奖，都把「已领取离线的截止时间戳」推进到窗口末尾，
+    // 下次再触发同一段离线时不会重复发奖。
+    const end = Number.isFinite(windowEndMs) ? windowEndMs : Date.now();
+    state.flags.claimedOfflineUntil = Math.max(state.flags.claimedOfflineUntil ?? 0, end);
+    state.lastSavedAt = Math.max(state.lastSavedAt, end);
+    state.lastTickAt = Math.max(state.lastTickAt, end);
     if (creditedSec < 15) return null;
+    const s = this.stats();
     const efficiency = s.offlineEfficiency;
     const stationScience = Math.floor((s.stationSciencePerMin / 60) * creditedSec * efficiency);
     const stationRep = Math.floor((s.stationRepPerMin / 60) * creditedSec * efficiency);
@@ -1709,7 +1774,7 @@ export class GameSimulation {
     const report: OfflineReport = {
       elapsedSec,
       creditedSec,
-      capped: elapsedSec > capHours * 3600 + 1,
+      capped: win.capped,
       capHours,
       cash,
       science,
@@ -1740,13 +1805,30 @@ export class GameSimulation {
     return report;
   }
 
-  /** 读取存档后按 lastSavedAt 与当前时间差结算离线收益。 */
+  /**
+   * 按显式时长结算一次离线收益（调用方决定这段时间有多长，例如 App 的 onShow 隐藏时长）。
+   * 结算后会把「已领取离线的截止时间戳」推进到当前时刻，保证同一段离线不会被重复发放。
+   */
+  applyOfflineRewards(elapsedSec: number): OfflineReport | null {
+    if (!Number.isFinite(elapsedSec) || elapsedSec <= 0) return null;
+    return this.grantOffline(elapsedSec, Date.now());
+  }
+
+  /**
+   * 读取存档后按离线窗口结算离线收益（幂等）。
+   * 计入窗口 = [max(lastSavedAt, flags.claimedOfflineUntil), nowMs]；
+   * 若该窗口已被领取过（nowMs <= 窗口起点）则直接返回 null，不重复发奖，也不抛错。
+   */
   applyLoadOffline(nowMs = Date.now()): OfflineReport | null {
     const state = this.state;
-    const elapsedSec = Math.max(0, (nowMs - state.lastSavedAt) / 1000);
-    state.lastSavedAt = nowMs;
-    state.lastTickAt = nowMs;
-    const report = this.applyOfflineRewards(elapsedSec);
+    const start = offlineWindowStart(state);
+    if (!(nowMs > start)) {
+      state.lastSavedAt = Math.max(state.lastSavedAt, nowMs);
+      state.lastTickAt = Math.max(state.lastTickAt, nowMs);
+      this.invalidate();
+      return null;
+    }
+    const report = this.grantOffline((nowMs - start) / 1000, nowMs);
     this.invalidate();
     return report;
   }

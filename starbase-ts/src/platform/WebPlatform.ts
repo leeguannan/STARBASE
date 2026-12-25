@@ -9,6 +9,7 @@ import type {
 } from './IPlatform';
 import {
   WECHAT_AD_UNIT_IDS,
+  recordLocalEvent,
   type RewardedAdResult,
   type RewardedAdSlot,
 } from '../config/ads';
@@ -20,6 +21,7 @@ import {
   sfxVolume,
 } from '../config/audio';
 import { runRewardedAd, type RewardedVideoAdFactory } from './RewardedAd';
+import { noteAdPlayed } from './AdFrequency';
 
 const LOGICAL_WIDTH = 1080;
 const BASE_BGM_VOLUME = 0.34;
@@ -393,25 +395,77 @@ export class WebPlatform implements IPlatform {
    * - 未配置广告位时直接放行（开发验收期不阻塞体验）；
    * - 注入 window.__starbaseRewardedAd 钩子后按钩子结果判奖，便于 Web 端联调与单测；
    * - 其余情况按「无广告能力」处理，不发奖。
+   * - R3：与微信端同一套频控口径——只有「完整看完」才计次
+   *   （冷却 / 每日上限 / 会话上限由 UI 层用 `canPlayAd` 判定并置灰入口）。
    */
   async showRewardedAd(slot: RewardedAdSlot): Promise<RewardedAdResult> {
     const adUnitId = WECHAT_AD_UNIT_IDS[slot];
-    if (!adUnitId) return { rewarded: true };
+    if (!adUnitId) {
+      // 开发/验收期：广告位 ID 未配置，直放行判奖；口径与线上一致，成功判奖即计频控次数。
+      noteAdPlayed(slot, this.now());
+      return { rewarded: true };
+    }
     const hook = (globalThis as unknown as { __starbaseRewardedAd?: (s: RewardedAdSlot) => unknown }).__starbaseRewardedAd;
     if (typeof hook === 'function') {
       try {
         const res = await hook(slot);
         if (res && typeof res === 'object' && 'rewarded' in res) {
           const r = res as { rewarded: boolean; reason?: string };
+          if (r.rewarded) noteAdPlayed(slot, this.now());
           return { rewarded: !!r.rewarded, reason: r.reason };
         }
+        if (res) noteAdPlayed(slot, this.now());
         return { rewarded: !!res };
       } catch (err) {
         return { rewarded: false, reason: err instanceof Error ? err.message : '广告加载失败，请稍后再试' };
       }
     }
     const factory: RewardedVideoAdFactory | null = null;
-    return runRewardedAd({ adUnitId, factory });
+    return runRewardedAd({
+      adUnitId,
+      factory,
+      slot,
+      recorder: { notePlayed: (s, t) => noteAdPlayed(s, t) },
+      now: () => this.now(),
+    });
+  }
+
+  /**
+   * 炫耀式战绩分享（Web 端）：
+   * - 优先使用浏览器原生分享能力 `navigator.share`（存在才调用）；
+   * - 浏览器不支持时安全降级为 no-op，不抛错；
+   * - 分享不发放任何奖励，也不改变任何游戏数值。
+   */
+  shareApp(payload: { title: string; desc?: string; imageUrl?: string; query?: string }): void {
+    try {
+      const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { share?: (d: ShareData) => Promise<void> }) : null;
+      if (!nav || typeof nav.share !== 'function') return;
+      const data: ShareData = { title: payload.title };
+      if (payload.desc) data.text = payload.desc;
+      const href = typeof location !== 'undefined' ? location.href : '';
+      if (href) data.url = href;
+      const p = nav.share(data);
+      if (p && typeof p.catch === 'function') p.catch(() => undefined);
+    } catch {
+      // 分享失败静默降级，绝不影响主流程。
+    }
+  }
+
+  /**
+   * 本地埋点（R3）：事件名与次数写入 localStorage，**不发起任何网络请求**。
+   * - 只累加次数与参数名，不落参数值；
+   * - 失败静默降级（隐私模式等），不抛错、不打印敏感信息。
+   */
+  track(event: string, params?: Record<string, string | number | boolean>): void {
+    recordLocalEvent(
+      {
+        get: (key: string) => this.storageGet(key),
+        set: (key: string, value: string) => this.storageSet(key, value),
+      },
+      event,
+      params,
+      this.now(),
+    );
   }
 
   onShow(cb: () => void): void {
