@@ -335,6 +335,6 @@ PASS  发布模式：测试经济开关已关闭（SB_ECONOMY=0） — SB_ECONOM
 ## 12. 提交与推送
 
 - 分支：`feat/ts-canvas-minigame`（origin 同名）
-- 本轮封版提交：`ba77d07` — `V5.0 R4（终章）：3D 线框蓝图地球仪 + 6 槽控制中心 + 常驻轮换/48 成就/周目 + 正式经济精调与提审封版`（`docs/RELEASE_CHECKLIST.md` §8 与本节同步回填该提交号）
+- 本轮封版提交：`a07a9dd` — `V5.0 R4（终章）：3D 线框蓝图地球仪 + 6 槽控制中心 + 常驻轮换/48 成就/周目 + 正式经济精调与提审封版`（`docs/RELEASE_CHECKLIST.md` §8 与本节同步回填该提交号）
 - 推送：`git push origin feat/ts-canvas-minigame` → 待评审
 - 不提交仓库根 Unity 残留目录：`Assets/` `Bundles/` `Library/` `Temp/` `TestResults/` `TextToolDatas/` `UserSettings/` `tools/`
